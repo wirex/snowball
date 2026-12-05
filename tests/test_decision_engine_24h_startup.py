@@ -18,6 +18,15 @@ STRATEGY = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 MARKET_DATA = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 
 
+def _install_market_regime_runtime(namespace):
+    """Install runtime functions while preserving explicit test dependency overrides."""
+    overrides = dict(namespace)
+    installed = install_market_regime_runtime(namespace)
+    namespace.update(installed)
+    namespace.update(overrides)
+    return installed
+
+
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
         server_version_line = next(
@@ -56,7 +65,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "_as_kst_datetime": lambda value=None: value,
             "dtime": dtime,
         }
-        installed = install_market_regime_runtime(namespace)
+        installed = _install_market_regime_runtime(namespace)
         is_active = installed["_market_regime_engine_window_active"]
         kst = timezone(timedelta(hours=9))
 
@@ -166,7 +175,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             },
             "CURRENT_MODE": "USA",
         }
-        selected = install_market_regime_runtime(namespace)["_market_regime_mode_selected"]
+        selected = _install_market_regime_runtime(namespace)["_market_regime_mode_selected"]
         self.assertFalse(selected("KOR"))
         self.assertTrue(selected("USA"))
 
@@ -275,7 +284,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
             "USA_ETF_DISPLAY_ORDER": ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP"),
         }
-        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        builder = _install_market_regime_runtime(namespace)["_market_regime_status_message"]
         result = {
             "direction": "NEUTRAL",
             "status": "DATA_WAIT",
@@ -341,7 +350,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "dtime": dtime,
             "KOR_HOLIDAYS": set(),
         }
-        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        builder = _install_market_regime_runtime(namespace)["_market_regime_status_message"]
         now_kst = datetime(
             2026, 12, 3, 1, 0, tzinfo=timezone(timedelta(hours=9))
         )
@@ -410,7 +419,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "log_event_keepalive": lambda *_args, **_kwargs: None,
             "log_to_file": lambda *_args, **_kwargs: None,
         }
-        notify = install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
+        notify = _install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
         now = datetime(2026, 12, 3, 2, 0, tzinfo=timezone(timedelta(hours=9)))
 
         def sample(direction, key, score, *, status="READY", confidence=100.0, evaluated=True):
@@ -731,7 +740,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "_market_regime_startup_direction_notice": lambda *args, **kwargs: False,
             "COL_SUMM": 14,
         }
-        publish = install_market_regime_runtime(namespace)["_market_regime_publish_status"]
+        publish = _install_market_regime_runtime(namespace)["_market_regime_publish_status"]
         start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
 
         self.assertTrue(publish(

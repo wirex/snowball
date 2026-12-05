@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.13
+# Version: 12.05.14
+# 12.05.14: Display persisted 2-sample Decision Engine entry/reversal progress in status and startup Telegram notices.
 # 12.05.13: Read KOR/USA Decision Engine allocation percentages from the SETTING worksheet.
 # 12.05.12: Remove the 180s emergency Hard Stop arming delay after /auto on.
 # 12.05.11: Show selected KOR/USA automatic-order rules in the /auto on confirmation.
@@ -105,7 +106,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.13"
+VERSION = "12.05.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
