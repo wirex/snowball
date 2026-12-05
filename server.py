@@ -98,7 +98,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.04"
+VERSION = "12.05.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10973,7 +10973,7 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
         and dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14)
     ):
         _collect_kor_market_flow(force=False)
-    _fetch_kor_usdkrw_trend(force=False)
+    fx_context = _fetch_kor_usdkrw_trend(force=False)
 
     state = _kor_decision_context_state_load()
     history = state.get("flow_history") or []
@@ -10988,6 +10988,8 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
             str(int(float(current_flow.get("timestamp") or 0)))
             if isinstance(current_flow, dict) else ""
         ),
+        "flow_context": dict(current_flow) if isinstance(current_flow, dict) else None,
+        "fx_context": dict(fx_context) if isinstance(fx_context, dict) else None,
     }
 
     # Score every minute, including nights, weekends and holidays. The
