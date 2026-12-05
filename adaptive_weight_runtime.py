@@ -306,12 +306,8 @@ def _adaptive_weights_collect_context(now_ts):
 
 
 def _adaptive_weights_api_key():
-    import os
-
-    for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        value = os.environ.get(key)
-        if value:
-            return str(value).strip()
+    # server.py loads config.json into CONFIG before installing this runtime.
+    # Prefer that canonical secret source; environment variables are fallback.
     for source_name in ("CONFIG", "LIVE_CONFIG"):
         source = globals().get(source_name)
         if isinstance(source, dict):
@@ -319,6 +315,10 @@ def _adaptive_weights_api_key():
                 value = source.get(key)
                 if value:
                     return str(value).strip()
+    for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        value = os.environ.get(key)
+        if value:
+            return str(value).strip()
     return ""
 
 
