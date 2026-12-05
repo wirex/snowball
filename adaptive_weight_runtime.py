@@ -276,9 +276,16 @@ def _adaptive_weights_collect_context(now_ts):
         try:
             bars_1m = getter(ticker, 1, max_bars=1200, now_ts=now_ts, cycle_key=None)
             bars_5m = getter(ticker, 5, max_bars=500, now_ts=now_ts, cycle_key=None)
+            minute_metrics = _adaptive_weights_bar_metrics(bars_1m, 1)
+            five_minute_metrics = _adaptive_weights_bar_metrics(bars_5m, 5)
+            for metrics in (minute_metrics, five_minute_metrics):
+                stamp = _adaptive_weights_float(metrics.get("last_timestamp"))
+                metrics["age_sec"] = (
+                    max(0.0, float(now_ts) - stamp) if stamp is not None else None
+                )
             context["tickers"][ticker] = {
-                "1m": _adaptive_weights_bar_metrics(bars_1m, 1),
-                "5m": _adaptive_weights_bar_metrics(bars_5m, 5),
+                "1m": minute_metrics,
+                "5m": five_minute_metrics,
             }
         except Exception as exc:
             context["tickers"][ticker] = {
@@ -289,6 +296,8 @@ def _adaptive_weights_collect_context(now_ts):
         ticker for ticker in core
         if context["tickers"].get(ticker, {}).get("1m", {}).get("sample_count", 0) < 20
         or context["tickers"].get(ticker, {}).get("5m", {}).get("sample_count", 0) < 10
+        or context["tickers"].get(ticker, {}).get("1m", {}).get("age_sec", float("inf")) > 5 * 86400
+        or context["tickers"].get(ticker, {}).get("5m", {}).get("age_sec", float("inf")) > 5 * 86400
     ]
     if insufficient:
         return context, "핵심 ETF 완료봉 부족: " + ", ".join(insufficient)
