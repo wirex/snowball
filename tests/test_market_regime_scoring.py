@@ -179,17 +179,24 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertEqual(result["session"], "REGULAR")
         self.assertFalse(result["qqq"]["emergency"])
 
-    def test_usa_flash_crash_exits_soxl_but_keeps_soxs(self):
+    def test_usa_bidirectional_flash_guard_exits_the_wrong_way_etf(self):
         import market_regime_runtime as runtime
         from unittest.mock import Mock
 
         now = datetime(2026, 12, 6, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        for ticker, expected_exit in (("SOXL", True), ("SOXS", False)):
-            with self.subTest(ticker=ticker):
+        cases = (
+            ("DOWN", "SOXL", True),
+            ("DOWN", "SOXS", False),
+            ("UP", "SOXS", True),
+            ("UP", "SOXL", False),
+        )
+        for direction, ticker, expected_exit in cases:
+            with self.subTest(direction=direction, ticker=ticker):
                 position = {"ticker": ticker}
                 market_state = {
                     "session_date": "20261206",
                     "usa_flash_crash_active": False,
+                    "usa_flash_crash_direction": "",
                     "candidate_direction": "BULLISH",
                     "candidate_count": 1,
                 }
@@ -215,7 +222,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                     ),
                     "_decision_engine_trade_state_load": lambda: trade_state,
                     "_market_regime_position_direction": lambda _position: (
-                        "BULLISH" if ticker == "SOXL" else "BEARISH"
+                        "BULLISH" if ticker in ("SOXL", "069500") else "BEARISH"
                     ),
                     "_decision_engine_process_exit": exit_request,
                     "KOR_LEV": "069500",
@@ -227,33 +234,125 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                     "send_telegram_message": lambda message, **_kwargs: notifications.append(message),
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
-                namespace.update(installed)
                 result = {
                     "flash_crash": {
                         "ready": True,
                         "confirmed": True,
-                        "recovered": False,
+                        "confirmed_down": direction == "DOWN",
+                        "confirmed_up": direction == "UP",
+                        "direction": direction,
+                        "recovered_down": False,
+                        "recovered_up": False,
                         "price": 40.0,
                         "source_key": "bar-1",
-                        "change_1m_pct": -0.4,
-                        "change_3m_pct": -0.6,
-                        "change_5m_pct": -0.8,
-                        "drawdown_15m_pct": -1.0,
-                        "qqq": {"change_3m_pct": -0.2},
-                        "reason": "SOXX 저점 이탈",
+                        "change_1m_pct": -0.4 if direction == "DOWN" else 0.4,
+                        "change_3m_pct": -0.6 if direction == "DOWN" else 0.6,
+                        "change_5m_pct": -0.8 if direction == "DOWN" else 0.8,
+                        "drawdown_15m_pct": -1.0 if direction == "DOWN" else 0.0,
+                        "runup_15m_pct": 1.0 if direction == "UP" else 0.0,
+                        "qqq": {"change_3m_pct": -0.2 if direction == "DOWN" else 0.2},
+                        "reason_down": "SOXX 저점 이탈",
+                        "reason_up": "SOXX 고점 돌파",
                     }
                 }
                 installed["_market_regime_apply_usa_flash_crash"](result, now)
 
                 self.assertTrue(market_state["usa_flash_crash_active"])
+                self.assertEqual(market_state["usa_flash_crash_direction"], direction)
                 self.assertEqual(exit_request.called, expected_exit)
                 self.assertEqual(len(notifications), 1)
-                if ticker == "SOXS":
-                    self.assertIn("SOXS 보유 유지", notifications[0])
-                else:
+                if expected_exit:
+                    target = "SOXL" if direction == "DOWN" else "SOXS"
                     exit_request.assert_called_once_with(
-                        "USA", "SOXL", "USA_FLASH_CRASH:bar-1", now
+                        "USA", target, f"USA_FLASH_CRASH:{direction}:bar-1", now
                     )
+                else:
+                    self.assertIn(f"{ticker} 보유 방향은", notifications[0])
+
+    def test_kor_bidirectional_flash_guard_exits_kodex_200_or_inverse(self):
+        import market_regime_runtime as runtime
+        from unittest.mock import Mock
+
+        now = datetime(2026, 12, 7, 10, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        cases = (
+            ("DOWN", "069500", True),
+            ("DOWN", "114800", False),
+            ("UP", "114800", True),
+            ("UP", "069500", False),
+        )
+        for direction, ticker, expected_exit in cases:
+            with self.subTest(direction=direction, ticker=ticker):
+                position = {"ticker": ticker}
+                market_state = {
+                    "session_date": "20261207",
+                    "kor_flash_crash_active": False,
+                    "kor_flash_crash_direction": "",
+                    "candidate_direction": "BULLISH",
+                    "candidate_count": 1,
+                }
+                trade_state = {
+                    "state_load_error": False,
+                    "positions": {"KOR": position, "USA": None},
+                    "pending_orders": {"KOR": None, "USA": None},
+                }
+                exit_request = Mock()
+                notifications = []
+                namespace = {
+                    "_as_kst_datetime": lambda value=None: value or now,
+                    "_market_regime_state_load": lambda: {
+                        "state_load_error": False,
+                        "markets": {"KOR": market_state, "USA": {}},
+                    },
+                    "_market_regime_state_save": lambda: True,
+                    "_safe_float": lambda value, default=0.0: (
+                        float(value) if value is not None else default
+                    ),
+                    "_decision_engine_trade_state_load": lambda: trade_state,
+                    "_market_regime_position_direction": lambda _position: (
+                        "BULLISH" if ticker == "069500" else "BEARISH"
+                    ),
+                    "_decision_engine_process_exit": exit_request,
+                    "KOR_LEV": "069500",
+                    "KOR_INV": "114800",
+                    "USA_LEV": "SOXL",
+                    "USA_INV": "SOXS",
+                    "log_to_file": lambda *_args, **_kwargs: None,
+                    "log_event_keepalive": lambda *_args, **_kwargs: None,
+                    "send_telegram_message": lambda message, **_kwargs: notifications.append(message),
+                }
+                installed = runtime.install_market_regime_runtime(namespace)
+                result = {
+                    "flash_crash": {
+                        "ready": True,
+                        "confirmed_down": direction == "DOWN",
+                        "confirmed_up": direction == "UP",
+                        "direction": direction,
+                        "recovered_down": False,
+                        "recovered_up": False,
+                        "price": 82300,
+                        "source_key": "kor-bar-1",
+                        "change_1m_pct": -0.4 if direction == "DOWN" else 0.4,
+                        "change_3m_pct": -0.6 if direction == "DOWN" else 0.6,
+                        "change_5m_pct": -0.8 if direction == "DOWN" else 0.8,
+                        "drawdown_15m_pct": -1.0 if direction == "DOWN" else 0.0,
+                        "runup_15m_pct": 1.0 if direction == "UP" else 0.0,
+                        "reason_down": "KODEX 200 저점 이탈",
+                        "reason_up": "KODEX 200 고점 돌파",
+                    }
+                }
+                installed["_market_regime_apply_kor_flash_crash"](result, now)
+
+                self.assertTrue(market_state["kor_flash_crash_active"])
+                self.assertEqual(market_state["kor_flash_crash_direction"], direction)
+                self.assertEqual(exit_request.called, expected_exit)
+                self.assertEqual(len(notifications), 1)
+                if expected_exit:
+                    target = "069500" if direction == "DOWN" else "114800"
+                    exit_request.assert_called_once_with(
+                        "KOR", target, f"KOR_FLASH_CRASH:{direction}:kor-bar-1", now
+                    )
+                else:
+                    self.assertIn(f"{ticker} 보유 방향은", notifications[0])
 
     def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
         import market_regime_runtime as runtime
