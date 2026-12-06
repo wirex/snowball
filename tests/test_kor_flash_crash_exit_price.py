@@ -26,8 +26,8 @@ class UsaFlashCrashExitPriceTests(unittest.TestCase):
     def test_soxl_sell_is_one_cent_below_live_best_bid(self):
         self.assertEqual(_usa_flash_crash_aggressive_limit_price(40.02), 40.01)
 
-    def test_sub_one_dollar_price_uses_four_decimal_quote_increment(self):
-        self.assertEqual(_usa_flash_crash_aggressive_limit_price(0.5234), 0.5233)
+    def test_sub_one_dollar_price_fails_closed_on_two_decimal_kis_order_route(self):
+        self.assertIsNone(_usa_flash_crash_aggressive_limit_price(0.5234))
 
     def test_invalid_usa_quote_never_creates_a_limit_price(self):
         for value in (None, 0, -1, "bad", float("inf"), float("nan")):
