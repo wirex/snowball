@@ -218,6 +218,8 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         "BULLISH" if ticker == "SOXL" else "BEARISH"
                     ),
                     "_decision_engine_process_exit": exit_request,
+                    "KOR_LEV": "069500",
+                    "KOR_INV": "114800",
                     "USA_LEV": "SOXL",
                     "USA_INV": "SOXS",
                     "log_to_file": lambda *_args, **_kwargs: None,
