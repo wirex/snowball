@@ -452,7 +452,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         "KOR", target, f"KOR_FLASH_CRASH:{direction}:kor-bar-1", now
                     )
                 else:
-                    self.assertIn(f"{ticker} 보유 방향은", notifications[0])
+                    self.assertIn(f"{ticker} 기존 보유 확인 — 추가 매수 없음", notifications[0])
 
     def test_flash_flip_sells_existing_etf_and_buys_inverse_only_after_balance_is_flat(self):
         import market_regime_runtime as runtime
