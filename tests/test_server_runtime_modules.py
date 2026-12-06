@@ -125,6 +125,29 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         )
         self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
 
+    def test_kor_market_regime_tick_runs_guard_before_publish_and_direction(self):
+        now = datetime(2026, 12, 6, 9, 5, 0)
+        result = {"direction": "BULLISH", "status": "READY"}
+        calls = []
+        overrides = {
+            "_as_kst_datetime": lambda value=None: value or now,
+            "_market_regime_mode_selected": lambda _mode: True,
+            "_market_regime_engine_window_active": lambda _mode, _now=None: True,
+            "_market_regime_kor_result": lambda _now, _market: result,
+            "_market_regime_apply_kor_flash_crash": lambda _result, now_kst=None: calls.append("guard"),
+            "_market_regime_publish_status": lambda _mode, _result, now_kst=None: calls.append("publish"),
+            "_market_regime_apply_direction": lambda _mode, _result, now_kst=None: calls.append("direction"),
+        }
+        namespace = dict(overrides)
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        namespace.update(overrides)
+
+        actual = namespace["_market_regime_kor_tick"](now_kst=now, market={})
+
+        self.assertIs(actual, result)
+        self.assertEqual(calls, ["guard", "publish", "direction"])
+
     def test_usa_factor_rows_show_raw_market_and_weighted_contribution_compactly(self):
         def safe_float(value, default=None):
             try:
