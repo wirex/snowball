@@ -1,0 +1,178 @@
+"""Regression tests for the isolated KOR crash-risk early warning."""
+import unittest
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from kor_crash_warning_runtime import install_kor_crash_warning_runtime
+
+
+class KorCrashWarningRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(
+            2026, 12, 4, 13, 48, tzinfo=ZoneInfo("Asia/Seoul")
+        )
+        self.now_ts = self.now.timestamp()
+        self.namespace = {"LIVE_CONFIG": {}}
+        installed = install_kor_crash_warning_runtime(self.namespace)
+        self.namespace.update(installed)
+        self.assess = self.namespace["_kor_crash_warning_assess"]
+
+    def _snapshot(self, *, off_session=False, flow_current=-5524.0):
+        def kis_row(**values):
+            return {
+                "source": "KIS OpenAPI",
+                "timestamp": self.now_ts - 60.0,
+                **values,
+            }
+
+        current_flow = {
+            "timestamp": self.now_ts,
+            "source": "KIS_CONTEXT",
+            "spot_foreign_net_qty": flow_current,
+            "futures_foreign_net_qty": 3139.0,
+        }
+        previous_flow = {
+            "timestamp": self.now_ts - 180.0,
+            "source": "KIS_CONTEXT",
+            "spot_foreign_net_qty": -5160.0,
+        }
+        return {
+            "off_session": off_session,
+            "futures": kis_row(
+                change_1m_pct=0.02,
+                change_5m_pct=0.05,
+                change_15m_pct=0.10,
+            ),
+            "stocks": {
+                "SAMSUNG": kis_row(change_1m_pct=0.10),
+                "SK_HYNIX": kis_row(change_1m_pct=0.02),
+            },
+            "us_market": {
+                "QQQ": kis_row(),
+                "SOXX": kis_row(),
+            },
+            "foreign_flow": current_flow,
+            "foreign_flow_history": [previous_flow, current_flow],
+        }
+
+    def _fragile_bullish_result(self):
+        # Reproduces the 2026-12-04 13:48 contribution pattern:
+        # Samsung carries most positive domestic contribution while K200F,
+        # Hynix and the U.S. aggregate fail to confirm the broad rally.
+        return {
+            "market": "KOR",
+            "status": "READY",
+            "direction": "BULLISH",
+            "score": 10.09,
+            "confidence": 84.0,
+            "data_key": "kor-20261204-1348",
+            "component_scores": {
+                "K200F": 4.4,
+                "SAMSUNG": 47.1,
+                "SK_HYNIX": 4.1,
+                "US_MARKET": -9.5,
+            },
+            "factor_weights": {
+                "K200F": 40.0,
+                "SAMSUNG": 20.0,
+                "SK_HYNIX": 20.0,
+                "US_MARKET": 20.0,
+            },
+        }
+
+    def test_fragile_bullish_composite_is_warned_before_direction_turns_bearish(self):
+        warning = self.assess(
+            self._snapshot(),
+            self._fragile_bullish_result(),
+            now_ts=self.now_ts,
+        )
+
+        self.assertEqual(warning["level"], "WATCH")
+        self.assertEqual(warning["risk_score"], 60)
+        self.assertEqual(warning["direction"], "BULLISH")
+        self.assertEqual(warning["metrics"]["positive_leader"], "SAMSUNG")
+        self.assertGreaterEqual(
+            warning["metrics"]["positive_leader_share_pct"], 70.0
+        )
+        self.assertIn("foreign_spot_flow", warning["metrics"])
+        self.assertTrue(any("한 종목" in item for item in warning["signals"]))
+        self.assertTrue(any("미국시장" in item for item in warning["signals"]))
+        self.assertTrue(any("외국인 현물" in item for item in warning["signals"]))
+
+    def test_confirmed_futures_and_bluechip_breakdown_escalates_to_critical(self):
+        snapshot = self._snapshot()
+        snapshot["futures"].update({
+            "change_1m_pct": -0.30,
+            "change_5m_pct": -0.50,
+            "change_15m_pct": -0.70,
+        })
+        result = self._fragile_bullish_result()
+        result.update({
+            "direction": "BEARISH",
+            "score": -20.14,
+            "component_scores": {
+                "K200F": -21.4,
+                "SAMSUNG": 12.3,
+                "SK_HYNIX": -51.1,
+                "US_MARKET": -19.1,
+            },
+            "data_key": "kor-20261204-1350",
+        })
+
+        warning = self.assess(snapshot, result, now_ts=self.now_ts)
+
+        self.assertEqual(warning["level"], "CRITICAL")
+        self.assertEqual(warning["risk_score"], 100)
+        self.assertTrue(any("선물 급격한 하방" in item for item in warning["signals"]))
+        self.assertTrue(any("대형주" in item for item in warning["signals"]))
+
+    def test_stale_futures_and_off_session_never_create_crash_alerts(self):
+        stale = self._snapshot()
+        stale["futures"]["timestamp"] = self.now_ts - 240.0
+        result = self._fragile_bullish_result()
+        self.assertEqual(
+            self.assess(stale, result, now_ts=self.now_ts)["level"],
+            "NONE",
+        )
+
+        off_session = self._snapshot(off_session=True)
+        self.assertEqual(
+            self.assess(off_session, result, now_ts=self.now_ts)["level"],
+            "NONE",
+        )
+
+    def test_alert_publishes_once_then_only_on_escalation_and_new_episode(self):
+        messages = []
+        self.namespace["send_telegram_message"] = (
+            lambda message: messages.append(message) or True
+        )
+        self.namespace["log_to_file"] = lambda _message: None
+        publisher = self.namespace["_kor_crash_warning_publish"]
+
+        def warning(level, source_key, score):
+            return {
+                "level": level,
+                "risk_score": score,
+                "signals": ["test signal"],
+                "source_key": source_key,
+                "evaluated": True,
+                "direction": "BULLISH",
+                "decision_score": 10.0,
+            }
+
+        self.assertTrue(publisher(warning("WATCH", "bar-1", 60), self.now))
+        self.assertFalse(publisher(warning("WATCH", "bar-1", 60), self.now))
+        self.assertFalse(publisher(warning("WATCH", "bar-2", 60), self.now))
+        self.assertTrue(publisher(warning("HIGH", "bar-3", 70), self.now))
+        self.assertEqual(len(messages), 2)
+        self.assertIn("[KOR] [CRASH EARLY WARNING]", messages[0])
+        self.assertIn("자동 주문·자동 매도를 변경하지 않습니다", messages[0])
+
+        for key in ("calm-1", "calm-2", "calm-3"):
+            self.assertFalse(publisher(warning("NONE", key, 0), self.now))
+        self.assertTrue(publisher(warning("WATCH", "bar-new-episode", 60), self.now))
+        self.assertEqual(len(messages), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
