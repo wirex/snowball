@@ -95,7 +95,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
             "candidate_count": 1,
             "kor_flash_crash_active": True,
             "kor_flash_crash_direction": "DOWN",
-            "kor_flash_crash_started_at", 1_800_000_000.0,
+            "kor_flash_crash_started_at": 1_800_000_000.0,
             "kor_flash_crash_last_source_key": "202612041105",
             "kor_flash_crash_reason": "KODEX 200 급락",
             "kor_flash_crash_cooldown_until": 0.0,
