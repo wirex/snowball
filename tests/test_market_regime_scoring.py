@@ -456,6 +456,42 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 self.assertTrue(buy_request.call_args.kwargs["risk_flip"])
                 self.assertIn(buy_ticker, second)
 
+    def test_kor_tick_is_installed_and_runs_all_market_regime_stages(self):
+        import market_regime_runtime as runtime
+
+        now = datetime(2026, 12, 6, 10, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        market = {"flow_context": {"timestamp": now.timestamp()}, "fx_context": {}}
+        result = {
+            "evaluated": True, "status": "READY", "direction": "BULLISH",
+            "score": 18.0,
+        }
+        score = Mock(return_value=result)
+        flash_guard = Mock()
+        publish = Mock()
+        apply_direction = Mock()
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or now,
+            "_market_regime_mode_selected": lambda mode: mode == "KOR",
+            "_market_regime_engine_window_active": lambda *_args: True,
+            "_market_regime_kor_result": score,
+            "_market_regime_apply_kor_flash_crash": flash_guard,
+            "_market_regime_publish_status": publish,
+            "_market_regime_apply_direction": apply_direction,
+            "time": runtime.time,
+            "log_to_file": lambda *_args, **_kwargs: None,
+        }
+
+        installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        tick = namespace["_market_regime_kor_tick"]
+        observed = tick(now_kst=now, market=market)
+
+        self.assertEqual(observed, result)
+        score.assert_called_once_with(now, market)
+        flash_guard.assert_called_once_with(result, now_kst=now)
+        publish.assert_called_once_with("KOR", result, now_kst=now)
+        apply_direction.assert_called_once_with("KOR", result, now_kst=now)
+
     def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
         import market_regime_runtime as runtime
 
