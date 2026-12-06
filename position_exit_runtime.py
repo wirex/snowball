@@ -22,7 +22,8 @@ def _kor_flash_crash_aggressive_limit_price(reference_price):
         return None
     if not (price > 0 and price < float("inf")):
         return None
-    tick = 1 if price < 2000 else 5
+    # KRX ETF quotations use a 5-won tick; do not apply common-stock bands.
+    tick = 5
     limit_price = int(round(price)) - tick
     return limit_price if limit_price > 0 else None
 
