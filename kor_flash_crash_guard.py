@@ -286,11 +286,25 @@ def evaluate_kor_flash_crash(
         up_reasons.append("5분 급등 + 15분 저점 대비 상승폭 + EMA5 상회")
     if volume_up:
         up_reasons.append("거래량 급증 동반 고점 돌파")
-    direction = (
-        "DOWN" if confirmed_down and (
-            not confirmed_up or abs(change_3m) >= abs(change_3m)
-        ) else "UP" if confirmed_up else ""
-    )
+    if confirmed_down and confirmed_up:
+        down_3m_threshold, down_5m_threshold = (
+            (0.45, 0.70) if profile == "USA" else (0.55, 0.80)
+        )
+        down_strength = max(
+            abs(min(change_3m, 0.0)) / down_3m_threshold,
+            abs(min(change_5m, 0.0)) / down_5m_threshold,
+        )
+        up_strength = max(
+            max(change_3m, 0.0) / down_3m_threshold,
+            max(change_5m, 0.0) / down_5m_threshold,
+        )
+        direction = "UP" if up_strength > down_strength else "DOWN"
+    elif confirmed_down:
+        direction = "DOWN"
+    elif confirmed_up:
+        direction = "UP"
+    else:
+        direction = ""
     selected_reasons = down_reasons if direction == "DOWN" else up_reasons
     if not selected_reasons:
         selected_reasons = (
