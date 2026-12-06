@@ -37,13 +37,19 @@ def _ema(values: list[float], period: int) -> float:
     return value
 
 
-def evaluate_kor_flash_crash(bars: list[Mapping[str, Any]] | None) -> dict[str, Any]:
-    """Evaluate a new completed 1m KODEX 200 sample for fast downside risk.
+def evaluate_kor_flash_crash(
+    bars: list[Mapping[str, Any]] | None,
+    profile: str = "KOR",
+) -> dict[str, Any]:
+    """Evaluate completed 1m ETF bars using a market-specific downside profile.
 
-    Confirmed thresholds are deliberately independent of the slower KOR
-    direction engine. The detector requires continuous, completed recent bars
-    and combines short-horizon returns with lower-low/EMA structure.
+    KOR thresholds are tuned for KODEX 200. USA thresholds are faster and are
+    intended for SOXX/QQQ market-risk context, not for scoring individual
+    leveraged ETF candles. This module never sends orders.
     """
+    profile = str(profile or "KOR").upper().strip()
+    if profile not in {"KOR", "USA"}:
+        profile = "KOR"
     rows: list[dict[str, float]] = []
     for item in list(bars or [])[-240:]:
         if not isinstance(item, Mapping):
@@ -116,39 +122,70 @@ def evaluate_kor_flash_crash(bars: list[Mapping[str, Any]] | None) -> dict[str, 
             volume_ratio = current["volume"] / baseline
 
     # Yellow/amber observation: it does not place or request an order.
-    warning = bool(
-        below_ema5 and (
-            change_3m <= -0.30
-            or change_5m <= -0.50
-            or drawdown_15m <= -0.75
+    if profile == "USA":
+        warning = bool(
+            below_ema5 and (
+                change_3m <= -0.20
+                or change_5m <= -0.35
+                or drawdown_15m <= -0.55
+            )
         )
-    )
-
-    # Red confirmation is intentionally faster than the standard 2-sample
-    # BULLISH/BEARISH direction reversal rule.
-    emergency = bool(
-        change_3m <= -1.00
-        or change_5m <= -1.50
-        or (change_1m <= -0.65 and lower_low)
-    )
-    structure_break = bool(
-        change_3m <= -0.55 and lower_low and below_ema5
-    )
-    extended_drop = bool(
-        change_5m <= -0.80
-        and drawdown_15m <= -1.00
-        and below_ema5
-    )
-    volume_break = bool(
-        change_1m <= -0.35
-        and lower_low
-        and below_ema5
-        and volume_ratio is not None
-        and volume_ratio >= 1.8
-    )
+        # SOXX/QQQ typically move less than a 3x leveraged ETF. Use the
+        # unleveraged semiconductor ETF's own completed candles with tighter
+        # thresholds so the protective signal is early but not noise-only.
+        emergency = bool(
+            change_3m <= -0.90
+            or change_5m <= -1.30
+            or (change_1m <= -0.55 and lower_low)
+        )
+        structure_break = bool(
+            change_3m <= -0.45 and lower_low and below_ema5
+        )
+        extended_drop = bool(
+            change_5m <= -0.70
+            and drawdown_15m <= -0.90
+            and below_ema5
+        )
+        volume_break = bool(
+            change_1m <= -0.30
+            and lower_low
+            and below_ema5
+            and volume_ratio is not None
+            and volume_ratio >= 1.7
+        )
+    else:
+        warning = bool(
+            below_ema5 and (
+                change_3m <= -0.30
+                or change_5m <= -0.50
+                or drawdown_15m <= -0.75
+            )
+        )
+        # Red confirmation is intentionally faster than the standard 2-sample
+        # BULLISH/BEARISH direction reversal rule.
+        emergency = bool(
+            change_3m <= -1.00
+            or change_5m <= -1.50
+            or (change_1m <= -0.65 and lower_low)
+        )
+        structure_break = bool(
+            change_3m <= -0.55 and lower_low and below_ema5
+        )
+        extended_drop = bool(
+            change_5m <= -0.80
+            and drawdown_15m <= -1.00
+            and below_ema5
+        )
+        volume_break = bool(
+            change_1m <= -0.35
+            and lower_low
+            and below_ema5
+            and volume_ratio is not None
+            and volume_ratio >= 1.8
+        )
     confirmed = emergency or structure_break or extended_drop or volume_break
 
-    # Release the KOR buy lock only after price has reclaimed the fast EMA
+    # Release a market-specific risk lock only after price has reclaimed EMA5
     # with positive short-horizon momentum on three completed candles.
     recovery_checks = []
     for index in range(len(closes) - 3, len(closes)):
@@ -177,6 +214,7 @@ def evaluate_kor_flash_crash(bars: list[Mapping[str, Any]] | None) -> dict[str, 
 
     return {
         "ready": True,
+        "profile": profile,
         "warning": warning,
         "confirmed": confirmed,
         "emergency": emergency,
