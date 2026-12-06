@@ -307,6 +307,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             {
                 "_decision_engine_process_exit",
                 "_kor_flash_crash_aggressive_limit_price",
+                "_usa_flash_crash_aggressive_limit_price",
                 "_decision_engine_exit_reason_for_request",
             },
         )
@@ -314,6 +315,14 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(
             select_exit_reason("KOR", "KOR_FLASH_CRASH:20261204-1102", "MARKET_REGIME_REVERSAL_TO_BEARISH"),
             ("KOR_FLASH_CRASH:20261204-1102", True),
+        )
+        self.assertEqual(
+            select_exit_reason("USA", "USA_FLASH_CRASH:20261204-1102", "USA_DIRECTION_FLIP"),
+            ("USA_FLASH_CRASH:20261204-1102", True),
+        )
+        self.assertEqual(
+            installed["_usa_flash_crash_aggressive_limit_price"](40.02),
+            40.01,
         )
         self.assertEqual(
             select_exit_reason("KOR", "MARKET_REGIME_NEUTRAL", "MARKET_REGIME_REVERSAL_TO_BEARISH"),
