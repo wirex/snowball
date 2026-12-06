@@ -128,11 +128,13 @@ def _market_regime_market_state(mode, session_date):
             key: market.get(key)
             for key in (
                 "kor_flash_crash_active",
+                "kor_flash_crash_direction",
                 "kor_flash_crash_started_at",
                 "kor_flash_crash_last_source_key",
                 "kor_flash_crash_reason",
                 "kor_flash_crash_cooldown_until",
                 "usa_flash_crash_active",
+                "usa_flash_crash_direction",
                 "usa_flash_crash_started_at",
                 "usa_flash_crash_last_source_key",
                 "usa_flash_crash_reason",
@@ -160,6 +162,10 @@ def _market_regime_market_state(mode, session_date):
             "kor_flash_crash_active": bool(
                 previous_flash_guard.get("kor_flash_crash_active", False)
             ),
+            "kor_flash_crash_direction": str(
+                previous_flash_guard.get("kor_flash_crash_direction") or "DOWN"
+                if previous_flash_guard.get("kor_flash_crash_active") else ""
+            ),
             "kor_flash_crash_started_at": _safe_float(
                 previous_flash_guard.get("kor_flash_crash_started_at"), 0.0
             ),
@@ -174,6 +180,10 @@ def _market_regime_market_state(mode, session_date):
             ),
             "usa_flash_crash_active": bool(
                 previous_flash_guard.get("usa_flash_crash_active", False)
+            ),
+            "usa_flash_crash_direction": str(
+                previous_flash_guard.get("usa_flash_crash_direction") or "DOWN"
+                if previous_flash_guard.get("usa_flash_crash_active") else ""
             ),
             "usa_flash_crash_started_at": _safe_float(
                 previous_flash_guard.get("usa_flash_crash_started_at"), 0.0
