@@ -1,0 +1,23 @@
+import unittest
+
+from position_exit_runtime import _kor_flash_crash_aggressive_limit_price
+
+
+class KorFlashCrashExitPriceTests(unittest.TestCase):
+    def test_kodex_200_price_uses_one_etf_tick_below_best_bid(self):
+        self.assertEqual(_kor_flash_crash_aggressive_limit_price(82330), 82325)
+
+    def test_etf_tick_below_2000_won_is_one_won(self):
+        self.assertEqual(_kor_flash_crash_aggressive_limit_price(1999), 1998)
+
+    def test_etf_tick_at_2000_won_is_five_won(self):
+        self.assertEqual(_kor_flash_crash_aggressive_limit_price(2000), 1995)
+
+    def test_invalid_quote_never_creates_a_limit_price(self):
+        for value in (None, 0, -5, "bad", float("inf"), float("nan")):
+            with self.subTest(value=value):
+                self.assertIsNone(_kor_flash_crash_aggressive_limit_price(value))
+
+
+if __name__ == "__main__":
+    unittest.main()
