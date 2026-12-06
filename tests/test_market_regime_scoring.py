@@ -315,6 +315,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         "state_load_error": False,
                         "markets": {"KOR": {}, "USA": market_state},
                     },
+                    "_market_regime_state_save": lambda: True,
                     "_market_regime_local_clock": lambda _mode, value: (
                         value, value.time(), "20261206"
                     ),
@@ -419,6 +420,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                     "state_load_error": False,
                     "markets": {"KOR": market_state, "USA": {}},
                 }
+                namespace["_market_regime_state_save"] = lambda: True
                 result = {
                     "flash_crash": {
                         "ready": True,
