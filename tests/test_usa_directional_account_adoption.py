@@ -120,7 +120,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         helper = REGIME[start:end]
         self.assertIn('"_AUTO_ON_POSITION_RECONCILE_PENDING"', helper)
         self.assertIn("if is_observation_mode():", helper)
-        self.assertIn("AUTO OFF always wins", helper)
+        self.assertIn("/auto off always wins", helper)
         self.assertIn('status in {"READY", "PARTIAL"}', helper)
         self.assertIn("_daily_single_trade_adopt_opposite_account_holding(", helper)
         self.assertIn("_decision_engine_process_exit(mode, ticker, reason, now_kst)", helper)

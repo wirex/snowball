@@ -158,7 +158,7 @@ class DecisionEngineConfirmationProgressTests(unittest.TestCase):
         server = (root / "server.py").read_text(encoding="utf-8")
         decision = (root / "decision_engine.py").read_text(encoding="utf-8")
         forecast = (root / "forecast_engine.py").read_text(encoding="utf-8")
-        version = "12.06.03"
+        version = server.split('VERSION = "', 1)[1].split('"', 1)[0]
         self.assertIn(f"# Version: {version}", server)
         self.assertIn(f'VERSION = "{version}"', server)
         self.assertIn(f'VERSION = "{version}"', decision)
