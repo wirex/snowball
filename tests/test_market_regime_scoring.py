@@ -225,6 +225,13 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         float(value) if value is not None else default
                     ),
                     "_decision_engine_trade_state_load": lambda: trade_state,
+                    "_decision_engine_reconcile_pending": lambda *_args, **_kwargs: "OK",
+                    "_decision_engine_market_holdings": lambda _mode: {ticker: 10},
+                    "_decision_engine_holding_qty": lambda _mode, holdings, symbol: int(
+                        (holdings.get(symbol) or {}).get("qty", 0)
+                        if isinstance(holdings.get(symbol), dict)
+                        else holdings.get(symbol, 0)
+                    ),
                     "_market_regime_position_direction": lambda _position: (
                         "BULLISH" if ticker in ("SOXL", "069500") else "BEARISH"
                     ),
@@ -272,7 +279,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         "USA", target, f"USA_FLASH_CRASH:{direction}:bar-1", now
                     )
                 else:
-                    self.assertIn(f"{ticker} 보유 방향은", notifications[0])
+                    self.assertIn("현재 처리:", notifications[0])
 
     def test_kor_bidirectional_flash_guard_exits_kodex_200_or_inverse(self):
         import market_regime_runtime as runtime
@@ -313,6 +320,13 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         float(value) if value is not None else default
                     ),
                     "_decision_engine_trade_state_load": lambda: trade_state,
+                    "_decision_engine_reconcile_pending": lambda *_args, **_kwargs: "OK",
+                    "_decision_engine_market_holdings": lambda _mode: {ticker: 10},
+                    "_decision_engine_holding_qty": lambda _mode, holdings, symbol: int(
+                        (holdings.get(symbol) or {}).get("qty", 0)
+                        if isinstance(holdings.get(symbol), dict)
+                        else holdings.get(symbol, 0)
+                    ),
                     "_market_regime_position_direction": lambda _position: (
                         "BULLISH" if ticker == "069500" else "BEARISH"
                     ),
