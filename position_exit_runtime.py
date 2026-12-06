@@ -9,7 +9,10 @@ def _decision_engine_exit_reason_for_request(mode, existing_reason, requested_re
     mode = str(mode or "").upper().strip()
     existing = str(existing_reason or "").strip()
     requested = str(requested_reason or "").strip()
-    if mode == "KOR" and existing.startswith("KOR_FLASH_CRASH:"):
+    if (
+        (mode == "KOR" and existing.startswith("KOR_FLASH_CRASH:"))
+        or (mode == "USA" and existing.startswith("USA_FLASH_CRASH:"))
+    ):
         return existing, True
     return requested or existing, False
 
@@ -25,6 +28,21 @@ def _kor_flash_crash_aggressive_limit_price(reference_price):
     # KRX ETF quotations use a 5-won tick; do not apply common-stock bands.
     tick = 5
     limit_price = int(round(price)) - tick
+    return limit_price if limit_price > 0 else None
+
+
+def _usa_flash_crash_aggressive_limit_price(reference_price):
+    """One US ETF tick below the live best bid for SOXL-class ETFs."""
+    try:
+        price = float(reference_price)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not (price > 0 and price < float("inf")):
+        return None
+    # SOXL/SOXS trade well above USD 1; their displayed quote/order increment is $0.01.
+    tick = 0.01 if price >= 1.0 else 0.0001
+    decimals = 2 if price >= 1.0 else 4
+    limit_price = round(price - tick, decimals)
     return limit_price if limit_price > 0 else None
 
 
@@ -138,6 +156,31 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 
     exit_reason = str(position.get("exit_reason") or "DECISION_ENGINE_EXIT")
     kor_flash_crash_limit_price = None
+    usa_flash_crash_limit_price = None
+    if mode == "USA" and exit_reason.startswith("USA_FLASH_CRASH:"):
+        best_bid, _best_ask = fetch_usa_bid_ask(ticker)
+        reference_price = float(best_bid or 0.0)
+        reference_source = "BEST_BID"
+        if reference_price <= 0:
+            reference_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+            reference_source = "LAST_PRICE_FALLBACK"
+        usa_flash_crash_limit_price = _usa_flash_crash_aggressive_limit_price(
+            reference_price
+        )
+        if usa_flash_crash_limit_price is None:
+            log_event_keepalive(
+                f"USA_FLASH_CRASH_QUOTE_WAIT_{ticker}",
+                f"🛡️ [USA 급락 매도 대기] {ticker} 실시간 호가/현재가 확인 불가 "
+                "— 가격 없는 매도 주문은 제출하지 않습니다",
+                interval_sec=15,
+            )
+            return False
+        log_to_file(
+            f"🔴 [USA FLASH CRASH SELL] {ticker} "
+            f"| 기준={reference_source} ${reference_price:.2f} "
+            f"| 공격적 지정가=${usa_flash_crash_limit_price:.2f} "
+            "| US ETF 1틱 아래"
+        )
     if mode == "KOR" and exit_reason.startswith("KOR_FLASH_CRASH:"):
         best_bid, _best_ask = fetch_kor_bid_ask(ticker)
         reference_price = float(best_bid or 0.0)
@@ -174,12 +217,16 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     try:
         if mode == "USA":
             bid, ask = fetch_usa_bid_ask(ticker)
-            if not bid or float(bid) <= 0:
-                state["pending_orders"][mode] = None
-                _decision_engine_trade_state_save()
-                return False
+            if usa_flash_crash_limit_price is not None:
+                usa_sell_price = usa_flash_crash_limit_price
+            else:
+                if not bid or float(bid) <= 0:
+                    state["pending_orders"][mode] = None
+                    _decision_engine_trade_state_save()
+                    return False
+                usa_sell_price = float(bid)
             execute_order(
-                ticker, "SELL", qty, order_price=float(bid),
+                ticker, "SELL", qty, order_price=float(usa_sell_price),
                 mode="USA", is_manual=False, single_attempt=True,
                 is_market_close=str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")),
             )
@@ -253,6 +300,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 def install_position_exit_runtime(namespace):
     return {
         "_kor_flash_crash_aggressive_limit_price": _kor_flash_crash_aggressive_limit_price,
+        "_usa_flash_crash_aggressive_limit_price": _usa_flash_crash_aggressive_limit_price,
         "_decision_engine_exit_reason_for_request": _decision_engine_exit_reason_for_request,
         "_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace),
     }
