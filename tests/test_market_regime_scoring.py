@@ -86,6 +86,38 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertNotIn("age_sec", result["factor_rows"]["SOXX"])
         self.assertNotIn("오래된 분봉", result["reason"])
 
+    def test_kor_flash_crash_latch_survives_session_date_rollover(self):
+        import market_regime_runtime as runtime
+
+        old_market = {
+            "session_date": "20261204",
+            "candidate_direction": "BULLISH",
+            "candidate_count": 1,
+            "kor_flash_crash_active": True,
+            "kor_flash_crash_started_at": 1_800_000_000.0,
+            "kor_flash_crash_last_source_key": "202612041105",
+            "kor_flash_crash_reason": "급락 확정",
+            "kor_flash_crash_cooldown_until": 0.0,
+        }
+        state = {"markets": {"KOR": old_market, "USA": {}}, "state_load_error": False}
+        namespace = {
+            "_market_regime_state_load": lambda: state,
+            "_market_regime_state_save": lambda: True,
+            "_safe_float": lambda value, default=0.0: (
+                float(value) if value is not None else default
+            ),
+        }
+        installed = runtime.install_market_regime_runtime(namespace)
+        new_market = installed["_market_regime_market_state"]("KOR", "20261207")
+
+        self.assertTrue(new_market["kor_flash_crash_active"])
+        self.assertEqual(
+            new_market["kor_flash_crash_last_source_key"], "202612041105"
+        )
+        self.assertEqual(new_market["kor_flash_crash_reason"], "급락 확정")
+        self.assertEqual(new_market["candidate_direction"], "")
+        self.assertEqual(new_market["candidate_count"], 0)
+
     def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
         import market_regime_runtime as runtime
 
