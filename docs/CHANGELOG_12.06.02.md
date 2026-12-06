@@ -16,7 +16,7 @@
 - Use SOXX as the primary semiconductor-risk benchmark and QQQ as a secondary cross-check. QQQ emergency confirmation is accepted only when SOXX is already in its warning state.
 - Use USA-specific faster thresholds: warning at 3m -0.20%, 5m -0.35%, or 15m drawdown -0.55% below EMA5; confirmed structure break at 3m -0.45% with a lower low and EMA5 break; extended drop at 5m -0.70%, 15m drawdown -0.90%, and EMA5 break; volume-backed 1m low break at -0.30% with at least 1.7x relative volume; emergency shock at 3m -0.90%, 5m -1.30%, or 1m -0.55% with a lower low.
 - A confirmed event blocks new USA Decision Engine BUY entries and requests a protective exit only for an existing SOXL long. SOXS is not automatically liquidated by a downside-market alert.
-- Submit the SOXL limit SELL one U.S. ETF tick ($0.01 for SOXL-class prices at/above $1) below the live best bid. If the bid is unavailable, use the latest KIS price minus one tick; if both are unavailable, do not submit an unpriced order.
+- Submit the SOXL limit SELL one U.S. ETF tick ($0.01 for SOXL-class prices at/above $1) below the live best bid. If the bid is unavailable, use the latest KIS price minus one tick; if both are unavailable, do not submit an unpriced order. Because the KIS order bridge serializes U.S. limit prices to two decimals, prices below USD 1 fail closed.
 - Retain the USA crash latch across the New York trading-date rollover until three completed SOXX closes reclaim EMA5 with positive 3m momentum, KIS verifies SOXL balance is flat, and the three-minute cooldown expires.
 - Existing AUTO/session gates, manual-position protection, pending-order reconciliation, and post-order balance verification remain in force.
 
