@@ -49,10 +49,17 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     # Ignore stale scheduled-close reasons passed by a legacy caller after upgrade.
     if str(reason or "").upper().startswith(("EOD_", "OVERNIGHT_")):
         reason = ""
-    if reason and not str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")):
+    _existing_exit_reason = str(position.get("exit_reason") or "")
+    _kor_flash_crash_exit_is_latched = (
+        mode == "KOR" and _existing_exit_reason.startswith("KOR_FLASH_CRASH:")
+    )
+    if reason and not _existing_exit_reason.startswith(("EOD_", "OVERNIGHT_")):
         position["exit_requested"] = True
-        position["exit_reason"] = str(reason)
-        position["exit_source"] = "DECISION_ENGINE"
+        # A confirmed flash-crash exit keeps its aggressive one-tick price path;
+        # a simultaneous ordinary direction flip must not downgrade it to market.
+        if not _kor_flash_crash_exit_is_latched:
+            position["exit_reason"] = str(reason)
+            position["exit_source"] = "DECISION_ENGINE"
 
     if (
         bool(position.get("exit_requested", False))
