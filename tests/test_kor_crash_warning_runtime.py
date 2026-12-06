@@ -169,6 +169,13 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         self.assertIn("[KOR] [CRASH EARLY WARNING]", messages[0])
         self.assertIn("자동 주문·자동 매도를 변경하지 않습니다", messages[0])
 
+        self.assertFalse(publisher(
+            warning("NONE", "not-calm-enough", 30), self.now
+        ))
+        self.assertEqual(
+            self.namespace["LIVE_CONFIG"]["_KOR_CRASH_WARNING_STATE"]["recovery_count"],
+            0,
+        )
         for key in ("calm-1", "calm-2", "calm-3"):
             self.assertFalse(publisher(warning("NONE", key, 0), self.now))
         self.assertTrue(publisher(warning("WATCH", "bar-new-episode", 60), self.now))
