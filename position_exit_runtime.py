@@ -3,6 +3,20 @@ from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 
+
+def _kor_flash_crash_aggressive_limit_price(reference_price):
+    """One tick below a live KRX ETF reference; ETF tick is 1/5 KRW by price."""
+    try:
+        price = float(reference_price)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not (price > 0 and price < float("inf")):
+        return None
+    tick = 1 if price < 2000 else 5
+    limit_price = int(round(price)) - tick
+    return limit_price if limit_price > 0 else None
+
+
 def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
@@ -102,9 +116,36 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         )
         return False
 
+    exit_reason = str(position.get("exit_reason") or "DECISION_ENGINE_EXIT")
+    kor_flash_crash_limit_price = None
+    if mode == "KOR" and exit_reason.startswith("KOR_FLASH_CRASH:"):
+        best_bid, _best_ask = fetch_kor_bid_ask(ticker)
+        reference_price = float(best_bid or 0.0)
+        reference_source = "BEST_BID"
+        if reference_price <= 0:
+            reference_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
+            reference_source = "LAST_PRICE_FALLBACK"
+        kor_flash_crash_limit_price = _kor_flash_crash_aggressive_limit_price(
+            reference_price
+        )
+        if kor_flash_crash_limit_price is None:
+            log_event_keepalive(
+                f"KOR_FLASH_CRASH_QUOTE_WAIT_{ticker}",
+                f"🛡️ [KOR 급락 매도 대기] {ticker} 실시간 호가/현재가 확인 불가 "
+                "— 가격 없는 매도 주문은 제출하지 않습니다",
+                interval_sec=15,
+            )
+            return False
+        log_to_file(
+            f"🔴 [KOR FLASH CRASH SELL] {ticker} "
+            f"| 기준={reference_source} ₩{reference_price:,.0f} "
+            f"| 공격적 지정가=₩{kor_flash_crash_limit_price:,} "
+            "| ETF 1틱 아래"
+        )
+
     state["pending_orders"][mode] = {
         "side": "SELL", "ticker": ticker, "before_qty": qty,
-        "action": str(position.get("exit_reason") or "DECISION_ENGINE_EXIT"), "created_at": time.time(),
+        "action": exit_reason, "created_at": time.time(),
     }
     position["last_order_attempt_ts"] = time.time()
     state["positions"][mode] = position
@@ -124,7 +165,9 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
             )
         else:
             execute_order(
-                ticker, "SELL", qty, mode="KOR", is_manual=False,
+                ticker, "SELL", qty,
+                order_price=kor_flash_crash_limit_price,
+                mode="KOR", is_manual=False,
                 is_market_close=str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")),
             )
         order = get_current_order_result() or {}
@@ -188,4 +231,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 
 
 def install_position_exit_runtime(namespace):
-    return {"_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace)}
+    return {
+        "_kor_flash_crash_aggressive_limit_price": _kor_flash_crash_aggressive_limit_price,
+        "_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace),
+    }
