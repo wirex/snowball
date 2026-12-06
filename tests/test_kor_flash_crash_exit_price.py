@@ -1,6 +1,9 @@
 import unittest
 
-from position_exit_runtime import _kor_flash_crash_aggressive_limit_price
+from position_exit_runtime import (
+    _kor_flash_crash_aggressive_limit_price,
+    _usa_flash_crash_aggressive_limit_price,
+)
 
 
 class KorFlashCrashExitPriceTests(unittest.TestCase):
@@ -17,6 +20,19 @@ class KorFlashCrashExitPriceTests(unittest.TestCase):
         for value in (None, 0, -5, "bad", float("inf"), float("nan")):
             with self.subTest(value=value):
                 self.assertIsNone(_kor_flash_crash_aggressive_limit_price(value))
+
+
+class UsaFlashCrashExitPriceTests(unittest.TestCase):
+    def test_soxl_sell_is_one_cent_below_live_best_bid(self):
+        self.assertEqual(_usa_flash_crash_aggressive_limit_price(40.02), 40.01)
+
+    def test_sub_one_dollar_price_uses_four_decimal_quote_increment(self):
+        self.assertEqual(_usa_flash_crash_aggressive_limit_price(0.5234), 0.5233)
+
+    def test_invalid_usa_quote_never_creates_a_limit_price(self):
+        for value in (None, 0, -1, "bad", float("inf"), float("nan")):
+            with self.subTest(value=value):
+                self.assertIsNone(_usa_flash_crash_aggressive_limit_price(value))
 
 
 if __name__ == "__main__":
