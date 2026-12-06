@@ -151,6 +151,8 @@ def _kor_crash_warning_assess(snapshot, decision_result, now_ts=None):
         if isinstance(details.get("factor_weights"), dict)
         else details.get("effective_factor_weights")
         if isinstance(details.get("effective_factor_weights"), dict)
+        else result.get("factor_weights")
+        if isinstance(result.get("factor_weights"), dict)
         else {}
     )
 
