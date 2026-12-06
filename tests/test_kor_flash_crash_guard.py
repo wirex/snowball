@@ -52,6 +52,27 @@ class KorFlashCrashGuardTests(unittest.TestCase):
         self.assertEqual(usa["profile"], "USA")
         self.assertFalse(kor["confirmed"])
 
+    def test_usa_profile_confirms_upside_shock_for_inverse_etf_exit(self):
+        closes = [100.0] * 24 + [
+            100.05, 100.15, 100.30, 100.55, 100.80, 100.95,
+        ]
+        result = evaluate_kor_flash_crash(make_bars(closes), profile="USA")
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["confirmed_up"])
+        self.assertFalse(result["confirmed_down"])
+        self.assertEqual(result["direction"], "UP")
+        self.assertGreater(result["runup_15m_pct"], 0.0)
+
+    def test_kor_profile_confirms_upside_shock_for_kodex_inverse_exit(self):
+        closes = [100.0] * 24 + [
+            100.05, 100.15, 100.35, 100.65, 100.95, 101.10,
+        ]
+        result = evaluate_kor_flash_crash(make_bars(closes), profile="KOR")
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["confirmed_up"])
+        self.assertFalse(result["confirmed_down"])
+        self.assertEqual(result["direction"], "UP")
+
     def test_recent_minute_gap_blocks_fast_crash_confirmation(self):
         bars = make_bars([100.0] * 24 + [99.9, 99.8, 99.5, 99.2, 99.0, 98.7])
         bars[-2]["timestamp"] += 180
