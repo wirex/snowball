@@ -347,7 +347,12 @@ def _kor_crash_warning_publish(warning, now_kst=None):
 
     active_rank = ranks.get(str(state.get("active_level") or "NONE").upper(), 0)
     if rank == 0:
-        state["recovery_count"] = int(state.get("recovery_count") or 0) + 1
+        recovery_score = int(KOR_CRASH_WARNING_LIMITS["recovery_score"])
+        current_score = int(_kor_crash_number(warning.get("risk_score"), 0) or 0)
+        if current_score <= recovery_score:
+            state["recovery_count"] = int(state.get("recovery_count") or 0) + 1
+        else:
+            state["recovery_count"] = 0
         if state["recovery_count"] >= KOR_CRASH_WARNING_LIMITS["recovery_samples"]:
             state["active_level"] = "NONE"
             state["recovery_count"] = 0
