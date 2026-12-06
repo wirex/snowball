@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.14
+# Version: 12.06.01
+# 12.06.01: Add separate KOR crash-risk early warning from KIS futures, blue-chip, U.S. risk and investor-flow stress.
 # 12.05.14: Display persisted 2-sample Decision Engine entry/reversal progress in status and startup Telegram notices.
 # 12.05.13: Read KOR/USA Decision Engine allocation percentages from the SETTING worksheet.
 # 12.05.12: Remove the 180s emergency Hard Stop arming delay after /auto on.
@@ -106,7 +107,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.14"
+VERSION = "12.06.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11017,6 +11018,7 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
     history = state.get("flow_history") or []
     current_flow = history[-1] if history else None
     market = {
+        "flow_history": [dict(item) for item in history[-12:] if isinstance(item, dict)],
         "ready": bool(
             isinstance(current_flow, dict)
             and current_flow.get("futures_ok")
@@ -12474,6 +12476,8 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
+from kor_crash_warning_runtime import install_kor_crash_warning_runtime as _install_kor_crash_warning_runtime
+globals().update(_install_kor_crash_warning_runtime(globals()))
 from market_regime_runtime import install_market_regime_runtime as _install_market_regime_runtime
 globals().update(_install_market_regime_runtime(globals()))
 from adaptive_weight_runtime import install_adaptive_weight_runtime as _install_adaptive_weight_runtime
