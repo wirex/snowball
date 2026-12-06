@@ -183,6 +183,69 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertEqual(result["session"], "REGULAR")
         self.assertFalse(result["qqq"]["emergency"])
 
+    def test_usa_flash_snapshot_requires_qqq_emergency_to_match_soxx_warning_direction(self):
+        import market_regime_runtime as runtime
+
+        now = datetime(2026, 12, 6, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        latest_stamp = now.timestamp() - 60.0
+        bars_by_symbol = {
+            symbol: [
+                {"timestamp": latest_stamp, "symbol": symbol}
+                for _ in range(20)
+            ]
+            for symbol in ("SOXX", "QQQ")
+        }
+        soxx_risk = {
+            "ready": True, "warning": True,
+            "warning_down": True, "warning_up": False,
+            "confirmed": False, "confirmed_down": False, "confirmed_up": False,
+            "emergency": False, "emergency_down": False, "emergency_up": False,
+            "recovered": False, "recovered_down": False, "recovered_up": False,
+            "direction": "", "reason": "SOXX 하락 관찰",
+            "reason_down": "SOXX 하락 관찰", "reason_up": "SOXX 상승 관찰",
+            "price": 100.0, "timestamp": latest_stamp, "source_key": "soxx-bar",
+            "change_1m_pct": -0.1, "change_3m_pct": -0.3, "change_5m_pct": -0.4,
+            "drawdown_15m_pct": -0.5, "runup_15m_pct": 0.0,
+        }
+        qqq_risk = {
+            "ready": True, "warning": True,
+            "warning_down": False, "warning_up": True,
+            "confirmed": True, "confirmed_down": False, "confirmed_up": True,
+            "emergency": True, "emergency_down": False, "emergency_up": True,
+            "recovered": False, "recovered_down": False, "recovered_up": False,
+            "direction": "UP", "reason": "QQQ 급격한 상승",
+            "reason_down": "QQQ 하락 확정 조건 미충족",
+            "reason_up": "QQQ 급격한 상승",
+            "price": 100.0, "timestamp": latest_stamp, "source_key": "qqq-bar",
+            "change_1m_pct": 0.4, "change_3m_pct": 0.9, "change_5m_pct": 1.2,
+            "drawdown_15m_pct": 0.0, "runup_15m_pct": 1.0,
+        }
+        risks = {"SOXX": soxx_risk, "QQQ": qqq_risk}
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or now,
+            "get_usa_session": lambda _now: "REGULAR",
+            "_symbol_market_db_get_bars": lambda symbol, *_args, **_kwargs: (
+                bars_by_symbol[symbol]
+            ),
+            "evaluate_kor_flash_crash": lambda bars, profile="USA": (
+                dict(risks[bars[0]["symbol"]])
+            ),
+        }
+        installed = runtime.install_market_regime_runtime(namespace)
+        snapshot = installed["_market_regime_usa_flash_crash_snapshot"](now)
+
+        # QQQ's UP emergency cannot confirm while SOXX is warning DOWN.
+        self.assertFalse(snapshot["confirmed_up"])
+        self.assertFalse(snapshot["confirmed"])
+
+        # The same QQQ signal can confirm once SOXX warns in the same direction.
+        soxx_risk["warning_down"] = False
+        soxx_risk["warning_up"] = True
+        snapshot = installed["_market_regime_usa_flash_crash_snapshot"](now)
+        self.assertTrue(snapshot["confirmed_up"])
+        self.assertTrue(snapshot["confirmed"])
+        self.assertEqual(snapshot["direction"], "UP")
+
     def test_usa_bidirectional_flash_guard_exits_the_wrong_way_etf(self):
         import market_regime_runtime as runtime
         from unittest.mock import Mock
