@@ -1837,7 +1837,12 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
 
     # Even after price recovery, keep retrying a pending/unfilled protective exit.
     # The latch is released only after the KODEX 200 position is actually gone.
-    if active and bool(risk.get("ready")) and bool(risk.get("recovered")):
+    if (
+        active
+        and bool(risk.get("ready"))
+        and bool(risk.get("recovered"))
+        and not state_error
+    ):
         if ticker != KOR_LEV:
             market_state["kor_flash_crash_active"] = False
             market_state["kor_flash_crash_reason"] = ""
