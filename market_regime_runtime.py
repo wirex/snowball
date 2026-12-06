@@ -2175,13 +2175,13 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
         qqq_3m = _safe_float(((risk.get("qqq") or {}).get("change_3m_pct")), 0.0)
         send_telegram_message(
             "🔴 [USA][RISK GUARD] 반도체 급락 확정"
-            f"\\n• SOXX: ${_safe_float(risk.get('price'), 0.0):,.2f}"
-            f" | 3분: ${_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
-            f" | 5분: ${_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%"
-            f"\\n• 15분 고점 대비: {_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}%"
+            f"\n• SOXX: ${_safe_float(risk.get('price'), 0.0):,.2f}"
+            f" | 3분: {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
+            f" | 5분: {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%"
+            f"\n• 15분 고점 대비: {_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}%"
             f" | QQQ 3분: {qqq_3m:+.2f}%"
-            f"\\n• 처리: {action}"
-            "\\n• 급락 해제: SOXX EMA5 회복 + 3분 반등 + SOXL 잔고 0주 확인 후"
+            f"\n• 처리: {action}"
+            "\n• 급락 해제: SOXX EMA5 회복 + 3분 반등 + SOXL 잔고 0주 확인 후"
         )
     return True
 
