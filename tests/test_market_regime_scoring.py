@@ -309,6 +309,16 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
                 namespace.update(installed)
+                # The installer rebinds helper names; restore the test doubles after installation.
+                namespace.update({
+                    "_market_regime_state_load": lambda: {
+                        "state_load_error": False,
+                        "markets": {"KOR": {}, "USA": market_state},
+                    },
+                    "_market_regime_local_clock": lambda _mode, value: (
+                        value, value.time(), "20261206"
+                    ),
+                })
                 result = {
                     "flash_crash": {
                         "ready": True,
@@ -404,6 +414,11 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
                 namespace.update(installed)
+                # The installer rebinds helper names; restore the test double after installation.
+                namespace["_market_regime_state_load"] = lambda: {
+                    "state_load_error": False,
+                    "markets": {"KOR": market_state, "USA": {}},
+                }
                 result = {
                     "flash_crash": {
                         "ready": True,
