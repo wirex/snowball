@@ -150,9 +150,13 @@ def evaluate_kor_flash_crash(bars: list[Mapping[str, Any]] | None) -> dict[str, 
 
     # Release the KOR buy lock only after price has reclaimed the fast EMA
     # with positive short-horizon momentum on three completed candles.
-    recovery_closes = closes[-3:]
+    recovery_checks = []
+    for index in range(len(closes) - 3, len(closes)):
+        sample = closes[max(0, index - 19):index + 1]
+        recovery_checks.append(closes[index] > _ema(sample, 5))
     recovered = bool(
-        all(value > ema5 for value in recovery_closes)
+        len(recovery_checks) == 3
+        and all(recovery_checks)
         and change_3m >= 0.15
         and change_5m >= -0.15
     )
