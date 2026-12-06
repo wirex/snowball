@@ -86,6 +86,175 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertNotIn("age_sec", result["factor_rows"]["SOXX"])
         self.assertNotIn("오래된 분봉", result["reason"])
 
+    def test_kor_and_usa_flash_crash_latches_survive_session_date_rollover(self):
+        import market_regime_runtime as runtime
+
+        old_kor = {
+            "session_date": "20261204",
+            "candidate_direction": "BULLISH",
+            "candidate_count": 1,
+            "kor_flash_crash_active": True,
+            "kor_flash_crash_started_at": 1_800_000_000.0,
+            "kor_flash_crash_last_source_key": "202612041105",
+            "kor_flash_crash_reason": "KODEX 200 급락",
+            "kor_flash_crash_cooldown_until": 0.0,
+        }
+        old_usa = {
+            "session_date": "20261204",
+            "candidate_direction": "BULLISH",
+            "candidate_count": 1,
+            "usa_flash_crash_active": True,
+            "usa_flash_crash_started_at": 1_800_000_000.0,
+            "usa_flash_crash_last_source_key": "202612040935",
+            "usa_flash_crash_reason": "SOXX 급락",
+            "usa_flash_crash_cooldown_until": 0.0,
+        }
+        state = {
+            "markets": {"KOR": old_kor, "USA": old_usa},
+            "state_load_error": False,
+        }
+        namespace = {
+            "_market_regime_state_load": lambda: state,
+            "_market_regime_state_save": lambda: True,
+            "_safe_float": lambda value, default=0.0: (
+                float(value) if value is not None else default
+            ),
+        }
+        installed = runtime.install_market_regime_runtime(namespace)
+        new_kor = installed["_market_regime_market_state"]("KOR", "20261207")
+        new_usa = installed["_market_regime_market_state"]("USA", "20261207")
+
+        self.assertTrue(new_kor["kor_flash_crash_active"])
+        self.assertEqual(new_kor["kor_flash_crash_last_source_key"], "202612041105")
+        self.assertEqual(new_kor["kor_flash_crash_reason"], "KODEX 200 급락")
+        self.assertTrue(new_usa["usa_flash_crash_active"])
+        self.assertEqual(new_usa["usa_flash_crash_last_source_key"], "202612040935")
+        self.assertEqual(new_usa["usa_flash_crash_reason"], "SOXX 급락")
+        self.assertEqual(new_kor["candidate_direction"], "")
+        self.assertEqual(new_usa["candidate_direction"], "")
+        self.assertEqual(new_kor["candidate_count"], 0)
+        self.assertEqual(new_usa["candidate_count"], 0)
+
+    def test_usa_flash_crash_snapshot_uses_completed_soxx_and_qqq_minute_bars(self):
+        import market_regime_runtime as runtime
+        from kor_flash_crash_guard import evaluate_kor_flash_crash
+
+        now = datetime(2026, 12, 6, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        base_ts = now.timestamp() - 30 * 60
+        soxx_closes = [100.0] * 24 + [
+            99.95, 99.85, 99.70, 99.55, 99.30, 99.20,
+        ]
+        bars_by_symbol = {}
+        for symbol, closes in (
+            ("SOXX", soxx_closes),
+            ("QQQ", [100.0] * 30),
+        ):
+            bars_by_symbol[symbol] = [
+                {
+                    "timestamp": base_ts + index * 60,
+                    "open": close,
+                    "high": close + 0.05,
+                    "low": close - 0.05,
+                    "close": close,
+                    "volume": 1000.0,
+                }
+                for index, close in enumerate(closes)
+            ]
+
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or now,
+            "get_usa_session": lambda _now: "REGULAR",
+            "_symbol_market_db_get_bars": lambda symbol, *_args, **_kwargs: (
+                bars_by_symbol.get(symbol, [])
+            ),
+            "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
+        }
+        installed = runtime.install_market_regime_runtime(namespace)
+        result = installed["_market_regime_usa_flash_crash_snapshot"](now)
+
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["confirmed"])
+        self.assertEqual(result["symbol"], "SOXX")
+        self.assertEqual(result["profile"], "USA")
+        self.assertEqual(result["session"], "REGULAR")
+        self.assertFalse(result["qqq"]["emergency"])
+
+    def test_usa_flash_crash_exits_soxl_but_keeps_soxs(self):
+        import market_regime_runtime as runtime
+        from unittest.mock import Mock
+
+        now = datetime(2026, 12, 6, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        for ticker, expected_exit in (("SOXL", True), ("SOXS", False)):
+            with self.subTest(ticker=ticker):
+                position = {"ticker": ticker}
+                market_state = {
+                    "session_date": "20261206",
+                    "usa_flash_crash_active": False,
+                    "candidate_direction": "BULLISH",
+                    "candidate_count": 1,
+                }
+                trade_state = {
+                    "state_load_error": False,
+                    "positions": {"KOR": None, "USA": position},
+                    "pending_orders": {"KOR": None, "USA": None},
+                }
+                exit_request = Mock()
+                notifications = []
+                namespace = {
+                    "_as_kst_datetime": lambda value=None: value or now,
+                    "_market_regime_local_clock": lambda _mode, value: (
+                        value, value.time(), "20261206"
+                    ),
+                    "_market_regime_state_load": lambda: {
+                        "state_load_error": False,
+                        "markets": {"KOR": {}, "USA": market_state},
+                    },
+                    "_market_regime_state_save": lambda: True,
+                    "_safe_float": lambda value, default=0.0: (
+                        float(value) if value is not None else default
+                    ),
+                    "_decision_engine_trade_state_load": lambda: trade_state,
+                    "_market_regime_position_direction": lambda _position: (
+                        "BULLISH" if ticker == "SOXL" else "BEARISH"
+                    ),
+                    "_decision_engine_process_exit": exit_request,
+                    "KOR_LEV": "069500",
+                    "KOR_INV": "114800",
+                    "USA_LEV": "SOXL",
+                    "USA_INV": "SOXS",
+                    "log_to_file": lambda *_args, **_kwargs: None,
+                    "log_event_keepalive": lambda *_args, **_kwargs: None,
+                    "send_telegram_message": lambda message, **_kwargs: notifications.append(message),
+                }
+                installed = runtime.install_market_regime_runtime(namespace)
+                namespace.update(installed)
+                result = {
+                    "flash_crash": {
+                        "ready": True,
+                        "confirmed": True,
+                        "recovered": False,
+                        "price": 40.0,
+                        "source_key": "bar-1",
+                        "change_1m_pct": -0.4,
+                        "change_3m_pct": -0.6,
+                        "change_5m_pct": -0.8,
+                        "drawdown_15m_pct": -1.0,
+                        "qqq": {"change_3m_pct": -0.2},
+                        "reason": "SOXX 저점 이탈",
+                    }
+                }
+                installed["_market_regime_apply_usa_flash_crash"](result, now)
+
+                self.assertTrue(market_state["usa_flash_crash_active"])
+                self.assertEqual(exit_request.called, expected_exit)
+                self.assertEqual(len(notifications), 1)
+                if ticker == "SOXS":
+                    self.assertIn("SOXS 보유 유지", notifications[0])
+                else:
+                    exit_request.assert_called_once_with(
+                        "USA", "SOXL", "USA_FLASH_CRASH:bar-1", now
+                    )
+
     def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
         import market_regime_runtime as runtime
 
