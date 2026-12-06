@@ -5,7 +5,7 @@ from server_runtime_binding import bind_server_function
 
 
 def _decision_engine_exit_reason_for_request(mode, existing_reason, requested_reason):
-    """Keep a latched KOR flash-crash reason so later exits retain aggressive pricing."""
+    """Keep a latched KOR/USA flash-crash reason so later exits retain aggressive pricing."""
     mode = str(mode or "").upper().strip()
     existing = str(existing_reason or "").strip()
     requested = str(requested_reason or "").strip()
@@ -18,7 +18,7 @@ def _decision_engine_exit_reason_for_request(mode, existing_reason, requested_re
 
 
 def _kor_flash_crash_aggressive_limit_price(reference_price):
-    """One tick below a live KRX ETF reference; ETF tick is 1/5 KRW by price."""
+    """One 5-won tick below a live KRX ETF reference."""
     try:
         price = float(reference_price)
     except (TypeError, ValueError, OverflowError):
@@ -37,12 +37,11 @@ def _usa_flash_crash_aggressive_limit_price(reference_price):
         price = float(reference_price)
     except (TypeError, ValueError, OverflowError):
         return None
-    if not (price > 0 and price < float("inf")):
+    if not (price >= 1.0 and price < float("inf")):
+        # The KIS overseas ETF order bridge formats limit prices to two decimals.
+        # Fail closed below USD 1 rather than pretending to submit a 0.0001 tick.
         return None
-    # SOXL/SOXS trade well above USD 1; their displayed quote/order increment is $0.01.
-    tick = 0.01 if price >= 1.0 else 0.0001
-    decimals = 2 if price >= 1.0 else 4
-    limit_price = round(price - tick, decimals)
+    limit_price = round(price - 0.01, 2)
     return limit_price if limit_price > 0 else None
 
 
