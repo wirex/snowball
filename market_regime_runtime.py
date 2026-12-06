@@ -1026,21 +1026,38 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     return True
 
 
-def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signal_key):
-    """Submit a regime-selected BUY using the existing daily-strategy KIS bridge."""
+def _market_regime_try_buy(
+    mode, direction, reason, now_kst, market_state, signal_key, risk_flip=False
+):
+    """Submit a normal or explicitly authorized opposite-ETF risk-flip BUY."""
     if direction not in ("BULLISH", "BEARISH"):
         return False
     _flash_guard_prefix = "kor" if mode == "KOR" else "usa"
+    _flash_active = bool(
+        market_state.get(f"{_flash_guard_prefix}_flash_crash_active")
+    )
+    _flash_market_direction = str(
+        market_state.get(f"{_flash_guard_prefix}_flash_crash_direction") or ""
+    ).upper()
+    _expected_risk_buy_direction = (
+        "BEARISH" if _flash_market_direction == "DOWN"
+        else "BULLISH" if _flash_market_direction == "UP"
+        else ""
+    )
+    _risk_flip_allowed = bool(
+        risk_flip and _flash_active
+        and direction == _expected_risk_buy_direction
+    )
+    _flash_cooldown_active = time.time() < _safe_float(
+        market_state.get(f"{_flash_guard_prefix}_flash_crash_cooldown_until"), 0.0
+    )
     if mode in ("KOR", "USA") and (
-        bool(market_state.get(f"{_flash_guard_prefix}_flash_crash_active"))
-        or time.time() < _safe_float(
-            market_state.get(f"{_flash_guard_prefix}_flash_crash_cooldown_until"), 0.0
-        )
+        (_flash_active or _flash_cooldown_active) and not _risk_flip_allowed
     ):
         _flash_market_label = "국장" if mode == "KOR" else "미국장"
         log_event_keepalive(
             f"{mode}_FLASH_CRASH_BUY_BLOCK",
-            f"🛡️ [{mode} 급락 방어] {_flash_market_label} 급락 이후 회복 확인 전 신규 매수 차단",
+            f"🛡️ [{mode} 급변 방어] {_flash_market_label} 위험 전환 매수 외 신규 진입 차단",
             interval_sec=60,
         )
         return False
@@ -1840,6 +1857,154 @@ def _market_regime_kor_result(now_kst, market):
             "recovered": False, "reason": "정규장 KODEX 200 완료봉 대기",
         }
     return result
+
+
+def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recovering=False):
+    """Sell the adverse ETF, verify the real account is flat, then buy its inverse."""
+    mode = str(mode or "").upper().strip()
+    prefix = "kor" if mode == "KOR" else "usa"
+    if mode not in ("KOR", "USA"):
+        return "잘못된 시장"
+
+    market_direction = str(
+        market_state.get(f"{prefix}_flash_crash_direction") or ""
+    ).upper()
+    if market_direction not in ("DOWN", "UP"):
+        return "급변 방향 확인 대기"
+
+    long_ticker = KOR_LEV if mode == "KOR" else USA_LEV
+    inverse_ticker = KOR_INV if mode == "KOR" else USA_INV
+    # A market DOWN move hurts the long ETF; a market UP move hurts the inverse ETF.
+    sell_ticker = long_ticker if market_direction == "DOWN" else inverse_ticker
+    buy_ticker = inverse_ticker if market_direction == "DOWN" else long_ticker
+    sell_direction = "BULLISH" if sell_ticker == long_ticker else "BEARISH"
+    buy_direction = "BEARISH" if buy_ticker == inverse_ticker else "BULLISH"
+
+    fast_state = _decision_engine_trade_state_load()
+    if (
+        not isinstance(fast_state, dict)
+        or bool(fast_state.get("state_load_error"))
+    ):
+        log_event_keepalive(
+            f"{mode}_FLASH_FLIP_STATE_WAIT",
+            f"🛡️ [{mode} 급변 전환] 주문 상태 확인 실패 — 반대 ETF 매수 보류",
+            interval_sec=60,
+        )
+        return "주문 상태 확인 실패 — 전환 대기"
+
+    pending_orders = fast_state.get("pending_orders") or {}
+    if isinstance(pending_orders.get(mode), dict):
+        _decision_engine_reconcile_pending(mode, fast_state)
+        refreshed = _decision_engine_trade_state_load()
+        if (
+            not isinstance(refreshed, dict)
+            or bool(refreshed.get("state_load_error"))
+            or isinstance((refreshed.get("pending_orders") or {}).get(mode), dict)
+        ):
+            return "기존 매도/매수 주문 체결 확인 대기"
+        fast_state = refreshed
+
+    position = (fast_state.get("positions") or {}).get(mode)
+    ticker = (
+        str(position.get("ticker") or "").upper().strip()
+        if isinstance(position, dict) else ""
+    )
+    held_direction = _market_regime_position_direction(position)
+    holdings = _decision_engine_market_holdings(mode)
+    if holdings is None:
+        log_event_keepalive(
+            f"{mode}_FLASH_FLIP_BALANCE_WAIT",
+            f"🛡️ [{mode} 급변 전환] KIS 실제 잔고 확인 실패 — 매수 보류",
+            interval_sec=60,
+        )
+        return "KIS 잔고 확인 실패 — 전환 대기"
+
+    sell_qty = _decision_engine_holding_qty(mode, holdings, sell_ticker)
+    buy_qty = _decision_engine_holding_qty(mode, holdings, buy_ticker)
+
+    if recovering:
+        # Recovery closes the temporary protective ETF before normal strategy
+        # control resumes. Do not open the other side on a recovery-only signal.
+        if isinstance(position, dict):
+            if ticker in (long_ticker, inverse_ticker):
+                _decision_engine_process_exit(
+                    mode, ticker,
+                    f"{mode}_FLASH_CRASH:RECOVERY:{market_direction}:"
+                    + str(market_state.get(f"{prefix}_flash_crash_last_source_key") or "CONFIRMED"),
+                    now_kst,
+                )
+                return f"{ticker} 회복 청산 요청 — 잔고 확인 대기"
+            return "다른 포지션 관리 중 — 급변 잠금 유지"
+        if sell_qty > 0 or buy_qty > 0:
+            return (
+                f"계좌 잔고 미청산 확인 — {sell_ticker}={sell_qty}주, "
+                f"{buy_ticker}={buy_qty}주; 자동 해제 보류"
+            )
+        market_state[f"{prefix}_flash_crash_active"] = False
+        market_state[f"{prefix}_flash_crash_direction"] = ""
+        market_state[f"{prefix}_flash_crash_reason"] = ""
+        market_state[f"{prefix}_flash_crash_cooldown_until"] = now_kst.timestamp() + 180.0
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        _market_regime_state_save()
+        log_to_file(
+            f"🟡 [{mode} 급변 방어 해제] {sell_ticker}/{buy_ticker} 잔고 모두 0주 "
+            "— 일반 Decision Engine으로 복귀, 3분 추가 대기"
+        )
+        return "회복 및 양쪽 잔고 0주 확인 — 3분 후 일반 매매 재개"
+
+    # An old adverse ETF must be fully sold before the inverse ETF can be bought.
+    if isinstance(position, dict):
+        if ticker == sell_ticker and held_direction == sell_direction:
+            _decision_engine_process_exit(
+                mode, ticker,
+                f"{mode}_FLASH_CRASH:{market_direction}:"
+                + str(market_state.get(f"{prefix}_flash_crash_last_source_key") or "CONFIRMED"),
+                now_kst,
+            )
+            return f"{sell_ticker} 매도 요청 — 실제 잔고 0주 확인 후 {buy_ticker} 매수"
+        if ticker == buy_ticker and held_direction == buy_direction:
+            if buy_qty > 0:
+                return f"{buy_ticker} 기존 보유 확인 — 추가 매수 없음"
+            return f"{buy_ticker} 내부 포지션과 실제 잔고 불일치 — 추가 주문 보류"
+        return f"{ticker or '기존 포지션'} 상태 확인 필요 — 반대 ETF 매수 보류"
+
+    if sell_qty > 0:
+        return f"{sell_ticker} 계좌 잔고 {sell_qty}주 미청산 — {buy_ticker} 매수 대기"
+    if buy_qty > 0:
+        if mode == "USA":
+            _daily_single_trade_adopt_matching_account_holding(
+                mode, fast_state, buy_direction, now_kst
+            )
+        return f"{buy_ticker} 기존 계좌 보유 {buy_qty}주 확인 — 중복 매수 안 함"
+
+    reason_key = str(
+        market_state.get(f"{prefix}_flash_crash_reason")
+        or risk.get("reason") or "급변 확정"
+    )
+    source_key = str(
+        market_state.get(f"{prefix}_flash_crash_last_source_key")
+        or risk.get("source_key") or "CONFIRMED"
+    )
+    session_date = str(market_state.get("session_date") or now_kst.strftime("%Y%m%d"))
+    signal_key = (
+        f"{mode}:{session_date}:FLASH_FLIP:{market_direction}:{source_key}:{buy_ticker}"
+    )
+    reason = (
+        f"{reason_key} — 급변 방향 {market_direction}, "
+        f"{sell_ticker} 청산 확인 후 {buy_ticker} 반대 ETF 진입"
+    )
+    submitted = _market_regime_try_buy(
+        mode, buy_direction, reason, now_kst, market_state, signal_key,
+        risk_flip=True,
+    )
+    return (
+        f"{buy_ticker} 반대 ETF 매수 주문/체결 확인 진행"
+        if submitted else f"{buy_ticker} 매수 조건 미충족 또는 주문 대기"
+    )
 
 
 def _market_regime_apply_kor_flash_crash(result, now_kst=None):
