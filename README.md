@@ -1,4 +1,4 @@
-**Current production architecture — 12.06.03:** Live KOR regular-session weights are KOSPI200 futures 35%, Samsung 15%, SK hynix 15%, U.S. market 20%, foreign futures/spot flow 5%, and USD/KRW 10%. During U.S. PREMARKET/DAY/AFTER while KOR is off-session, weights are 30/10/10/35/5/10; during U.S. REGULAR they are 25/10/10/40/5/10. Each profile totals 100%. The production baseline is unchanged by the new USA adaptive-weight feature. server.py, decision_engine.py, and forecast_engine.py are version 12.06.03.
+**Current production architecture — 12.06.04:** Live KOR regular-session weights are KOSPI200 futures 35%, Samsung 15%, SK hynix 15%, U.S. market 20%, foreign futures/spot flow 5%, and USD/KRW 10%. During U.S. PREMARKET/DAY/AFTER while KOR is off-session, weights are 30/10/10/35/5/10; during U.S. REGULAR they are 25/10/10/40/5/10. Each profile totals 100%. The production baseline is unchanged by the new USA adaptive-weight feature. server.py, decision_engine.py, and forecast_engine.py are version 12.06.03.
 
 **KOR bidirectional one-minute rapid-move protection — 12.06.03:** During KOR regular hours, SnowBall monitors completed KODEX 200 (069500) 1-minute OHLCV candles. A confirmed DOWN move performs a sell-flat-buy rotation: sell any held KODEX 200 long first, verify its actual KIS balance is zero, then buy KODEX Inverse (114800). A confirmed UP move performs the mirror rotation: sell any held KODEX Inverse first, verify its actual KIS balance is zero, then buy KODEX 200 (069500). If the target ETF is already held, do not add to it; if the adverse ETF remains in the account or a sell order is pending, wait without buying. Both directions block new KOR Decision Engine entries while the directional risk latch is active. Orders are limit SELLs one KRX ETF tick (5 won) below the live best bid; if the bid is unavailable, the latest KIS price minus 5 won is used, and if both references are unavailable the exit waits rather than submitting an unpriced order. A reversal from DOWN to UP (or UP to DOWN) can trigger a new opposite-side warning and target the other ETF even while the first latch is active. The latch is released only after three completed closes reclaim EMA5 in the opposite direction with matching 3-minute momentum, the KIS balance verifies the targeted ETF is flat, and a further three-minute cooldown expires.
 
@@ -470,7 +470,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.06.03 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.06.03".
+12.06.04 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.06.04".
 
 
 ## Legacy market-tag compatibility — 11.30.01
