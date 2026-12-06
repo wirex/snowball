@@ -121,6 +121,19 @@ def _market_regime_market_state(mode, session_date):
     markets = state.setdefault("markets", {"KOR": {}, "USA": {}})
     market = markets.setdefault(mode, {})
     if str(market.get("session_date") or "") != str(session_date):
+        # A KOR flash-crash exit is a risk latch, not a daily direction candidate.
+        # Carry it across the KST date boundary until recovery and flat balance
+        # are both confirmed; reset all ordinary entry/reversal counters as usual.
+        previous_flash_guard = {
+            key: market.get(key)
+            for key in (
+                "kor_flash_crash_active",
+                "kor_flash_crash_started_at",
+                "kor_flash_crash_last_source_key",
+                "kor_flash_crash_reason",
+                "kor_flash_crash_cooldown_until",
+            )
+        }
         market = {
             "session_date": str(session_date),
             "last_eval_key": "",
@@ -139,11 +152,21 @@ def _market_regime_market_state(mode, session_date):
             "last_notified_status": "",
             "premarket_direction": "WAIT",
             "premarket_score": None,
-            "kor_flash_crash_active": False,
-            "kor_flash_crash_started_at": 0.0,
-            "kor_flash_crash_last_source_key": "",
-            "kor_flash_crash_reason": "",
-            "kor_flash_crash_cooldown_until": 0.0,
+            "kor_flash_crash_active": bool(
+                previous_flash_guard.get("kor_flash_crash_active", False)
+            ),
+            "kor_flash_crash_started_at": _safe_float(
+                previous_flash_guard.get("kor_flash_crash_started_at"), 0.0
+            ),
+            "kor_flash_crash_last_source_key": str(
+                previous_flash_guard.get("kor_flash_crash_last_source_key") or ""
+            ),
+            "kor_flash_crash_reason": str(
+                previous_flash_guard.get("kor_flash_crash_reason") or ""
+            ),
+            "kor_flash_crash_cooldown_until": _safe_float(
+                previous_flash_guard.get("kor_flash_crash_cooldown_until"), 0.0
+            ),
         }
         markets[mode] = market
         _market_regime_state_save()
