@@ -234,6 +234,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                     "send_telegram_message": lambda message, **_kwargs: notifications.append(message),
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
+                namespace.update(installed)
                 result = {
                     "flash_crash": {
                         "ready": True,
@@ -321,6 +322,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                     "send_telegram_message": lambda message, **_kwargs: notifications.append(message),
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
+                namespace.update(installed)
                 result = {
                     "flash_crash": {
                         "ready": True,
