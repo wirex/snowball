@@ -129,6 +129,8 @@ def _kor_crash_warning_assess(snapshot, decision_result, now_ts=None):
         or no_alert["evaluated"] is False
         or str(result.get("status") or "").upper() in {"DATA_WAIT", "ERROR"}
     ):
+        # Closed sessions and non-evaluated snapshots are not evidence of recovery.
+        no_alert["evaluated"] = False
         return no_alert
 
     futures = snapshot.get("futures")
@@ -136,6 +138,8 @@ def _kor_crash_warning_assess(snapshot, decision_result, now_ts=None):
     samsung = stocks.get("SAMSUNG")
     hynix = stocks.get("SK_HYNIX")
     if not _kor_crash_row_is_fresh(futures, now_value):
+        # Missing/stale futures cannot confirm either a crash or recovery.
+        no_alert["evaluated"] = False
         return no_alert
 
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
