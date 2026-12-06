@@ -131,16 +131,16 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         stale = self._snapshot()
         stale["futures"]["timestamp"] = self.now_ts - 240.0
         result = self._fragile_bullish_result()
-        self.assertEqual(
-            self.assess(stale, result, now_ts=self.now_ts)["level"],
-            "NONE",
-        )
+        stale_warning = self.assess(stale, result, now_ts=self.now_ts)
+        self.assertEqual(stale_warning["level"], "NONE")
+        self.assertFalse(stale_warning["evaluated"])
 
         off_session = self._snapshot(off_session=True)
-        self.assertEqual(
-            self.assess(off_session, result, now_ts=self.now_ts)["level"],
-            "NONE",
+        closed_warning = self.assess(
+            off_session, result, now_ts=self.now_ts
         )
+        self.assertEqual(closed_warning["level"], "NONE")
+        self.assertFalse(closed_warning["evaluated"])
 
     def test_alert_publishes_once_then_only_on_escalation_and_new_episode(self):
         messages = []
