@@ -121,9 +121,9 @@ def _market_regime_market_state(mode, session_date):
     markets = state.setdefault("markets", {"KOR": {}, "USA": {}})
     market = markets.setdefault(mode, {})
     if str(market.get("session_date") or "") != str(session_date):
-        # A KOR flash-crash exit is a risk latch, not a daily direction candidate.
-        # Carry it across the KST date boundary until recovery and flat balance
-        # are both confirmed; reset all ordinary entry/reversal counters as usual.
+        # Flash-crash exits are risk latches, not daily direction candidates.
+        # Carry both market guards across their respective date boundaries until
+        # recovery and a flat KIS balance are confirmed; reset direction state.
         previous_flash_guard = {
             key: market.get(key)
             for key in (
