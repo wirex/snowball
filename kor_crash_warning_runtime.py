@@ -205,9 +205,17 @@ def _kor_crash_warning_assess(snapshot, decision_result, now_ts=None):
         and us_market_score <= -8.0
     ):
         risk_score += 25
+        leader_labels = {
+            "K200F": "KOSPI200 선물",
+            "SAMSUNG": "삼성전자",
+            "SK_HYNIX": "SK하이닉스",
+        }
+        k200_text = f"{k200_score:+.1f}" if k200_score is not None else "N/A"
+        hynix_text = f"{hynix_score:+.1f}" if hynix_score is not None else "N/A"
         signals.append(
-            f"국내 상승 기여가 {leader} 한 종목에 {leader_share * 100.0:.1f}% 집중 "
-            f"(KOSPI200 {k200_score:+.1f}, SK하이닉스 {hynix_score:+.1f})"
+            f"국내 상승 기여가 {leader_labels.get(leader, leader)} 한 종목에 "
+            f"{leader_share * 100.0:.1f}% 집중 "
+            f"(KOSPI200 {k200_text}, SK하이닉스 {hynix_text})"
         )
 
     # Weak QQQ/SOXX/overall U.S. context is a risk confirmation, not a standalone
