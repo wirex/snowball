@@ -2083,6 +2083,221 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
     return True
 
 
+def _market_regime_kor_tick(now_kst=None, market=None):
+    """Score and publish KOR after applying its bidirectional rapid-move guard."""
+    now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("KOR"):
+        return None
+    if not _market_regime_engine_window_active("KOR", now_kst):
+        return _market_regime_engine_window_wait_result("KOR", now_kst)
+    result = _market_regime_kor_result(now_kst, market)
+    _market_regime_apply_kor_flash_crash(result, now_kst=now_kst)
+    _market_regime_publish_status("KOR", result, now_kst=now_kst)
+    _market_regime_apply_direction("KOR", result, now_kst=now_kst)
+    return result
+
+
+def _market_regime_usa_flash_crash_snapshot(now_kst=None):
+    """Build bidirectional USA risk from completed SOXX and QQQ 1m candles."""
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+    session = get_usa_session(now_kst)
+
+    def _empty_result(reason, soxx=None, qqq=None):
+        return {
+            "ready": False,
+            "profile": "USA",
+            "symbol": "SOXX",
+            "warning": False,
+            "warning_down": False,
+            "warning_up": False,
+            "confirmed": False,
+            "confirmed_down": False,
+            "confirmed_up": False,
+            "emergency": False,
+            "emergency_down": False,
+            "emergency_up": False,
+            "recovered": False,
+            "recovered_down": False,
+            "recovered_up": False,
+            "direction": "",
+            "reason": reason,
+            "reason_down": reason,
+            "reason_up": reason,
+            "session": session,
+            "soxx": soxx if isinstance(soxx, dict) else {},
+            "qqq": qqq if isinstance(qqq, dict) else {},
+        }
+
+    if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
+        return _empty_result(f"미국장 활성 세션 아님({session})")
+
+    bar_reader = globals().get("_symbol_market_db_get_bars")
+    evaluator = globals().get("evaluate_kor_flash_crash")
+    if not callable(bar_reader) or not callable(evaluator):
+        return _empty_result("KIS 1분봉 DB 또는 급변 감지기 미설치")
+
+    def _read_risk(symbol):
+        try:
+            bars = bar_reader(
+                symbol, 1, max_bars=240,
+                now_ts=now_ts, cycle_key=None,
+            )
+        except Exception as exc:
+            return {
+                "ready": False,
+                "warning": False,
+                "confirmed": False,
+                "recovered": False,
+                "reason": f"{symbol} 1분봉 DB 오류: {type(exc).__name__}",
+                "symbol": symbol,
+                "session": session,
+            }
+        if not isinstance(bars, list) or len(bars) < 20:
+            return {
+                "ready": False,
+                "warning": False,
+                "confirmed": False,
+                "recovered": False,
+                "reason": (
+                    f"{symbol} 완료 1분봉 부족"
+                    f"({len(bars) if isinstance(bars, list) else 0}/20)"
+                ),
+                "symbol": symbol,
+                "session": session,
+            }
+        try:
+            latest_stamp = float(bars[-1].get("timestamp") or 0)
+        except (TypeError, ValueError, AttributeError):
+            latest_stamp = 0.0
+        # Market DB timestamps identify the start of each completed minute.
+        age_sec = (
+            max(0.0, now_ts - (latest_stamp + 60.0))
+            if latest_stamp > 0 else 999999.0
+        )
+        if age_sec > 180.0:
+            return {
+                "ready": False,
+                "warning": False,
+                "confirmed": False,
+                "recovered": False,
+                "reason": f"{symbol} 완료 1분봉 오래됨({age_sec:.0f}s)",
+                "age_sec": age_sec,
+                "symbol": symbol,
+                "session": session,
+            }
+        try:
+            risk = evaluator(bars, profile="USA")
+            risk = dict(risk) if isinstance(risk, dict) else {}
+        except Exception as exc:
+            return {
+                "ready": False,
+                "warning": False,
+                "confirmed": False,
+                "recovered": False,
+                "reason": f"{symbol} 급변 감지 계산 오류: {type(exc).__name__}",
+                "symbol": symbol,
+                "session": session,
+            }
+        risk["age_sec"] = age_sec
+        risk["symbol"] = symbol
+        risk["session"] = session
+        return risk
+
+    soxx = _read_risk("SOXX")
+    qqq = _read_risk("QQQ")
+    if not bool(soxx.get("ready")):
+        return _empty_result(
+            str(soxx.get("reason") or "SOXX 완료 1분봉 대기"),
+            soxx=soxx,
+            qqq=qqq,
+        )
+
+    # SOXX remains the primary trigger. QQQ may confirm only an emergency
+    # move in the same direction while SOXX is already warning that way.
+    qqq_confirms_down = bool(
+        qqq.get("ready")
+        and qqq.get("emergency_down")
+        and soxx.get("warning_down")
+    )
+    qqq_confirms_up = bool(
+        qqq.get("ready")
+        and qqq.get("emergency_up")
+        and soxx.get("warning_up")
+    )
+
+    confirmed_down = bool(soxx.get("confirmed_down") or qqq_confirms_down)
+    confirmed_up = bool(soxx.get("confirmed_up") or qqq_confirms_up)
+
+    if confirmed_down and not confirmed_up:
+        direction = "DOWN"
+    elif confirmed_up and not confirmed_down:
+        direction = "UP"
+    else:
+        direction = str(soxx.get("direction") or "").upper()
+        if direction not in ("DOWN", "UP"):
+            direction = ""
+
+    reason_down = str(
+        soxx.get("reason_down") or soxx.get("reason") or "SOXX 하락 확정 조건 미충족"
+    )
+    reason_up = str(
+        soxx.get("reason_up") or soxx.get("reason") or "SOXX 상승 확정 조건 미충족"
+    )
+    if qqq_confirms_down:
+        reason_down += f" / QQQ 교차확인: {qqq.get('reason_down') or qqq.get('reason') or '급격한 하락'}"
+    if qqq_confirms_up:
+        reason_up += f" / QQQ 교차확인: {qqq.get('reason_up') or qqq.get('reason') or '급격한 상승'}"
+
+    if direction == "DOWN":
+        reason = reason_down
+    elif direction == "UP":
+        reason = reason_up
+    else:
+        reason = str(soxx.get("reason") or "SOXX 급변 확정 조건 미충족")
+
+    warning_down = bool(soxx.get("warning_down"))
+    warning_up = bool(soxx.get("warning_up"))
+    emergency_down = bool(soxx.get("emergency_down") or qqq_confirms_down)
+    emergency_up = bool(soxx.get("emergency_up") or qqq_confirms_up)
+    recovered_down = bool(soxx.get("recovered_down"))
+    recovered_up = bool(soxx.get("recovered_up"))
+
+    return {
+        "ready": True,
+        "profile": "USA",
+        "symbol": "SOXX",
+        "price": soxx.get("price"),
+        "timestamp": soxx.get("timestamp"),
+        "source_key": str(soxx.get("source_key") or ""),
+        "change_1m_pct": soxx.get("change_1m_pct"),
+        "change_3m_pct": soxx.get("change_3m_pct"),
+        "change_5m_pct": soxx.get("change_5m_pct"),
+        "drawdown_15m_pct": soxx.get("drawdown_15m_pct"),
+        "runup_15m_pct": soxx.get("runup_15m_pct"),
+        "volume_ratio": soxx.get("volume_ratio"),
+        "warning": bool(warning_down or warning_up),
+        "warning_down": warning_down,
+        "warning_up": warning_up,
+        "confirmed": bool(confirmed_down or confirmed_up),
+        "confirmed_down": confirmed_down,
+        "confirmed_up": confirmed_up,
+        "emergency": bool(emergency_down or emergency_up),
+        "emergency_down": emergency_down,
+        "emergency_up": emergency_up,
+        "recovered": bool(recovered_down or recovered_up),
+        "recovered_down": recovered_down,
+        "recovered_up": recovered_up,
+        "direction": direction,
+        "reason": reason,
+        "reason_down": reason_down,
+        "reason_up": reason_up,
+        "session": session,
+        "soxx": soxx,
+        "qqq": qqq,
+    }
+
+
 def _market_regime_apply_usa_flash_crash(result, now_kst=None):
     """Switch USA leveraged ETFs after confirmed SOXX/QQQ one-minute direction changes."""
     now_kst = _as_kst_datetime(now_kst)
