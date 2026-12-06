@@ -1,7 +1,7 @@
-"""Market-specific one-minute ETF flash-crash detector.
+"""Bidirectional one-minute ETF rapid-move detector for KOR and USA.
 
-This module only classifies completed KRX ETF candles. It never sends orders.
-Confirmed KOR and USA signals are consumed by separate risk-exit paths.
+This module only classifies completed market-proxy candles. It never sends orders.
+DOWN signals protect long ETFs; UP signals protect inverse ETFs.
 """
 from __future__ import annotations
 
@@ -108,9 +108,13 @@ def evaluate_kor_flash_crash(
     below_ema12 = current["close"] < ema12
 
     prior_lows = [row["low"] for row in rows[-6:-1]]
+    prior_highs = [row["high"] for row in rows[-6:-1]]
     lower_low = bool(prior_lows and current["low"] < min(prior_lows))
+    higher_high = bool(prior_highs and current["high"] > max(prior_highs))
     recent_high = max(row["high"] for row in rows[-16:])
+    recent_low = min(row["low"] for row in rows[-16:])
     drawdown_15m = _pct(current["close"], recent_high) or 0.0
+    runup_15m = _pct(current["close"], recent_low) or 0.0
 
     previous_volumes = [
         row["volume"] for row in rows[-21:-1] if row["volume"] > 0
@@ -121,105 +125,198 @@ def evaluate_kor_flash_crash(
         if baseline > 0:
             volume_ratio = current["volume"] / baseline
 
-    # Yellow/amber observation: it does not place or request an order.
+    above_ema5 = current["close"] > ema5
+    below_ema5 = current["close"] < ema5
+
+    # Both directions are measured from the unleveraged market proxy.
+    # DOWN threatens the long ETF (KODEX 200 / SOXL); UP threatens the inverse
+    # ETF (KODEX Inverse / SOXS). Keep independent booleans so a later reversal
+    # can trigger the opposite holding even while the first risk latch is set.
     if profile == "USA":
-        warning = bool(
+        warning_down = bool(
             below_ema5 and (
                 change_3m <= -0.20
                 or change_5m <= -0.35
                 or drawdown_15m <= -0.55
             )
         )
-        # SOXX/QQQ typically move less than a 3x leveraged ETF. Use the
-        # unleveraged semiconductor ETF's own completed candles with tighter
-        # thresholds so the protective signal is early but not noise-only.
-        emergency = bool(
+        emergency_down = bool(
             change_3m <= -0.90
             or change_5m <= -1.30
             or (change_1m <= -0.55 and lower_low)
         )
-        structure_break = bool(
+        structure_down = bool(
             change_3m <= -0.45 and lower_low and below_ema5
         )
-        extended_drop = bool(
+        extended_down = bool(
             change_5m <= -0.70
             and drawdown_15m <= -0.90
             and below_ema5
         )
-        volume_break = bool(
+        volume_down = bool(
             change_1m <= -0.30
-            and lower_low
-            and below_ema5
-            and volume_ratio is not None
-            and volume_ratio >= 1.7
+            and lower_low and below_ema5
+            and volume_ratio is not None and volume_ratio >= 1.7
+        )
+
+        warning_up = bool(
+            above_ema5 and (
+                change_3m >= 0.20
+                or change_5m >= 0.35
+                or runup_15m >= 0.55
+            )
+        )
+        emergency_up = bool(
+            change_3m >= 0.90
+            or change_5m >= 1.30
+            or (change_1m >= 0.55 and higher_high)
+        )
+        structure_up = bool(
+            change_3m >= 0.45 and higher_high and above_ema5
+        )
+        extended_up = bool(
+            change_5m >= 0.70
+            and runup_15m >= 0.90
+            and above_ema5
+        )
+        volume_up = bool(
+            change_1m >= 0.30
+            and higher_high and above_ema5
+            and volume_ratio is not None and volume_ratio >= 1.7
         )
     else:
-        warning = bool(
+        warning_down = bool(
             below_ema5 and (
                 change_3m <= -0.30
                 or change_5m <= -0.50
                 or drawdown_15m <= -0.75
             )
         )
-        # Red confirmation is intentionally faster than the standard 2-sample
-        # BULLISH/BEARISH direction reversal rule.
-        emergency = bool(
+        emergency_down = bool(
             change_3m <= -1.00
             or change_5m <= -1.50
             or (change_1m <= -0.65 and lower_low)
         )
-        structure_break = bool(
+        structure_down = bool(
             change_3m <= -0.55 and lower_low and below_ema5
         )
-        extended_drop = bool(
+        extended_down = bool(
             change_5m <= -0.80
             and drawdown_15m <= -1.00
             and below_ema5
         )
-        volume_break = bool(
+        volume_down = bool(
             change_1m <= -0.35
-            and lower_low
-            and below_ema5
-            and volume_ratio is not None
-            and volume_ratio >= 1.8
+            and lower_low and below_ema5
+            and volume_ratio is not None and volume_ratio >= 1.8
         )
-    confirmed = emergency or structure_break or extended_drop or volume_break
 
-    # Release a market-specific risk lock only after price has reclaimed EMA5
-    # with positive short-horizon momentum on three completed candles.
-    recovery_checks = []
+        warning_up = bool(
+            above_ema5 and (
+                change_3m >= 0.30
+                or change_5m >= 0.50
+                or runup_15m >= 0.75
+            )
+        )
+        emergency_up = bool(
+            change_3m >= 1.00
+            or change_5m >= 1.50
+            or (change_1m >= 0.65 and higher_high)
+        )
+        structure_up = bool(
+            change_3m >= 0.55 and higher_high and above_ema5
+        )
+        extended_up = bool(
+            change_5m >= 0.80
+            and runup_15m >= 1.00
+            and above_ema5
+        )
+        volume_up = bool(
+            change_1m >= 0.35
+            and higher_high and above_ema5
+            and volume_ratio is not None and volume_ratio >= 1.8
+        )
+
+    confirmed_down = bool(
+        emergency_down or structure_down or extended_down or volume_down
+    )
+    confirmed_up = bool(
+        emergency_up or structure_up or extended_up or volume_up
+    )
+    warning = bool(warning_down or warning_up)
+    confirmed = bool(confirmed_down or confirmed_up)
+    emergency = bool(emergency_down or emergency_up)
+
+    # Require three completed closes to reverse through the fast EMA.
+    recovery_down_checks = []
+    recovery_up_checks = []
     for index in range(len(closes) - 3, len(closes)):
         sample = closes[max(0, index - 19):index + 1]
-        recovery_checks.append(closes[index] > _ema(sample, 5))
-    recovered = bool(
-        len(recovery_checks) == 3
-        and all(recovery_checks)
+        sample_ema5 = _ema(sample, 5)
+        recovery_down_checks.append(closes[index] > sample_ema5)
+        recovery_up_checks.append(closes[index] < sample_ema5)
+    recovered_down = bool(
+        len(recovery_down_checks) == 3
+        and all(recovery_down_checks)
         and change_3m >= 0.15
         and change_5m >= -0.15
     )
+    recovered_up = bool(
+        len(recovery_up_checks) == 3
+        and all(recovery_up_checks)
+        and change_3m <= -0.15
+        and change_5m <= 0.15
+    )
 
-    reasons = []
-    if emergency:
-        reasons.append("급격한 가격 충격")
-    if structure_break:
-        reasons.append("3분 하락 + 직전 저점 이탈 + EMA5 하회")
-    if extended_drop:
-        reasons.append("5분 급락 + 15분 고점 대비 낙폭 + EMA5 하회")
-    if volume_break:
-        reasons.append("거래량 급증 동반 저점 이탈")
-    if not reasons and warning:
-        reasons.append("단기 하락 및 EMA5 하회")
-    if not reasons:
-        reasons.append("급락 확정 조건 미충족")
-
+    down_reasons = []
+    if emergency_down:
+        down_reasons.append("급격한 하락 충격")
+    if structure_down:
+        down_reasons.append("3분 하락 + 직전 저점 이탈 + EMA5 하회")
+    if extended_down:
+        down_reasons.append("5분 급락 + 15분 고점 대비 낙폭 + EMA5 하회")
+    if volume_down:
+        down_reasons.append("거래량 급증 동반 저점 이탈")
+    up_reasons = []
+    if emergency_up:
+        up_reasons.append("급격한 상승 충격")
+    if structure_up:
+        up_reasons.append("3분 상승 + 직전 고점 돌파 + EMA5 상회")
+    if extended_up:
+        up_reasons.append("5분 급등 + 15분 저점 대비 상승폭 + EMA5 상회")
+    if volume_up:
+        up_reasons.append("거래량 급증 동반 고점 돌파")
+    direction = (
+        "DOWN" if confirmed_down and (
+            not confirmed_up or abs(change_3m) >= abs(change_3m)
+        ) else "UP" if confirmed_up else ""
+    )
+    selected_reasons = down_reasons if direction == "DOWN" else up_reasons
+    if not selected_reasons:
+        selected_reasons = (
+            ["하락 위험 관찰"] if warning_down else
+            ["상승 위험 관찰"] if warning_up else
+            ["양방향 급변 확정 조건 미충족"]
+        )
     return {
         "ready": True,
         "profile": profile,
         "warning": warning,
+        "warning_down": warning_down,
+        "warning_up": warning_up,
         "confirmed": confirmed,
+        "confirmed_down": confirmed_down,
+        "confirmed_up": confirmed_up,
         "emergency": emergency,
-        "recovered": recovered,
-        "reason": " / ".join(reasons),
+        "emergency_down": emergency_down,
+        "emergency_up": emergency_up,
+        "recovered": recovered_down,
+        "recovered_down": recovered_down,
+        "recovered_up": recovered_up,
+        "direction": direction,
+        "reason": " / ".join(selected_reasons),
+        "reason_down": " / ".join(down_reasons) or "하락 확정 조건 미충족",
+        "reason_up": " / ".join(up_reasons) or "상승 확정 조건 미충족",
         "timestamp": current["timestamp"],
         "source_key": str(int(current["timestamp"])),
         "price": current["close"],
@@ -227,11 +324,14 @@ def evaluate_kor_flash_crash(
         "change_3m_pct": round(change_3m, 4),
         "change_5m_pct": round(change_5m, 4),
         "drawdown_15m_pct": round(drawdown_15m, 4),
+        "runup_15m_pct": round(runup_15m, 4),
         "volume_ratio": round(volume_ratio, 3) if volume_ratio is not None else None,
         "ema5": round(ema5, 4),
         "ema12": round(ema12, 4),
         "below_ema5": below_ema5,
+        "above_ema5": above_ema5,
         "below_ema12": below_ema12,
         "lower_low": lower_low,
+        "higher_high": higher_high,
         "bars": len(rows),
     }
