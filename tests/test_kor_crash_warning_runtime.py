@@ -18,22 +18,26 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         self.namespace.update(installed)
         self.assess = self.namespace["_kor_crash_warning_assess"]
 
-    def _snapshot(self, *, off_session=False, flow_current=-5524.0):
+    def _snapshot(
+        self, *, now_ts=None, off_session=False, flow_current=-5524.0
+    ):
+        snapshot_ts = self.now_ts if now_ts is None else float(now_ts)
+
         def kis_row(**values):
             return {
                 "source": "KIS OpenAPI",
-                "timestamp": self.now_ts - 60.0,
+                "timestamp": snapshot_ts - 60.0,
                 **values,
             }
 
         current_flow = {
-            "timestamp": self.now_ts,
+            "timestamp": snapshot_ts,
             "source": "KIS_CONTEXT",
             "spot_foreign_net_qty": flow_current,
             "futures_foreign_net_qty": 3139.0,
         }
         previous_flow = {
-            "timestamp": self.now_ts - 180.0,
+            "timestamp": snapshot_ts - 180.0,
             "source": "KIS_CONTEXT",
             "spot_foreign_net_qty": -5160.0,
         }
@@ -101,7 +105,8 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         self.assertTrue(any("외국인 현물" in item for item in warning["signals"]))
 
     def test_confirmed_futures_and_bluechip_breakdown_escalates_to_critical(self):
-        snapshot = self._snapshot()
+        crash_ts = self.now_ts + 120.0
+        snapshot = self._snapshot(now_ts=crash_ts)
         snapshot["futures"].update({
             "change_1m_pct": -0.30,
             "change_5m_pct": -0.50,
@@ -120,7 +125,7 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
             "data_key": "kor-20261204-1350",
         })
 
-        warning = self.assess(snapshot, result, now_ts=self.now_ts)
+        warning = self.assess(snapshot, result, now_ts=crash_ts)
 
         self.assertEqual(warning["level"], "CRITICAL")
         self.assertEqual(warning["risk_score"], 100)
