@@ -21,6 +21,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
+            "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
         builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
         # Raw trend_direction deliberately disagrees with some score signs:
@@ -79,6 +80,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
+            "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
         builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
         result = {
@@ -109,6 +111,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
+            "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
         builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
         result = {
@@ -145,6 +148,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
+            "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
         builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
         result = {
@@ -310,6 +314,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
+            "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
         builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
         result = {
