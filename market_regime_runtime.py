@@ -2160,6 +2160,43 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
     return True
 
 
+
+def _market_regime_kor_tick(now_kst=None, market=None):
+    """Run the KOR Decision Engine scoring, flash guard, status and direction routes."""
+    now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("KOR"):
+        return None
+    if not _market_regime_engine_window_active("KOR", now_kst):
+        return _market_regime_engine_window_wait_result("KOR", now_kst)
+
+    tick_started = time.perf_counter()
+    score_started = time.perf_counter()
+    result = _market_regime_kor_result(now_kst, market)
+    result = dict(result) if isinstance(result, dict) else {}
+    score_elapsed = time.perf_counter() - score_started
+
+    publish_started = time.perf_counter()
+    _market_regime_apply_kor_flash_crash(result, now_kst=now_kst)
+    _market_regime_publish_status("KOR", result, now_kst=now_kst)
+    publish_elapsed = time.perf_counter() - publish_started
+
+    apply_started = time.perf_counter()
+    _market_regime_apply_direction("KOR", result, now_kst=now_kst)
+    apply_elapsed = time.perf_counter() - apply_started
+
+    total_elapsed = time.perf_counter() - tick_started
+    log_to_file(
+        f"⏱️ [KOR DECISION ENGINE TIMING] {now_kst:%Y-%m-%d %H:%M:%S} KST "
+        f"| score={score_elapsed:.2f}s"
+        f" | publish={publish_elapsed:.2f}s"
+        f" | order_check={apply_elapsed:.2f}s"
+        f" | total={total_elapsed:.2f}s"
+        f" | evaluated={bool(result.get('evaluated'))}"
+        f" | status={result.get('status') or '-'}"
+        f" | direction={result.get('direction') or '-'}"
+    )
+    return result
+
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("USA"):
