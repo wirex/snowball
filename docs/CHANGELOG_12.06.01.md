@@ -16,7 +16,7 @@
 ## Alert levels and anti-spam
 - WATCH at risk score 40; HIGH at 65; CRITICAL at 85. The score is capped at 100.
 - Send once when a risk episode begins, then only send again if the level escalates.
-- Clear the active episode after three distinct evaluated samples return below the WATCH threshold.
+- Clear the active episode after three distinct fresh evaluated samples return to a risk score of 25 or lower; closed-session, duplicate, and stale-futures samples do not count as recovery.
 - Ignore off-session snapshots, duplicate bars, missing KOSPI200 futures, and stale required inputs.
 - The initial thresholds are conservative heuristic starting points and require paper/shadow observation and historical calibration. They are not a guarantee that every crash will be detected before prices fall.
 
