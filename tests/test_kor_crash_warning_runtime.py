@@ -1,6 +1,7 @@
 """Regression tests for the isolated KOR crash-risk early warning."""
 import unittest
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from kor_crash_warning_runtime import install_kor_crash_warning_runtime
@@ -172,6 +173,36 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
             self.assertFalse(publisher(warning("NONE", key, 0), self.now))
         self.assertTrue(publisher(warning("WATCH", "bar-new-episode", 60), self.now))
         self.assertEqual(len(messages), 3)
+
+
+    def test_runtime_wiring_is_isolated_and_versions_are_aligned(self):
+        root = Path(__file__).resolve().parents[1]
+        server = (root / "server.py").read_text(encoding="utf-8")
+        decision = (root / "decision_engine.py").read_text(encoding="utf-8")
+        forecast = (root / "forecast_engine.py").read_text(encoding="utf-8")
+        runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
+
+        for source in (server, decision, forecast):
+            self.assertIn('VERSION = "12.06.01"', source)
+        self.assertIn("# Version: 12.06.01", server.splitlines()[:10])
+
+        warning_install = server.index(
+            "from kor_crash_warning_runtime import install_kor_crash_warning_runtime"
+        )
+        regime_install = server.index(
+            "from market_regime_runtime import install_market_regime_runtime"
+        )
+        self.assertLess(warning_install, regime_install)
+        self.assertIn('"flow_history": [dict(item) for item in history[-12:]', server)
+        self.assertIn('"foreign_flow_history": [', runtime)
+        self.assertIn('warning = result.pop("_kor_crash_warning", None)', runtime)
+        self.assertLess(
+            runtime.index('warning = result.pop("_kor_crash_warning", None)'),
+            runtime.index('_market_regime_publish_status("KOR", result, now_kst=now_kst)'),
+        )
+        self.assertIn("자동 주문·자동 매도를 변경하지 않습니다", (
+            root / "kor_crash_warning_runtime.py"
+        ).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
