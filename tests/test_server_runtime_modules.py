@@ -304,7 +304,24 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         installed = install_position_exit_runtime({})
         self.assertEqual(
             set(installed),
-            {"_decision_engine_process_exit", "_kor_flash_crash_aggressive_limit_price"},
+            {
+                "_decision_engine_process_exit",
+                "_kor_flash_crash_aggressive_limit_price",
+                "_decision_engine_exit_reason_for_request",
+            },
+        )
+        select_exit_reason = installed["_decision_engine_exit_reason_for_request"]
+        self.assertEqual(
+            select_exit_reason("KOR", "KOR_FLASH_CRASH:20261204-1102", "MARKET_REGIME_REVERSAL_TO_BEARISH"),
+            ("KOR_FLASH_CRASH:20261204-1102", True),
+        )
+        self.assertEqual(
+            select_exit_reason("KOR", "MARKET_REGIME_NEUTRAL", "MARKET_REGIME_REVERSAL_TO_BEARISH"),
+            ("MARKET_REGIME_REVERSAL_TO_BEARISH", False),
+        )
+        self.assertEqual(
+            select_exit_reason("USA", "USA_OLD_EXIT", "USA_NEW_EXIT"),
+            ("USA_NEW_EXIT", False),
         )
 
     def test_order_module_installs_broker_execution_functions(self):
