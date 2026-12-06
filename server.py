@@ -1875,6 +1875,9 @@ def send_telegram_message(
         "[STARTUP DIRECTION]" in str(msg)
         and _telegram_decision_status
     )
+    _telegram_kor_crash_warning = (
+        "[KOR] [CRASH EARLY WARNING]" in str(msg)
+    )
     # Market-state chatter remains silent except for one fresh startup direction
     # summary per selected market, after the Decision Engine returns a valid sample.
     if not (
@@ -1882,6 +1885,7 @@ def send_telegram_message(
         or _verified_trade_fill
         or _telegram_market_timing
         or _telegram_startup_direction
+        or _telegram_kor_crash_warning
     ):
         return False
 
@@ -1972,6 +1976,7 @@ def send_telegram_message(
         and not _telegram_startup_notice
         and not _telegram_decision_status
         and not _telegram_market_timing
+        and not _telegram_kor_crash_warning
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 "
@@ -1986,6 +1991,7 @@ def send_telegram_message(
         for marker in (
             "[매매]", "[매매 타이밍]", "[DIRECTION]", "[체결]", "[주문 완료]", "[매수 완료]",
             "[매도 완료]", "[청산 완료]", "[손절 체결]", "[실제 체결]",
+            "[CRASH EARLY WARNING]",
         )
     )
     _telegram_background_only_markers = (
@@ -2020,6 +2026,7 @@ def send_telegram_message(
         is_market_opening_warmup_active(_opening_warmup_mode)
         and not _telegram_market_timing
         and not _telegram_startup_direction
+        and not _telegram_kor_crash_warning
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
