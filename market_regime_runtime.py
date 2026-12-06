@@ -132,6 +132,11 @@ def _market_regime_market_state(mode, session_date):
                 "kor_flash_crash_last_source_key",
                 "kor_flash_crash_reason",
                 "kor_flash_crash_cooldown_until",
+                "usa_flash_crash_active",
+                "usa_flash_crash_started_at",
+                "usa_flash_crash_last_source_key",
+                "usa_flash_crash_reason",
+                "usa_flash_crash_cooldown_until",
             )
         }
         market = {
@@ -166,6 +171,21 @@ def _market_regime_market_state(mode, session_date):
             ),
             "kor_flash_crash_cooldown_until": _safe_float(
                 previous_flash_guard.get("kor_flash_crash_cooldown_until"), 0.0
+            ),
+            "usa_flash_crash_active": bool(
+                previous_flash_guard.get("usa_flash_crash_active", False)
+            ),
+            "usa_flash_crash_started_at": _safe_float(
+                previous_flash_guard.get("usa_flash_crash_started_at"), 0.0
+            ),
+            "usa_flash_crash_last_source_key": str(
+                previous_flash_guard.get("usa_flash_crash_last_source_key") or ""
+            ),
+            "usa_flash_crash_reason": str(
+                previous_flash_guard.get("usa_flash_crash_reason") or ""
+            ),
+            "usa_flash_crash_cooldown_until": _safe_float(
+                previous_flash_guard.get("usa_flash_crash_cooldown_until"), 0.0
             ),
         }
         markets[mode] = market
@@ -1000,15 +1020,17 @@ def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signa
     """Submit a regime-selected BUY using the existing daily-strategy KIS bridge."""
     if direction not in ("BULLISH", "BEARISH"):
         return False
-    if mode == "KOR" and (
-        bool(market_state.get("kor_flash_crash_active"))
+    _flash_guard_prefix = "kor" if mode == "KOR" else "usa"
+    if mode in ("KOR", "USA") and (
+        bool(market_state.get(f"{_flash_guard_prefix}_flash_crash_active"))
         or time.time() < _safe_float(
-            market_state.get("kor_flash_crash_cooldown_until"), 0.0
+            market_state.get(f"{_flash_guard_prefix}_flash_crash_cooldown_until"), 0.0
         )
     ):
+        _flash_market_label = "국장" if mode == "KOR" else "미국장"
         log_event_keepalive(
-            "KOR_FLASH_CRASH_BUY_BLOCK",
-            "🛡️ [KOR 급락 방어] 급락 이후 회복 확인 전 신규 매수 차단",
+            f"{mode}_FLASH_CRASH_BUY_BLOCK",
+            f"🛡️ [{mode} 급락 방어] {_flash_market_label} 급락 이후 회복 확인 전 신규 매수 차단",
             interval_sec=60,
         )
         return False
