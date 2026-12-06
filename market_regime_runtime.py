@@ -1866,7 +1866,20 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
         and bool(risk.get("recovered"))
         and not state_error
     ):
-        if ticker != KOR_LEV:
+        # Do not release the risk lock merely because the internal strategy
+        # ledger is empty. Verify that the real KIS account is also flat in KODEX 200.
+        recovered_holdings = _decision_engine_market_holdings("KOR")
+        if recovered_holdings is None:
+            log_event_keepalive(
+                "KOR_FLASH_CRASH_RECOVERY_BALANCE_WAIT",
+                "🛡️ [KOR 급락 방어] 반등 확인 후에도 KIS 잔고 검증 실패 — 매수 차단 유지",
+                interval_sec=60,
+            )
+            return True
+        recovered_kodex_qty = _decision_engine_holding_qty(
+            "KOR", recovered_holdings, KOR_LEV
+        )
+        if ticker != KOR_LEV and recovered_kodex_qty <= 0:
             market_state["kor_flash_crash_active"] = False
             market_state["kor_flash_crash_reason"] = ""
             market_state["kor_flash_crash_cooldown_until"] = now_kst.timestamp() + 180.0
