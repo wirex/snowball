@@ -302,7 +302,10 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_position_exit_module_installs_decision_engine_exit_handler(self):
         installed = install_position_exit_runtime({})
-        self.assertEqual(set(installed), {"_decision_engine_process_exit"})
+        self.assertEqual(
+            set(installed),
+            {"_decision_engine_process_exit", "_kor_flash_crash_aggressive_limit_price"},
+        )
 
     def test_order_module_installs_broker_execution_functions(self):
         installed = install_order_execution_runtime({})
