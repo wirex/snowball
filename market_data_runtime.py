@@ -2571,6 +2571,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
     result = {
         "futures": None,
         "stocks": {"SAMSUNG": None, "SK_HYNIX": None},
+        "index_etf": None,
         "errors": {},
         "fetched_at": now_ts,
     }
@@ -2780,6 +2781,100 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                 }
             except Exception as exc:
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+        # KODEX 200 itself is the fast downside-risk reference for KOR holdings.
+        # Keep completed 1m OHLCV bars for the independent flash-crash guard.
+        try:
+            index_ticker = str(KOR_LEV or "069500").strip()
+            frame = fetch_market_dataframe(index_ticker, mode="KOR")
+            if frame is None or getattr(frame, "empty", True):
+                raise RuntimeError("KIS KODEX 200 분봉 응답 없음")
+            completed = drop_forming_bar(frame.copy(), mode="KOR")
+            if completed is None or getattr(completed, "empty", True):
+                raise RuntimeError("KODEX 200 완료 1분봉 없음")
+            close_col = next(
+                (name for name in ("stck_prpr", "close") if name in completed.columns),
+                None,
+            )
+            if close_col is None:
+                raise RuntimeError("KODEX 200 종가 컬럼 없음")
+            high_col = next(
+                (name for name in ("stck_hgpr", "high") if name in completed.columns),
+                None,
+            )
+            low_col = next(
+                (name for name in ("stck_lwpr", "low") if name in completed.columns),
+                None,
+            )
+            open_col = next(
+                (name for name in ("stck_oprc", "open") if name in completed.columns),
+                None,
+            )
+            volume_col = next(
+                (name for name in ("cntg_vol", "volume") if name in completed.columns),
+                None,
+            )
+            minute_rows = []
+            for _, source_row in completed.iterrows():
+                close_value = _safe_float(source_row.get(close_col))
+                if close_value <= 0:
+                    continue
+                date_text = str(source_row.get("stck_bsop_date") or "")
+                time_text = str(source_row.get("stck_cntg_hour") or "")
+                date_digits = "".join(ch for ch in date_text if ch.isdigit())[:8]
+                time_digits = "".join(ch for ch in time_text if ch.isdigit())[:6]
+                if len(date_digits) != 8 or not time_digits:
+                    continue
+                time_digits = time_digits[:6].ljust(6, "0")
+                try:
+                    bar_dt = datetime.strptime(
+                        date_digits + time_digits, "%Y%m%d%H%M%S"
+                    ).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+                except Exception:
+                    continue
+                high_value = (
+                    _safe_float(source_row.get(high_col), close_value)
+                    if high_col else close_value
+                )
+                low_value = (
+                    _safe_float(source_row.get(low_col), close_value)
+                    if low_col else close_value
+                )
+                open_value = (
+                    _safe_float(source_row.get(open_col), close_value)
+                    if open_col else close_value
+                )
+                volume_value = (
+                    _safe_float(source_row.get(volume_col), 0.0)
+                    if volume_col else 0.0
+                )
+                minute_rows.append({
+                    "timestamp": bar_dt.timestamp(),
+                    "open": open_value if open_value > 0 else close_value,
+                    "high": max(close_value, high_value if high_value > 0 else close_value),
+                    "low": min(close_value, low_value if low_value > 0 else close_value),
+                    "close": close_value,
+                    "volume": max(0.0, volume_value),
+                })
+            minute_rows.sort(key=lambda item: item["timestamp"])
+            if len(minute_rows) < 20:
+                raise RuntimeError(
+                    f"KODEX 200 완료 1분봉 부족({len(minute_rows)}/20)"
+                )
+            latest_row = minute_rows[-1]
+            result["index_etf"] = {
+                "symbol": index_ticker,
+                "last": float(latest_row["close"]),
+                "timestamp": latest_row["timestamp"],
+                "age_sec": max(0.0, now_ts - latest_row["timestamp"]),
+                "source": "KIS OpenAPI",
+                "source_frequency": "1m",
+                "bars": len(minute_rows),
+                "minute_bars": minute_rows[-240:],
+            }
+        except Exception as exc:
+            result["errors"]["KODEX200"] = (
+                f"{type(exc).__name__}: {str(exc)[:160]}"
+            )
     return result
 
 
