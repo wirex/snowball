@@ -1,7 +1,7 @@
-"""One-minute KODEX 200 flash-crash detector.
+"""Market-specific one-minute ETF flash-crash detector.
 
 This module only classifies completed KRX ETF candles. It never sends orders.
-A confirmed signal is consumed by the KOR risk-exit path in market_regime_runtime.
+Confirmed KOR and USA signals are consumed by separate risk-exit paths.
 """
 from __future__ import annotations
 
