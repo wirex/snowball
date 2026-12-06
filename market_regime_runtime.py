@@ -1961,6 +1961,231 @@ def _market_regime_kor_tick(now_kst=None, market=None):
 
 
 
+def _market_regime_usa_flash_crash_snapshot(now_kst=None):
+    """Build a fast USA risk signal from completed KIS SOXX and QQQ 1m bars."""
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+    session = get_usa_session(now_kst)
+    if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
+        return {
+            "ready": False, "warning": False, "confirmed": False,
+            "recovered": False, "reason": f"미국장 활성 세션 아님({session})",
+            "session": session,
+        }
+
+    bar_reader = globals().get("_symbol_market_db_get_bars")
+    evaluator = globals().get("evaluate_kor_flash_crash")
+    if not callable(bar_reader) or not callable(evaluator):
+        return {
+            "ready": False, "warning": False, "confirmed": False,
+            "recovered": False, "reason": "KIS 1분봉 DB 또는 급락 감지기 미설치",
+            "session": session,
+        }
+
+    def _read_risk(symbol):
+        try:
+            bars = bar_reader(
+                symbol, 1, max_bars=240,
+                now_ts=now_ts, cycle_key=None,
+            )
+        except Exception as exc:
+            return {
+                "ready": False, "warning": False, "confirmed": False,
+                "recovered": False,
+                "reason": f"{symbol} 1분봉 DB 오류: {type(exc).__name__}",
+            }
+        if not isinstance(bars, list) or len(bars) < 20:
+            return {
+                "ready": False, "warning": False, "confirmed": False,
+                "recovered": False,
+                "reason": f"{symbol} 완료 1분봉 부족({len(bars) if isinstance(bars, list) else 0}/20)",
+            }
+        try:
+            latest_stamp = float(bars[-1].get("timestamp") or 0.0)
+        except (TypeError, ValueError, AttributeError):
+            latest_stamp = 0.0
+        # DB timestamps identify the start of each minute; add 60 seconds to
+        # measure age from the end of the completed candle.
+        age_sec = max(0.0, now_ts - (latest_stamp + 60.0)) if latest_stamp > 0 else 999999.0
+        if age_sec > 180.0:
+            return {
+                "ready": False, "warning": False, "confirmed": False,
+                "recovered": False,
+                "reason": f"{symbol} 완료 1분봉 오래됨({age_sec:.0f}s)",
+                "age_sec": age_sec,
+            }
+        risk = evaluator(bars, profile="USA")
+        risk = dict(risk) if isinstance(risk, dict) else {}
+        risk["age_sec"] = age_sec
+        risk["symbol"] = symbol
+        risk["session"] = session
+        return risk
+
+    soxx = _read_risk("SOXX")
+    qqq = _read_risk("QQQ")
+    if not bool(soxx.get("ready")):
+        return {
+            "ready": False, "warning": False, "confirmed": False,
+            "recovered": False,
+            "reason": str(soxx.get("reason") or "SOXX 완료 1분봉 대기"),
+            "session": session, "soxx": soxx, "qqq": qqq,
+        }
+
+    qqq_emergency_confirms = bool(
+        qqq.get("ready") and qqq.get("emergency") and soxx.get("warning")
+    )
+    confirmed = bool(soxx.get("confirmed") or qqq_emergency_confirms)
+    reasons = []
+    if soxx.get("reason") and (soxx.get("confirmed") or soxx.get("warning")):
+        reasons.append(f"SOXX: {soxx.get('reason')}")
+    if qqq_emergency_confirms:
+        reasons.append(f"QQQ 교차확인: {qqq.get('reason')}")
+    if not reasons:
+        reasons.append(f"SOXX: {soxx.get('reason') or '급락 확정 조건 미충족'}")
+
+    return {
+        "ready": True,
+        "profile": "USA",
+        "symbol": "SOXX",
+        "price": soxx.get("price"),
+        "timestamp": soxx.get("timestamp"),
+        "source_key": str(soxx.get("source_key") or ""),
+        "change_1m_pct": soxx.get("change_1m_pct"),
+        "change_3m_pct": soxx.get("change_3m_pct"),
+        "change_5m_pct": soxx.get("change_5m_pct"),
+        "drawdown_15m_pct": soxx.get("drawdown_15m_pct"),
+        "volume_ratio": soxx.get("volume_ratio"),
+        "warning": bool(soxx.get("warning") or qqq.get("warning")),
+        "confirmed": confirmed,
+        "emergency": bool(soxx.get("emergency") or qqq_emergency_confirms),
+        "recovered": bool(soxx.get("recovered")),
+        "reason": " / ".join(reasons),
+        "session": session,
+        "soxx": soxx,
+        "qqq": qqq,
+    }
+
+
+def _market_regime_apply_usa_flash_crash(result, now_kst=None):
+    """Latch USA semiconductor-risk protection and liquidate SOXL only."""
+    now_kst = _as_kst_datetime(now_kst)
+    risk = result.get("flash_crash") if isinstance(result, dict) else {}
+    risk = risk if isinstance(risk, dict) else {}
+    _ny_now, _ny_clock, market_date = _market_regime_local_clock("USA", now_kst)
+    market_state = _market_regime_market_state("USA", market_date)
+    if market_state is None:
+        return False
+
+    active = bool(market_state.get("usa_flash_crash_active"))
+    newly_confirmed = False
+    if not active:
+        if not bool(risk.get("ready")) or not bool(risk.get("confirmed")):
+            return False
+        market_state["usa_flash_crash_active"] = True
+        market_state["usa_flash_crash_started_at"] = now_kst.timestamp()
+        market_state["usa_flash_crash_last_source_key"] = str(risk.get("source_key") or "")
+        market_state["usa_flash_crash_reason"] = str(risk.get("reason") or "SOXX 급락")
+        market_state["usa_flash_crash_cooldown_until"] = 0.0
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        _market_regime_state_save()
+        newly_confirmed = True
+        active = True
+        log_to_file(
+            "🔴 [USA FLASH CRASH] 반도체 급락 확정 "
+            f"| SOXX={_safe_float(risk.get('price'), 0.0):.2f} "
+            f"| 1분={_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
+            f"| 3분={_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
+            f"| 5분={_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}% "
+            f"| 15분 고점 대비={_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}% "
+            f"| QQQ 3분={_safe_float(((risk.get('qqq') or {}).get('change_3m_pct')), 0.0):+.2f}% "
+            f"| 근거={risk.get('reason') or '-'}"
+        )
+
+    fast_state = _decision_engine_trade_state_load()
+    state_error = (
+        not isinstance(fast_state, dict)
+        or bool(fast_state.get("state_load_error"))
+    )
+    position = (
+        (fast_state.get("positions") or {}).get("USA")
+        if not state_error else None
+    )
+    ticker = (
+        str(position.get("ticker") or "").upper().strip()
+        if isinstance(position, dict) else ""
+    )
+    held_direction = _market_regime_position_direction(position)
+
+    # Never release the USA buy lock solely because the internal ledger is flat.
+    # Wait for fresh recovery in SOXX and a real KIS balance showing no SOXL.
+    if (
+        active
+        and bool(risk.get("ready"))
+        and bool(risk.get("recovered"))
+        and not state_error
+    ):
+        recovered_holdings = _decision_engine_market_holdings("USA")
+        if recovered_holdings is None:
+            log_event_keepalive(
+                "USA_FLASH_CRASH_RECOVERY_BALANCE_WAIT",
+                "🛡️ [USA 급락 방어] 반등 확인 후에도 KIS 잔고 검증 실패 — SOXL 신규 매수 차단 유지",
+                interval_sec=60,
+            )
+            return True
+        recovered_soxl_qty = _decision_engine_holding_qty(
+            "USA", recovered_holdings, USA_LEV
+        )
+        if ticker != USA_LEV and recovered_soxl_qty <= 0:
+            market_state["usa_flash_crash_active"] = False
+            market_state["usa_flash_crash_reason"] = ""
+            market_state["usa_flash_crash_cooldown_until"] = now_kst.timestamp() + 180.0
+            market_state["candidate_direction"] = ""
+            market_state["candidate_count"] = 0
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
+            market_state["pending_initial_direction"] = ""
+            _market_regime_state_save()
+            log_to_file(
+                "🟡 [USA 급락 방어 해제] SOXX EMA5 회복 및 3분 모멘텀 반등 확인, "
+                "실제 SOXL 잔고 0주 — 3분 추가 대기 후 신규 진입 재허용"
+            )
+            return True
+
+    if ticker == USA_LEV and held_direction == "BULLISH":
+        _decision_engine_process_exit(
+            "USA", ticker,
+            "USA_FLASH_CRASH:" + str(
+                market_state.get("usa_flash_crash_last_source_key") or "CONFIRMED"
+            ),
+            now_kst,
+        )
+        action = "SOXL 보유분 급락 방어 매도 요청"
+    elif state_error:
+        action = "보유 상태 확인 오류 — 매도 요청 보류"
+    elif ticker == USA_INV and held_direction == "BEARISH":
+        action = "SOXS 보유 유지 — 하락 방어 매도 대상 아님 / 신규 진입만 차단"
+    else:
+        action = "SOXL 보유 없음 — 신규 USA 매수 차단"
+
+    if newly_confirmed:
+        qqq_3m = _safe_float(((risk.get("qqq") or {}).get("change_3m_pct")), 0.0)
+        send_telegram_message(
+            "🔴 [USA][RISK GUARD] 반도체 급락 확정"
+            f"\\n• SOXX: ${_safe_float(risk.get('price'), 0.0):,.2f}"
+            f" | 3분: ${_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
+            f" | 5분: ${_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%"
+            f"\\n• 15분 고점 대비: {_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}%"
+            f" | QQQ 3분: {qqq_3m:+.2f}%"
+            f"\\n• 처리: {action}"
+            "\\n• 급락 해제: SOXX EMA5 회복 + 3분 반등 + SOXL 잔고 0주 확인 후"
+        )
+    return True
+
+
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("USA"):
@@ -1993,6 +2218,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
+    result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
     score_elapsed = time.perf_counter() - score_started
 
     # Compare the AI candidate in parallel only. The baseline result above
@@ -2054,6 +2280,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     shadow_elapsed = time.perf_counter() - shadow_started
 
     publish_started = time.perf_counter()
+    _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
@@ -2153,6 +2380,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_kor_result",
         "_market_regime_apply_kor_flash_crash",
         "_market_regime_kor_tick",
+        "_market_regime_usa_flash_crash_snapshot",
+        "_market_regime_apply_usa_flash_crash",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     # Rebound functions resolve globals from server.py, not this module.
