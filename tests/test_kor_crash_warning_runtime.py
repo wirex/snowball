@@ -145,7 +145,7 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
     def test_alert_publishes_once_then_only_on_escalation_and_new_episode(self):
         messages = []
         self.namespace["send_telegram_message"] = (
-            lambda message: messages.append(message) or True
+            lambda message, **_kwargs: messages.append(message) or True
         )
         self.namespace["log_to_file"] = lambda _message: None
         publisher = self.namespace["_kor_crash_warning_publish"]
@@ -203,6 +203,14 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         self.assertIn('"flow_history": [dict(item) for item in history[-12:]', server)
         self.assertIn('"foreign_flow_history": [', runtime)
         self.assertIn('warning = result.pop("_kor_crash_warning", None)', runtime)
+        send_start = server.index("def send_telegram_message(")
+        send_end = server.index("\ndef ", send_start + 10)
+        send_function = server[send_start:send_end]
+        self.assertIn('"[KOR] [CRASH EARLY WARNING]" in str(msg)', send_function)
+        self.assertIn("or _telegram_kor_crash_warning", send_function)
+        self.assertIn('sender(message, apply_direction_light=False)', (
+            root / "kor_crash_warning_runtime.py"
+        ).read_text(encoding="utf-8"))
         self.assertLess(
             runtime.index('warning = result.pop("_kor_crash_warning", None)'),
             runtime.index('_market_regime_publish_status("KOR", result, now_kst=now_kst)'),
