@@ -4,6 +4,16 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 
 
+def _decision_engine_exit_reason_for_request(mode, existing_reason, requested_reason):
+    """Keep a latched KOR flash-crash reason so later exits retain aggressive pricing."""
+    mode = str(mode or "").upper().strip()
+    existing = str(existing_reason or "").strip()
+    requested = str(requested_reason or "").strip()
+    if mode == "KOR" and existing.startswith("KOR_FLASH_CRASH:"):
+        return existing, True
+    return requested or existing, False
+
+
 def _kor_flash_crash_aggressive_limit_price(reference_price):
     """One tick below a live KRX ETF reference; ETF tick is 1/5 KRW by price."""
     try:
@@ -50,15 +60,17 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     if str(reason or "").upper().startswith(("EOD_", "OVERNIGHT_")):
         reason = ""
     _existing_exit_reason = str(position.get("exit_reason") or "")
-    _kor_flash_crash_exit_is_latched = (
-        mode == "KOR" and _existing_exit_reason.startswith("KOR_FLASH_CRASH:")
-    )
     if reason and not _existing_exit_reason.startswith(("EOD_", "OVERNIGHT_")):
         position["exit_requested"] = True
         # A confirmed flash-crash exit keeps its aggressive one-tick price path;
         # a simultaneous ordinary direction flip must not downgrade it to market.
-        if not _kor_flash_crash_exit_is_latched:
-            position["exit_reason"] = str(reason)
+        selected_reason, flash_crash_reason_preserved = (
+            _decision_engine_exit_reason_for_request(
+                mode, _existing_exit_reason, reason
+            )
+        )
+        position["exit_reason"] = selected_reason
+        if not flash_crash_reason_preserved:
             position["exit_source"] = "DECISION_ENGINE"
 
     if (
@@ -240,5 +252,6 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 def install_position_exit_runtime(namespace):
     return {
         "_kor_flash_crash_aggressive_limit_price": _kor_flash_crash_aggressive_limit_price,
+        "_decision_engine_exit_reason_for_request": _decision_engine_exit_reason_for_request,
         "_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace),
     }
