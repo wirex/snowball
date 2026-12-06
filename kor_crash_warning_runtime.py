@@ -401,8 +401,10 @@ def _kor_crash_warning_publish(warning, now_kst=None):
     if not callable(sender):
         return False
     try:
-        sender(message, apply_direction_light=False)
+        sent = sender(message, apply_direction_light=False)
     except Exception:
+        return False
+    if sent is False:
         return False
     state["active_level"] = level
     state["last_alert_ts"] = now_kst.timestamp()
