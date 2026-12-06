@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
+from kor_flash_crash_guard import evaluate_kor_flash_crash
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 # Presentation order only; keep USA_ETF_INPUT_KEYS unchanged for data/scoring paths.
@@ -138,6 +139,11 @@ def _market_regime_market_state(mode, session_date):
             "last_notified_status": "",
             "premarket_direction": "WAIT",
             "premarket_score": None,
+            "kor_flash_crash_active": False,
+            "kor_flash_crash_started_at": 0.0,
+            "kor_flash_crash_last_source_key": "",
+            "kor_flash_crash_reason": "",
+            "kor_flash_crash_cooldown_until": 0.0,
         }
         markets[mode] = market
         _market_regime_state_save()
@@ -971,6 +977,18 @@ def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signa
     """Submit a regime-selected BUY using the existing daily-strategy KIS bridge."""
     if direction not in ("BULLISH", "BEARISH"):
         return False
+    if mode == "KOR" and (
+        bool(market_state.get("kor_flash_crash_active"))
+        or time.time() < _safe_float(
+            market_state.get("kor_flash_crash_cooldown_until"), 0.0
+        )
+    ):
+        log_event_keepalive(
+            "KOR_FLASH_CRASH_BUY_BLOCK",
+            "🛡️ [KOR 급락 방어] 급락 이후 회복 확인 전 신규 매수 차단",
+            interval_sec=60,
+        )
+        return False
     if not _market_regime_engine_window_active(mode, now_kst):
         return False
     if is_observation_mode():
@@ -1746,9 +1764,111 @@ def _market_regime_kor_result(now_kst, market):
         )
     else:
         completed_bar_key = f"{session_key}:{data_bar_key}"
-    return DECISION_ENGINE.evaluate_minute(
+    result = DECISION_ENGINE.evaluate_minute(
         "KOR", completed_bar_key, snapshot=snapshot
     )
+    index_etf = domestic.get("index_etf")
+    index_bars = (
+        index_etf.get("minute_bars")
+        if isinstance(index_etf, dict) else None
+    )
+    if is_kor_regular and isinstance(index_bars, list):
+        result["flash_crash"] = evaluate_kor_flash_crash(index_bars)
+    else:
+        result["flash_crash"] = {
+            "ready": False, "warning": False, "confirmed": False,
+            "recovered": False, "reason": "정규장 KODEX 200 완료봉 대기",
+        }
+    return result
+
+
+def _market_regime_apply_kor_flash_crash(result, now_kst=None):
+    """Latch confirmed KOR crash protection, block new entries, and exit KODEX 200."""
+    now_kst = _as_kst_datetime(now_kst)
+    risk = result.get("flash_crash") if isinstance(result, dict) else None
+    if not isinstance(risk, dict) or not risk.get("ready"):
+        return False
+
+    market_state = _market_regime_market_state("KOR", now_kst.strftime("%Y%m%d"))
+    if market_state is None:
+        return False
+
+    active = bool(market_state.get("kor_flash_crash_active"))
+    if active and bool(risk.get("recovered")):
+        market_state["kor_flash_crash_active"] = False
+        market_state["kor_flash_crash_reason"] = ""
+        market_state["kor_flash_crash_cooldown_until"] = now_kst.timestamp() + 180.0
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        _market_regime_state_save()
+        log_to_file(
+            "🟡 [KOR 급락 방어 해제] KODEX 200이 EMA5를 회복하고 "
+            "3분 모멘텀 반등을 완료 — 3분 추가 대기 후 신규 진입 재허용"
+        )
+        return True
+
+    if not active:
+        if not bool(risk.get("confirmed")):
+            return False
+        source_key = str(risk.get("source_key") or "")
+        market_state["kor_flash_crash_active"] = True
+        market_state["kor_flash_crash_started_at"] = now_kst.timestamp()
+        market_state["kor_flash_crash_last_source_key"] = source_key
+        market_state["kor_flash_crash_reason"] = str(risk.get("reason") or "KODEX 200 급락")
+        market_state["kor_flash_crash_cooldown_until"] = 0.0
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        _market_regime_state_save()
+
+        log_to_file(
+            "🔴 [KOR FLASH CRASH] 급락 확정 "
+            f"| 1분={_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
+            f"| 3분={_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
+            f"| 5분={_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}% "
+            f"| 15분 고점 대비={_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}% "
+            f"| 근거={risk.get('reason') or '-'}"
+        )
+
+    fast_state = _decision_engine_trade_state_load()
+    position = (
+        (fast_state.get("positions") or {}).get("KOR")
+        if isinstance(fast_state, dict) and not fast_state.get("state_load_error")
+        else None
+    )
+    ticker = str(position.get("ticker") or "").upper().strip() if isinstance(position, dict) else ""
+    held_direction = _market_regime_position_direction(position)
+
+    if ticker == KOR_LEV and held_direction == "BULLISH":
+        _decision_engine_process_exit(
+            "KOR", ticker,
+            "KOR_FLASH_CRASH:" + str(
+                market_state.get("kor_flash_crash_last_source_key") or "CONFIRMED"
+            ),
+            now_kst,
+        )
+        action = "KODEX 200 보유분 급락 방어 매도 요청"
+    elif ticker == KOR_INV and held_direction == "BEARISH":
+        action = "인버스 보유 유지 — 신규 진입만 차단"
+    else:
+        action = "보유 KODEX 200 없음 — 신규 KOR 매수 차단"
+
+    if not active:
+        send_telegram_message(
+            "🔴 [KOR][RISK GUARD] 급락 확정"
+            f"\\n• KODEX 200: {_safe_float(risk.get('price'), 0.0):,.0f}원"
+            f"\\n• 3분: {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
+            f" | 5분: {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%"
+            f"\\n• 15분 고점 대비: {_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}%"
+            f"\\n• 처리: {action}"
+            "\\n• 급락 해제: EMA5 회복 + 3분 반등 확인 후"
+        )
+    return True
 def _market_regime_kor_tick(now_kst=None, market=None):
     """Score and publish KOR only when KOR is the selected market."""
     now_kst = _as_kst_datetime(now_kst)
@@ -1757,6 +1877,7 @@ def _market_regime_kor_tick(now_kst=None, market=None):
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
+    _market_regime_apply_kor_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
     return result
@@ -1953,6 +2074,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_neutral_score_exit_confirmation",
         "_market_regime_initial_entry_confirmation", "_market_regime_apply_direction",
         "_market_regime_kor_result",
+        "_market_regime_apply_kor_flash_crash",
         "_market_regime_kor_tick",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
@@ -1961,6 +2083,7 @@ def install_market_regime_runtime(namespace):
     return {
         "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
         "USA_ETF_DISPLAY_ORDER": USA_ETF_DISPLAY_ORDER,
+        "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         **{
             name: bind_server_function(globals()[name], namespace)
             for name in names
