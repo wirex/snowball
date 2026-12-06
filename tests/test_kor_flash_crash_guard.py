@@ -39,6 +39,19 @@ class KorFlashCrashGuardTests(unittest.TestCase):
         self.assertTrue(result["confirmed"])
         self.assertTrue(result["emergency"])
 
+    def test_usa_profile_detects_semiconductor_selloff_earlier_than_kor_profile(self):
+        closes = [100.0] * 24 + [
+            99.95, 99.85, 99.70, 99.55, 99.30, 99.20,
+        ]
+        bars = make_bars(closes)
+        usa = evaluate_kor_flash_crash(bars, profile="USA")
+        kor = evaluate_kor_flash_crash(bars, profile="KOR")
+
+        self.assertTrue(usa["ready"])
+        self.assertTrue(usa["confirmed"])
+        self.assertEqual(usa["profile"], "USA")
+        self.assertFalse(kor["confirmed"])
+
     def test_recent_minute_gap_blocks_fast_crash_confirmation(self):
         bars = make_bars([100.0] * 24 + [99.9, 99.8, 99.5, 99.2, 99.0, 98.7])
         bars[-2]["timestamp"] += 180
