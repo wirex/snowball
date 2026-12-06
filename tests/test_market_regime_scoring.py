@@ -374,6 +374,88 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 else:
                     self.assertIn(f"{ticker} 보유 방향은", notifications[0])
 
+    def test_flash_flip_sells_existing_etf_and_buys_inverse_only_after_balance_is_flat(self):
+        import market_regime_runtime as runtime
+        from unittest.mock import Mock
+
+        now = datetime(2026, 12, 7, 10, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        cases = (
+            ("KOR", "DOWN", "069500", "114800", "BEARISH"),
+            ("KOR", "UP", "114800", "069500", "BULLISH"),
+            ("USA", "DOWN", "SOXL", "SOXS", "BEARISH"),
+            ("USA", "UP", "SOXS", "SOXL", "BULLISH"),
+        )
+        for mode, direction, sell_ticker, buy_ticker, buy_direction in cases:
+            with self.subTest(mode=mode, direction=direction):
+                prefix = "kor" if mode == "KOR" else "usa"
+                held_direction = "BULLISH" if sell_ticker in ("069500", "SOXL") else "BEARISH"
+                state = {
+                    "state_load_error": False,
+                    "positions": {
+                        "KOR": {"ticker": sell_ticker, "direction": held_direction}
+                        if mode == "KOR" else None,
+                        "USA": {"ticker": sell_ticker, "direction": held_direction}
+                        if mode == "USA" else None,
+                    },
+                    "pending_orders": {"KOR": None, "USA": None},
+                }
+                market_state = {
+                    "session_date": "20261207",
+                    f"{prefix}_flash_crash_active": True,
+                    f"{prefix}_flash_crash_direction": direction,
+                    f"{prefix}_flash_crash_last_source_key": "completed-bar",
+                    f"{prefix}_flash_crash_reason": "급변 확정",
+                }
+                holdings = {sell_ticker: 5, buy_ticker: 0}
+                exit_request = Mock()
+                buy_request = Mock(return_value=True)
+                namespace = {
+                    "_as_kst_datetime": lambda value=None: value or now,
+                    "_decision_engine_trade_state_load": lambda: state,
+                    "_decision_engine_reconcile_pending": lambda *_args, **_kwargs: "OK",
+                    "_decision_engine_market_holdings": lambda _mode: holdings,
+                    "_decision_engine_holding_qty": lambda _mode, items, ticker: int(
+                        (items.get(ticker) or {}).get("qty", 0)
+                        if isinstance(items.get(ticker), dict)
+                        else items.get(ticker, 0)
+                    ),
+                    "_market_regime_position_direction": lambda position: (
+                        str(position.get("direction") or "")
+                        if isinstance(position, dict) else ""
+                    ),
+                    "_decision_engine_process_exit": exit_request,
+                    "_market_regime_state_save": lambda: True,
+                    "_safe_float": lambda value, default=0.0: (
+                        float(value) if value is not None else default
+                    ),
+                    "_market_regime_try_buy": buy_request,
+                    "KOR_LEV": "069500",
+                    "KOR_INV": "114800",
+                    "USA_LEV": "SOXL",
+                    "USA_INV": "SOXS",
+                    "log_event_keepalive": lambda *_args, **_kwargs: None,
+                    "log_to_file": lambda *_args, **_kwargs: None,
+                }
+                installed = runtime.install_market_regime_runtime(namespace)
+                namespace.update(installed)
+                namespace["_market_regime_try_buy"] = buy_request
+                flip = installed["_market_regime_flash_flip_action"]
+
+                first = flip(mode, market_state, now, {}, recovering=False)
+                exit_request.assert_called_once()
+                self.assertEqual(exit_request.call_args.args[0:2], (mode, sell_ticker))
+                self.assertFalse(buy_request.called)
+                self.assertIn("실제 잔고 0주 확인", first)
+
+                # Simulate the broker confirming the sale and the ledger being cleared.
+                state["positions"][mode] = None
+                holdings[sell_ticker] = 0
+                second = flip(mode, market_state, now, {}, recovering=False)
+                self.assertTrue(buy_request.called)
+                self.assertEqual(buy_request.call_args.args[0:2], (mode, buy_direction))
+                self.assertTrue(buy_request.call_args.kwargs["risk_flip"])
+                self.assertIn(buy_ticker, second)
+
     def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
         import market_regime_runtime as runtime
 
