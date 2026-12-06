@@ -15,7 +15,7 @@
 
 ## Execution and protection
 - Directional latches are distinct from the ordinary Decision Engine direction score and do not change its weights.
-- A confirmed direction blocks new market entries and requests protective liquidation of the corresponding held ETF only.
+- A confirmed direction runs a sell-flat-buy rotation: sell the adverse ETF, wait for pending-order reconciliation and KIS balance confirmation that the sold ETF is zero, then buy the ETF aligned with the confirmed direction. If the target ETF is already held, do not add to it. If an adverse holding or sell order remains, do not buy the opposite ETF.
 - KRX ETF exits: limit SELL five won below the live best bid, falling back to latest KIS price minus five won when the bid is unavailable.
 - U.S. ETF exits: limit SELL one cent below the live best bid, falling back to latest KIS price minus one cent. Because the KIS overseas order route serializes limit prices to two decimals, prices below USD 1 fail closed.
 - Keep existing AUTO/session routing, pending-order reconciliation, manual-position protections, and post-order balance verification.
