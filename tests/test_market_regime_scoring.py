@@ -309,6 +309,17 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
                 namespace.update(installed)
+                # The installer rebinds helper names; restore the test doubles after installation.
+                namespace.update({
+                    "_market_regime_state_load": lambda: {
+                        "state_load_error": False,
+                        "markets": {"KOR": {}, "USA": market_state},
+                    },
+                    "_market_regime_state_save": lambda: True,
+                    "_market_regime_local_clock": lambda _mode, value: (
+                        value, value.time(), "20261206"
+                    ),
+                })
                 result = {
                     "flash_crash": {
                         "ready": True,
@@ -404,6 +415,12 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
                 namespace.update(installed)
+                # The installer rebinds helper names; restore the test double after installation.
+                namespace["_market_regime_state_load"] = lambda: {
+                    "state_load_error": False,
+                    "markets": {"KOR": market_state, "USA": {}},
+                }
+                namespace["_market_regime_state_save"] = lambda: True
                 result = {
                     "flash_crash": {
                         "ready": True,
@@ -435,7 +452,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         "KOR", target, f"KOR_FLASH_CRASH:{direction}:kor-bar-1", now
                     )
                 else:
-                    self.assertIn(f"{ticker} 보유 방향은", notifications[0])
+                    self.assertIn(f"{ticker} 기존 보유 확인 — 추가 매수 없음", notifications[0])
 
     def test_flash_flip_sells_existing_etf_and_buys_inverse_only_after_balance_is_flat(self):
         import market_regime_runtime as runtime

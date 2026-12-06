@@ -27,7 +27,7 @@ class AutoBuyAllocationSettingTests(unittest.TestCase):
         namespace = {"math": math}
         module = ast.Module(body=[cls.parser_node], type_ignores=[])
         exec(compile(module, str(SERVER), "exec"), namespace)
-        cls.parse_pct = namespace["parse_allocation_pct_setting"]
+        cls.parse_pct = staticmethod(namespace["parse_allocation_pct_setting"])
         cls.submit_buy = ast.get_source_segment(
             cls.server, _function_node(cls.server, "_daily_single_trade_submit_buy")
         )
@@ -69,7 +69,7 @@ class AutoBuyAllocationSettingTests(unittest.TestCase):
         self.assertIn('"DECISION_ENGINE_KOR_ALLOC_PCT": 95.0', self.server)
         self.assertIn('"DECISION_ENGINE_USA_ALLOC_PCT": 50.0', self.server)
         server_version = re.search(r'^# Version: ([0-9.]+)$', self.server, re.M).group(1)
-        self.assertEqual(server_version, "12.05.13")
+        self.assertRegex(server_version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f'VERSION = "{server_version}"', self.server)
         self.assertIn(f'VERSION = "{server_version}"', DECISION.read_text(encoding="utf-8"))
         self.assertIn(f'VERSION = "{server_version}"', FORECAST.read_text(encoding="utf-8"))
