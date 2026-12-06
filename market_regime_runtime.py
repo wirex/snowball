@@ -1772,7 +1772,12 @@ def _market_regime_kor_result(now_kst, market):
         index_etf.get("minute_bars")
         if isinstance(index_etf, dict) else None
     )
-    if is_kor_regular and isinstance(index_bars, list):
+    index_age = _safe_float((index_etf or {}).get("age_sec"), 9999.0)
+    if (
+        is_kor_regular
+        and isinstance(index_bars, list)
+        and index_age <= 120.0
+    ):
         result["flash_crash"] = evaluate_kor_flash_crash(index_bars)
     else:
         result["flash_crash"] = {
