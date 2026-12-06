@@ -2008,7 +2008,7 @@ def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recoveri
 
 
 def _market_regime_apply_kor_flash_crash(result, now_kst=None):
-    """Apply two-way KOR risk protection: DOWN exits KODEX 200, UP exits KODEX inverse."""
+    """Switch KOR ETFs after confirmed one-minute market direction changes."""
     now_kst = _as_kst_datetime(now_kst)
     risk = result.get("flash_crash") if isinstance(result, dict) else {}
     risk = risk if isinstance(risk, dict) else {}
@@ -2017,7 +2017,7 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
         return False
 
     active = bool(market_state.get("kor_flash_crash_active"))
-    active_direction = str(market_state.get("kor_flash_crash_direction") or "DOWN").upper()
+    active_direction = str(market_state.get("kor_flash_crash_direction") or "").upper()
     confirmed_down = bool(risk.get("ready") and risk.get("confirmed_down"))
     confirmed_up = bool(risk.get("ready") and risk.get("confirmed_up"))
     new_direction = str(risk.get("direction") or "").upper()
@@ -2051,102 +2051,40 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
         market_state["pending_flip_reason"] = ""
         market_state["pending_initial_direction"] = ""
         _market_regime_state_save()
-        movement = "급등" if active_direction == "UP" else "급락"
-        log_to_file(
-            f"🔴 [KOR FLASH GUARD] KODEX 200 {movement} 확정 "
-            f"| 방향={active_direction} "
-            f"| 1분={_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
-            f"| 3분={_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
-            f"| 5분={_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}% "
-            f"| 15분 낙폭={_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}% "
-            f"| 15분 상승폭={_safe_float(risk.get('runup_15m_pct'), 0.0):+.2f}% "
-            f"| 근거={market_state.get('kor_flash_crash_reason') or '-'}"
-        )
 
     if not active:
         return False
 
-    fast_state = _decision_engine_trade_state_load()
-    state_error = (
-        not isinstance(fast_state, dict)
-        or bool(fast_state.get("state_load_error"))
-    )
-    position = (
-        (fast_state.get("positions") or {}).get("KOR")
-        if not state_error else None
-    )
-    ticker = (
-        str(position.get("ticker") or "").upper().strip()
-        if isinstance(position, dict) else ""
-    )
-    held_direction = _market_regime_position_direction(position)
-    target_ticker = KOR_INV if active_direction == "UP" else KOR_LEV
-    target_direction = "BEARISH" if active_direction == "UP" else "BULLISH"
     recovered = bool(
         risk.get("ready")
         and risk.get("recovered_up" if active_direction == "UP" else "recovered_down")
     )
-
-    if recovered and not state_error and not newly_confirmed:
-        recovered_holdings = _decision_engine_market_holdings("KOR")
-        if recovered_holdings is None:
-            log_event_keepalive(
-                "KOR_FLASH_GUARD_RECOVERY_BALANCE_WAIT",
-                "🛡️ [KOR 급변 방어] 회복 확인 후에도 KIS 잔고 검증 실패 — 신규 매수 차단 유지",
-                interval_sec=60,
-            )
-            return True
-        recovered_target_qty = _decision_engine_holding_qty(
-            "KOR", recovered_holdings, target_ticker
-        )
-        if ticker != target_ticker and recovered_target_qty <= 0:
-            market_state["kor_flash_crash_active"] = False
-            market_state["kor_flash_crash_direction"] = ""
-            market_state["kor_flash_crash_reason"] = ""
-            market_state["kor_flash_crash_cooldown_until"] = now_kst.timestamp() + 180.0
-            market_state["candidate_direction"] = ""
-            market_state["candidate_count"] = 0
-            market_state["pending_flip_direction"] = ""
-            market_state["pending_flip_reason"] = ""
-            market_state["pending_initial_direction"] = ""
-            _market_regime_state_save()
-            log_to_file(
-                f"🟡 [KOR 급변 방어 해제] {target_ticker} 실제 잔고 0주, "
-                "지표가 EMA5 반대편을 3개 완료봉 확인 — 3분 추가 대기"
-            )
-            return True
-
-    if ticker == target_ticker and held_direction == target_direction:
-        _decision_engine_process_exit(
-            "KOR", ticker,
-            "KOR_FLASH_CRASH:" + active_direction + ":" + str(
-                market_state.get("kor_flash_crash_last_source_key") or "CONFIRMED"
-            ),
-            now_kst,
-        )
-        action = f"{target_ticker} 보유분 급변 보호 매도 요청"
-    elif state_error:
-        action = "보유 상태 확인 오류 — 매도 요청 보류"
-    elif ticker in (KOR_LEV, KOR_INV):
-        action = f"{ticker} 보유 방향은 현재 급변 위험 방향과 반대 — 보유 유지"
-    else:
-        action = f"{target_ticker} 보유 없음 — KOR 신규 진입 차단"
+    action = _market_regime_flash_flip_action(
+        "KOR", market_state, now_kst, risk,
+        recovering=bool(recovered and not newly_confirmed),
+    )
 
     if newly_confirmed:
         movement = "급등" if active_direction == "UP" else "급락"
+        target_sell = KOR_LEV if active_direction == "DOWN" else KOR_INV
+        target_buy = KOR_INV if active_direction == "DOWN" else KOR_LEV
         send_telegram_message(
-            f"🔴 [KOR][RISK GUARD] KODEX 200 {movement} 확정"
-            f"\n• 069500: {_safe_float(risk.get('price'), 0.0):,.0f}원"
+            f"🔴 [KOR][DIRECTION FLIP] KODEX 200 {movement} 확정"
+            f"\n• 1분 기준 지표: {_safe_float(risk.get('price'), 0.0):,.0f}원"
             f" | 3분: {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
             f" | 5분: {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%"
-            f"\n• 처리: {action}"
-            f"\n• 급변 방향: {active_direction} | 회복 확인 후 신규 매수 재개"
+            f"\n• 실행 순서: {target_sell} 매도 → 실제 잔고 0주 확인 → {target_buy} 매수"
+            f"\n• 현재 처리: {action}"
+        )
+        log_to_file(
+            f"🔴 [KOR DIRECTION FLIP] {active_direction} | "
+            f"SELL {target_sell} -> verified flat -> BUY {target_buy} | {action}"
         )
     return True
 
 
 def _market_regime_apply_usa_flash_crash(result, now_kst=None):
-    """Apply two-way USA semiconductor protection: DOWN exits SOXL, UP exits SOXS."""
+    """Switch USA leveraged ETFs after confirmed SOXX/QQQ one-minute direction changes."""
     now_kst = _as_kst_datetime(now_kst)
     risk = result.get("flash_crash") if isinstance(result, dict) else {}
     risk = risk if isinstance(risk, dict) else {}
@@ -2156,7 +2094,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
         return False
 
     active = bool(market_state.get("usa_flash_crash_active"))
-    active_direction = str(market_state.get("usa_flash_crash_direction") or "DOWN").upper()
+    active_direction = str(market_state.get("usa_flash_crash_direction") or "").upper()
     confirmed_down = bool(risk.get("ready") and risk.get("confirmed_down"))
     confirmed_up = bool(risk.get("ready") and risk.get("confirmed_up"))
     new_direction = str(risk.get("direction") or "").upper()
@@ -2190,96 +2128,34 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
         market_state["pending_flip_reason"] = ""
         market_state["pending_initial_direction"] = ""
         _market_regime_state_save()
-        movement = "급등" if active_direction == "UP" else "급락"
-        log_to_file(
-            f"🔴 [USA FLASH GUARD] SOXX {movement} 확정 "
-            f"| 방향={active_direction} "
-            f"| 1분={_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
-            f"| 3분={_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
-            f"| 5분={_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}% "
-            f"| 15분 하락폭={_safe_float(risk.get('drawdown_15m_pct'), 0.0):+.2f}% "
-            f"| 15분 상승폭={_safe_float(risk.get('runup_15m_pct'), 0.0):+.2f}% "
-            f"| 근거={market_state.get('usa_flash_crash_reason') or '-'}"
-        )
 
     if not active:
         return False
 
-    fast_state = _decision_engine_trade_state_load()
-    state_error = (
-        not isinstance(fast_state, dict)
-        or bool(fast_state.get("state_load_error"))
-    )
-    position = (
-        (fast_state.get("positions") or {}).get("USA")
-        if not state_error else None
-    )
-    ticker = (
-        str(position.get("ticker") or "").upper().strip()
-        if isinstance(position, dict) else ""
-    )
-    held_direction = _market_regime_position_direction(position)
-    target_ticker = USA_INV if active_direction == "UP" else USA_LEV
-    target_direction = "BEARISH" if active_direction == "UP" else "BULLISH"
     recovered = bool(
         risk.get("ready")
         and risk.get("recovered_up" if active_direction == "UP" else "recovered_down")
     )
-
-    if recovered and not state_error and not newly_confirmed:
-        recovered_holdings = _decision_engine_market_holdings("USA")
-        if recovered_holdings is None:
-            log_event_keepalive(
-                "USA_FLASH_GUARD_RECOVERY_BALANCE_WAIT",
-                "🛡️ [USA 급변 방어] 회복 확인 후에도 KIS 잔고 검증 실패 — 신규 매수 차단 유지",
-                interval_sec=60,
-            )
-            return True
-        recovered_target_qty = _decision_engine_holding_qty(
-            "USA", recovered_holdings, target_ticker
-        )
-        if ticker != target_ticker and recovered_target_qty <= 0:
-            market_state["usa_flash_crash_active"] = False
-            market_state["usa_flash_crash_direction"] = ""
-            market_state["usa_flash_crash_reason"] = ""
-            market_state["usa_flash_crash_cooldown_until"] = now_kst.timestamp() + 180.0
-            market_state["candidate_direction"] = ""
-            market_state["candidate_count"] = 0
-            market_state["pending_flip_direction"] = ""
-            market_state["pending_flip_reason"] = ""
-            market_state["pending_initial_direction"] = ""
-            _market_regime_state_save()
-            log_to_file(
-                f"🟡 [USA 급변 방어 해제] {target_ticker} 실제 잔고 0주, "
-                "SOXX EMA5 반대편 회복을 3개 완료봉에서 확인 — 3분 추가 대기"
-            )
-            return True
-
-    if ticker == target_ticker and held_direction == target_direction:
-        _decision_engine_process_exit(
-            "USA", ticker,
-            "USA_FLASH_CRASH:" + active_direction + ":" + str(
-                market_state.get("usa_flash_crash_last_source_key") or "CONFIRMED"
-            ),
-            now_kst,
-        )
-        action = f"{target_ticker} 보유분 급변 보호 매도 요청"
-    elif state_error:
-        action = "보유 상태 확인 오류 — 매도 요청 보류"
-    elif ticker in (USA_LEV, USA_INV):
-        action = f"{ticker} 보유 방향은 현재 급변 위험 방향과 반대 — 보유 유지"
-    else:
-        action = f"{target_ticker} 보유 없음 — USA 신규 진입 차단"
+    action = _market_regime_flash_flip_action(
+        "USA", market_state, now_kst, risk,
+        recovering=bool(recovered and not newly_confirmed),
+    )
 
     if newly_confirmed:
         movement = "급등" if active_direction == "UP" else "급락"
+        target_sell = USA_LEV if active_direction == "DOWN" else USA_INV
+        target_buy = USA_INV if active_direction == "DOWN" else USA_LEV
         send_telegram_message(
-            f"🔴 [USA][RISK GUARD] SOXX {movement} 확정"
+            f"🔴 [USA][DIRECTION FLIP] SOXX {movement} 확정"
             f"\n• SOXX: ${_safe_float(risk.get('price'), 0.0):,.2f}"
             f" | 3분: {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
             f" | 5분: {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%"
-            f"\n• 처리: {action}"
-            f"\n• 급변 방향: {active_direction} | 회복 확인 후 신규 매수 재개"
+            f"\n• 실행 순서: {target_sell} 매도 → 실제 잔고 0주 확인 → {target_buy} 매수"
+            f"\n• 현재 처리: {action}"
+        )
+        log_to_file(
+            f"🔴 [USA DIRECTION FLIP] {active_direction} | "
+            f"SELL {target_sell} -> verified flat -> BUY {target_buy} | {action}"
         )
     return True
 
@@ -2476,6 +2352,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_neutral_score_exit_confirmation",
         "_market_regime_initial_entry_confirmation", "_market_regime_apply_direction",
         "_market_regime_kor_result",
+        "_market_regime_flash_flip_action",
         "_market_regime_apply_kor_flash_crash",
         "_market_regime_kor_tick",
         "_market_regime_usa_flash_crash_snapshot",
