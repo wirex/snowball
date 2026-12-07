@@ -10,6 +10,7 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
         cls.decision_engine = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+        cls.forecast_engine = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = cls.server.index("def log_to_sheet_col(")
         end = cls.server.find("\ndef ", start + 1)
@@ -25,6 +26,15 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
             "or is_operational_state_row",
         ):
             self.assertIn(marker, self.sheet_logger)
+
+    def test_confirmed_timing_rows_are_allowed_and_capture_action_and_long_reference(self):
+        self.assertIn("is_market_timing_row = bool(", self.sheet_logger)
+        self.assertIn("or is_market_timing_row", self.sheet_logger)
+        self.assertIn("sheet_price_ticker = (", self.sheet_logger)
+        self.assertIn('USA_LEV if sheet_price_market_mode == "USA" else KOR_LEV', self.sheet_logger)
+        self.assertIn("sheet_event_price_snapshot", self.sheet_logger)
+        self.assertIn("new_row_data[12] = timing_decision", self.sheet_logger)
+        self.assertIn("or is_market_timing_row", self.sheet_logger)
 
     def test_decision_engine_direction_change_reaches_telegram_and_sheet(self):
         self.assertIn(
@@ -83,6 +93,11 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         self.assertEqual(decision_version_line.split('"')[1], version)
+        forecast_version_line = next(
+            line for line in self.forecast_engine.splitlines()
+            if line.startswith('VERSION = "')
+        )
+        self.assertEqual(forecast_version_line.split('"')[1], version)
 
 
 if __name__ == "__main__":
