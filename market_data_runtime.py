@@ -2796,7 +2796,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                 }
             else:
                 result["errors"]["K200F"] = (
-                    f"KIS 완료 1분봉 부족({len(chart_rows)}/55)"
+                    f"KIS 완료 1분봉 부족({len(chart_rows)}/10)"
                 )
         except Exception as exc:
             result["errors"]["K200F"] = f"{type(exc).__name__}: {str(exc)[:180]}"
