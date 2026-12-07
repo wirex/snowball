@@ -9,6 +9,40 @@ USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 # Presentation order only; keep USA_ETF_INPUT_KEYS unchanged for data/scoring paths.
 USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
+# USA Telegram timing is intentionally stricter than the minute-level scorer.
+USA_TIMING_CORE_KEYS = ("QQQ", "SOXX", "VIXY")
+USA_TIMING_MIN_SCORE = 15.0
+USA_TIMING_CONFIRM_BARS = 2
+
+
+def _market_regime_usa_timing_5m_bucket(snapshot, now_ts=None):
+    """Return one aligned, recent completed 5m bucket for all three core ETFs."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    buckets = []
+    for ticker in USA_TIMING_CORE_KEYS:
+        item = snapshot.get(ticker)
+        if not isinstance(item, dict):
+            return None
+        frequency = str(item.get("trend_source_frequency") or "").strip().lower()
+        if frequency != "5m":
+            return None
+        stamp = _safe_float(item.get("trend_source_timestamp"), 0.0)
+        if stamp <= 0.0:
+            return None
+        buckets.append(int(stamp // 300.0))
+
+    if not buckets or len(set(buckets)) != 1:
+        return None
+
+    bucket = buckets[0]
+    if now_ts is not None:
+        current_ts = _safe_float(now_ts, 0.0)
+        completed_at = float((bucket + 1) * 300)
+        age_sec = current_ts - completed_at
+        if age_sec < -30.0 or age_sec > 600.0:
+            return None
+    return bucket
+
 
 def _market_regime_mode_selected(mode):
     """Honor explicit sheet/Telegram market selection before dual AUTO routing."""
@@ -988,7 +1022,7 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
 
 
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Send confirmed timing with identical directional rules for KOR and USA."""
+    """Send KOR timing as before; require two consecutive completed 5m bars for USA."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
@@ -1010,7 +1044,9 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     previous = notifications.get(mode)
     previous = previous if isinstance(previous, dict) else {}
 
-    # Only a new completed source sample advances the notifier.
+    # The one-minute FAST path must not bypass USA completed-5m confirmation.
+    fast_sent, suppress_main_alert = False, False
+
     if source_key == str(previous.get("telegram_last_source_key") or ""):
         return False
 
@@ -1019,23 +1055,46 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     confidence = _safe_float(result.get("confidence"), 0.0)
     score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
-    fast_sent, suppress_main_alert = (
-        _market_regime_notify_fast_usa_timing(
-            result, previous, source_key, now_kst
-        )
-        if mode == "USA" else (False, False)
-    )
 
-    # Directional PARTIAL requires >=60% consensus. NEUTRAL also requires
-    # >=60% consensus and a numeric score before its two-step comparison begins.
-    directional_ready = status == "READY" or (
-        status == "PARTIAL" and confidence >= 60.0
-    )
-    neutral_ready = (
-        status in {"READY", "PARTIAL"}
-        and score is not None
-        and confidence >= 60.0
-    )
+    usa_consecutive_5m_sample = False
+    usa_sample_bucket = None
+    if mode == "USA":
+        sample_bucket_value = _safe_float(
+            result.get("usa_timing_5m_bucket"), None
+        )
+        if sample_bucket_value is None:
+            previous.update({
+                "telegram_last_source_key": source_key,
+                "telegram_candidate_direction": "",
+                "telegram_candidate_count": 0,
+                "telegram_neutral_count": 0,
+                "telegram_neutral_score": None,
+                "telegram_neutral_candidate_action": "",
+                "telegram_neutral_candidate_count": 0,
+                "telegram_neutral_candidate_deltas": [],
+            })
+            previous.pop("telegram_last_5m_bucket", None)
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
+
+        usa_sample_bucket = int(sample_bucket_value)
+        previous_bucket_value = _safe_float(
+            previous.get("telegram_last_5m_bucket"), None
+        )
+        if previous_bucket_value is not None:
+            previous_bucket = int(previous_bucket_value)
+            if usa_sample_bucket <= previous_bucket:
+                # Each completed 5m bar is counted once, regardless of 1m refreshes.
+                previous["telegram_last_source_key"] = source_key
+                notifications[mode] = previous
+                _market_regime_state_save()
+                return False
+            usa_consecutive_5m_sample = usa_sample_bucket == previous_bucket + 1
+
+        previous["telegram_last_5m_bucket"] = usa_sample_bucket
+        previous["telegram_last_5m_sample_key"] = f"USA5M:{usa_sample_bucket}"
+
     neutral_reset = {
         "telegram_neutral_count": 0,
         "telegram_neutral_score": None,
@@ -1043,6 +1102,43 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         "telegram_neutral_candidate_count": 0,
         "telegram_neutral_candidate_deltas": [],
     }
+
+    if mode == "USA":
+        score_qualifies = (
+            score is not None
+            and (
+                (direction == "BULLISH" and score >= USA_TIMING_MIN_SCORE)
+                or (direction == "BEARISH" and score <= -USA_TIMING_MIN_SCORE)
+            )
+        )
+        usa_directional_ready = (
+            status == "READY"
+            and confidence >= 60.0
+            and score_qualifies
+        )
+        if not usa_directional_ready:
+            previous.update({
+                "telegram_last_source_key": source_key,
+                "telegram_candidate_direction": "",
+                "telegram_candidate_count": 0,
+                **neutral_reset,
+            })
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
+        directional_ready = True
+        neutral_ready = False
+    else:
+        # Preserve the existing KOR timing policy and two-distinct-sample behavior.
+        directional_ready = status == "READY" or (
+            status == "PARTIAL" and confidence >= 60.0
+        )
+        neutral_ready = (
+            status in {"READY", "PARTIAL"}
+            and score is not None
+            and confidence >= 60.0
+        )
+
     if direction not in {"BULLISH", "BEARISH", "NEUTRAL"}:
         previous.update({
             "telegram_last_source_key": source_key,
@@ -1052,7 +1148,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return bool(fast_sent)
+        return False
     if direction in {"BULLISH", "BEARISH"} and not directional_ready:
         previous.update({
             "telegram_last_source_key": source_key,
@@ -1062,9 +1158,8 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return bool(fast_sent)
+        return False
     if direction == "NEUTRAL" and not neutral_ready:
-        # A low-confidence or unscoreable NEUTRAL breaks the confirmation run.
         previous.update({
             "telegram_last_source_key": source_key,
             "telegram_candidate_direction": "",
@@ -1073,34 +1168,49 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return bool(fast_sent)
+        return False
 
     action = ""
     confirmation_text = ""
 
     if direction in {"BULLISH", "BEARISH"}:
-        candidate = str(previous.get("telegram_candidate_direction") or "").upper()
+        candidate = str(
+            previous.get("telegram_candidate_direction") or ""
+        ).upper()
         try:
-            candidate_count = max(0, int(previous.get("telegram_candidate_count") or 0))
+            candidate_count = max(
+                0, int(previous.get("telegram_candidate_count") or 0)
+            )
         except (TypeError, ValueError, OverflowError):
             candidate_count = 0
-        candidate_count = candidate_count + 1 if candidate == direction else 1
+
+        if mode == "USA":
+            candidate_count = (
+                candidate_count + 1
+                if candidate == direction and usa_consecutive_5m_sample
+                else 1
+            )
+            required_samples = USA_TIMING_CONFIRM_BARS
+            confirmation_text = (
+                "서로 다른 연속 완료 5분봉 2개에서 같은 방향 연속 확인"
+            )
+        else:
+            candidate_count = candidate_count + 1 if candidate == direction else 1
+            required_samples = 2
+            confirmation_text = "서로 다른 완료 표본 2개에서 같은 방향 연속 확인"
+
         previous.update({
             "telegram_last_source_key": source_key,
             "telegram_candidate_direction": direction,
-            "telegram_candidate_count": min(2, candidate_count),
+            "telegram_candidate_count": min(required_samples, candidate_count),
             **neutral_reset,
         })
-        if candidate_count < 2:
+        if candidate_count < required_samples:
             notifications[mode] = previous
             _market_regime_state_save()
-            return bool(fast_sent)
+            return False
         action = "BUY" if direction == "BULLISH" else "SELL"
-        confirmation_text = "서로 다른 완료봉 2개에서 같은 방향 연속 확인"
     else:
-        # NEUTRAL is a holding/transition state, not a BUY/SELL timing signal.
-        # Keep the score and state thresholds untouched; clear all timing
-        # candidates so neutral score momentum cannot leak into a later regime.
         previous.update({
             "telegram_last_source_key": source_key,
             "telegram_candidate_direction": "",
@@ -1109,11 +1219,8 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return bool(fast_sent)
+        return False
 
-    # KOR timing alerts follow the same configured close policy as order permissions.
-    # BUY alerts stop at CLOSE; SELL alerts remain eligible only through CLOSE+10m.
-    # Do not gate on /auto here: this is an alert-window rule, not an order submission.
     if mode == "KOR":
         windows_getter = globals().get("get_trade_allowed_windows")
         live_config = globals().get("LIVE_CONFIG")
@@ -1142,43 +1249,55 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             })
             notifications[mode] = previous
             _market_regime_state_save()
-            return bool(fast_sent)
+            return False
 
     if suppress_main_alert:
         notifications[mode] = previous
         _market_regime_state_save()
-        return bool(fast_sent)
+        return False
 
     action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
     action_icon = "🟢" if action == "BUY" else "🔴"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
+    if mode == "USA":
+        confirmation_line = (
+            f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/"
+            f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 연속 완료 5분봉 기준)"
+        )
+        qualification_line = (
+            "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
+            "QQQ/SOXX/VIXY 동일 완료 5분봉"
+        )
+    else:
+        confirmation_line = (
+            f"• 방향 확인: {direction} 2/2 완료 (서로 다른 완료 표본 기준)"
+        )
+        qualification_line = ""
+
     lines = [
         f"{action_icon} [{mode}] [DIRECTION] [DECISION ENGINE] [매매 타이밍] {action_label} 확정",
         f"• 시장 판단: {direction} | 알림 동작: {action}",
         f"• 총점: {score_text} | 방향 합의도: {confidence:.0f}%",
         f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-        f"• 방향 확인: {direction} 2/2 완료 (서로 다른 완료 표본 기준)",
+        confirmation_line,
         f"• 확인 근거: {confirmation_text}",
-        "• 이 메시지는 시장 타이밍 알림이며 실제 주문은 /auto, 워크시트 시간, 세션, 리스크 조건을 별도로 통과해야 합니다.",
     ]
-    # Suppress the same uninterrupted action. A changed action can alert again.
+    if qualification_line:
+        lines.append(qualification_line)
+    lines.append(
+        "• 이 메시지는 시장 타이밍 알림이며 실제 주문은 /auto, 워크시트 시간, 세션, 리스크 조건을 별도로 통과해야 합니다."
+    )
+
     previous_timing_action = str(previous.get("last_timing_action") or "").upper()
     previous_alert_direction = str(previous.get("last_timing_direction") or "").upper()
     if previous_timing_action == action and (
         (direction == "NEUTRAL" and previous_alert_direction == "NEUTRAL")
         or (direction != "NEUTRAL" and previous_alert_direction == direction)
     ):
-        if direction == "NEUTRAL":
-            previous.update({
-                "telegram_neutral_candidate_action": "",
-                "telegram_neutral_candidate_count": 0,
-                "telegram_neutral_candidate_deltas": [],
-            })
         notifications[mode] = previous
         _market_regime_state_save()
-        return bool(fast_sent)
+        return False
 
-    # Fetch one reference price only when this confirmed alert will actually be sent.
     lines.insert(3, _market_regime_timing_price_line(mode, direction, now_kst=now_kst))
     message = "\n".join(lines)
 
@@ -1195,7 +1314,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     if not sent:
         notifications[mode] = previous
         _market_regime_state_save()
-        return bool(fast_sent)
+        return False
 
     _market_regime_log_confirmed_timing_sheet(mode, direction, message)
     previous.update({
@@ -1204,21 +1323,17 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         "last_timing_source_key": source_key,
         "last_timing_at": now_kst.isoformat(timespec="seconds"),
     })
-    if direction == "NEUTRAL":
-        previous.update({
-            "telegram_neutral_candidate_action": "",
-            "telegram_neutral_candidate_count": 0,
-            "telegram_neutral_candidate_deltas": [],
-        })
     notifications[mode] = previous
     _market_regime_state_save()
+    sample_label = (
+        f" | 5m_bucket={usa_sample_bucket}" if mode == "USA" else ""
+    )
     log_to_file(
         f"✅ [MARKET TIMING] {mode} {action_label} Telegram 전송 "
         f"| direction={direction} | score={score_text} | source={source_key}"
+        f"{sample_label}"
     )
     return True
-
-
 
 def _market_regime_startup_direction_notice(mode, result, now_kst=None):
     """Send one independent restart direction summary for the selected market."""
@@ -1246,15 +1361,59 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
         return False
 
     now_kst = _as_kst_datetime(now_kst)
-    confirmation_progress = _market_regime_confirmation_progress(
-        mode, result, now_kst=now_kst
-    )
-    try:
-        required_samples = max(1, int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES or 2))
-    except (TypeError, ValueError, OverflowError):
-        required_samples = 2
-    if f"{direction} {required_samples}/{required_samples}" not in confirmation_progress:
-        return False
+    if mode == "USA":
+        usa_bucket = _safe_float(result.get("usa_timing_5m_bucket"), None)
+        usa_score_ok = (
+            status == "READY"
+            and confidence >= 60.0
+            and (
+                (direction == "BULLISH" and score >= USA_TIMING_MIN_SCORE)
+                or (direction == "BEARISH" and score <= -USA_TIMING_MIN_SCORE)
+            )
+        )
+        timing_state = _market_regime_state_load()
+        timing_notifications = (
+            timing_state.get("notifications")
+            if isinstance(timing_state, dict) else {}
+        )
+        timing_progress = (
+            timing_notifications.get("USA")
+            if isinstance(timing_notifications, dict) else {}
+        )
+        if not isinstance(timing_progress, dict):
+            timing_progress = {}
+        saved_bucket = _safe_float(
+            timing_progress.get("telegram_last_5m_bucket"), None
+        )
+        try:
+            confirmed_count = int(
+                timing_progress.get("telegram_candidate_count") or 0
+            )
+        except (TypeError, ValueError, OverflowError):
+            confirmed_count = 0
+        if (
+            not usa_score_ok
+            or usa_bucket is None
+            or saved_bucket is None
+            or int(saved_bucket) != int(usa_bucket)
+            or str(timing_progress.get("telegram_candidate_direction") or "").upper() != direction
+            or confirmed_count < USA_TIMING_CONFIRM_BARS
+        ):
+            return False
+        confirmation_progress = (
+            f"• 진입 확인: {direction} {USA_TIMING_CONFIRM_BARS}/"
+            f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 연속 완료 5분봉 기준)"
+        )
+    else:
+        confirmation_progress = _market_regime_confirmation_progress(
+            mode, result, now_kst=now_kst
+        )
+        try:
+            required_samples = max(1, int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES or 2))
+        except (TypeError, ValueError, OverflowError):
+            required_samples = 2
+        if f"{direction} {required_samples}/{required_samples}" not in confirmation_progress:
+            return False
 
     session = get_usa_session(now_kst) if mode == "USA" else (
         "REGULAR"
@@ -2757,6 +2916,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
+    result["usa_timing_5m_bucket"] = _market_regime_usa_timing_5m_bucket(
+        snapshot, now_ts=now_kst.timestamp()
+    )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
     score_elapsed = time.perf_counter() - score_started
 
@@ -2850,6 +3012,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         f" | evaluated={bool(result.get('evaluated'))}"
         f" | status={result.get('status') or '-'}"
         f" | direction={result.get('direction') or '-'}"
+        f" | timing_5m_bucket={result.get('usa_timing_5m_bucket') or 'WAIT'}"
         f" | inputs={' '.join(input_ages)}"
     )
     return result
@@ -2903,6 +3066,7 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     names = (
         "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
+        "_market_regime_usa_timing_5m_bucket",
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
