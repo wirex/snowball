@@ -232,6 +232,47 @@ def _market_regime_direction_ticker(mode, direction):
     return ""
 
 
+def _market_regime_timing_price_line(mode, now_kst=None):
+    """Return the latest KIS quote for the market's requested reference ETF."""
+    mode = str(mode or "").upper().strip()
+    if mode == "KOR":
+        ticker = str(globals().get("KOR_LEV") or "069500").strip()
+        name = "KODEX 200"
+    elif mode == "USA":
+        ticker = str(globals().get("USA_LEV") or "SOXL").strip()
+        name = "SOXL"
+    else:
+        return "• 현재가: 조회 대상 없음"
+
+    price = 0.0
+    price_fetcher = globals().get("fetch_current_price")
+    if callable(price_fetcher):
+        try:
+            price = _safe_float(price_fetcher(ticker, mode=mode), 0.0)
+        except Exception as exc:
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    f"MARKET_TIMING_PRICE_LOOKUP_ERROR_{mode}",
+                    f"⚠️ [{mode}] 매매 타이밍 현재가 조회 실패 "
+                    f"| {type(exc).__name__}: {str(exc)[:120]}",
+                    interval_sec=300,
+                )
+
+    quote_now = _as_kst_datetime()
+    if not (price > 0.0 and price < float("inf")):
+        return (
+            f"• 현재가: {name} ({ticker}) 조회 불가 "
+            f"| 조회 시각: {quote_now:%H:%M:%S} KST"
+        )
+
+    price_text = f"₩{price:,.0f}" if mode == "KOR" else f"${price:,.2f}"
+    return (
+        f"• 현재가: {name} ({ticker}) {price_text} "
+        f"| 조회 시각: {quote_now:%H:%M:%S} KST"
+    )
+
+
 def _market_regime_signal_message(mode, direction, result, action_text):
     local_label = "KST" if mode == "KOR" else "New York"
     score_text = (
@@ -870,8 +911,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         f"• 확인 근거: {confirmation_text}",
         "• 이 메시지는 시장 타이밍 알림이며 실제 주문은 /auto, 워크시트 시간, 세션, 리스크 조건을 별도로 통과해야 합니다.",
     ]
-    message = "\n".join(lines)
-
     # Suppress the same uninterrupted action. A changed action can alert again.
     previous_timing_action = str(previous.get("last_timing_action") or "").upper()
     previous_alert_direction = str(previous.get("last_timing_direction") or "").upper()
@@ -888,6 +927,10 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         notifications[mode] = previous
         _market_regime_state_save()
         return False
+
+    # Fetch one reference price only when this confirmed alert will actually be sent.
+    lines.insert(3, _market_regime_timing_price_line(mode, now_kst=now_kst))
+    message = "\n".join(lines)
 
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -2557,8 +2600,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
         "_market_regime_exit_request_matches", "_market_regime_auto_on_mismatch_exit",
-        "_market_regime_direction_ticker", "_market_regime_signal_message",
-        "_market_regime_confirmation_progress",
+        "_market_regime_direction_ticker", "_market_regime_timing_price_line",
+        "_market_regime_signal_message", "_market_regime_confirmation_progress",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
