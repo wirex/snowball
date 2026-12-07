@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.07.07"
+VERSION = "12.07.08"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -982,6 +982,97 @@ def _momentum_score(snapshot, horizon_weights=None):
     if total_weight <= 0.0:
         return None
     return _clamp(weighted / total_weight)
+
+
+def _usa_fast_timing_signal(snapshot, now_ts=None):
+    """Return a strict, alert-only short-horizon QQQ/SOXX momentum confirmation."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    now_value = _number(now_ts, None)
+    if now_value is None:
+        import time
+        now_value = time.time()
+
+    core_scores = {}
+    core_changes = {}
+    for key in ("QQQ", "SOXX"):
+        item = snapshot.get(key)
+        if not isinstance(item, dict):
+            return {
+                "ready": False, "direction": "NEUTRAL", "score": None,
+                "core_scores": core_scores, "reason": f"{key} 데이터 없음",
+            }
+        source = str(item.get("source") or "").upper()
+        frequency = str(item.get("source_frequency") or "").lower()
+        age = _snapshot_age(item, now_value)
+        change_1m = _number(item.get("change_1m_pct"), None)
+        change_5m = _number(item.get("change_5m_pct"), None)
+        if not source.startswith("KIS") or frequency != "1m":
+            return {
+                "ready": False, "direction": "NEUTRAL", "score": None,
+                "core_scores": core_scores,
+                "reason": f"{key} KIS 완료 1분봉 입력 아님",
+            }
+        if age is None or age > 180.0:
+            return {
+                "ready": False, "direction": "NEUTRAL", "score": None,
+                "core_scores": core_scores,
+                "reason": f"{key} 단기 모멘텀 데이터 지연",
+            }
+        if change_1m is None or change_5m is None:
+            return {
+                "ready": False, "direction": "NEUTRAL", "score": None,
+                "core_scores": core_scores,
+                "reason": f"{key} 1m/5m 변화율 누락",
+            }
+
+        signal = _momentum_score(
+            item, {"1m": 60.0, "5m": 40.0, "15m": 0.0}
+        )
+        if signal is None:
+            return {
+                "ready": False, "direction": "NEUTRAL", "score": None,
+                "core_scores": core_scores,
+                "reason": f"{key} 단기 모멘텀 계산 불가",
+            }
+        core_scores[key] = signal
+        core_changes[key] = {
+            "1m_pct": round(change_1m, 4),
+            "5m_pct": round(change_5m, 4),
+        }
+
+    # Require both semiconductor-sensitive core ETFs to confirm the same move.
+    # A single noisy symbol cannot create an early timing alert.
+    weighted_score = (
+        25.0 * core_scores["QQQ"] + 35.0 * core_scores["SOXX"]
+    ) / 60.0
+    bearish = (
+        core_scores["QQQ"] <= -0.25
+        and core_scores["SOXX"] <= -0.25
+        and weighted_score <= -0.35
+    )
+    bullish = (
+        core_scores["QQQ"] >= 0.25
+        and core_scores["SOXX"] >= 0.25
+        and weighted_score >= 0.35
+    )
+    direction = "BEARISH" if bearish else "BULLISH" if bullish else "NEUTRAL"
+    return {
+        "ready": direction in {"BULLISH", "BEARISH"},
+        "direction": direction,
+        "score": round(weighted_score * 100.0, 2),
+        "core_scores": {
+            key: round(value * 100.0, 2) for key, value in core_scores.items()
+        },
+        "core_changes": core_changes,
+        "method": "KIS 완료 1m/5m 모멘텀 (1m 60%, 5m 40%)",
+        "reason": (
+            "QQQ와 SOXX 단기 모멘텀 동시 하락"
+            if bearish else
+            "QQQ와 SOXX 단기 모멘텀 동시 상승"
+            if bullish else
+            "QQQ/SOXX 양방향 단기 모멘텀 확정 조건 미충족"
+        ),
+    }
 
 
 
@@ -1997,6 +2088,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
         for key in usa_weights
     }
     extra = {
+        "fast_timing_signal": _usa_fast_timing_signal(snapshot, now_ts=now_value),
         "adaptive_profile_used": adaptive_used,
         "adaptive_profile": {
             "etf_weights": dict(usa_weights),
