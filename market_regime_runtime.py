@@ -787,22 +787,180 @@ def _market_regime_status_message(
     lines.append("• 판단 근거: " + str(result.get("reason") or "없음"))
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
+def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst):
+    """Publish an alert-only fast reversal after two distinct QQQ/SOXX 1m samples."""
+    result = result if isinstance(result, dict) else {}
+    previous = previous if isinstance(previous, dict) else {}
+    details = result.get("details")
+    details = details if isinstance(details, dict) else {}
+    signal = result.get("fast_timing_signal") or details.get("fast_timing_signal")
+    signal = signal if isinstance(signal, dict) else {}
+
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    confidence = _safe_float(result.get("confidence"), 0.0)
+    signal_direction = str(signal.get("direction") or "").upper().strip()
+    signal_ready = bool(signal.get("ready")) and signal_direction in {
+        "BULLISH", "BEARISH"
+    }
+    if (
+        status not in {"READY", "PARTIAL"}
+        or confidence < 60.0
+        or not signal_ready
+    ):
+        signal_direction = ""
+
+    if str(source_key or "") == str(
+        previous.get("telegram_fast_last_source_key") or ""
+    ):
+        hold = str(previous.get("telegram_fast_hold_direction") or "").upper()
+        main_direction = str(result.get("direction") or "").upper()
+        return False, hold in {"BULLISH", "BEARISH"} and hold != main_direction
+
+    previous["telegram_fast_last_source_key"] = str(source_key or "")
+    candidate = str(
+        previous.get("telegram_fast_candidate_direction") or ""
+    ).upper()
+    try:
+        candidate_count = max(
+            0, int(previous.get("telegram_fast_candidate_count") or 0)
+        )
+    except (TypeError, ValueError, OverflowError):
+        candidate_count = 0
+
+    if signal_direction:
+        candidate_count = candidate_count + 1 if candidate == signal_direction else 1
+        previous["telegram_fast_candidate_direction"] = signal_direction
+        previous["telegram_fast_candidate_count"] = min(2, candidate_count)
+        previous["telegram_fast_neutral_count"] = 0
+    else:
+        previous["telegram_fast_candidate_direction"] = ""
+        previous["telegram_fast_candidate_count"] = 0
+        try:
+            neutral_count = int(previous.get("telegram_fast_neutral_count") or 0) + 1
+        except (TypeError, ValueError, OverflowError):
+            neutral_count = 1
+        previous["telegram_fast_neutral_count"] = min(3, neutral_count)
+        if neutral_count >= 3:
+            previous.pop("telegram_fast_hold_direction", None)
+
+    main_direction = str(result.get("direction") or "NEUTRAL").upper().strip()
+    hold_direction = str(
+        previous.get("telegram_fast_hold_direction") or ""
+    ).upper().strip()
+    sent = False
+
+    if signal_direction and candidate_count >= 2:
+        if signal_direction == main_direction:
+            previous.pop("telegram_fast_hold_direction", None)
+            hold_direction = ""
+        else:
+            hold_direction = signal_direction
+            previous["telegram_fast_hold_direction"] = signal_direction
+            last_fast_alert = str(
+                previous.get("telegram_fast_last_alert_direction") or ""
+            ).upper()
+            if last_fast_alert != signal_direction:
+                action = "BUY" if signal_direction == "BULLISH" else "SELL"
+                label = "매수" if action == "BUY" else "매도"
+                icon = "🟢" if action == "BUY" else "🔴"
+                fast_score = _safe_float(signal.get("score"), None)
+                fast_score_text = (
+                    f"{fast_score:+.2f}/100"
+                    if fast_score is not None else "산출 불가"
+                )
+                core_scores = signal.get("core_scores")
+                core_scores = core_scores if isinstance(core_scores, dict) else {}
+                qqq_score = _safe_float(core_scores.get("QQQ"), None)
+                soxx_score = _safe_float(core_scores.get("SOXX"), None)
+                core_text = (
+                    f"QQQ={qqq_score:+.1f} | SOXX={soxx_score:+.1f}"
+                    if qqq_score is not None and soxx_score is not None
+                    else "QQQ/SOXX 동시 확인"
+                )
+                main_score = _safe_float(result.get("score"), None)
+                main_score_text = (
+                    f"{main_score:+.2f}/100"
+                    if main_score is not None else "산출 불가"
+                )
+                main_light = {
+                    "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"
+                }.get(main_direction, "⚪")
+                fast_line = (
+                    f"⚡ {icon} [USA] [DIRECTION] [FAST TIMING] "
+                    f"[빠른 매매 타이밍] 조기 {label} 신호 확정"
+                )
+                lines = [
+                    fast_line,
+                    f"• 단기 방향: {icon} {signal_direction} | 선행 신호: {action}",
+                    f"• 단기 모멘텀: {fast_score_text} | {core_text}",
+                    f"• 종합 Decision Engine: {main_light} {main_direction} "
+                    f"| 총점: {main_score_text} | 합의도: {confidence:.0f}%",
+                    _market_regime_timing_price_line(
+                        "USA", signal_direction, now_kst=now_kst
+                    ),
+                    "• 확인 근거: QQQ와 SOXX 모두 KIS 완료 1분·5분 모멘텀이 같은 방향이며 "
+                    "서로 다른 완료 1분 표본 2개에서 연속 확인",
+                    "• 이 알림은 자동주문을 실행하지 않는 선행 신호입니다. "
+                    "실제 주문은 기본 Decision Engine 방향과 기존 /auto·시간·세션·리스크 조건을 "
+                    "별도로 통과해야 합니다.",
+                ]
+                try:
+                    sent = bool(
+                        send_telegram_message(
+                            "\n".join(lines), apply_direction_light=False
+                        )
+                    )
+                except Exception as exc:
+                    sent = False
+                    log_event_keepalive(
+                        "USA_FAST_TIMING_TELEGRAM_ERROR",
+                        f"⚠️ [USA FAST TIMING] Telegram 전송 오류 "
+                        f"| {type(exc).__name__}: {exc}",
+                        interval_sec=60,
+                    )
+                if sent:
+                    now_kst = _as_kst_datetime(now_kst)
+                    previous.update({
+                        "telegram_fast_last_alert_direction": signal_direction,
+                        "telegram_fast_hold_direction": signal_direction,
+                        "last_timing_action": action,
+                        "last_timing_direction": signal_direction,
+                        "last_timing_source_key": source_key,
+                        "last_timing_at": now_kst.isoformat(timespec="seconds"),
+                    })
+                    log_to_file(
+                        f"✅ [USA FAST TIMING] 조기 {label} 신호 Telegram 전송 "
+                        f"| direction={signal_direction} | score={fast_score_text} "
+                        f"| source={source_key}"
+                    )
+
+    if hold_direction in {"BULLISH", "BEARISH"} and hold_direction == main_direction:
+        previous.pop("telegram_fast_hold_direction", None)
+        hold_direction = ""
+    suppress_main = (
+        hold_direction in {"BULLISH", "BEARISH"}
+        and main_direction in {"BULLISH", "BEARISH"}
+        and hold_direction != main_direction
+    )
+    return bool(sent), bool(suppress_main)
+
+
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
     """Send confirmed timing with identical directional rules for KOR and USA."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
-        return False
+        return bool(fast_sent)
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
-        return False
+        return bool(fast_sent)
 
     source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
     if not source_key:
-        return False
+        return bool(fast_sent)
 
     state = _market_regime_state_load()
     if bool(state.get("state_load_error")):
-        return False
+        return bool(fast_sent)
     notifications = state.get("notifications")
     if not isinstance(notifications, dict):
         notifications = {}
@@ -812,13 +970,19 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
     # Only a new completed source sample advances the notifier.
     if source_key == str(previous.get("telegram_last_source_key") or ""):
-        return False
+        return bool(fast_sent)
 
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
     direction = str(result.get("direction") or "WAIT").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
     score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
+    fast_sent, suppress_main_alert = (
+        _market_regime_notify_fast_usa_timing(
+            result, previous, source_key, now_kst
+        )
+        if mode == "USA" else (False, False)
+    )
 
     # Directional PARTIAL requires >=60% consensus. NEUTRAL also requires
     # >=60% consensus and a numeric score before its two-step comparison begins.
@@ -846,7 +1010,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if direction in {"BULLISH", "BEARISH"} and not directional_ready:
         previous.update({
             "telegram_last_source_key": source_key,
@@ -856,7 +1020,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if direction == "NEUTRAL" and not neutral_ready:
         # A low-confidence or unscoreable NEUTRAL breaks the confirmation run.
         previous.update({
@@ -867,7 +1031,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     action = ""
     confirmation_text = ""
@@ -888,7 +1052,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         if candidate_count < 2:
             notifications[mode] = previous
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         action = "BUY" if direction == "BULLISH" else "SELL"
         confirmation_text = "서로 다른 완료봉 2개에서 같은 방향 연속 확인"
     else:
@@ -903,7 +1067,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     # KOR timing alerts follow the same configured close policy as order permissions.
     # BUY alerts stop at CLOSE; SELL alerts remain eligible only through CLOSE+10m.
@@ -936,7 +1100,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             })
             notifications[mode] = previous
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
+
+    if suppress_main_alert:
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return bool(fast_sent)
 
     action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
     action_icon = "🟢" if action == "BUY" else "🔴"
@@ -965,7 +1134,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     # Fetch one reference price only when this confirmed alert will actually be sent.
     lines.insert(3, _market_regime_timing_price_line(mode, direction, now_kst=now_kst))
@@ -984,7 +1153,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     if not sent:
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     previous.update({
         "last_timing_action": action,
@@ -1013,25 +1182,25 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
-        return False
+        return bool(fast_sent)
     if not _market_regime_mode_selected(mode):
-        return False
+        return bool(fast_sent)
 
     result = result if isinstance(result, dict) else {}
     if not bool(result.get("evaluated")) or bool(result.get("duplicate_bar")):
-        return False
+        return bool(fast_sent)
     status = str(result.get("status") or "").upper().strip()
     if status not in {"READY", "PARTIAL"}:
-        return False
+        return bool(fast_sent)
     direction = str(result.get("direction") or "").upper().strip()
     if direction not in {"BULLISH", "BEARISH", "NEUTRAL"}:
-        return False
+        return bool(fast_sent)
     confidence = _safe_float(result.get("confidence"), 0.0)
     if status == "PARTIAL" and confidence < 60.0:
-        return False
+        return bool(fast_sent)
     score = _safe_float(result.get("score"), None)
     if score is None:
-        return False
+        return bool(fast_sent)
 
     now_kst = _as_kst_datetime(now_kst)
     session = get_usa_session(now_kst) if mode == "USA" else (
@@ -1071,9 +1240,9 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
             f"| {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
-        return False
+        return bool(fast_sent)
     if not sent:
-        return False
+        return bool(fast_sent)
 
     # Each market owns its own pending flag. One market's message must not
     # consume the other market's restart notice.
@@ -1096,7 +1265,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     # Keep the full score breakdown on Sheets. Telegram gets confirmed trade
     # timing alerts plus one current-direction summary after each process restart.
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
-        return False
+        return bool(fast_sent)
 
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
     log_to_all(
@@ -1113,7 +1282,7 @@ def _market_regime_try_buy(
 ):
     """Submit a normal or explicitly authorized opposite-ETF risk-flip BUY."""
     if direction not in ("BULLISH", "BEARISH"):
-        return False
+        return bool(fast_sent)
     _flash_guard_prefix = "kor" if mode == "KOR" else "usa"
     _flash_active = bool(
         market_state.get(f"{_flash_guard_prefix}_flash_crash_active")
@@ -1142,30 +1311,30 @@ def _market_regime_try_buy(
             f"🛡️ [{mode} 급변 방어] {_flash_market_label} 위험 전환 매수 외 신규 진입 차단",
             interval_sec=60,
         )
-        return False
+        return bool(fast_sent)
     if not _market_regime_engine_window_active(mode, now_kst):
-        return False
+        return bool(fast_sent)
     if is_observation_mode():
         market_state["pending_initial_direction"] = direction
         market_state["last_signal_only_direction"] = direction
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if (
         BUY_DISABLED
         or TRADING_SHUTDOWN_TODAY
         or STOP_LOSS_IN_PROGRESS
         or bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR"))
     ):
-        return False
+        return bool(fast_sent)
     if not is_regular_auto_trade_session(mode, "BUY", now_kst):
-        return False
+        return bool(fast_sent)
     last_attempt = _safe_float(market_state.get("last_buy_attempt_ts"), 0.0)
     if time.time() - last_attempt < 50.0:
-        return False
+        return bool(fast_sent)
 
     ticker = _market_regime_direction_ticker(mode, direction)
     if not ticker:
-        return False
+        return bool(fast_sent)
     market_state["last_buy_attempt_ts"] = time.time()
     _market_regime_state_save()
     submitted = _daily_single_trade_submit_buy(
@@ -1204,7 +1373,7 @@ def _market_regime_usa_transition_action(held_direction, direction):
 def _market_regime_exit_request_matches(position, reason):
     """Return True only when this exact exit reason is already persisted."""
     if not isinstance(position, dict) or not bool(position.get("exit_requested")):
-        return False
+        return bool(fast_sent)
     return str(position.get("exit_reason") or "").strip() == str(reason or "").strip()
 
 
@@ -1218,7 +1387,7 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     pending_key = "_AUTO_ON_POSITION_RECONCILE_PENDING"
     pending_modes = LIVE_CONFIG.get(pending_key)
     if not isinstance(pending_modes, dict) or not pending_modes.get(mode):
-        return False
+        return bool(fast_sent)
     if is_observation_mode():
         # /auto off always wins over a previously armed one-time reconciliation.
         return True
@@ -1239,7 +1408,7 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
         return True
     if direction not in ("BULLISH", "BEARISH"):
         # NEUTRAL is not evidence that an existing directional holding is wrong.
-        return False
+        return bool(fast_sent)
 
     position = (state.get("positions") or {}).get(mode)
     if mode == "USA" and not isinstance(position, dict):
@@ -1321,7 +1490,7 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
 def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
     """Count one already-deduplicated READY sample toward a USA neutral exit."""
     if not isinstance(market_state, dict):
-        return False
+        return bool(fast_sent)
     try:
         required = max(1, int(required_samples))
     except (TypeError, ValueError, OverflowError):
@@ -1356,10 +1525,10 @@ def _market_regime_usa_neutral_score_exit_confirmation(
     the state after direction recovery or a non-scoreable sample.
     """
     if not isinstance(market_state, dict):
-        return False
+        return bool(fast_sent)
     held = str(held_direction or "").upper().strip()
     if held not in ("BULLISH", "BEARISH"):
-        return False
+        return bool(fast_sent)
     try:
         current_score = float(score)
     except (TypeError, ValueError, OverflowError):
@@ -1367,13 +1536,13 @@ def _market_regime_usa_neutral_score_exit_confirmation(
         market_state["neutral_score_exit_triggered"] = False
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        return False
+        return bool(fast_sent)
     if current_score != current_score or abs(current_score) == float("inf"):
         market_state["neutral_reference_score"] = None
         market_state["neutral_score_exit_triggered"] = False
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        return False
+        return bool(fast_sent)
 
     candidate = str(market_state.get("candidate_direction") or "").upper().strip()
     previous_raw = market_state.get("neutral_reference_score")
@@ -1420,12 +1589,12 @@ def _market_regime_initial_entry_confirmation(
 ):
     """Require consecutive, distinct valid samples before a first market entry."""
     if not isinstance(market_state, dict):
-        return False
+        return bool(fast_sent)
     target = str(direction or "").upper().strip()
     if target not in ("BULLISH", "BEARISH"):
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        return False
+        return bool(fast_sent)
     try:
         required = max(1, int(required_samples))
     except (TypeError, ValueError, OverflowError):
@@ -1446,19 +1615,19 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
-        return False
+        return bool(fast_sent)
     if not _market_regime_mode_selected(mode):
-        return False
+        return bool(fast_sent)
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active(mode, now_kst):
-        return False
+        return bool(fast_sent)
     local_now, local_clock, session_date = _market_regime_local_clock(mode, now_kst)
     minute_key = local_now.strftime("%Y%m%d%H%M")
     result = result if isinstance(result, dict) else {}
     source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
     market_state = _market_regime_market_state(mode, session_date)
     if market_state is None:
-        return False
+        return bool(fast_sent)
     if not source_key:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
@@ -1466,9 +1635,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["last_direction"] = "WAIT"
         market_state["last_result_direction"] = "WAIT"
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if str(market_state.get("last_source_key") or "") == source_key:
-        return False
+        return bool(fast_sent)
     market_state["last_source_key"] = source_key
     market_state["last_eval_key"] = minute_key
     market_state["last_score"] = result.get("score")
@@ -1489,15 +1658,15 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     fast_state = _decision_engine_trade_state_load()
     if bool(fast_state.get("state_load_error")):
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if _decision_engine_reconcile_pending(mode, fast_state) == "WAIT":
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     position = (fast_state.get("positions") or {}).get(mode)
     if isinstance((fast_state.get("pending_orders") or {}).get(mode), dict):
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     held_direction = _market_regime_position_direction(position)
     if not isinstance(position, dict):
         # A completed exit must not leave the previous holding's neutral-score
@@ -1516,7 +1685,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         mode, direction, result, now_kst, fast_state
     ):
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     # ETF trend scores are the only direction inputs; no spot-VIX emergency override.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
@@ -1540,13 +1709,13 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 now_kst,
             )
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
 
         if not scoreable_status:
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         if direction == "NEUTRAL":
             # Preserve the pending reversal through one temporary neutral sample,
             # but cancel the new-side entry after two distinct neutral samples.
@@ -1571,21 +1740,21 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                     interval_sec=60,
                 )
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         if direction != pending_flip:
             market_state["pending_flip_direction"] = ""
             market_state["pending_flip_reason"] = ""
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
 
         # A renewed non-neutral target breaks any pending neutral sequence.
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         if mode == "USA" and _daily_single_trade_adopt_matching_account_holding(
             mode, fast_state, pending_flip, now_kst
         ):
@@ -1608,7 +1777,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["candidate_count"] = 0
         _market_regime_clear_usa_neutral_score_state(market_state)
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     # In AUTO, first bring an opposite-direction SOXL/SOXS account holding
     # under the Decision Engine ledger. The normal two-sample reversal logic
@@ -1652,7 +1821,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 market_state["candidate_count"] = 0
                 _market_regime_clear_usa_neutral_score_state(market_state)
                 _market_regime_state_save()
-                return False
+                return bool(fast_sent)
 
             if direction == "NEUTRAL":
                 previous_neutral_score = market_state.get("neutral_reference_score")
@@ -1690,7 +1859,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                         interval_sec=60,
                     )
                     _market_regime_state_save()
-                    return False
+                    return bool(fast_sent)
 
                 neutral_exit_reason = "MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION"
                 if ticker:
@@ -1709,7 +1878,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                         mode, ticker, neutral_exit_reason, now_kst
                     )
                 _market_regime_state_save()
-                return False
+                return bool(fast_sent)
 
             # Opposite-direction reversal uses its existing two-sample confirmation;
             # discard the neutral-score baseline before counting the reversal.
@@ -1719,7 +1888,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 market_state["candidate_direction"] = ""
                 market_state["candidate_count"] = 0
                 _market_regime_state_save()
-                return False
+                return bool(fast_sent)
 
             # The Decision Engine's BULLISH/BEARISH classification is the
             # entry/flip threshold; no separate ±35 strong-trend gate is applied.
@@ -1733,7 +1902,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
 
             if int(market_state.get("candidate_count") or 0) < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES:
-                return False
+                return bool(fast_sent)
 
             market_state["pending_flip_direction"] = target
             market_state["pending_flip_reason"] = str(
@@ -1745,19 +1914,19 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 mode, ticker, f"MARKET_REGIME_REVERSAL_TO_{target}", now_kst
             )
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
 
         # KOR continues to use the original two-sample opposite-direction rule.
         if direction not in ("BULLISH", "BEARISH"):
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         if direction == held_direction:
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
 
         candidate = str(market_state.get("candidate_direction") or "")
         if candidate == direction:
@@ -1768,7 +1937,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
 
         if int(market_state.get("candidate_count") or 0) < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES:
-            return False
+            return bool(fast_sent)
 
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = str(result.get("reason") or "서로 다른 데이터 표본에서 반대 방향 2회 확인")
@@ -1778,14 +1947,14 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             mode, ticker, f"MARKET_REGIME_REVERSAL_TO_{direction}", now_kst
         )
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     if direction not in ("BULLISH", "BEARISH"):
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         market_state["last_direction"] = "WAIT"
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     # Any READY BULLISH/BEARISH Decision Engine direction may open the mapped ETF.
 
@@ -1794,7 +1963,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     if last_trade_direction in ("BULLISH", "BEARISH") and direction != last_trade_direction:
         candidate = str(market_state.get("candidate_direction") or "")
@@ -1805,13 +1974,13 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 1
         if int(market_state.get("candidate_count") or 0) < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES:
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = str(result.get("reason") or "청산 후 반대 방향 2회 확인")
         _market_regime_state_save()
         if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         if mode == "USA" and _daily_single_trade_adopt_matching_account_holding(
             mode, fast_state, direction, now_kst
         ):
@@ -1839,7 +2008,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             interval_sec=60,
         )
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     market_state["candidate_direction"] = ""
     market_state["candidate_count"] = 0
     _market_regime_state_save()
@@ -1853,11 +2022,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_initial_direction"] = direction
         market_state["last_notified_direction"] = direction
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     if mode == "KOR" and local_clock < entry_start:
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     signal_key = f"{mode}:{session_date}:REGIME_INITIAL:{source_key}:{direction}"
     return _market_regime_try_buy(
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
@@ -2096,7 +2265,7 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
     risk = risk if isinstance(risk, dict) else {}
     market_state = _market_regime_market_state("KOR", now_kst.strftime("%Y%m%d"))
     if market_state is None:
-        return False
+        return bool(fast_sent)
 
     active = bool(market_state.get("kor_flash_crash_active"))
     active_direction = str(market_state.get("kor_flash_crash_direction") or "").upper()
@@ -2135,7 +2304,7 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
         _market_regime_state_save()
 
     if not active:
-        return False
+        return bool(fast_sent)
 
     recovered = bool(
         risk.get("ready")
@@ -2388,7 +2557,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
     _ny_now, _ny_clock, market_date = _market_regime_local_clock("USA", now_kst)
     market_state = _market_regime_market_state("USA", market_date)
     if market_state is None:
-        return False
+        return bool(fast_sent)
 
     active = bool(market_state.get("usa_flash_crash_active"))
     active_direction = str(market_state.get("usa_flash_crash_direction") or "").upper()
@@ -2427,7 +2596,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
         _market_regime_state_save()
 
     if not active:
-        return False
+        return bool(fast_sent)
 
     recovered = bool(
         risk.get("ready")
@@ -2641,7 +2810,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_exit_request_matches", "_market_regime_auto_on_mismatch_exit",
         "_market_regime_direction_ticker", "_market_regime_timing_price_line",
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
-        "_market_regime_status_message", "_market_regime_notify_direction_change",
+        "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
+        "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
