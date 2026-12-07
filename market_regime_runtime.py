@@ -2852,6 +2852,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_local_clock", "_market_regime_position_direction",
         "_market_regime_exit_request_matches", "_market_regime_auto_on_mismatch_exit",
         "_market_regime_direction_ticker", "_market_regime_timing_price_line",
+        "_market_regime_log_confirmed_timing_sheet",
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
         "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
