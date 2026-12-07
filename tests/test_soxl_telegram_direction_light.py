@@ -24,9 +24,9 @@ class TestTelegramDirectionLight(unittest.TestCase):
 
     def test_confirmed_kor_bearish_timing_preserves_kodex_inverse_quote(self):
         message = (
-            "🔴 [KOR] [DIRECTION] [DECISION ENGINE] [매매 타이밍] 매도 타이밍 확정\\n"
-            "• 시장 판단: 🔴 BEARISH | 알림 동작: SELL\\n"
-            "• 현재가: KODEX 인버스 (114800) ₩11,234 | 조회 시각: 11:34:00 KST\\n"
+            "🔴 [KOR] [DIRECTION] [DECISION ENGINE] [매매 타이밍] 매도 타이밍 확정\n"
+            "• 시장 판단: 🔴 BEARISH | 알림 동작: SELL\n"
+            "• 현재가: KODEX 인버스 (114800) ₩11,234 | 조회 시각: 11:34:00 KST\n"
             "• 총점: -10.49/100"
         )
         filtered, inverse_present = self._inverse_telegram_filter()(message)
@@ -35,9 +35,9 @@ class TestTelegramDirectionLight(unittest.TestCase):
 
     def test_confirmed_usa_bearish_timing_preserves_soxs_quote(self):
         message = (
-            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [매매 타이밍] 매도 타이밍 확정\\n"
-            "• 시장 판단: 🔴 BEARISH | 알림 동작: SELL\\n"
-            "• 현재가: SOXS (SOXS) $32.10 | 조회 시각: 11:34:00 KST\\n"
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [매매 타이밍] 매도 타이밍 확정\n"
+            "• 시장 판단: 🔴 BEARISH | 알림 동작: SELL\n"
+            "• 현재가: SOXS (SOXS) $32.10 | 조회 시각: 11:34:00 KST\n"
             "• 총점: -10.49/100"
         )
         filtered, inverse_present = self._inverse_telegram_filter()(message)
