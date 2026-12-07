@@ -112,7 +112,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.07.10"
+VERSION = "12.08.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
