@@ -233,19 +233,22 @@ def _market_regime_direction_ticker(mode, direction):
 
 
 def _market_regime_timing_price_line(mode, direction, now_kst=None):
-    """Return the latest KIS quote for the directional target ETF."""
+    """Return the long ETF reference quote, independent of market direction."""
     mode = str(mode or "").upper().strip()
     direction = str(direction or "").upper().strip()
     if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
         return "• 현재가: 조회 대상 없음"
 
-    ticker = str(_market_regime_direction_ticker(mode, direction) or "").strip()
+    # Timing alerts show a consistent long-ETF reference price in both directions.
+    # This is informational only; directional targets and order routing stay unchanged.
+    if mode == "KOR":
+        ticker = str(KOR_LEV or "").strip()
+        name = "KODEX 200"
+    else:
+        ticker = str(USA_LEV or "").strip()
+        name = "SOXL"
     if not ticker:
         return "• 현재가: 조회 대상 없음"
-    if mode == "KOR":
-        name = "KODEX 200" if direction == "BULLISH" else "KODEX 인버스"
-    else:
-        name = "SOXL" if direction == "BULLISH" else "SOXS"
 
     price = 0.0
     price_fetcher = globals().get("fetch_current_price")
