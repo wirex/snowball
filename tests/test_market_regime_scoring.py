@@ -246,31 +246,23 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertTrue(snapshot["confirmed"])
         self.assertEqual(snapshot["direction"], "UP")
 
-    def test_usa_bidirectional_flash_guard_exits_the_wrong_way_etf(self):
+    def test_usa_bidirectional_flash_guard_is_warning_only_and_preserves_official_state(self):
         import market_regime_runtime as runtime
         from unittest.mock import Mock
 
         now = datetime(2026, 12, 6, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        cases = (
-            ("DOWN", "SOXL", True),
-            ("DOWN", "SOXS", False),
-            ("UP", "SOXS", True),
-            ("UP", "SOXL", False),
-        )
-        for direction, ticker, expected_exit in cases:
-            with self.subTest(direction=direction, ticker=ticker):
-                position = {"ticker": ticker}
+        cases = ("DOWN", "UP")
+        for direction in cases:
+            with self.subTest(direction=direction):
                 market_state = {
                     "session_date": "20261206",
-                    "usa_flash_crash_active": False,
-                    "usa_flash_crash_direction": "",
+                    "last_direction": "BEARISH",
                     "candidate_direction": "BULLISH",
                     "candidate_count": 1,
-                }
-                trade_state = {
-                    "state_load_error": False,
-                    "positions": {"KOR": None, "USA": position},
-                    "pending_orders": {"KOR": None, "USA": None},
+                    "pending_flip_direction": "BEARISH",
+                    "pending_flip_reason": "official candidate",
+                    "usa_flash_crash_active": False,
+                    "usa_flash_crash_direction": "",
                 }
                 exit_request = Mock()
                 notifications = []
@@ -287,29 +279,15 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                     "_safe_float": lambda value, default=0.0: (
                         float(value) if value is not None else default
                     ),
-                    "_decision_engine_trade_state_load": lambda: trade_state,
-                    "_decision_engine_reconcile_pending": lambda *_args, **_kwargs: "OK",
-                    "_decision_engine_market_holdings": lambda _mode: {ticker: 10},
-                    "_decision_engine_holding_qty": lambda _mode, holdings, symbol: int(
-                        (holdings.get(symbol) or {}).get("qty", 0)
-                        if isinstance(holdings.get(symbol), dict)
-                        else holdings.get(symbol, 0)
-                    ),
-                    "_market_regime_position_direction": lambda _position: (
-                        "BULLISH" if ticker in ("SOXL", "069500") else "BEARISH"
-                    ),
                     "_decision_engine_process_exit": exit_request,
-                    "KOR_LEV": "069500",
-                    "KOR_INV": "114800",
-                    "USA_LEV": "SOXL",
-                    "USA_INV": "SOXS",
                     "log_to_file": lambda *_args, **_kwargs: None,
                     "log_event_keepalive": lambda *_args, **_kwargs: None,
-                    "send_telegram_message": lambda message, **_kwargs: notifications.append(message),
+                    "send_telegram_message": lambda message, **_kwargs: (
+                        notifications.append(message) or True
+                    ),
                 }
                 installed = runtime.install_market_regime_runtime(namespace)
                 namespace.update(installed)
-                # The installer rebinds helper names; restore the test doubles after installation.
                 namespace.update({
                     "_market_regime_state_load": lambda: {
                         "state_load_error": False,
@@ -321,6 +299,9 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                     ),
                 })
                 result = {
+                    "direction": "NEUTRAL",
+                    "score": 2.5,
+                    "confidence": 70.0,
                     "flash_crash": {
                         "ready": True,
                         "confirmed": True,
@@ -330,30 +311,49 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         "recovered_down": False,
                         "recovered_up": False,
                         "price": 40.0,
-                        "source_key": "bar-1",
+                        "source_key": f"{direction.lower()}-bar-1",
                         "change_1m_pct": -0.4 if direction == "DOWN" else 0.4,
                         "change_3m_pct": -0.6 if direction == "DOWN" else 0.6,
                         "change_5m_pct": -0.8 if direction == "DOWN" else 0.8,
-                        "drawdown_15m_pct": -1.0 if direction == "DOWN" else 0.0,
-                        "runup_15m_pct": 1.0 if direction == "UP" else 0.0,
-                        "qqq": {"change_3m_pct": -0.2 if direction == "DOWN" else 0.2},
                         "reason_down": "SOXX 저점 이탈",
                         "reason_up": "SOXX 고점 돌파",
-                    }
+                    },
                 }
                 installed["_market_regime_apply_usa_flash_crash"](result, now)
 
                 self.assertTrue(market_state["usa_flash_crash_active"])
                 self.assertEqual(market_state["usa_flash_crash_direction"], direction)
-                self.assertEqual(exit_request.called, expected_exit)
+                self.assertEqual(market_state["last_direction"], "BEARISH")
+                self.assertEqual(market_state["candidate_direction"], "BULLISH")
+                self.assertEqual(market_state["candidate_count"], 1)
+                self.assertEqual(market_state["pending_flip_direction"], "BEARISH")
+                exit_request.assert_not_called()
                 self.assertEqual(len(notifications), 1)
-                if expected_exit:
-                    target = "SOXL" if direction == "DOWN" else "SOXS"
-                    exit_request.assert_called_once_with(
-                        "USA", target, f"USA_FLASH_CRASH:{direction}:bar-1", now
-                    )
-                else:
-                    self.assertIn("현재 처리:", notifications[0])
+                self.assertIn("[USA] [FLASH WARNING]", notifications[0])
+                self.assertIn("공식 방향과 2회 확인 카운터를 변경하지 않습니다", notifications[0])
+                self.assertIn("자동 전환·청산·매수를 실행하지 않습니다", notifications[0])
+                self.assertNotIn("DIRECTION FLIP", notifications[0])
+
+                # Recovery clears only the temporary buy-block latch. It does
+                # not close an ETF or alter the official Decision Engine state.
+                recovery = {
+                    "direction": "NEUTRAL",
+                    "flash_crash": {
+                        "ready": True,
+                        "recovered_down": direction == "DOWN",
+                        "recovered_up": direction == "UP",
+                    },
+                }
+                installed["_market_regime_apply_usa_flash_crash"](recovery, now)
+                self.assertFalse(market_state["usa_flash_crash_active"])
+                self.assertGreaterEqual(
+                    market_state["usa_flash_crash_cooldown_until"],
+                    now.timestamp() + 180.0,
+                )
+                self.assertEqual(market_state["candidate_direction"], "BULLISH")
+                self.assertEqual(market_state["candidate_count"], 1)
+                exit_request.assert_not_called()
+                self.assertEqual(len(notifications), 1)
 
     def test_kor_bidirectional_flash_guard_exits_kodex_200_or_inverse(self):
         import market_regime_runtime as runtime
