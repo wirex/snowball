@@ -278,10 +278,6 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         namespace = {
             "_safe_float": safe_float,
-            "KOR_LEV": "069500",
-            "KOR_INV": "114800",
-            "USA_LEV": "SOXL",
-            "USA_INV": "SOXS",
             "_as_kst_datetime": lambda value=None: value,
             "dtime": dtime,
             "KOR_HOLIDAYS": set(),
@@ -416,6 +412,10 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         namespace = {
             "__builtins__": __builtins__,
             "_safe_float": safe_float,
+            "KOR_LEV": "069500",
+            "KOR_INV": "114800",
+            "USA_LEV": "SOXL",
+            "USA_INV": "SOXS",
             "_as_kst_datetime": lambda value=None: value,
             "_market_regime_state_load": lambda: state,
             "_market_regime_state_save": lambda: True,
