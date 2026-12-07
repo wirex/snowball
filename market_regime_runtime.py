@@ -232,17 +232,20 @@ def _market_regime_direction_ticker(mode, direction):
     return ""
 
 
-def _market_regime_timing_price_line(mode, now_kst=None):
-    """Return the latest KIS quote for the market's requested reference ETF."""
+def _market_regime_timing_price_line(mode, direction, now_kst=None):
+    """Return the latest KIS quote for the directional target ETF."""
     mode = str(mode or "").upper().strip()
-    if mode == "KOR":
-        ticker = str(globals().get("KOR_LEV") or "069500").strip()
-        name = "KODEX 200"
-    elif mode == "USA":
-        ticker = str(globals().get("USA_LEV") or "SOXL").strip()
-        name = "SOXL"
-    else:
+    direction = str(direction or "").upper().strip()
+    if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
         return "• 현재가: 조회 대상 없음"
+
+    ticker = str(_market_regime_direction_ticker(mode, direction) or "").strip()
+    if not ticker:
+        return "• 현재가: 조회 대상 없음"
+    if mode == "KOR":
+        name = "KODEX 200" if direction == "BULLISH" else "KODEX 인버스"
+    else:
+        name = "SOXL" if direction == "BULLISH" else "SOXS"
 
     price = 0.0
     price_fetcher = globals().get("fetch_current_price")
@@ -929,7 +932,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         return False
 
     # Fetch one reference price only when this confirmed alert will actually be sent.
-    lines.insert(3, _market_regime_timing_price_line(mode, now_kst=now_kst))
+    lines.insert(3, _market_regime_timing_price_line(mode, direction, now_kst=now_kst))
     message = "\n".join(lines)
 
     try:
