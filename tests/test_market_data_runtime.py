@@ -983,6 +983,32 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(routes("UNKNOWN", "DAY"), ())
         self.assertEqual(routes("UNKNOWN", "REGULAR"), ("NAS",))
 
+        winter_before_open = datetime(
+            2026, 12, 7, 10, 59, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        winter_open = datetime(
+            2026, 12, 7, 11, 0, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        self.assertEqual(
+            routes("QQQ", "DAY", now_ts=winter_before_open), ("BAQ",)
+        )
+        self.assertEqual(
+            routes("QQQ", "DAY", now_ts=winter_open), ("NAS", "BAQ")
+        )
+        self.assertEqual(
+            routes("SOXX", "DAY", now_ts=winter_open), ("NAS", "BAQ")
+        )
+        self.assertEqual(
+            routes("USO", "DAY", now_ts=winter_open), ("AMS", "BAA")
+        )
+
+        summer_open = datetime(
+            2026, 7, 15, 10, 0, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        self.assertEqual(
+            routes("QQQ", "DAY", now_ts=summer_open), ("NAS", "BAQ")
+        )
+
     def test_usa_minute_dataframe_ignores_stale_session_setting_and_rejects_old_response(self):
         import pandas as pd
         import re
