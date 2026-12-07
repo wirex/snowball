@@ -262,7 +262,7 @@ def _market_regime_timing_price_line(mode, direction, now_kst=None):
                     interval_sec=300,
                 )
 
-    quote_now = _as_kst_datetime()
+    quote_now = _as_kst_datetime(now_kst)
     if not (price > 0.0 and price < float("inf")):
         return (
             f"• 현재가: {name} ({ticker}) 조회 불가 "
