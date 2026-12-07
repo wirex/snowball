@@ -32,9 +32,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("get_usa_session", function_source)
         self.assertNotIn('("QQQ", "SOXX")', function_source)
 
-    def _timing_notifier_harness(self, price_lookup=None, now=None):
+    def _timing_notifier_harness(self, price_lookup=None, now=None, telegram_success=True):
         messages = []
-        state = {"notifications": {"USA": {}}}
+        state = {"notifications": {"USA": {}}, "sheet_rows": []}
         fixed_now = now or datetime(
             2026, 12, 3, 10, 45, tzinfo=timezone(timedelta(hours=9))
         )
@@ -71,7 +71,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "get_trade_allowed_windows": get_trade_allowed_windows,
             "fetch_current_price": fetch_price,
             "send_telegram_message": (
-                lambda message, **kwargs: messages.append(message) or True
+                lambda message, **kwargs: messages.append(message) or telegram_success
+            ),
+            "COL_SUMM": 14,
+            "log_to_all": lambda column, message, trend_direction=None: (
+                state["sheet_rows"].append((column, message, trend_direction)) or True
             ),
             "log_event_keepalive": lambda *args, **kwargs: None,
             "log_to_file": lambda *args, **kwargs: None,
@@ -172,6 +176,26 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: BUY", messages[0])
+        self.assertEqual(len(state["sheet_rows"]), 1)
+        self.assertEqual(state["sheet_rows"][0][0], 14)
+        self.assertEqual(state["sheet_rows"][0][2], "BULLISH")
+        self.assertEqual(state["sheet_rows"][0][1], messages[0])
+
+    def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
+        notify, messages, state, now = self._timing_notifier_harness(
+            telegram_success=False
+        )
+        for index in (1, 2):
+            self.assertFalse(notify("USA", {
+                "evaluated": True,
+                "data_key": f"failed-delivery-{index}",
+                "status": "READY",
+                "direction": "BULLISH",
+                "confidence": 75.0,
+                "score": 18.68,
+            }, now_kst=now))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(state["sheet_rows"], [])
 
     def test_timing_alert_includes_directional_target_current_price(self):
         cases = (
@@ -232,6 +256,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             notify("USA", {**result, "data_key": "fast-bar-2"}, now_kst=now)
         )
         self.assertEqual(len(messages), 1)
+        self.assertEqual(len(state["sheet_rows"]), 1)
+        self.assertEqual(state["sheet_rows"][0][2], "BEARISH")
+        self.assertEqual(state["sheet_rows"][0][1], messages[0])
         self.assertIn("조기 매도 신호 확정", messages[0])
         self.assertIn("단기 방향: 🔴 BEARISH", messages[0])
         self.assertIn("종합 Decision Engine: 🟢 BULLISH", messages[0])
