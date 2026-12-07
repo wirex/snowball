@@ -4,6 +4,7 @@ from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 
 from market_regime_runtime import install_market_regime_runtime
+from trading_time_policy import get_trade_allowed_windows
 
 
 class TestDecisionEngineTelegramDelivery(unittest.TestCase):
@@ -26,14 +27,15 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("abs(delta)", function_source)
         self.assertIn("send_telegram_message(message", function_source)
         self.assertNotIn("is_regular_auto_trade_session", function_source)
+        self.assertIn("get_trade_allowed_windows", function_source)
         self.assertNotIn("is_trade_time_allowed", function_source)
         self.assertNotIn("get_usa_session", function_source)
         self.assertNotIn('("QQQ", "SOXX")', function_source)
 
-    def _timing_notifier_harness(self, price_lookup=None):
+    def _timing_notifier_harness(self, price_lookup=None, now=None):
         messages = []
         state = {"notifications": {"USA": {}}}
-        fixed_now = datetime(
+        fixed_now = now or datetime(
             2026, 12, 3, 10, 45, tzinfo=timezone(timedelta(hours=9))
         )
 
@@ -62,6 +64,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "KOR_INV": "114800",
             "USA_LEV": "SOXL",
             "USA_INV": "SOXS",
+            "LIVE_CONFIG": {
+                "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
+                "REGULAR_TRADING_HOURS_CLOSE_KOR": "1520",
+            },
+            "get_trade_allowed_windows": get_trade_allowed_windows,
             "fetch_current_price": fetch_price,
             "send_telegram_message": (
                 lambda message, **kwargs: messages.append(message) or True
@@ -203,6 +210,52 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 self.assertIn("조회 시각: 10:45:00 KST", messages[0])
                 self.assertEqual(requested_quotes, [(expected_ticker, mode)])
 
+
+    def test_kor_sell_timing_is_allowed_during_final_ten_minute_window(self):
+        now = datetime(2026, 12, 7, 15, 25, tzinfo=timezone(timedelta(hours=9)))
+        notify, messages, _state, _fixed_now = self._timing_notifier_harness(now=now)
+        for index in (1, 2):
+            sent = notify("KOR", {
+                "evaluated": True,
+                "data_key": f"kor-final-sell-{index}",
+                "status": "READY",
+                "direction": "BEARISH",
+                "confidence": 85.0,
+                "score": -24.0,
+            }, now_kst=now)
+            self.assertEqual(sent, index == 2)
+        self.assertEqual(len(messages), 1)
+        self.assertIn("매도 타이밍 확정", messages[0])
+
+    def test_kor_buy_timing_is_suppressed_during_final_ten_minute_window(self):
+        now = datetime(2026, 12, 7, 15, 25, tzinfo=timezone(timedelta(hours=9)))
+        notify, messages, _state, _fixed_now = self._timing_notifier_harness(now=now)
+        for index in (1, 2):
+            sent = notify("KOR", {
+                "evaluated": True,
+                "data_key": f"kor-final-buy-{index}",
+                "status": "READY",
+                "direction": "BULLISH",
+                "confidence": 85.0,
+                "score": 24.0,
+            }, now_kst=now)
+            self.assertFalse(sent)
+        self.assertEqual(messages, [])
+
+    def test_kor_timing_alert_is_suppressed_after_1530_close(self):
+        now = datetime(2026, 12, 7, 15, 35, tzinfo=timezone(timedelta(hours=9)))
+        notify, messages, _state, _fixed_now = self._timing_notifier_harness(now=now)
+        for index in (1, 2):
+            sent = notify("KOR", {
+                "evaluated": True,
+                "data_key": f"kor-after-close-{index}",
+                "status": "READY",
+                "direction": "BEARISH",
+                "confidence": 88.0,
+                "score": -13.57,
+            }, now_kst=now)
+            self.assertFalse(sent)
+        self.assertEqual(messages, [])
 
     def test_price_lookup_failure_does_not_block_confirmed_timing_alert(self):
         notify, messages, _state, now = self._timing_notifier_harness(

@@ -902,6 +902,39 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
+    # KOR timing alerts follow the same configured close policy as order permissions.
+    # BUY alerts stop at CLOSE; SELL alerts remain eligible only through CLOSE+10m.
+    # Do not gate on /auto here: this is an alert-window rule, not an order submission.
+    if mode == "KOR":
+        windows_getter = globals().get("get_trade_allowed_windows")
+        live_config = globals().get("LIVE_CONFIG")
+        try:
+            if not callable(windows_getter):
+                raise RuntimeError("KOR trade-window policy is unavailable")
+            settings = live_config if isinstance(live_config, dict) else {}
+            kor_window = (windows_getter(settings) or {}).get("KOR") or {}
+            cutoff = kor_window.get("end" if action == "BUY" else "sell_end")
+            if cutoff is None or not hasattr(cutoff, "strftime"):
+                raise RuntimeError("KOR timing alert cutoff is unavailable")
+            timing_alert_allowed = now_kst.strftime("%H%M") < cutoff.strftime("%H%M")
+        except Exception as exc:
+            timing_alert_allowed = False
+            log_event_keepalive(
+                "KOR_TIMING_ALERT_WINDOW_ERROR",
+                f"⚠️ [KOR TIMING] 마감시간 확인 실패 — 타이밍 알림 차단 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}",
+                interval_sec=300,
+            )
+        if not timing_alert_allowed:
+            previous.update({
+                "telegram_candidate_direction": "",
+                "telegram_candidate_count": 0,
+                **neutral_reset,
+            })
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
+
     action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
     action_icon = "🟢" if action == "BUY" else "🔴"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
