@@ -11,7 +11,7 @@ import time
 from server_runtime_binding import bind_server_function
 
 
-VERSION = "12.08.01"
+VERSION = "12.08.02"
 USA_ADAPTIVE_WEIGHT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ADAPTIVE_BASE_PROFILE = {
     "etf_weights": {
