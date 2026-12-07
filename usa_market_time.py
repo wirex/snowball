@@ -126,7 +126,7 @@ def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
 def usa_overnight_exchange_session_bounds_kst(
     now_kst: datetime,
 ) -> tuple[datetime, datetime]:
-    """Return the new 21:00-04:00 New York overnight session as KST bounds.
+    """Return the new 21:00-03:55 New York overnight session as KST bounds.
 
     This is the newly added 23/5 exchange segment, not the full KIS DAY
     session. The preceding one-hour pause remains outside this window.
@@ -134,15 +134,15 @@ def usa_overnight_exchange_session_bounds_kst(
     current_kst = _as_kst(now_kst)
     current_ny = current_kst.astimezone(NEW_YORK)
     session_start_date = current_ny.date()
-    # Between 00:00 and 03:59 ET, the active session started at 21:00 ET
+    # Before 03:55 ET, the active session started at 21:00 ET
     # on the previous New York calendar date.
-    if current_ny.time() < dtime(4, 0):
+    if current_ny.time() < dtime(3, 55):
         session_start_date -= timedelta(days=1)
     start_ny = datetime.combine(
         session_start_date, dtime(21, 0), tzinfo=NEW_YORK
     )
     end_ny = datetime.combine(
-        session_start_date + timedelta(days=1), dtime(4, 0), tzinfo=NEW_YORK
+        session_start_date + timedelta(days=1), dtime(3, 55), tzinfo=NEW_YORK
     )
     return start_ny.astimezone(KST), end_ny.astimezone(KST)
 
