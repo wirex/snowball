@@ -176,9 +176,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
     def test_timing_alert_includes_directional_target_current_price(self):
         cases = (
             ("KOR", "BULLISH", "069500", "KODEX 200 (069500) ₩12,345"),
-            ("KOR", "BEARISH", "114800", "KODEX 인버스 (114800) ₩11,234"),
+            ("KOR", "BEARISH", "069500", "KODEX 200 (069500) ₩12,345"),
             ("USA", "BULLISH", "SOXL", "SOXL (SOXL) $45.67"),
-            ("USA", "BEARISH", "SOXS", "SOXS (SOXS) $32.10"),
+            ("USA", "BEARISH", "SOXL", "SOXL (SOXL) $45.67"),
         )
         for mode, direction, expected_ticker, expected_price in cases:
             with self.subTest(mode=mode, direction=direction):
@@ -188,9 +188,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                         requested_quotes.append((ticker, quote_mode))
                         or {
                             "069500": 12345.0,
-                            "114800": 11234.0,
                             "SOXL": 45.67,
-                            "SOXS": 32.10,
                         }.get(ticker, 0.0)
                     )
                 )
@@ -209,6 +207,93 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 self.assertIn(f"• 현재가: {expected_price}", messages[0])
                 self.assertIn("조회 시각: 10:45:00 KST", messages[0])
                 self.assertEqual(requested_quotes, [(expected_ticker, mode)])
+
+
+    def test_fast_usa_timing_requires_two_samples_and_does_not_change_main_direction(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        result = {
+            "evaluated": True,
+            "status": "READY",
+            "direction": "BULLISH",
+            "confidence": 80.0,
+            "score": 12.5,
+            "fast_timing_signal": {
+                "ready": True,
+                "direction": "BEARISH",
+                "score": -48.5,
+                "core_scores": {"QQQ": -43.0, "SOXX": -52.5},
+            },
+        }
+        self.assertFalse(
+            notify("USA", {**result, "data_key": "fast-bar-1"}, now_kst=now)
+        )
+        self.assertEqual(messages, [])
+        self.assertTrue(
+            notify("USA", {**result, "data_key": "fast-bar-2"}, now_kst=now)
+        )
+        self.assertEqual(len(messages), 1)
+        self.assertIn("조기 매도 신호 확정", messages[0])
+        self.assertIn("단기 방향: 🔴 BEARISH", messages[0])
+        self.assertIn("종합 Decision Engine: 🟢 BULLISH", messages[0])
+        self.assertIn("SOXL (SOXL) $45.67", messages[0])
+        self.assertIn("실제 주문은 기본 Decision Engine 방향", messages[0])
+        self.assertEqual(
+            state["notifications"]["USA"].get("telegram_fast_candidate_count"), 2
+        )
+
+        # Keep the contradictory main BUY suppressed while the fast bearish
+        # confirmation remains active; do not repeat the fast alert each minute.
+        self.assertFalse(
+            notify("USA", {**result, "data_key": "fast-bar-3"}, now_kst=now)
+        )
+        self.assertEqual(len(messages), 1)
+
+        # Once the full engine catches up to the already alerted direction,
+        # the normal alert path must not send a duplicate SELL.
+        bearish = {
+            **result,
+            "direction": "BEARISH",
+            "score": -20.0,
+            "data_key": "fast-bar-4",
+        }
+        self.assertFalse(notify("USA", bearish, now_kst=now))
+        bearish["data_key"] = "fast-bar-5"
+        self.assertFalse(notify("USA", bearish, now_kst=now))
+        self.assertEqual(len(messages), 1)
+
+        # Three distinct samples without a fast signal end that alert episode.
+        neutral = {
+            **result,
+            "direction": "NEUTRAL",
+            "fast_timing_signal": {
+                "ready": False,
+                "direction": "NEUTRAL",
+                "score": 0.0,
+                "core_scores": {"QQQ": 0.0, "SOXX": 0.0},
+            },
+        }
+        for index in range(1, 4):
+            self.assertFalse(
+                notify(
+                    "USA",
+                    {**neutral, "data_key": f"fast-neutral-{index}"},
+                    now_kst=now,
+                )
+            )
+        self.assertNotIn(
+            "telegram_fast_last_alert_direction",
+            state["notifications"]["USA"],
+        )
+
+        # The same bearish direction can alert again as a new episode.
+        for index in (1, 2):
+            sent = notify(
+                "USA",
+                {**result, "data_key": f"fast-rearmed-{index}"},
+                now_kst=now,
+            )
+            self.assertEqual(sent, index == 2)
+        self.assertEqual(len(messages), 2)
 
 
     def test_kor_sell_timing_is_allowed_during_final_ten_minute_window(self):

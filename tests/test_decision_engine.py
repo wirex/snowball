@@ -8,7 +8,7 @@ from market_regime_strategy import (
     score_kor_decision,
     score_usa_decision,
 )
-from forecast_engine import analyze_support_sparse_intraday_trend
+from forecast_engine import analyze_support_sparse_intraday_trend, _usa_fast_timing_signal
 
 
 NOW = 1_800_000_000.0
@@ -31,6 +31,53 @@ def snap(score, symbol="TEST", proxy="", age=10.0):
 
 
 class SimpleDecisionEngineTests(unittest.TestCase):
+    def test_usa_fast_timing_requires_fresh_agreeing_qqq_and_soxx_momentum(self):
+        def fast_snapshot(qqq, soxx, *, age=30.0):
+            return {
+                "QQQ": {
+                    "source": "KIS OpenAPI per-symbol SQLite",
+                    "source_frequency": "1m",
+                    "timestamp": NOW - age,
+                    "age_sec": age,
+                    "change_1m_pct": qqq[0],
+                    "change_5m_pct": qqq[1],
+                },
+                "SOXX": {
+                    "source": "KIS OpenAPI per-symbol SQLite",
+                    "source_frequency": "1m",
+                    "timestamp": NOW - age,
+                    "age_sec": age,
+                    "change_1m_pct": soxx[0],
+                    "change_5m_pct": soxx[1],
+                },
+            }
+
+        bearish = _usa_fast_timing_signal(
+            fast_snapshot((-0.12, -0.35), (-0.16, -0.42)), now_ts=NOW
+        )
+        self.assertTrue(bearish["ready"])
+        self.assertEqual(bearish["direction"], "BEARISH")
+
+        bullish = _usa_fast_timing_signal(
+            fast_snapshot((0.12, 0.35), (0.16, 0.42)), now_ts=NOW
+        )
+        self.assertTrue(bullish["ready"])
+        self.assertEqual(bullish["direction"], "BULLISH")
+
+        mixed = _usa_fast_timing_signal(
+            fast_snapshot((-0.12, -0.35), (0.16, 0.42)), now_ts=NOW
+        )
+        self.assertFalse(mixed["ready"])
+        self.assertEqual(mixed["direction"], "NEUTRAL")
+
+        stale = _usa_fast_timing_signal(
+            fast_snapshot((-0.12, -0.35), (-0.16, -0.42), age=240.0),
+            now_ts=NOW,
+        )
+        self.assertFalse(stale["ready"])
+        self.assertEqual(stale["direction"], "NEUTRAL")
+
+
     def test_default_decision_engine_uses_one_shared_forecast_scorer(self):
         from forecast_engine import score_market_forecast
 

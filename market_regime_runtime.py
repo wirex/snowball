@@ -233,19 +233,22 @@ def _market_regime_direction_ticker(mode, direction):
 
 
 def _market_regime_timing_price_line(mode, direction, now_kst=None):
-    """Return the latest KIS quote for the directional target ETF."""
+    """Return the long ETF reference quote, independent of market direction."""
     mode = str(mode or "").upper().strip()
     direction = str(direction or "").upper().strip()
     if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
         return "• 현재가: 조회 대상 없음"
 
-    ticker = str(_market_regime_direction_ticker(mode, direction) or "").strip()
+    # Timing alerts show a consistent long-ETF reference price in both directions.
+    # This is informational only; directional targets and order routing stay unchanged.
+    if mode == "KOR":
+        ticker = str(KOR_LEV or "").strip()
+        name = "KODEX 200"
+    else:
+        ticker = str(USA_LEV or "").strip()
+        name = "SOXL"
     if not ticker:
         return "• 현재가: 조회 대상 없음"
-    if mode == "KOR":
-        name = "KODEX 200" if direction == "BULLISH" else "KODEX 인버스"
-    else:
-        name = "SOXL" if direction == "BULLISH" else "SOXS"
 
     price = 0.0
     price_fetcher = globals().get("fetch_current_price")
@@ -784,6 +787,170 @@ def _market_regime_status_message(
     lines.append("• 판단 근거: " + str(result.get("reason") or "없음"))
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
+def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst):
+    """Send a separate alert-only USA lead signal from two confirmed 1m samples."""
+    result = result if isinstance(result, dict) else {}
+    previous = previous if isinstance(previous, dict) else {}
+    details = result.get("details")
+    details = details if isinstance(details, dict) else {}
+    signal = result.get("fast_timing_signal") or details.get("fast_timing_signal")
+    signal = signal if isinstance(signal, dict) else {}
+
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    signal_direction = str(signal.get("direction") or "").upper().strip()
+    signal_ready = (
+        status in {"READY", "PARTIAL"}
+        and bool(signal.get("ready"))
+        and signal_direction in {"BULLISH", "BEARISH"}
+    )
+    if not signal_ready:
+        signal_direction = ""
+
+    # A single completed source sample can only be counted once.
+    if str(source_key or "") == str(
+        previous.get("telegram_fast_last_source_key") or ""
+    ):
+        hold = str(previous.get("telegram_fast_hold_direction") or "").upper()
+        main_direction = str(result.get("direction") or "").upper()
+        return False, hold in {"BULLISH", "BEARISH"} and hold != main_direction
+
+    previous["telegram_fast_last_source_key"] = str(source_key or "")
+    candidate = str(
+        previous.get("telegram_fast_candidate_direction") or ""
+    ).upper()
+    try:
+        candidate_count = max(
+            0, int(previous.get("telegram_fast_candidate_count") or 0)
+        )
+    except (TypeError, ValueError, OverflowError):
+        candidate_count = 0
+
+    if signal_direction:
+        candidate_count = candidate_count + 1 if candidate == signal_direction else 1
+        previous["telegram_fast_candidate_direction"] = signal_direction
+        previous["telegram_fast_candidate_count"] = min(2, candidate_count)
+        previous["telegram_fast_neutral_count"] = 0
+    else:
+        previous["telegram_fast_candidate_direction"] = ""
+        previous["telegram_fast_candidate_count"] = 0
+        try:
+            neutral_count = int(previous.get("telegram_fast_neutral_count") or 0) + 1
+        except (TypeError, ValueError, OverflowError):
+            neutral_count = 1
+        previous["telegram_fast_neutral_count"] = min(3, neutral_count)
+        if neutral_count >= 3:
+            previous.pop("telegram_fast_hold_direction", None)
+            previous.pop("telegram_fast_last_alert_direction", None)
+
+    main_direction = str(result.get("direction") or "NEUTRAL").upper().strip()
+    hold_direction = str(
+        previous.get("telegram_fast_hold_direction") or ""
+    ).upper().strip()
+    sent = False
+
+    if signal_direction and candidate_count >= 2:
+        if signal_direction == main_direction:
+            # The full engine has caught up; let its normal alert path proceed.
+            previous.pop("telegram_fast_hold_direction", None)
+            hold_direction = ""
+        else:
+            last_fast_alert = str(
+                previous.get("telegram_fast_last_alert_direction") or ""
+            ).upper()
+            if last_fast_alert == signal_direction:
+                # Keep suppressing a contradictory full-engine alert, but do not repeat.
+                hold_direction = signal_direction
+                previous["telegram_fast_hold_direction"] = signal_direction
+            else:
+                action = "BUY" if signal_direction == "BULLISH" else "SELL"
+                label = "매수" if action == "BUY" else "매도"
+                icon = "🟢" if action == "BUY" else "🔴"
+                fast_score = _safe_float(signal.get("score"), None)
+                fast_score_text = (
+                    f"{fast_score:+.2f}/100"
+                    if fast_score is not None else "산출 불가"
+                )
+                core_scores = signal.get("core_scores")
+                core_scores = core_scores if isinstance(core_scores, dict) else {}
+                qqq_score = _safe_float(core_scores.get("QQQ"), None)
+                soxx_score = _safe_float(core_scores.get("SOXX"), None)
+                core_text = (
+                    f"QQQ={qqq_score:+.1f} | SOXX={soxx_score:+.1f}"
+                    if qqq_score is not None and soxx_score is not None
+                    else "QQQ/SOXX 동시 확인"
+                )
+                main_score = _safe_float(result.get("score"), None)
+                main_score_text = (
+                    f"{main_score:+.2f}/100"
+                    if main_score is not None else "산출 불가"
+                )
+                main_light = {
+                    "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"
+                }.get(main_direction, "⚪")
+                lines = [
+                    f"⚡ {icon} [USA] [DIRECTION] [FAST TIMING] "
+                    f"[빠른 매매 타이밍] 조기 {label} 신호 확정",
+                    f"• 단기 방향: {icon} {signal_direction} | 선행 신호: {action}",
+                    f"• 단기 모멘텀: {fast_score_text} | {core_text}",
+                    f"• 종합 Decision Engine: {main_light} {main_direction} "
+                    f"| 총점: {main_score_text} | 합의도: "
+                    f"{_safe_float(result.get('confidence'), 0.0):.0f}%",
+                    _market_regime_timing_price_line(
+                        "USA", signal_direction, now_kst=now_kst
+                    ),
+                    "• 확인 근거: QQQ와 SOXX 모두 KIS 완료 1분·5분 모멘텀이 같은 방향이며 "
+                    "서로 다른 완료 1분 표본 2개에서 연속 확인",
+                    "• 이 알림은 자동주문을 실행하지 않는 선행 신호입니다. "
+                    "실제 주문은 기본 Decision Engine 방향과 기존 /auto·시간·세션·리스크 조건을 "
+                    "별도로 통과해야 합니다.",
+                ]
+                try:
+                    sent = bool(
+                        send_telegram_message(
+                            "\n".join(lines), apply_direction_light=False
+                        )
+                    )
+                except Exception as exc:
+                    sent = False
+                    log_event_keepalive(
+                        "USA_FAST_TIMING_TELEGRAM_ERROR",
+                        f"⚠️ [USA FAST TIMING] Telegram 전송 오류 "
+                        f"| {type(exc).__name__}: {exc}",
+                        interval_sec=60,
+                    )
+                if sent:
+                    now_kst = _as_kst_datetime(now_kst)
+                    hold_direction = signal_direction
+                    previous.update({
+                        "telegram_fast_last_alert_direction": signal_direction,
+                        "telegram_fast_hold_direction": signal_direction,
+                        "last_timing_action": action,
+                        "last_timing_direction": signal_direction,
+                        "last_timing_source_key": source_key,
+                        "last_timing_at": now_kst.isoformat(timespec="seconds"),
+                    })
+                    log_to_file(
+                        f"✅ [USA FAST TIMING] 조기 {label} 신호 Telegram 전송 "
+                        f"| direction={signal_direction} | score={fast_score_text} "
+                        f"| source={source_key}"
+                    )
+                else:
+                    # A failed send must not arm the contradictory-alert hold.
+                    hold_direction = str(
+                        previous.get("telegram_fast_hold_direction") or ""
+                    ).upper()
+
+    if hold_direction in {"BULLISH", "BEARISH"} and hold_direction == main_direction:
+        previous.pop("telegram_fast_hold_direction", None)
+        hold_direction = ""
+    suppress_main = (
+        hold_direction in {"BULLISH", "BEARISH"}
+        and main_direction in {"BULLISH", "BEARISH"}
+        and hold_direction != main_direction
+    )
+    return bool(sent), bool(suppress_main)
+
+
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
     """Send confirmed timing with identical directional rules for KOR and USA."""
     mode = str(mode or "").upper().strip()
@@ -816,6 +983,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     confidence = _safe_float(result.get("confidence"), 0.0)
     score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
+    fast_sent, suppress_main_alert = (
+        _market_regime_notify_fast_usa_timing(
+            result, previous, source_key, now_kst
+        )
+        if mode == "USA" else (False, False)
+    )
 
     # Directional PARTIAL requires >=60% consensus. NEUTRAL also requires
     # >=60% consensus and a numeric score before its two-step comparison begins.
@@ -843,7 +1016,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if direction in {"BULLISH", "BEARISH"} and not directional_ready:
         previous.update({
             "telegram_last_source_key": source_key,
@@ -853,7 +1026,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if direction == "NEUTRAL" and not neutral_ready:
         # A low-confidence or unscoreable NEUTRAL breaks the confirmation run.
         previous.update({
@@ -864,7 +1037,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     action = ""
     confirmation_text = ""
@@ -885,7 +1058,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         if candidate_count < 2:
             notifications[mode] = previous
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         action = "BUY" if direction == "BULLISH" else "SELL"
         confirmation_text = "서로 다른 완료봉 2개에서 같은 방향 연속 확인"
     else:
@@ -900,7 +1073,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     # KOR timing alerts follow the same configured close policy as order permissions.
     # BUY alerts stop at CLOSE; SELL alerts remain eligible only through CLOSE+10m.
@@ -933,7 +1106,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             })
             notifications[mode] = previous
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
+
+    if suppress_main_alert:
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return bool(fast_sent)
 
     action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
     action_icon = "🟢" if action == "BUY" else "🔴"
@@ -962,7 +1140,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     # Fetch one reference price only when this confirmed alert will actually be sent.
     lines.insert(3, _market_regime_timing_price_line(mode, direction, now_kst=now_kst))
@@ -981,7 +1159,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     if not sent:
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     previous.update({
         "last_timing_action": action,
@@ -2638,7 +2816,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_exit_request_matches", "_market_regime_auto_on_mismatch_exit",
         "_market_regime_direction_ticker", "_market_regime_timing_price_line",
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
-        "_market_regime_status_message", "_market_regime_notify_direction_change",
+        "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
+        "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
