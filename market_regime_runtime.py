@@ -2633,7 +2633,6 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
     newly_confirmed = bool(
         new_direction and (not active or new_direction != active_direction)
     )
-    prefix = "usa"
     if newly_confirmed:
         active = True
         active_direction = new_direction
