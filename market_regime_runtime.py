@@ -279,6 +279,38 @@ def _market_regime_timing_price_line(mode, direction, now_kst=None):
     )
 
 
+def _market_regime_log_confirmed_timing_sheet(mode, direction, message):
+    """Write a successfully delivered confirmed timing alert to TRADING history."""
+    mode = str(mode or "").upper().strip()
+    direction = str(direction or "").upper().strip()
+    sheet_logger = globals().get("log_to_all")
+    if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
+        return False
+    if not callable(sheet_logger):
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                f"MARKET_TIMING_SHEET_UNAVAILABLE_{mode}",
+                f"⚠️ [{mode}] 확정 매매 타이밍 시트 기록 함수 사용 불가",
+                interval_sec=60,
+            )
+        return False
+    try:
+        summary_column = globals().get("COL_SUMM", 14)
+        sheet_logger(summary_column, str(message or ""), trend_direction=direction)
+        return True
+    except Exception as exc:
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                f"MARKET_TIMING_SHEET_ERROR_{mode}",
+                f"⚠️ [{mode}] 확정 매매 타이밍 시트 기록 요청 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:160]}",
+                interval_sec=60,
+            )
+        return False
+
+
 def _market_regime_signal_message(mode, direction, result, action_text):
     local_label = "KST" if mode == "KOR" else "New York"
     score_text = (
@@ -905,9 +937,10 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
                     "별도로 통과해야 합니다.",
                 ]
                 try:
+                    message = "\n".join(lines)
                     sent = bool(
                         send_telegram_message(
-                            "\n".join(lines), apply_direction_light=False
+                            message, apply_direction_light=False
                         )
                     )
                 except Exception as exc:
@@ -919,6 +952,9 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
                         interval_sec=60,
                     )
                 if sent:
+                    _market_regime_log_confirmed_timing_sheet(
+                        "USA", signal_direction, message
+                    )
                     now_kst = _as_kst_datetime(now_kst)
                     hold_direction = signal_direction
                     previous.update({
@@ -1161,6 +1197,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return bool(fast_sent)
 
+    _market_regime_log_confirmed_timing_sheet(mode, direction, message)
     previous.update({
         "last_timing_action": action,
         "last_timing_direction": direction,
