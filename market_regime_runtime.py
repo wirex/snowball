@@ -2593,7 +2593,7 @@ def _market_regime_usa_flash_crash_snapshot(now_kst=None):
 
 
 def _market_regime_apply_usa_flash_crash(result, now_kst=None):
-    """Switch USA leveraged ETFs after confirmed SOXX/QQQ one-minute direction changes."""
+    """Publish confirmed SOXX/QQQ shocks as warnings only, never as trade direction."""
     now_kst = _as_kst_datetime(now_kst)
     risk = result.get("flash_crash") if isinstance(result, dict) else {}
     risk = risk if isinstance(risk, dict) else {}
@@ -2603,69 +2603,123 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
         return False
 
     active = bool(market_state.get("usa_flash_crash_active"))
-    active_direction = str(market_state.get("usa_flash_crash_direction") or "").upper()
+    active_direction = str(
+        market_state.get("usa_flash_crash_direction") or ""
+    ).upper().strip()
     confirmed_down = bool(risk.get("ready") and risk.get("confirmed_down"))
     confirmed_up = bool(risk.get("ready") and risk.get("confirmed_up"))
-    new_direction = str(risk.get("direction") or "").upper()
+    new_direction = str(risk.get("direction") or "").upper().strip()
     if confirmed_down and not confirmed_up:
         new_direction = "DOWN"
     elif confirmed_up and not confirmed_down:
         new_direction = "UP"
     elif confirmed_down and confirmed_up and new_direction not in ("DOWN", "UP"):
-        new_direction = "UP" if _safe_float(risk.get("change_3m_pct"), 0.0) > 0 else "DOWN"
+        new_direction = (
+            "UP" if _safe_float(risk.get("change_3m_pct"), 0.0) > 0 else "DOWN"
+        )
     if new_direction not in ("DOWN", "UP"):
         new_direction = ""
 
-    newly_confirmed = bool(
-        new_direction and (not active or new_direction != active_direction)
+    cooldown_until = _safe_float(
+        market_state.get("usa_flash_crash_cooldown_until"), 0.0
     )
-    if newly_confirmed:
-        active = True
-        active_direction = new_direction
-        market_state["usa_flash_crash_active"] = True
-        market_state["usa_flash_crash_direction"] = active_direction
-        market_state["usa_flash_crash_started_at"] = now_kst.timestamp()
-        market_state["usa_flash_crash_last_source_key"] = str(risk.get("source_key") or "")
-        market_state["usa_flash_crash_reason"] = str(
-            risk.get("reason_up" if active_direction == "UP" else "reason_down")
-            or risk.get("reason") or "SOXX 급변"
+    if active and active_direction in ("DOWN", "UP"):
+        recovered = bool(
+            risk.get("ready")
+            and risk.get(
+                "recovered_up" if active_direction == "UP" else "recovered_down"
+            )
         )
-        market_state["usa_flash_crash_cooldown_until"] = 0.0
-        market_state["candidate_direction"] = ""
-        market_state["candidate_count"] = 0
-        market_state["pending_flip_direction"] = ""
-        market_state["pending_flip_reason"] = ""
-        market_state["pending_initial_direction"] = ""
-        _market_regime_state_save()
+        opposite_direction = "UP" if active_direction == "DOWN" else "DOWN"
+        if recovered and new_direction != opposite_direction:
+            market_state["usa_flash_crash_active"] = False
+            market_state["usa_flash_crash_direction"] = ""
+            market_state["usa_flash_crash_started_at"] = 0.0
+            market_state["usa_flash_crash_reason"] = ""
+            market_state["usa_flash_crash_cooldown_until"] = (
+                now_kst.timestamp() + 180.0
+            )
+            _market_regime_state_save()
+            log_to_file(
+                f"✅ [USA FLASH WARNING CLEARED] {active_direction} 회복 확인 "
+                "| 경고 해제 | 공식 방향 및 보유 포지션 변경 없음"
+            )
+            active = False
+            active_direction = ""
+            cooldown_until = _safe_float(
+                market_state.get("usa_flash_crash_cooldown_until"), 0.0
+            )
 
-    if not active:
+    if not new_direction:
+        return bool(active)
+    if not active and now_kst.timestamp() < cooldown_until:
         return False
 
-    recovered = bool(
-        risk.get("ready")
-        and risk.get("recovered_up" if active_direction == "UP" else "recovered_down")
+    newly_confirmed = bool(
+        not active or new_direction != active_direction
     )
-    action = _market_regime_flash_flip_action(
-        "USA", market_state, now_kst, risk,
-        recovering=bool(recovered and not newly_confirmed),
-    )
+    if not newly_confirmed:
+        return True
 
-    if newly_confirmed:
-        movement = "급등" if active_direction == "UP" else "급락"
-        target_sell = USA_LEV if active_direction == "DOWN" else USA_INV
-        target_buy = USA_INV if active_direction == "DOWN" else USA_LEV
-        send_telegram_message(
-            f"🔴 [USA][DIRECTION FLIP] SOXX {movement} 확정"
-            f"\n• SOXX: ${_safe_float(risk.get('price'), 0.0):,.2f}"
-            f" | 3분: {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
-            f" | 5분: {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%"
-            f"\n• 실행 순서: {target_sell} 매도 → 실제 잔고 0주 확인 → {target_buy} 매수"
-            f"\n• 현재 처리: {action}"
+    active_direction = new_direction
+    market_state["usa_flash_crash_active"] = True
+    market_state["usa_flash_crash_direction"] = active_direction
+    market_state["usa_flash_crash_started_at"] = now_kst.timestamp()
+    source_key = str(risk.get("source_key") or "").strip()
+    if not source_key:
+        risk_timestamp = _safe_float(risk.get("timestamp"), 0.0)
+        source_key = (
+            str(int(risk_timestamp))
+            if risk_timestamp > 0 else now_kst.strftime("%Y%m%d%H%M")
         )
-        log_to_file(
-            f"🔴 [USA DIRECTION FLIP] {active_direction} | "
-            f"SELL {target_sell} -> verified flat -> BUY {target_buy} | {action}"
+    market_state["usa_flash_crash_last_source_key"] = source_key
+    reason = str(
+        risk.get("reason_up" if active_direction == "UP" else "reason_down")
+        or risk.get("reason") or "SOXX 급변"
+    )
+    market_state["usa_flash_crash_reason"] = reason
+    market_state["usa_flash_crash_cooldown_until"] = 0.0
+
+    # IMPORTANT: FLASH is an independent warning latch only. Do not reset the
+    # Decision Engine's two-sample candidate, pending flip, or official direction.
+    # Do not call _market_regime_flash_flip_action or submit an ETF order here.
+    _market_regime_state_save()
+
+    movement = "급등" if active_direction == "UP" else "급락"
+    main_direction = str(result.get("direction") or "NEUTRAL").upper().strip()
+    main_light = {
+        "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"
+    }.get(main_direction, "⚪")
+    main_score = result.get("score")
+    main_score_text = (
+        f"{_safe_float(main_score, 0.0):+.2f}/100"
+        if main_score is not None else "산출 불가"
+    )
+    message = (
+        f"⚠️ [USA] [FLASH WARNING] SOXX {movement} 감지\n"
+        f"• 급변 감지 사유: {reason}\n"
+        f"• SOXX: ${_safe_float(risk.get('price'), 0.0):,.2f}"
+        f" | 3분: {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}%"
+        f" | 5분: {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%\n"
+        f"• 공식 방향: {main_light} {main_direction} | 총점: {main_score_text}\n"
+        "• 처리: FLASH는 경고 전용이며 공식 방향·SOXL/SOXS 보유·주문에 영향을 주지 않습니다.\n"
+        "• 공식 방향과 자동매매는 Decision Engine의 서로 다른 완료 표본 2회 확인 및 "
+        "기존 AUTO·시간·잔고·위험 조건으로만 결정합니다."
+    )
+    try:
+        send_telegram_message(message, apply_direction_light=False)
+    except Exception as exc:
+        log_event_keepalive(
+            "USA_FLASH_WARNING_TELEGRAM_ERROR",
+            f"⚠️ [USA FLASH WARNING] Telegram 전송 오류 "
+            f"| {type(exc).__name__}: {str(exc)[:120]}",
+            interval_sec=60,
         )
+    log_to_file(
+        f"⚠️ [USA FLASH WARNING] {active_direction} | SOXX {movement} | "
+        f"main_direction={main_direction} | warning_only=Y | orders=UNCHANGED | "
+        f"source={source_key}"
+    )
     return True
 
 
