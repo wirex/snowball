@@ -5,6 +5,7 @@ import unittest
 
 from market_regime_runtime import install_market_regime_runtime
 from market_data_runtime import install_market_data_runtime
+from trading_time_policy import get_trade_allowed_windows
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
@@ -416,6 +417,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "KOR_INV": "114800",
             "USA_LEV": "SOXL",
             "USA_INV": "SOXS",
+            "LIVE_CONFIG": {
+                "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
+                "REGULAR_TRADING_HOURS_CLOSE_KOR": "1520",
+            },
+            "get_trade_allowed_windows": get_trade_allowed_windows,
             "_as_kst_datetime": lambda value=None: value,
             "_market_regime_state_load": lambda: state,
             "_market_regime_state_save": lambda: True,
