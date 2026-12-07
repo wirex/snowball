@@ -841,6 +841,7 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
         if neutral_count >= 3:
             previous.pop("telegram_fast_hold_direction", None)
             previous.pop("telegram_fast_last_alert_direction", None)
+            previous.pop("telegram_fast_last_alert_direction", None)
 
     main_direction = str(result.get("direction") or "NEUTRAL").upper().strip()
     hold_direction = str(
