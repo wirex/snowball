@@ -82,6 +82,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+        self.assertTrue(callable(namespace.get("_market_regime_log_confirmed_timing_sheet")))
 
         # The installer publishes the real persistence functions into the
         # rebound namespace. Override them only after installation so this
