@@ -2773,11 +2773,11 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     chart_rows = valid
                     selected_code = str(code)
 
-            if len(chart_rows) >= 55:
+            if len(chart_rows) >= 10:
                 trend_rows = chart_rows[-1200:]
                 closes = [item["close"] for item in trend_rows[-240:]]
                 trend = analyze_completed_trend(
-                    trend_rows, input_interval_minutes=1
+                    trend_rows, input_interval_minutes=1, opening_session=True
                 )
                 latest_ts = trend_rows[-1]["timestamp"]
                 latest_price = trend_rows[-1]["close"]
@@ -2858,15 +2858,15 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                         "volume": 0.0,
                     })
                 minute_rows.sort(key=lambda item: item["timestamp"])
-                if len(minute_rows) < 55:
+                if len(minute_rows) < 10:
                     raise RuntimeError(
-                        f"KIS 완료 1분봉 시각 포함 데이터 부족({len(minute_rows)}/55)"
+                        f"KIS 완료 1분봉 시각 포함 데이터 부족({len(minute_rows)}/10)"
                     )
                 close_values = [item["close"] for item in minute_rows]
                 latest_row = minute_rows[-1]
                 latest_ts = latest_row["timestamp"]
                 trend = analyze_completed_trend(
-                    minute_rows[-1200:], input_interval_minutes=1
+                    minute_rows[-1200:], input_interval_minutes=1, opening_session=True
                 )
                 result["stocks"][key] = {
                     "last": float(latest_row["close"]),
