@@ -278,6 +278,10 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         namespace = {
             "_safe_float": safe_float,
+            "KOR_LEV": "069500",
+            "KOR_INV": "114800",
+            "USA_LEV": "SOXL",
+            "USA_INV": "SOXS",
             "_as_kst_datetime": lambda value=None: value,
             "dtime": dtime,
             "KOR_HOLIDAYS": set(),
