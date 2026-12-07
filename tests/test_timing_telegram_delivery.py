@@ -164,7 +164,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 self.assertEqual(market_state.get("telegram_neutral_candidate_count"), 0)
 
     def test_bullish_bearish_two_sample_confirmation_is_unchanged(self):
-        notify, messages, _state, now = self._timing_notifier_harness()
+        notify, messages, state, now = self._timing_notifier_harness()
         for index in (1, 2):
             sent = notify("USA", {
                 "evaluated": True,
