@@ -854,12 +854,13 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
             previous.pop("telegram_fast_hold_direction", None)
             hold_direction = ""
         else:
-            hold_direction = signal_direction
-            previous["telegram_fast_hold_direction"] = signal_direction
             last_fast_alert = str(
                 previous.get("telegram_fast_last_alert_direction") or ""
             ).upper()
-            if last_fast_alert != signal_direction:
+            if last_fast_alert == signal_direction:
+                hold_direction = signal_direction
+                previous["telegram_fast_hold_direction"] = signal_direction
+            else:
                 action = "BUY" if signal_direction == "BULLISH" else "SELL"
                 label = "매수" if action == "BUY" else "매도"
                 icon = "🟢" if action == "BUY" else "🔴"
@@ -920,6 +921,7 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
                     )
                 if sent:
                     now_kst = _as_kst_datetime(now_kst)
+                    hold_direction = signal_direction
                     previous.update({
                         "telegram_fast_last_alert_direction": signal_direction,
                         "telegram_fast_hold_direction": signal_direction,
@@ -933,6 +935,10 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
                         f"| direction={signal_direction} | score={fast_score_text} "
                         f"| source={source_key}"
                     )
+                else:
+                    hold_direction = str(
+                        previous.get("telegram_fast_hold_direction") or ""
+                    ).upper()
 
     if hold_direction in {"BULLISH", "BEARISH"} and hold_direction == main_direction:
         previous.pop("telegram_fast_hold_direction", None)
@@ -950,17 +956,17 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
-        return bool(fast_sent)
+        return False
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
-        return bool(fast_sent)
+        return False
 
     source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
     if not source_key:
-        return bool(fast_sent)
+        return False
 
     state = _market_regime_state_load()
     if bool(state.get("state_load_error")):
-        return bool(fast_sent)
+        return False
     notifications = state.get("notifications")
     if not isinstance(notifications, dict):
         notifications = {}
@@ -970,7 +976,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
     # Only a new completed source sample advances the notifier.
     if source_key == str(previous.get("telegram_last_source_key") or ""):
-        return bool(fast_sent)
+        return False
 
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
     direction = str(result.get("direction") or "WAIT").upper().strip()
@@ -1265,7 +1271,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     # Keep the full score breakdown on Sheets. Telegram gets confirmed trade
     # timing alerts plus one current-direction summary after each process restart.
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
-        return bool(fast_sent)
+        return False
 
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
     log_to_all(
