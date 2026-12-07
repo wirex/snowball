@@ -14,6 +14,8 @@ from usa_market_time import (
     usa_exchange_clock_to_kst,
     usa_kst_window_for_exchange_clock,
     usa_after_market_bounds_kst,
+    usa_overnight_exchange_session_bounds_kst,
+    usa_overnight_exchange_session_active_kst,
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
     usa_regular_auto_trade_start_kst,
@@ -153,6 +155,43 @@ class TestKstFirstMarketWindows(unittest.TestCase):
         for stamp, expected in cases:
             with self.subTest(stamp=stamp):
                 self.assertEqual(usa_session_from_kst(stamp), expected)
+
+    def test_new_overnight_exchange_segment_maps_to_korean_daytime_in_winter(self):
+        start, end = usa_overnight_exchange_session_bounds_kst(
+            datetime(2026, 12, 7, 11, 30, tzinfo=self.kst)
+        )
+        self.assertEqual(start.strftime("%Y-%m-%d %H:%M"), "2026-12-07 11:00")
+        self.assertEqual(end.strftime("%Y-%m-%d %H:%M"), "2026-12-07 18:00")
+        self.assertTrue(usa_overnight_exchange_session_active_kst(
+            datetime(2026, 12, 7, 11, 0, tzinfo=self.kst)
+        ))
+        self.assertTrue(usa_overnight_exchange_session_active_kst(
+            datetime(2026, 12, 7, 17, 59, tzinfo=self.kst)
+        ))
+        self.assertFalse(usa_overnight_exchange_session_active_kst(
+            datetime(2026, 12, 7, 10, 59, tzinfo=self.kst)
+        ))
+        self.assertFalse(usa_overnight_exchange_session_active_kst(
+            datetime(2026, 12, 7, 18, 0, tzinfo=self.kst)
+        ))
+
+    def test_new_overnight_exchange_segment_maps_to_korean_daytime_during_dst(self):
+        start, end = usa_overnight_exchange_session_bounds_kst(
+            datetime(2026, 7, 15, 10, 30, tzinfo=self.kst)
+        )
+        self.assertEqual(start.strftime("%Y-%m-%d %H:%M"), "2026-07-15 10:00")
+        self.assertEqual(end.strftime("%Y-%m-%d %H:%M"), "2026-07-15 17:00")
+        self.assertTrue(usa_overnight_exchange_session_active_kst(
+            datetime(2026, 7, 15, 10, 0, tzinfo=self.kst)
+        ))
+        self.assertFalse(usa_overnight_exchange_session_active_kst(
+            datetime(2026, 7, 15, 17, 0, tzinfo=self.kst)
+        ))
+
+    def test_new_overnight_exchange_segment_does_not_open_on_korean_weekend(self):
+        self.assertFalse(usa_overnight_exchange_session_active_kst(
+            datetime(2026, 12, 12, 11, 30, tzinfo=self.kst)
+        ))
 
     def test_after_bounds_are_always_0700_close_and_1000_gap_end_kst(self):
         dst_start, dst_close, dst_gap = usa_after_market_bounds_kst(
