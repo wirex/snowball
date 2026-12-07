@@ -5,6 +5,65 @@ from forecast_engine import analyze_completed_trend, _factor_signal
 
 
 class SparseCompletedTrendTests(unittest.TestCase):
+    def test_kor_opening_session_uses_only_same_day_real_one_minute_bars(self):
+        from datetime import datetime, timedelta, timezone
+
+        kst = timezone(timedelta(hours=9))
+        base = datetime(2026, 12, 7, 9, 0, tzinfo=kst).timestamp()
+        bars = []
+        # Prior-session data must never be used as an opening-session horizon.
+        for index in range(30):
+            bars.append({
+                "timestamp": base - 86400 + index * 60,
+                "open": 90.0 + index,
+                "high": 90.2 + index,
+                "low": 89.8 + index,
+                "close": 90.0 + index,
+            })
+        for index in range(19):
+            close = 100.0 + index * 0.12
+            bars.append({
+                "timestamp": base + index * 60,
+                "open": close - 0.03,
+                "high": close + 0.08,
+                "low": close - 0.08,
+                "close": close,
+            })
+
+        result = analyze_completed_trend(
+            bars, input_interval_minutes=1, opening_session=True
+        )
+
+        self.assertEqual(result["basis"], "KOR_OPENING_SESSION_1M_STRUCTURE")
+        self.assertTrue(result["ready"], result)
+        self.assertEqual(result["bar_interval_minutes"], 1)
+        self.assertEqual(result["bars_used"], 19)
+        self.assertEqual(result["five_minute_bars"], 19)
+        self.assertIn("전일 데이터 제외", result["reason"])
+        self.assertGreater(result["trend_score"], 0.0)
+
+    def test_kor_opening_session_waits_until_ten_same_day_bars_exist(self):
+        from datetime import datetime, timedelta, timezone
+
+        kst = timezone(timedelta(hours=9))
+        base = datetime(2026, 12, 7, 9, 0, tzinfo=kst).timestamp()
+        bars = [{
+            "timestamp": base + index * 60,
+            "open": 100.0 + index,
+            "high": 101.0 + index,
+            "low": 99.0 + index,
+            "close": 100.5 + index,
+        } for index in range(9)]
+
+        result = analyze_completed_trend(
+            bars, input_interval_minutes=1, opening_session=True
+        )
+
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["trend_direction"], "WAIT")
+        self.assertEqual(result["bars_used"], 9)
+        self.assertIn("부족(9/10)", result["reason"])
+
     def test_sparse_native_five_minute_history_uses_elapsed_time_without_fabrication(self):
         base = 1_800_000_000.0
         bars = []
