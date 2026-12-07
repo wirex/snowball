@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.07.02
+# Version: 12.07.03
 # 12.06.03: Add bidirectional KOR/USA rapid-move exits for long and inverse ETFs.
 # 12.06.02: Extend one-minute flash-crash protection to USA SOXX/QQQ and one-cent-below-bid SOXL exits.
 # 12.06.01: Add independent KOR 1m KODEX 200 flash-crash protection and one-ETF-tick-below-bid exits.
@@ -109,7 +109,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.07.02"
+VERSION = "12.07.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1750,7 +1750,7 @@ def _telegram_post_with_retry(url, payload, label="HTML", attempts=3, timeout=4)
 
 
 def _filter_inverse_etf_telegram_message(message):
-    """Hide inverse-ETF alerts from Telegram while retaining bullish ETF messages."""
+    """Suppress inverse trade alerts but preserve confirmed timing quote lines."""
     raw = str(message or "")
     inverse_pattern = re.compile(
         r"(?<![A-Z0-9])SOXS(?![A-Z0-9])|KODEX\s*인버스|(?<!\d)114800(?!\d)|(?<![가-힣A-Za-z])인버스(?![가-힣A-Za-z])",
@@ -1758,6 +1758,12 @@ def _filter_inverse_etf_telegram_message(message):
     )
     if not inverse_pattern.search(raw):
         return raw, False
+
+    # A confirmed timing alert may quote the inverse ETF as its directional target.
+    # Preserve only that reference-price line; inverse trade-alert suppression remains active.
+    is_confirmed_timing_alert = (
+        "[DIRECTION]" in raw and "[매매 타이밍]" in raw
+    )
 
     action_pattern = re.compile(
         r"매수|매도|청산|체결|주문|타이밍|신호|진입|DCA|WATCH|BUY|SELL|ENTRY|EXIT",
@@ -1804,6 +1810,9 @@ def _filter_inverse_etf_telegram_message(message):
     filtered_lines = []
     for line in cleaned.splitlines():
         if inverse_pattern.search(line):
+            if is_confirmed_timing_alert and re.match(r"^\\s*•\\s*현재가\\s*:", line):
+                filtered_lines.append(line)
+                continue
             # Common paired-price formats: keep SOXL/KODEX 200, drop only the inverse quote.
             line = re.sub(
                 r"\s*[|/,·]\s*SOXS\b\s*(?:[:=]\s*)?(?:\$\s*)?[\d,.]*",
