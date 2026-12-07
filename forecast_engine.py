@@ -9,9 +9,10 @@ It never issues orders or synthesizes market data.
 from __future__ import annotations
 
 import math
+from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.06.04"
+VERSION = "12.07.01"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -532,7 +533,162 @@ def analyze_support_sparse_intraday_trend(
     }
 
 
-def analyze_completed_trend(values, daily=False, input_interval_minutes=1):
+
+def _analyze_kor_opening_session_trend(values):
+    """Score the first 45 KST minutes from today's real completed 1m candles.
+
+    Opening-session candles are deliberately isolated from prior sessions.
+    Returns None outside the opening window so the established 5m model runs
+    unchanged for the rest of the session.
+    """
+    kst = timezone(timedelta(hours=9))
+    normalized = []
+    for item in list(values or [])[-1200:]:
+        if not isinstance(item, dict):
+            continue
+        stamp = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if stamp is None or close is None or close <= 0:
+            continue
+        try:
+            local_dt = datetime.fromtimestamp(stamp, tz=kst)
+        except (OverflowError, OSError, ValueError):
+            continue
+        normalized.append({
+            "timestamp": float(stamp),
+            "close": float(close),
+            "high": max(float(close), _number(item.get("high"), close) or close),
+            "low": min(float(close), _number(item.get("low"), close) or close),
+            "session_date": local_dt.date(),
+            "session_minute": local_dt.hour * 60 + local_dt.minute,
+        })
+    if not normalized:
+        return None
+    normalized.sort(key=lambda row: row["timestamp"])
+    deduplicated = {row["timestamp"]: row for row in normalized}
+    normalized = [deduplicated[key] for key in sorted(deduplicated)]
+    latest = normalized[-1]
+    # 09:00–09:44 KST: use only this session's completed 1m bars.
+    if not 540 <= latest["session_minute"] < 585:
+        return None
+    session_rows = [
+        {key: value for key, value in row.items()
+         if key not in ("session_date", "session_minute")}
+        for row in normalized
+        if row["session_date"] == latest["session_date"]
+        and 540 <= row["session_minute"] < 930
+    ]
+    count = len(session_rows)
+    base = {
+        "ready": False,
+        "trend_score": None,
+        "trend_direction": "WAIT",
+        "basis": "KOR_OPENING_SESSION_1M_STRUCTURE",
+        "five_minute_bars": count,
+        "bar_interval_minutes": 1,
+        "required_bars": 10,
+        "bars_used": count,
+        "last_bar_timestamp": session_rows[-1]["timestamp"] if session_rows else None,
+    }
+    if count < 10:
+        return dict(base, reason=f"당일 정규장 초기 1분봉 부족({count}/10)")
+    latest_ts = session_rows[-1]["timestamp"]
+    first_ts = session_rows[0]["timestamp"]
+    span_seconds = max(0.0, latest_ts - first_ts)
+    base["time_span_minutes"] = round(span_seconds / 60.0, 2)
+    if span_seconds < 9.0 * 60.0:
+        return dict(base, reason=(
+            f"당일 정규장 초기 데이터 시간 범위 부족({span_seconds / 60.0:.1f}/9.0분)"
+        ))
+
+    # Short and wider real-time horizons; no previous-session substitution.
+    horizons = (
+        ("3m", 3, 0.20, 20.0),
+        ("5m", 5, 0.30, 25.0),
+        ("8m", 8, 0.45, 25.0),
+        ("15m", 15, 0.60, 30.0),
+    )
+    horizon_returns = {}
+    horizon_score = 0.0
+    for label, minutes, scale_pct, weight in horizons:
+        target_ts = latest_ts - minutes * 60.0
+        eligible = [
+            row for row in session_rows[:-1]
+            if row["timestamp"] <= target_ts
+        ]
+        if not eligible:
+            continue
+        prior = eligible[-1]
+        tolerance_seconds = max(120.0, minutes * 60.0 * 0.20)
+        if target_ts - prior["timestamp"] > tolerance_seconds:
+            continue
+        change = _pct_change(session_rows[-1]["close"], prior["close"])
+        if change is None:
+            continue
+        horizon_returns[label] = round(change, 4)
+        horizon_score += weight * math.tanh(change / scale_pct)
+
+    has_short = any(key in horizon_returns for key in ("3m", "5m"))
+    has_wide = any(key in horizon_returns for key in ("5m", "8m", "15m"))
+    if len(horizon_returns) < 2 or not (has_short and has_wide):
+        return dict(base, horizon_returns_pct=horizon_returns, reason=(
+            "당일 정규장 초기 추세 구간 부족("
+            f"유효 구간 {len(horizon_returns)}/2 이상)"
+        ))
+
+    structure_span = min(span_seconds, 15.0 * 60.0)
+    structure_start = latest_ts - structure_span
+    segment_width = structure_span / 3.0
+    segments = [[], [], []]
+    for row in session_rows:
+        if row["timestamp"] < structure_start:
+            continue
+        segment_index = min(2, int((row["timestamp"] - structure_start) / segment_width))
+        segments[segment_index].append(row)
+    segment_counts = [len(segment) for segment in segments]
+    if any(len(segment) < 2 for segment in segments):
+        return dict(base, horizon_returns_pct=horizon_returns,
+                    structure_segment_counts=segment_counts,
+                    reason="당일 정규장 초기 구조 구간 부족("
+                    + "/".join(str(value) for value in segment_counts)
+                    + "; 각 구간 2개 이상 필요)")
+
+    ranges = [
+        {"high": max(row["high"] for row in segment),
+         "low": min(row["low"] for row in segment)}
+        for segment in segments
+    ]
+
+    def step_direction(current, previous):
+        delta = _pct_change(current, previous)
+        if delta is None or abs(delta) < 0.03:
+            return 0.0
+        return 1.0 if delta > 0 else -1.0
+
+    high_progression = (
+        step_direction(ranges[1]["high"], ranges[0]["high"])
+        + step_direction(ranges[2]["high"], ranges[1]["high"])
+    ) / 2.0
+    low_progression = (
+        step_direction(ranges[1]["low"], ranges[0]["low"])
+        + step_direction(ranges[2]["low"], ranges[1]["low"])
+    ) / 2.0
+    structure_score = (high_progression + low_progression) / 2.0
+    score = max(-100.0, min(100.0, horizon_score + structure_score * 20.0))
+    direction = "BULLISH" if score >= 18.0 else "BEARISH" if score <= -18.0 else "WAIT"
+    return dict(base, ready=True, trend_score=round(score, 2),
+                trend_direction=direction, horizon_returns_pct=horizon_returns,
+                horizons_used=list(horizon_returns),
+                high_progression=round(high_progression, 3),
+                low_progression=round(low_progression, 3),
+                structure_score=round(structure_score * 100.0, 2),
+                structure_segment_counts=segment_counts,
+                segment_ranges=ranges,
+                reason=f"당일 정규장 초기 1분봉 추세 분석({count}개, "
+                       f"{span_seconds / 60.0:.1f}분; 전일 데이터 제외)")
+
+
+def analyze_completed_trend(values, daily=False, input_interval_minutes=1, opening_session=False):
     """Score completed-bar trends with multi-horizon returns and HH/HL vs LH/LL structure.
 
     Intraday inputs may be completed 1-minute OHLC bars (strictly aggregated
@@ -540,6 +696,11 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1):
     intentionally does not use EMA or a single daily percentage change.
     Daily ETF history uses 5/10/20/40-day returns and range progression.
     """
+    if not daily and opening_session:
+        opening_result = _analyze_kor_opening_session_trend(values)
+        if opening_result is not None:
+            return opening_result
+
     if daily:
         closes = [
             _number(value.get("close") if isinstance(value, dict) else value)
