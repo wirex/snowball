@@ -1023,7 +1023,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             "stck_prpr": 100.0,
         }])
         old_cache_frame.attrs["bar_timezone"] = "America/New_York"
-        cache_key = "SOXX:BAQ:America/New_York:DAY"
+        cache_key = "SOXX:NAS:America/New_York:DAY"
         request_calls = []
         events = []
 
@@ -1099,7 +1099,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
         self.assertTrue(result.empty)
         self.assertEqual(len(request_calls), 1)
-        self.assertEqual(request_calls[0]["EXCD"], "BAQ")
+        self.assertEqual(request_calls[0]["EXCD"], "NAS")
         self.assertEqual(request_calls[0]["PINC"], "0")
         self.assertTrue(any("오래된 분봉 거부" in str(item) for item in events))
 
@@ -1151,7 +1151,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertFalse(any(call[0] == "futures" for call in calls))
         stock_calls = [call for call in calls if call[0] == "stock"]
         self.assertEqual([call[1] for call in stock_calls], ["QQQ", "SOXX"])
-        self.assertEqual([call[2] for call in stock_calls], [("BAQ",), ("BAQ",)])
+        self.assertEqual([call[2] for call in stock_calls], [("NAS", "BAQ"), ("NAS", "BAQ")])
 
     def test_uup_kis_routes_use_configured_amex_route(self):
         calls = []
@@ -1180,7 +1180,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         uup_call = next(call for call in calls if call[0] == "UUP")
         self.assertEqual(uup_call[1], ("AMS",))
 
-    def test_uup_daymarket_uses_configured_amex_day_route(self):
+    def test_uup_daymarket_uses_both_routes_during_overnight_exchange(self):
         calls = []
         self.namespace.update({
             "datetime": datetime,
@@ -1205,7 +1205,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
         uup_call = next(call for call in calls if call[0] == "UUP")
-        self.assertEqual(uup_call[1], ("BAA",))
+        self.assertEqual(uup_call[1], ("AMS", "BAA"))
 
 
     def test_usa_history_merge_imports_strategy_helpers_after_server_rebinding(self):
