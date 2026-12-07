@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.07.08
-# 12.07.08: Add two-sample QQQ/SOXX fast-momentum lead alerts without changing order direction.
+# Version: 12.07.09
+# 12.07.09: Save delivered confirmed timing alerts to TRADING worksheet history.
 # 12.07.07: Show SOXL/KODEX 200 reference quotes in market-timing alerts regardless of direction.
 # 12.07.06: Read new 21:00-03:55 ET overnight-exchange bars alongside KIS daytime feeds.
 # 12.06.03: Add bidirectional KOR/USA rapid-move exits for long and inverse ETFs.
@@ -112,7 +112,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.07.08"
+VERSION = "12.07.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4371,6 +4371,16 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     log_msg = str(trade_log_text or "")
     if not log_msg.strip():
         return False
+    _sheet_title_line = next(
+        (line for line in log_msg.splitlines() if line.strip()), ""
+    )
+    is_market_timing_row = bool(
+        re.search(
+            r"\[DIRECTION\].*(?:\[매매 타이밍\]|\[FAST TIMING\])",
+            _sheet_title_line,
+            flags=re.IGNORECASE,
+        )
+    )
     is_confirmed_fill_row = bool(
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
@@ -4469,6 +4479,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         or is_direction_row
         or is_start_direction_row
         or is_final_direction_row
+        or is_market_timing_row
     ):
         return False
 
@@ -4661,6 +4672,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             or is_start_direction_row
             or is_final_direction_row
             or is_trade_signal_row
+            or is_market_timing_row
         ):
             return "DECISION_ENGINE"
 
@@ -4742,15 +4754,41 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         is_direction_row or is_start_direction_row or is_final_direction_row
         or is_trade_signal_row or is_buy_signal_row
     )
+    if is_market_timing_row and _sheet_event_market_code in ("KOR", "USA"):
+        sheet_price_market_mode = _sheet_event_market_code
+
     if (
-        _is_direction_price_row
-        and sheet_trend_direction in ("BULLISH", "BEARISH")
+        (_is_direction_price_row or is_market_timing_row)
         and sheet_price_market_mode in ("KOR", "USA")
     ):
-        if sheet_price_market_mode == "USA":
-            sheet_price_ticker = USA_LEV if sheet_trend_direction == "BULLISH" else USA_INV
-        else:
-            sheet_price_ticker = KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV
+        if is_market_timing_row:
+            sheet_price_ticker = (
+                USA_LEV if sheet_price_market_mode == "USA" else KOR_LEV
+            )
+        elif sheet_trend_direction in ("BULLISH", "BEARISH"):
+            if sheet_price_market_mode == "USA":
+                sheet_price_ticker = USA_LEV if sheet_trend_direction == "BULLISH" else USA_INV
+            else:
+                sheet_price_ticker = KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV
+
+    # Preserve the quote embedded in the confirmed Telegram message as the event-time PRICE.
+    sheet_event_price_snapshot = None
+    if is_market_timing_row and sheet_price_ticker:
+        timing_quote_match = re.search(
+            r"(?m)^\s*•\s*현재가:\s*[^()\n]*\((?P<ticker>[^)]+)\)\s*(?P<currency>₩|\$)\s*(?P<price>[\d,]+(?:\.[\d]+)?)",
+            log_msg,
+        )
+        if timing_quote_match:
+            quoted_ticker = str(timing_quote_match.group("ticker") or "").upper().strip()
+            if quoted_ticker == str(sheet_price_ticker).upper().strip():
+                try:
+                    quoted_price = float(
+                        timing_quote_match.group("price").replace(",", "")
+                    )
+                    if quoted_price > 0:
+                        sheet_event_price_snapshot = quoted_price
+                except (TypeError, ValueError, OverflowError):
+                    sheet_event_price_snapshot = None
 
     try:
         ttl = float(
@@ -4789,7 +4827,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     def _worker(
         time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl,
         event_trend_direction, event_direction_algorithm,
-        event_market_mode, event_price_ticker,
+        event_market_mode, event_price_ticker, event_price_snapshot,
     ):
         inserted = False
         try:
@@ -4802,9 +4840,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
             sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
 
-            # Quote lookup runs in this background worker, not the Quant thread.
-            event_price = 0.0
-            if event_price_ticker and event_market_mode in ("KOR", "USA"):
+            # Prefer the quote embedded in the timing alert; it is the event-time reference.
+            try:
+                event_price = float(event_price_snapshot or 0.0)
+            except (TypeError, ValueError, OverflowError):
+                event_price = 0.0
+            if not (event_price > 0.0 and event_price < float("inf")):
+                event_price = 0.0
+            if event_price <= 0.0 and event_price_ticker and event_market_mode in ("KOR", "USA"):
                 try:
                     event_price = float(
                         fetch_current_price(event_price_ticker, mode=event_market_mode) or 0.0
@@ -4900,7 +4943,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 new_row_data[9] = ""
                 new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
                 new_row_data[11] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
-                new_row_data[12] = ""
+                timing_decision = (
+                    "BUY" if event_trend_direction == "BULLISH"
+                    else "SELL" if event_trend_direction == "BEARISH"
+                    else ""
+                ) if is_market_timing_row else ""
+                new_row_data[12] = timing_decision
                 new_row_data[target_col_idx - 1] = str(log_msg)
 
                 sheet.insert_row(
@@ -4929,7 +4977,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         args=(
             now_str, c_idx, log_msg, dedup_key, ttl,
             sheet_trend_direction, sheet_direction_algorithm,
-            sheet_price_market_mode, sheet_price_ticker,
+            sheet_price_market_mode, sheet_price_ticker, sheet_event_price_snapshot,
         ),
         daemon=True,
     ).start()
