@@ -122,13 +122,13 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         self.namespace["log_to_file"] = lambda message: None
 
         result = self.installed["_adaptive_weights_run_daily"](
-            now_kst=datetime(2026, 12, 7, 21, 0, tzinfo=ZoneInfo("Asia/Seoul")),
+            now_kst=datetime(2026, 12, 7, 19, 0, tzinfo=ZoneInfo("Asia/Seoul")),
         )
         self.assertTrue(result)
         self.assertEqual(saved["status"], "SHADOW")
         self.assertEqual(saved["model"], "BASELINE_WARMUP")
         self.assertEqual(saved["profile"], USA_ADAPTIVE_BASE_PROFILE)
-        self.assertEqual(saved["slot_kst"], "21:00")
+        self.assertEqual(saved["slot_kst"], "19:00")
         self.assertEqual(saved["context"]["evaluation_slot"]["slot_number"], 1)
         self.assertEqual(saved["context"]["evaluation_slot"]["total_daily_slots"], 10)
 
@@ -222,32 +222,32 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         late["etf_weights"]["QQQ"] = 24.0
         late["etf_weights"]["SOXX"] = 36.0
 
-        save("2026-12-07", 0, "21:00", "SHADOW", profile=early, reason="first hour")
-        save("2026-12-07", 1, "22:00", "SHADOW", profile=late, reason="second hour")
+        save("2026-12-07", 0, "19:00", "SHADOW", profile=early, reason="first hour")
+        save("2026-12-07", 1, "20:00", "SHADOW", profile=late, reason="second hour")
 
-        self.assertEqual(record("2026-12-07:21:00")["profile"], early)
-        self.assertEqual(record("2026-12-07:22:00")["profile"], late)
-        self.assertEqual(latest("2026-12-07")["slot_kst"], "22:00")
+        self.assertEqual(record("2026-12-07:19:00")["profile"], early)
+        self.assertEqual(record("2026-12-07:20:00")["profile"], late)
+        self.assertEqual(latest("2026-12-07")["slot_kst"], "20:00")
         self.assertEqual(profile_for_day("2026-12-07"), late)
 
-    def test_hourly_slot_mapping_is_exactly_ten_hours_from_21_to_06(self):
+    def test_hourly_slot_mapping_is_exactly_ten_hours_from_19_to_04(self):
         from datetime import datetime
         from zoneinfo import ZoneInfo
 
         slot_info = self.installed["_adaptive_weights_slot_info"]
         tz = ZoneInfo("Asia/Seoul")
         expected = [
-            (21, 0, "21:00"), (22, 1, "22:00"), (23, 2, "23:00"),
-            (0, 3, "00:00"), (1, 4, "01:00"), (2, 5, "02:00"),
-            (3, 6, "03:00"), (4, 7, "04:00"), (5, 8, "05:00"),
-            (6, 9, "06:00"),
+            (19, 0, "19:00"), (20, 1, "20:00"), (21, 2, "21:00"),
+            (22, 3, "22:00"), (23, 4, "23:00"),
+            (0, 5, "00:00"), (1, 6, "01:00"), (2, 7, "02:00"),
+            (3, 8, "03:00"), (4, 9, "04:00"),
         ]
         for hour, index, label in expected:
-            result = slot_info(datetime(2026, 12, 7 if hour >= 21 else 8, hour, 0, tzinfo=tz))
+            result = slot_info(datetime(2026, 12, 7 if hour >= 19 else 8, hour, 0, tzinfo=tz))
             self.assertEqual(result["slot_index"], index)
             self.assertEqual(result["slot_kst"], label)
         self.assertIsNone(slot_info(datetime(2026, 12, 8, 7, 0, tzinfo=tz)))
-        self.assertIsNone(slot_info(datetime(2026, 12, 8, 20, 0, tzinfo=tz)))
+        self.assertIsNone(slot_info(datetime(2026, 12, 8, 18, 0, tzinfo=tz)))
 
     def test_only_shadow_profiles_are_returned_for_parallel_scoring(self):
         save = self.installed["_adaptive_weights_save_daily"]
