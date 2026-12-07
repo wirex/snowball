@@ -1195,9 +1195,11 @@ def _usa_kis_pinc_for_session(session):
     return "0" if normalized in {"DAY", "PREMARKET", "REGULAR", "AFTER"} else "1"
 
 
-# KIS chart EXCD values differ between the Korean daytime ATS and all NY
-# premarket/regular/after-hours sessions. Use only the route belonging to the
-# current session so a stale NAS/NYS/AMS candle cannot masquerade as a DAY bar.
+# KIS chart EXCD values distinguish daytime routes (BAQ/BAY/BAA) from
+# standard exchange routes (NAS/NYS/AMS). Before the new 21:00-04:00 ET
+# overnight segment, DAY keeps using only its existing daytime route. During
+# that segment, query the standard exchange route as well; each venue remains
+# separately stored and duplicate completed-minute timestamps are de-duplicated.
 _USA_KIS_EXCHANGE_ROUTES = {
     "QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
@@ -1210,18 +1212,38 @@ _USA_KIS_EXCHANGE_ROUTES = {
 }
 
 
-def _usa_kis_exchange_routes_for_symbol(symbol, session):
-    """Return only the configured KIS exchange route(s) for this ETF/session."""
+def _usa_kis_exchange_routes_for_symbol(symbol, session, now_ts=None):
+    """Return KIS routes for the exchange session and its current DAY phase."""
     ticker = str(symbol or "").upper().strip()
     normalized = str(session or "").upper().strip()
+    overnight_exchange_active = False
+    if normalized == "DAY" and now_ts is not None:
+        try:
+            from datetime import datetime as _datetime, timezone as _timezone
+            from zoneinfo import ZoneInfo as _ZoneInfo
+            from usa_market_time import usa_overnight_exchange_session_active_kst
+
+            current_kst = _datetime.fromtimestamp(
+                float(now_ts), _timezone.utc
+            ).astimezone(_ZoneInfo("Asia/Seoul"))
+            overnight_exchange_active = usa_overnight_exchange_session_active_kst(
+                current_kst
+            )
+        except (TypeError, ValueError, OverflowError, OSError):
+            overnight_exchange_active = False
+
     profile = _USA_KIS_EXCHANGE_ROUTES.get(ticker)
     if isinstance(profile, dict):
-        route_key = "DAY" if normalized == "DAY" else "STANDARD"
-        return tuple(profile.get(route_key) or ())
+        day_routes = tuple(profile.get("DAY") or ())
+        if normalized == "DAY":
+            if overnight_exchange_active:
+                standard_routes = tuple(profile.get("STANDARD") or ())
+                return tuple(dict.fromkeys(standard_routes + day_routes))
+            return day_routes
+        return tuple(profile.get("STANDARD") or ())
 
-    # Account-ledger listing metadata covers non-ETF symbols. Preserve the
-    # legacy NASD fallback only outside DAY; never query NAS during a DAY feed
-    # just because the ticker's listing venue is unknown.
+    # Account-ledger listing metadata covers non-ETF symbols. Unknown listings
+    # fail closed during DAY; the old NASD fallback remains standard-session only.
     live_config = globals().get("LIVE_CONFIG")
     exchange_map = (
         live_config.get("_USA_TICKER_EXCHANGE_MAP") or {}
@@ -1237,8 +1259,13 @@ def _usa_kis_exchange_routes_for_symbol(symbol, session):
             return ()
     day_routes = {"NASD": "BAQ", "NYSE": "BAY", "AMEX": "BAA"}
     regular_routes = {"NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}
-    route = day_routes if normalized == "DAY" else regular_routes
-    value = route.get(listing)
+    if normalized == "DAY":
+        if overnight_exchange_active:
+            return tuple(dict.fromkeys((
+                regular_routes[listing], day_routes[listing]
+            )))
+        return (day_routes[listing],)
+    value = regular_routes.get(listing)
     return (value,) if value else ()
 
 
@@ -2406,7 +2433,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     # Daytime ATS and the NYSE pre/regular/after-hours feeds are separate
     # sources. Never append regular-market routes to a DAY request.
     for ticker in ("IEF", "VIXY", "USO", "UUP"):
-        exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)
+        exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session, now_ts=now_ts)
         if not exchanges:
             result["errors"][f"ETF:{ticker}"] = (
                 f"KIS {ticker} {session} 거래소 경로 미설정"
@@ -2510,7 +2537,7 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     # Nasdaq and semiconductor exposure are represented by listed ETFs.
     for ticker in ("QQQ", "SOXX"):
         try:
-            exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)
+            exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session, now_ts=now_ts)
             if not exchanges:
                 result["errors"][ticker] = (
                     f"KIS {ticker} {session} 거래소 경로 미설정"
@@ -3497,7 +3524,7 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
             ZoneInfo("Asia/Seoul")
         )
     )
-    exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)
+    exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session, now_ts=now_ts)
     if not exchanges:
         log_event_keepalive(
             f"USA_KIS_MINUTE_ROUTE_{ticker}",
