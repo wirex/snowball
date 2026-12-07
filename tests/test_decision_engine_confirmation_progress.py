@@ -141,6 +141,56 @@ class DecisionEngineConfirmationProgressTests(unittest.TestCase):
         }, now)
         self.assertIn("방향 전환 확인: BEARISH 1/2", message)
 
+    def test_timing_price_line_uses_long_etf_reference_in_both_directions(self):
+        kst = timezone(timedelta(hours=9))
+        now = datetime(2026, 12, 7, 19, 0, tzinfo=kst)
+        requested = []
+        namespace = {
+            "KOR_LEV": "069500",
+            "KOR_INV": "114800",
+            "USA_LEV": "SOXL",
+            "USA_INV": "SOXS",
+            "_safe_float": lambda value, default=0.0: (
+                float(value) if value is not None else default
+            ),
+            "_as_kst_datetime": lambda value=None: value or now,
+            "fetch_current_price": lambda ticker, mode=None: (
+                requested.append((mode, ticker))
+                or (123.45 if mode == "USA" else 98765)
+            ),
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
+        }
+        installed = install_market_regime_runtime(namespace)
+        timing_price_line = installed["_market_regime_timing_price_line"]
+
+        cases = (
+            ("USA", "BEARISH", "SOXL", "$123.45"),
+            ("USA", "BULLISH", "SOXL", "$123.45"),
+            ("KOR", "BEARISH", "069500", "₩98,765"),
+            ("KOR", "BULLISH", "069500", "₩98,765"),
+        )
+        for mode, direction, ticker, price in cases:
+            with self.subTest(mode=mode, direction=direction):
+                line = timing_price_line(mode, direction, now)
+                self.assertIn(ticker, line)
+                self.assertIn(price, line)
+                self.assertNotIn("SOXS", line)
+                self.assertNotIn("KODEX 인버스", line)
+
+        self.assertEqual(
+            requested,
+            [
+                ("USA", "SOXL"),
+                ("USA", "SOXL"),
+                ("KOR", "069500"),
+                ("KOR", "069500"),
+            ],
+        )
+        # The directional target mapping still selects inverse ETFs on BEARISH.
+        direction_ticker = installed["_market_regime_direction_ticker"]
+        self.assertEqual(direction_ticker("USA", "BEARISH"), "SOXS")
+        self.assertEqual(direction_ticker("KOR", "BEARISH"), "114800")
+
     def test_confirmed_timing_and_restart_notices_expose_progress(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
