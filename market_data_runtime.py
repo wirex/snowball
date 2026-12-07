@@ -1196,7 +1196,7 @@ def _usa_kis_pinc_for_session(session):
 
 
 # KIS chart EXCD values distinguish daytime routes (BAQ/BAY/BAA) from
-# standard exchange routes (NAS/NYS/AMS). Before the new 21:00-04:00 ET
+# standard exchange routes (NAS/NYS/AMS). Before the new 21:00-03:55 ET
 # overnight segment, DAY keeps using only its existing daytime route. During
 # that segment, query the standard exchange route as well; each venue remains
 # separately stored and duplicate completed-minute timestamps are de-duplicated.
@@ -2430,8 +2430,8 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
         result["errors"]["ETF:IEF/UUP:HISTORY"] = (
             f"{type(history_exc).__name__}: {str(history_exc)[:180]}"
         )
-    # Daytime ATS and the NYSE pre/regular/after-hours feeds are separate
-    # sources. Never append regular-market routes to a DAY request.
+    # KIS DAY remains the broker session label. During the new 21:00-03:55 ET
+    # segment, collect the standard-exchange route alongside the DAY route.
     for ticker in ("IEF", "VIXY", "USO", "UUP"):
         exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session, now_ts=now_ts)
         if not exchanges:
