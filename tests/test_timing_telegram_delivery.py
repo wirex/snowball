@@ -261,6 +261,40 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertFalse(notify("USA", bearish, now_kst=now))
         self.assertEqual(len(messages), 1)
 
+        # Three distinct samples without a fast signal end that alert episode.
+        neutral = {
+            **result,
+            "direction": "NEUTRAL",
+            "fast_timing_signal": {
+                "ready": False,
+                "direction": "NEUTRAL",
+                "score": 0.0,
+                "core_scores": {"QQQ": 0.0, "SOXX": 0.0},
+            },
+        }
+        for index in range(1, 4):
+            self.assertFalse(
+                notify(
+                    "USA",
+                    {**neutral, "data_key": f"fast-neutral-{index}"},
+                    now_kst=now,
+                )
+            )
+        self.assertNotIn(
+            "telegram_fast_last_alert_direction",
+            state["notifications"]["USA"],
+        )
+
+        # The same bearish direction can alert again as a new episode.
+        for index in (1, 2):
+            sent = notify(
+                "USA",
+                {**result, "data_key": f"fast-rearmed-{index}"},
+                now_kst=now,
+            )
+            self.assertEqual(sent, index == 2)
+        self.assertEqual(len(messages), 2)
+
 
     def test_kor_sell_timing_is_allowed_during_final_ten_minute_window(self):
         now = datetime(2026, 12, 7, 15, 25, tzinfo=timezone(timedelta(hours=9)))
