@@ -30,7 +30,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("get_usa_session", function_source)
         self.assertNotIn('("QQQ", "SOXX")', function_source)
 
-    def _timing_notifier_harness(self):
+    def _timing_notifier_harness(self, price_lookup=None):
         messages = []
         state = {"notifications": {"USA": {}}}
         fixed_now = datetime(
@@ -43,10 +43,26 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             except (TypeError, ValueError, OverflowError):
                 return default
 
+        def fetch_price(ticker, mode="KOR"):
+            if callable(price_lookup):
+                return price_lookup(ticker, mode)
+            prices = {
+                "069500": 12345.0,
+                "114800": 11234.0,
+                "SOXL": 45.67,
+                "SOXS": 32.10,
+            }
+            return prices.get(ticker, 0.0)
+
         namespace = {
             "__builtins__": __builtins__,
             "_as_kst_datetime": lambda value=None: value or fixed_now,
             "_safe_float": safe_float,
+            "KOR_LEV": "069500",
+            "KOR_INV": "114800",
+            "USA_LEV": "SOXL",
+            "USA_INV": "SOXS",
+            "fetch_current_price": fetch_price,
             "send_telegram_message": (
                 lambda message, **kwargs: messages.append(message) or True
             ),
@@ -149,6 +165,62 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: BUY", messages[0])
+
+    def test_timing_alert_includes_directional_target_current_price(self):
+        cases = (
+            ("KOR", "BULLISH", "069500", "KODEX 200 (069500) ₩12,345"),
+            ("KOR", "BEARISH", "114800", "KODEX 인버스 (114800) ₩11,234"),
+            ("USA", "BULLISH", "SOXL", "SOXL (SOXL) $45.67"),
+            ("USA", "BEARISH", "SOXS", "SOXS (SOXS) $32.10"),
+        )
+        for mode, direction, expected_ticker, expected_price in cases:
+            with self.subTest(mode=mode, direction=direction):
+                requested_quotes = []
+                notify, messages, _state, now = self._timing_notifier_harness(
+                    price_lookup=lambda ticker, quote_mode: (
+                        requested_quotes.append((ticker, quote_mode))
+                        or {
+                            "069500": 12345.0,
+                            "114800": 11234.0,
+                            "SOXL": 45.67,
+                            "SOXS": 32.10,
+                        }.get(ticker, 0.0)
+                    )
+                )
+                for index in (1, 2):
+                    sent = notify(mode, {
+                        "evaluated": True,
+                        "data_key": f"{mode.lower()}-{direction.lower()}-price-{index}",
+                        "status": "READY",
+                        "direction": direction,
+                        "confidence": 85.0,
+                        "score": 24.0 if direction == "BULLISH" else -24.0,
+                    }, now_kst=now)
+                    self.assertEqual(sent, index == 2)
+
+                self.assertEqual(len(messages), 1)
+                self.assertIn(f"• 현재가: {expected_price}", messages[0])
+                self.assertIn("조회 시각: 10:45:00 KST", messages[0])
+                self.assertEqual(requested_quotes, [(expected_ticker, mode)])
+
+
+    def test_price_lookup_failure_does_not_block_confirmed_timing_alert(self):
+        notify, messages, _state, now = self._timing_notifier_harness(
+            price_lookup=lambda _ticker, _mode: 0.0
+        )
+        for index in (1, 2):
+            sent = notify("USA", {
+                "evaluated": True,
+                "data_key": f"usa-price-missing-{index}",
+                "status": "READY",
+                "direction": "BULLISH",
+                "confidence": 85.0,
+                "score": 24.0,
+            }, now_kst=now)
+            self.assertEqual(sent, index == 2)
+
+        self.assertEqual(len(messages), 1)
+        self.assertIn("• 현재가: SOXL (SOXL) 조회 불가", messages[0])
 
     def test_notifier_runs_from_publisher_but_full_status_is_not_sent(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
