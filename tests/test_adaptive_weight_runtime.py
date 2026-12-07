@@ -243,7 +243,7 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
             (3, 8, "03:00"), (4, 9, "04:00"),
         ]
         for hour, index, label in expected:
-            result = slot_info(datetime(2026, 12, 7 if hour >= 21 else 8, hour, 0, tzinfo=tz))
+            result = slot_info(datetime(2026, 12, 7 if hour >= 19 else 8, hour, 0, tzinfo=tz))
             self.assertEqual(result["slot_index"], index)
             self.assertEqual(result["slot_kst"], label)
         self.assertIsNone(slot_info(datetime(2026, 12, 8, 7, 0, tzinfo=tz)))
