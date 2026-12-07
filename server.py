@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.07.04
+# Version: 12.07.06
+# 12.07.06: Read new 21:00-03:55 ET overnight-exchange bars alongside KIS daytime feeds.
 # 12.06.03: Add bidirectional KOR/USA rapid-move exits for long and inverse ETFs.
 # 12.06.02: Extend one-minute flash-crash protection to USA SOXX/QQQ and one-cent-below-bid SOXL exits.
 # 12.06.01: Add independent KOR 1m KODEX 200 flash-crash protection and one-ETF-tick-below-bid exits.
@@ -109,7 +110,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.07.04"
+VERSION = "12.07.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
