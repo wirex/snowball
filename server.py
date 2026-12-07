@@ -1810,7 +1810,7 @@ def _filter_inverse_etf_telegram_message(message):
     filtered_lines = []
     for line in cleaned.splitlines():
         if inverse_pattern.search(line):
-            if is_confirmed_timing_alert and re.match(r"^\\s*•\\s*현재가\\s*:", line):
+            if is_confirmed_timing_alert and re.match(r"^\s*•\s*현재가\s*:", line):
                 filtered_lines.append(line)
                 continue
             # Common paired-price formats: keep SOXL/KODEX 200, drop only the inverse quote.
