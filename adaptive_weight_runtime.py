@@ -11,7 +11,7 @@ import time
 from server_runtime_binding import bind_server_function
 
 
-VERSION = "12.05.09"
+VERSION = "12.08.01"
 USA_ADAPTIVE_WEIGHT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ADAPTIVE_BASE_PROFILE = {
     "etf_weights": {
@@ -200,7 +200,7 @@ def _adaptive_weights_save_hourly(
 
 
 def _adaptive_weights_slot_info(now_kst):
-    """Map KST 21:00..06:00 to ten stable hourly slots (index 0..9)."""
+    """Map KST 19:00..04:00 to ten stable hourly slots (index 0..9)."""
     from datetime import timedelta
     from zoneinfo import ZoneInfo
 
@@ -210,15 +210,15 @@ def _adaptive_weights_slot_info(now_kst):
     else:
         value = value.astimezone(ZoneInfo("Asia/Seoul"))
     hour = int(value.hour)
-    if hour >= 21:
-        slot_index = hour - 21
+    if hour >= 19:
+        slot_index = hour - 19
         window_date = value.date()
-    elif hour <= 6:
-        slot_index = hour + 3
+    elif hour <= 4:
+        slot_index = hour + 5
         window_date = value.date() - timedelta(days=1)
     else:
         return None
-    slot_hour = (21 + slot_index) % 24
+    slot_hour = (19 + slot_index) % 24
     slot_kst = f"{slot_hour:02d}:00"
     return {
         "slot_index": slot_index,
@@ -1042,12 +1042,12 @@ def _adaptive_weights_record_shadow(
 
 
 def usa_adaptive_weight_thread():
-    """Run ten hourly USA weight evaluations from KST 21:00 through 06:00."""
+    """Run ten hourly USA weight evaluations from KST 19:00 through 04:00."""
     from zoneinfo import ZoneInfo
 
     log_to_file(
         "🧪 [USA ADAPTIVE WEIGHTS] 시간별 AI 가중치 분석 스레드 시작 "
-        "| KST 21:00~익일 06:00 | 1시간 간격 10회 | Shadow Mode only"
+        "| KST 19:00~익일 04:00 | 1시간 간격 10회 | Shadow Mode only"
     )
     while True:
         try:
