@@ -23,7 +23,10 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
             r"\\[(?:KOR|USA)\\]\\s+\\[DIRECTION\\]\\s+"
             r"\\[DECISION ENGINE\\](?:\\s|$)"
         )
-        self.assertIn(pattern_text, self.sheet_logger)
+        self.assertIn(
+            r"(?m)^\\s*(?:(?:🟢|🔴|🟡|⚪)\\s+)?\\[(?:KOR|USA)\\]\\s+\\[DIRECTION\\]\\s+\\[DECISION ENGINE\\](?:\\s|$)",
+            self.sheet_logger,
+        )
         pattern = re.compile(pattern_text, flags=re.IGNORECASE)
         for heading in (
             "🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -35.52/100",
