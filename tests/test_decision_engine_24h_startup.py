@@ -701,16 +701,16 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_decision_engine_poll_positions("USA", now_kst)', worker)
         self.assertIn("while True:", worker)
 
-    def test_startup_session_notices_are_sheet_only(self):
+    def test_startup_session_notices_are_file_only_not_trading_sheet(self):
         self.assertGreaterEqual(SERVER.count("notify_market_session_boundaries()"), 3)
         notice_start = SERVER.index("def notify_market_session_boundaries():")
         notice_end = SERVER.index("def is_usa_open_warmup_active(", notice_start)
         notice = SERVER[notice_start:notice_end]
         self.assertNotIn("send_telegram_message(", notice)
-        self.assertIn("log_to_sheet_col(", notice)
-        self.assertIn("COL_SUMM, message, dedup_sec=5", notice)
-        self.assertIn('("SHEET",)', notice)
-        self.assertNotIn('("TELEGRAM", "SHEET")', notice)
+        self.assertIn("log_to_file(message)", notice)
+        self.assertNotIn("log_to_sheet_col(", notice)
+        self.assertNotIn('("SHEET",)', notice)
+        self.assertIn("channels=FILE", notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
         self.assertIn("분석시간=24시간 (00:00~24:00 KST)", SERVER)
 
