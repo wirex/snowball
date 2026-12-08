@@ -186,6 +186,11 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         self.assertTrue(publisher(warning("WATCH", "bar-new-episode", 60), self.now))
         self.assertEqual(len(messages), 3)
 
+        # The production default-time path needs both datetime and ZoneInfo
+        # in the rebound server namespace, even when now_kst is not supplied.
+        self.assertTrue(publisher(warning("WATCH", "bar-default-clock", 60)))
+        self.assertEqual(len(messages), 4)
+
 
     def test_runtime_wiring_is_isolated_and_versions_are_aligned(self):
         root = Path(__file__).resolve().parents[1]
@@ -193,10 +198,11 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         decision = (root / "decision_engine.py").read_text(encoding="utf-8")
         forecast = (root / "forecast_engine.py").read_text(encoding="utf-8")
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
+        warning_runtime = (root / "kor_crash_warning_runtime.py").read_text(encoding="utf-8")
 
-        for source in (server, decision, forecast):
-            self.assertIn('VERSION = "12.09.07"', source)
-        self.assertIn("# Version: 12.09.07", server.splitlines()[:10])
+        for source in (server, decision, forecast, warning_runtime):
+            self.assertIn('VERSION = "12.09.08"', source)
+        self.assertIn("# Version: 12.09.08", server.splitlines()[:10])
 
         warning_install = server.index(
             "from kor_crash_warning_runtime import install_kor_crash_warning_runtime"
