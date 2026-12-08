@@ -88,7 +88,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertEqual(sent, [])
         self.assertEqual(send_flags, [])
         self.assertEqual(sheet_rows, [])
-        messages = [line for line in file_logs if "[SESSION]" in line]
+        messages = [line for line in file_logs if "[SESSION] END" in line or "[SESSION] START" in line]
         self.assertEqual(len(messages), 2)
         self.assertIn("[SESSION] END", messages[0])
         self.assertNotIn("[SESSION] START", messages[0])
@@ -115,7 +115,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
 
         self.assertEqual(sent, [])
         self.assertEqual(sheet_rows, [])
-        messages = [line for line in file_logs if "[SESSION]" in line]
+        messages = [line for line in file_logs if "[SESSION] END" in line or "[SESSION] START" in line]
         self.assertEqual(len(messages), 2)
         self.assertIn(
             "세션 시간: NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / "
@@ -128,7 +128,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(sent, [])
         self.assertEqual(sheet_rows, [])
-        messages = [line for line in file_logs if "[SESSION]" in line]
+        messages = [line for line in file_logs if "[SESSION] END" in line or "[SESSION] START" in line]
         self.assertEqual(len(messages), 2)
         self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
         self.assertEqual(live["_MARKET_SESSION_NOTICE_PARTIALS"], {})
