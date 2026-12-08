@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.08.05
+# Version: 12.08.06
+# 12.08.06: Publish USA timing constants to rebound runtime functions.
 # 12.08.05: Show KOR previous-close price changes alongside domestic factor scores.
 # 12.08.04: Align KOR momentum-only fallback, consensus weights, and factor display with USA.
 # 12.08.03: Require two consecutive completed 5m bars, READY inputs, and ±15 score for USA timing alerts.
@@ -117,7 +118,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.05"
+VERSION = "12.08.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
