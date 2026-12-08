@@ -20,6 +20,12 @@ _SETTING_KEYS = {
 }
 
 
+def _shift_clock_minutes(value: time, minutes: int) -> time:
+    """Shift a wall-clock time with 24-hour wraparound (no date underflow)."""
+    total_minutes = (value.hour * 60 + value.minute + int(minutes)) % (24 * 60)
+    return time(total_minutes // 60, total_minutes % 60)
+
+
 def parse_trade_time_value(value: object) -> time | None:
     """Parse worksheet HHMM values such as 1030, 2400, or numeric 550.00.
 
@@ -76,10 +82,9 @@ def get_trade_allowed_windows(settings: dict | None = None) -> dict:
         if end is None:
             end = default_end
 
-        sell_end_dt = datetime.combine(datetime.min.date(), end) + timedelta(minutes=10)
-        sell_end = sell_end_dt.time()
+        sell_end = _shift_clock_minutes(end, 10)
         if market == "USA":
-            dst_start = (datetime.combine(datetime.min.date(), start) - timedelta(hours=1)).time()
+            dst_start = _shift_clock_minutes(start, -60)
             label = (
                 f"KST {start:%H:%M} (표준시) / {dst_start:%H:%M} (서머타임)"
                 f"~익일 {end:%H:%M} + AFTER 06:00~10:00 (표준시) / 05:00~09:00 (서머타임, 05:50~06:00 청산)"
@@ -186,7 +191,7 @@ def is_trade_time_allowed(
         try:
             current_ny = current_dt.astimezone(ZoneInfo("America/New_York"))
             if bool(current_ny.dst()):
-                start = (datetime.combine(datetime.min.date(), start) - timedelta(hours=1)).time()
+                start = _shift_clock_minutes(start, -60)
         except Exception:
             pass
 

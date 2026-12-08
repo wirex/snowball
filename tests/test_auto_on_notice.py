@@ -21,8 +21,8 @@ class AutoOnNoticeTests(unittest.TestCase):
             "[KOR] 대상 종목: KODEX 200(069500) / KODEX 인버스(114800)",
             "[KOR] 포지션: SETTING CLOSE 시각 + 10분 청산 규칙 적용",
             "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
-            "[USA] GAP: KST 07:00~10:00 자동주문 중단",
-            "[USA] 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음",
+            "[USA] GAP: KST 09:00~10:00 (서머타임) / 10:00~11:00 (표준시) 자동주문 중단",
+            "[USA] 청산: 매일 KST 05:50~06:00 보유분 전량 청산 (실제 자동청산은 /auto ON 필요)",
             "[공통] 기존 보유분: AUTO ON 후 첫 유효한 확정 방향과 반대이면 즉시 매도 우선",
             "선택된 시장 없음",
         )

@@ -141,7 +141,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("🟡 QQQ 나스닥 ETF: -0.0→-0.0", message)
         self.assertIn("🟡 SOXX 반도체 ETF: +0.0→+0.0", message)
         self.assertIn("🔴 VIXY 변동성 ETF: -0.2→-0.2", message)
-        self.assertNotIn("USO 원유 ETF", message)
+        self.assertIn("🟡 USO 원유 ETF: N/A | 0%", message)
 
     def test_kor_component_and_us_context_rows_show_matching_traffic_lights(self):
         namespace = {

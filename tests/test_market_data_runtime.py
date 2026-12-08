@@ -865,7 +865,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             2026, 12, 1, 9, 30, tzinfo=ZoneInfo("America/New_York")
         ).timestamp()
         day_open = datetime(
-            2026, 12, 2, 10, 0, tzinfo=ZoneInfo("Asia/Seoul")
+            2026, 12, 2, 11, 0, tzinfo=ZoneInfo("Asia/Seoul")
         ).timestamp()
         calls = []
 
@@ -873,7 +873,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             local = value.astimezone(ZoneInfo("Asia/Seoul"))
             if local.hour >= 23 or local.hour < 6:
                 return "REGULAR"
-            if 9 <= local.hour < 17:
+            if 11 <= local.hour < 18:
                 return "DAY"
             return "GAP"
 
@@ -903,7 +903,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 parsed = make_bars(regular_open, 21, 1)
             return {
                 "output2": [
-                    {"xymd": "20261202", "xhms": "100000"}
+                    {"xymd": "20261202", "xhms": "110000"}
                     for _ in parsed
                 ],
                 "parsed": parsed,
@@ -1467,7 +1467,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         from market_regime_strategy import build_usa_intraday_snapshot_from_bars as _unused
         del _unused
 
-        now_ts = datetime(2026, 12, 2, 10, 14, tzinfo=ZoneInfo("Asia/Seoul")).timestamp()
+        now_ts = datetime(2026, 12, 2, 12, 30, tzinfo=ZoneInfo("Asia/Seoul")).timestamp()
         api_calls = []
 
         def fake_api_get(path, tr_id, params, timeout=7):
@@ -1591,7 +1591,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         from market_regime_strategy import usa_market_cycle_key
 
         now_ts = datetime(
-            2026, 12, 2, 10, 14, tzinfo=ZoneInfo("Asia/Seoul")
+            2026, 12, 2, 12, 14, tzinfo=ZoneInfo("Asia/Seoul")
         ).timestamp()
         cycle_key = usa_market_cycle_key(now_ts)
         namespace = {
