@@ -2405,7 +2405,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
         selected_snapshot.setdefault("session", session)
     return selected_snapshot, exchange_errors
 
-def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
+def _fetch_kis_usa_macro_etf_snapshots(now_ts=None, symbols=None):
     """Fetch IEF, VIXY, USO and UUP ETF proxies directly from KIS."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
@@ -2415,12 +2415,23 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
+    tickers = tuple(
+        str(item or "").upper().strip()
+        for item in (symbols or ("IEF", "VIXY", "USO", "UUP"))
+        if str(item or "").strip()
+    )
+    slow_context_symbols = tuple(
+        ticker for ticker in tickers if ticker in {"IEF", "UUP"}
+    )
     # IEF/UUP are slow macro context. Explicitly collect prior REGULAR-session
     # 5m history into their symbol DBs; current PREMARKET/DAY cycles alone may
     # have only 1-8 candles and cannot support a 72h regression.
     try:
-        history_errors = _fetch_kis_usa_kor_context_history(
-            now_ts=now_ts, symbols=("IEF", "UUP")
+        history_errors = (
+            _fetch_kis_usa_kor_context_history(
+                now_ts=now_ts, symbols=slow_context_symbols
+            )
+            if slow_context_symbols else {}
         )
         if isinstance(history_errors, dict):
             for symbol, error in history_errors.items():
@@ -2432,7 +2443,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
         )
     # KIS DAY remains the broker session label. During the new 21:00-03:55 ET
     # segment, collect the standard-exchange route alongside the DAY route.
-    for ticker in ("IEF", "VIXY", "USO", "UUP"):
+    for ticker in tickers:
         exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session, now_ts=now_ts)
         if not exchanges:
             result["errors"][f"ETF:{ticker}"] = (
@@ -2528,7 +2539,7 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         )
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
-    etf_tickers = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+    etf_tickers = ("QQQ", "SOXX", "VIXY")
     result = {
         **{ticker: None for ticker in etf_tickers},
         "errors": {}, "source": "KIS OpenAPI",
@@ -2561,10 +2572,10 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
 
     # Macro context is also collected through exchange-traded ETFs only.
     try:
-        macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
+        macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts, symbols=("VIXY",))
         rows = macro.get("macro") if isinstance(macro, dict) else {}
         errors = macro.get("errors") if isinstance(macro, dict) else {}
-        for ticker in ("VIXY", "USO", "IEF", "UUP"):
+        for ticker in ("VIXY",):
             item = rows.get(ticker) if isinstance(rows, dict) else None
             if isinstance(item, dict):
                 copied = dict(item)
@@ -3033,13 +3044,13 @@ def _market_regime_fetch_kor_bluechips(force=False, range_period="1d"):
 
 
 def _refresh_usa_symbol_market_db(now_ts=None):
-    """Collect each ETF once, persist it to its symbol DB, then read it back."""
+    """Collect QQQ/SOXX/VIXY once, persist them, then read them back."""
     current_ts = float(now_ts if now_ts is not None else time.time())
     collected = _fetch_kis_usa_simple_snapshot(now_ts=current_ts)
     if not isinstance(collected, dict):
         raise ValueError("KIS USA collector returned a non-dictionary payload")
     errors = collected.get("errors") if isinstance(collected.get("errors"), dict) else {}
-    symbols = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+    symbols = ("QQQ", "SOXX", "VIXY")
     for ticker in symbols:
         row = collected.get(ticker)
         error = str(errors.get(ticker) or errors.get(f"ETF:{ticker}") or "")
@@ -3061,14 +3072,14 @@ def _refresh_usa_symbol_market_db(now_ts=None):
 
 
 def _market_regime_read_usa_symbol_db_snapshot(now_ts=None):
-    """Read the six per-symbol databases and recalculate freshness at read time."""
+    """Read the three per-symbol databases and recalculate freshness at read time."""
     from market_regime_strategy import fetch_simple_us_market_snapshot
 
     current_ts = float(now_ts if now_ts is not None else time.time())
     return fetch_simple_us_market_snapshot(
         now_ts=current_ts,
         kis_snapshot_fetcher=lambda now_ts: _symbol_market_db_get_snapshots(
-            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            ("QQQ", "SOXX", "VIXY"),
             now_ts=now_ts,
         ),
     )
@@ -3433,7 +3444,7 @@ def _market_regime_read_kor_us_context_snapshot(now_ts=None):
     from market_regime_strategy import build_usa_intraday_snapshot_from_bars
 
     current_ts = float(now_ts if now_ts is not None else time.time())
-    tickers = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+    tickers = ("QQQ", "SOXX", "VIXY")
     result = {
         **{ticker: None for ticker in tickers},
         "source": "KIS OpenAPI per-symbol SQLite (latest quality-complete DAY/REGULAR cycle)",
@@ -3593,7 +3604,7 @@ def _market_regime_read_kor_us_context_snapshot(now_ts=None):
 
 
 def _market_regime_fetch_kor_us_context(force=False, now_ts=None):
-    """Return the exact six-ETF snapshot already used by the USA Decision Engine."""
+    """Return the exact QQQ/SOXX/VIXY snapshot already used by the USA Decision Engine."""
     current_ts = float(now_ts if now_ts is not None else time.time())
     snapshot = _market_regime_fetch_usa_snapshot(
         force=force,
@@ -3604,7 +3615,7 @@ def _market_regime_fetch_kor_us_context(force=False, now_ts=None):
     return snapshot if isinstance(snapshot, dict) else {
         "source": "KIS OpenAPI shared USA per-symbol database",
         "errors": {"KIS": "공용 USA ETF 스냅샷 조회 결과 없음"},
-        **{ticker: None for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")},
+        **{ticker: None for ticker in ("QQQ", "SOXX", "VIXY")},
     }
 
 
