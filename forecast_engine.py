@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.07"
+VERSION = "12.08.08"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -53,13 +53,11 @@ KOR_US_REGULAR_WEIGHTS = {
 KOR_DOMESTIC_FRESHNESS_START_SEC = 180.0
 KOR_DOMESTIC_FRESHNESS_MAX_AGE_SEC = 86400.0
 
+# Normalize the former QQQ:SOXX:VIXY ratio (25:35:15) to 100%.
 SIMPLE_US_WEIGHTS = {
-    "QQQ": 25.0,
-    "SOXX": 35.0,
-    "VIXY": 15.0,
-    "USO": 5.0,
-    "IEF": 10.0,
-    "UUP": 10.0,
+    "QQQ": 33.33,
+    "SOXX": 46.67,
+    "VIXY": 20.0,
 }
 
 TREND_WEIGHT = 0.60
@@ -100,6 +98,17 @@ def _pct_change(current, previous):
     if current is None or previous is None or previous <= 0:
         return None
     return (current / previous - 1.0) * 100.0
+
+
+def _structure_pattern(high_progression, low_progression):
+    """Return a confirmed higher-high/higher-low or lower-high/lower-low pattern."""
+    high_value = _number(high_progression, 0.0) or 0.0
+    low_value = _number(low_progression, 0.0) or 0.0
+    if high_value >= 0.999 and low_value >= 0.999:
+        return "HH_HL"
+    if high_value <= -0.999 and low_value <= -0.999:
+        return "LH_LL"
+    return "MIXED"
 
 
 def _aggregate_completed_five_minute_bars(values):
@@ -345,6 +354,7 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
         + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
     ) / 2.0
     structure_score = (high_progression + low_progression) / 2.0
+    structure_pattern = _structure_pattern(high_progression, low_progression)
     score = horizon_score + structure_score * 20.0
 
     return_15m = horizon_returns.get("15m", 0.0)
@@ -380,6 +390,7 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
         "high_progression": round(high_progression, 3),
         "low_progression": round(low_progression, 3),
         "structure_score": round(structure_score * 100.0, 2),
+        "structure_pattern": structure_pattern,
         "five_minute_bars": count,
         "daily_bars": None,
         "bars_used": count,
@@ -836,6 +847,7 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
         + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
     ) / 2.0
     structure_score = (high_progression + low_progression) / 2.0
+    structure_pattern = _structure_pattern(high_progression, low_progression)
     score = horizon_score + structure_score * 20.0
 
     # A rapid counter-move changes the decision only when the broader one-hour
@@ -866,6 +878,7 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
         "high_progression": round(high_progression, 3),
         "low_progression": round(low_progression, 3),
         "structure_score": round(structure_score * 100.0, 2),
+        "structure_pattern": structure_pattern,
         "five_minute_bars": count if not daily else None,
         "daily_bars": count if daily else None,
         "bars_used": count,
@@ -1935,9 +1948,9 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             }
             all_values = list(parsed_etf.values()) + list(parsed_blend.values()) + list(parsed_horizons.values())
             etf_limits = {
-                "QQQ": (22.0, 28.0), "SOXX": (32.0, 38.0),
-                "VIXY": (12.0, 18.0), "USO": (2.0, 8.0),
-                "IEF": (7.0, 13.0), "UUP": (7.0, 13.0),
+                "QQQ": (30.33, 36.33),
+                "SOXX": (43.67, 49.67),
+                "VIXY": (17.0, 23.0),
             }
             horizon_limits = {
                 "1m": (15.0, 25.0), "5m": (45.0, 55.0), "15m": (25.0, 35.0),
@@ -2075,7 +2088,55 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             scoring_item.get("trend")
             if isinstance(scoring_item, dict) else None
         )
+        # Preserve common-trend structure if VIXY uses sparse regression as its trend fallback.
+        structure_source = (
+            item.get("trend") if isinstance(item, dict) else nested_trend
+        )
+        if not isinstance(structure_source, dict) or not structure_source.get("structure_pattern"):
+            structure_source = nested_trend
+        structure_pattern = (
+            str(structure_source.get("structure_pattern") or "").upper()
+            if isinstance(structure_source, dict) else ""
+        )
+        if structure_pattern not in {"HH_HL", "LH_LL"}:
+            structure_pattern = "MIXED"
+        # VIXY is inverse-scored: falling highs/lows support a bullish risk market.
+        if key in _INVERSE_FACTORS:
+            structure_market_direction = (
+                "BEARISH" if structure_pattern == "HH_HL"
+                else "BULLISH" if structure_pattern == "LH_LL"
+                else "NEUTRAL"
+            )
+        else:
+            structure_market_direction = (
+                "BULLISH" if structure_pattern == "HH_HL"
+                else "BEARISH" if structure_pattern == "LH_LL"
+                else "NEUTRAL"
+            )
+        row["structure_pattern"] = structure_pattern
+        row["structure_market_direction"] = structure_market_direction
+        row["structure_gate"] = "WAIT"
         if signal is not None:
+            pre_structure_signal = signal
+            structure_matches_score = (
+                (structure_market_direction == "BULLISH" and pre_structure_signal > 0.0)
+                or (structure_market_direction == "BEARISH" and pre_structure_signal < 0.0)
+            )
+            if structure_matches_score:
+                row["structure_gate"] = "PASS"
+            else:
+                structure_label = (
+                    "HH+HL" if structure_pattern == "HH_HL"
+                    else "LH+LL" if structure_pattern == "LH_LL"
+                    else "미확정"
+                )
+                row["market_score_before_structure"] = round(
+                    pre_structure_signal * 100.0, 2
+                )
+                signal = 0.0
+                trend_fallbacks.append(
+                    f"{key}: {structure_label} 구조 미확정 또는 점수 방향 불일치 — 방향 기여 0점"
+                )
             if (
                 key in USA_SUPPORT_ETF_KEYS
                 and key not in USA_SLOW_CONTEXT_ETF_KEYS
@@ -2200,7 +2261,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             usa_weights,
             component_rows=rows,
             data_key=data_key,
-            reason="USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | " + " | ".join(reasons),
+            reason="USA QQQ/SOXX/VIXY 구조 확인 부분 점수 | " + " | ".join(reasons),
             missing=missing + fallbacks + trend_fallbacks,
             extra=extra,
             consensus_values=raw_values,
