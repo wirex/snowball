@@ -76,6 +76,29 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("_fetch_intraday_snapshot_with_fallbacks", simple_fetcher)
         self.assertIn("if count >= 49:", self.forecast)
 
+    def test_live_usa_direction_uses_only_three_etfs_and_requires_structure(self):
+        self.assertIn(
+            'USA_DIRECTION_WEIGHTS = {',
+            self.forecast,
+        )
+        self.assertIn('"QQQ": 100.0 / 3.0', self.forecast)
+        self.assertIn('"SOXX": 140.0 / 3.0', self.forecast)
+        self.assertIn('"VIXY": 20.0', self.forecast)
+        self.assertIn('weights_override=USA_DIRECTION_WEIGHTS', self.forecast)
+        self.assertIn('require_hh_hl_lh_ll=True', self.forecast)
+        self.assertIn(
+            'USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")',
+            self.runtime,
+        )
+        self.assertIn(
+            'KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")',
+            self.runtime,
+        )
+        self.assertIn("USA_ADAPTIVE_WEIGHTS_ENABLED = False", self.server)
+        self.assertIn("Gemini 자동 문의 중단", self.server)
+        self.assertIn("if USA_ADAPTIVE_WEIGHTS_ENABLED:", self.server)
+        self.assertIn("if adaptive_enabled:", self.runtime)
+
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)
         self.assertIn("inquire-time-fuopchartprice", self.market_data)
@@ -98,8 +121,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 
-        # Diagnostics cover all six decision ETFs, including the four macro
-        # proxies whose missing/old bars previously appeared only as DATA_WAIT.
+        # USA direction diagnostics cover QQQ/SOXX/VIXY; the separate KOR
+        # context may still use the legacy macro ETF rows.
         self.assertIn('if isinstance(route_diagnostics, list):', runtime)
         self.assertIn('("5m", "five_minute_fetch")', runtime)
         self.assertIn('("1m", "one_minute_fetch")', runtime)
