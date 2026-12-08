@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.08"
+VERSION = "12.08.09"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -121,6 +121,131 @@ def _structure_pattern_from_progression(high_progression, low_progression):
     return "MIXED"
 
 
+def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
+    """Classify structure from confirmed local swing highs and lows.
+
+    A pivot is confirmed only after pivot_window completed candles have
+    printed on its right. Nearby extrema are de-duplicated, and no synthetic
+    candles are inserted for missing timestamps.
+    """
+    rows = []
+    for item in list(candles or []):
+        if not isinstance(item, dict):
+            continue
+        close = _number(item.get("close"), None)
+        high = _number(item.get("high"), close)
+        low = _number(item.get("low"), close)
+        stamp = _number(item.get("timestamp"), None)
+        if close is None or close <= 0 or high is None or low is None:
+            continue
+        rows.append({
+            "timestamp": stamp,
+            "high": max(close, high),
+            "low": min(close, low),
+        })
+
+    window = max(1, int(_number(pivot_window, 2)))
+    empty = {
+        "ready": False,
+        "method": "CONFIRMED_SWING_PIVOTS",
+        "structure_pattern": "UNCONFIRMED",
+        "high_progression": 0.0,
+        "low_progression": 0.0,
+        "high_change_pct": None,
+        "low_change_pct": None,
+        "pivot_counts": {"high": 0, "low": 0},
+        "high_pivots": [],
+        "low_pivots": [],
+    }
+    if len(rows) < (window * 2 + 4):
+        empty["reason"] = (
+            f"완료봉 부족({len(rows)}개; 스윙 피벗 판정 최소 {window * 2 + 4}개)"
+        )
+        return empty
+
+    def collect_pivots(field, is_high):
+        candidates = []
+        for index in range(window, len(rows) - window):
+            price = rows[index][field]
+            left = [rows[pos][field] for pos in range(index - window, index)]
+            right = [rows[pos][field] for pos in range(index + 1, index + window + 1)]
+            neighbors = left + right
+            is_extreme = (
+                price >= max(neighbors) if is_high
+                else price <= min(neighbors)
+            )
+            has_reversal = (
+                price > max(left) and price > max(right) if is_high
+                else price < min(left) and price < min(right)
+            )
+            if not (is_extreme and has_reversal):
+                continue
+            candidate = {
+                "index": index,
+                "timestamp": rows[index]["timestamp"],
+                "price": price,
+            }
+            if candidates and index - candidates[-1]["index"] <= window * 2:
+                previous = candidates[-1]
+                more_extreme = (
+                    price >= previous["price"] if is_high
+                    else price <= previous["price"]
+                )
+                if more_extreme:
+                    candidates[-1] = candidate
+            else:
+                candidates.append(candidate)
+        return candidates
+
+    high_pivots = collect_pivots("high", True)
+    low_pivots = collect_pivots("low", False)
+    result = {
+        **empty,
+        "pivot_counts": {
+            "high": len(high_pivots),
+            "low": len(low_pivots),
+        },
+        "high_pivots": high_pivots[-3:],
+        "low_pivots": low_pivots[-3:],
+    }
+    if len(high_pivots) < 2 or len(low_pivots) < 2:
+        result["reason"] = (
+            "확정 스윙 피벗 부족("
+            f"고점 {len(high_pivots)}/2, 저점 {len(low_pivots)}/2)"
+        )
+        return result
+
+    prior_high, latest_high = high_pivots[-2:]
+    prior_low, latest_low = low_pivots[-2:]
+    high_change = _pct_change(latest_high["price"], prior_high["price"])
+    low_change = _pct_change(latest_low["price"], prior_low["price"])
+
+    def progression(change):
+        if change is None or abs(change) < float(min_change_pct):
+            return 0.0
+        return 1.0 if change > 0 else -1.0
+
+    high_progression = progression(high_change)
+    low_progression = progression(low_change)
+    pattern = _structure_pattern_from_progression(
+        high_progression, low_progression
+    )
+    result.update({
+        "ready": pattern in {"HH_HL", "LH_LL"},
+        "structure_pattern": pattern,
+        "high_progression": high_progression,
+        "low_progression": low_progression,
+        "high_change_pct": round(high_change, 4) if high_change is not None else None,
+        "low_change_pct": round(low_change, 4) if low_change is not None else None,
+        "reason": (
+            "확정 스윙 고점·저점 상승" if pattern == "HH_HL"
+            else "확정 스윙 고점·저점 하락" if pattern == "LH_LL"
+            else "스윙 고점·저점 방향 불일치 또는 변화폭 부족"
+        ),
+    })
+    return result
+
+
 def _aggregate_completed_five_minute_bars(values):
     """Aggregate only five-minute buckets containing all five completed 1m candles."""
     grouped = []
@@ -188,7 +313,9 @@ def _normalize_native_five_minute_bars(values):
 
 
 
-def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
+def _analyze_sparse_intraday_trend(
+    candles, interval_minutes=5, structure_method="range_blocks",
+):
     """Score sparse but timestamped completed 5m candles without fabricating bars.
 
     When a low-volume ETF has gaps between prints, use real elapsed-time
@@ -308,8 +435,9 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
             ),
         }
 
-    # Compare three equal elapsed-time windows over at most the last four
-    # hours. Each window needs at least two real candles for HH/HL or LH/LL.
+    # Keep legacy range-block structure for shared KOR callers. USA requests
+    # confirmed swing pivots instead, so one isolated wick in a time block
+    # cannot overturn the sequence of actual higher/lower swing points.
     structure_span = min(span_seconds, 4.0 * 3600.0)
     structure_start = latest_ts - structure_span
     segment_width_seconds = structure_span / 3.0
@@ -323,50 +451,70 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
         segment_index = min(2, int(offset / segment_width_seconds))
         segments[segment_index].append(item)
     segment_counts = [len(segment) for segment in segments]
-    if any(len(segment) < 2 for segment in segments):
-        return {
-            "ready": False,
-            "trend_score": None,
-            "trend_direction": "WAIT",
-            "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
-            "five_minute_bars": count,
-            "required_bars": minimum_bars,
-            "time_span_minutes": round(span_seconds / 60.0, 2),
-            "structure_segment_counts": segment_counts,
-            "horizon_returns_pct": horizon_returns,
-            "reason": (
-                "희소 5m 구조 구간 데이터 부족("
-                + "/".join(str(value) for value in segment_counts)
-                + "; 각 구간 2개 이상 필요)"
-            ),
+    segment_ranges = []
+    if all(segments):
+        segment_ranges = [
+            {
+                "high": max(_number(item.get("high"), item["close"]) for item in segment),
+                "low": min(_number(item.get("low"), item["close"]) for item in segment),
+            }
+            for segment in segments
+        ]
+
+    structure_metadata = {}
+    if str(structure_method or "").lower() == "confirmed_swings":
+        swing = _confirmed_swing_structure(structure_rows)
+        high_progression = swing["high_progression"]
+        low_progression = swing["low_progression"]
+        structure_pattern = swing["structure_pattern"]
+        structure_metadata = {
+            "structure_method": swing["method"],
+            "structure_pivot_counts": swing["pivot_counts"],
+            "structure_high_change_pct": swing["high_change_pct"],
+            "structure_low_change_pct": swing["low_change_pct"],
+            "swing_high_pivots": swing["high_pivots"],
+            "swing_low_pivots": swing["low_pivots"],
+            "structure_reason": swing["reason"],
         }
+    else:
+        if any(len(segment) < 2 for segment in segments):
+            return {
+                "ready": False,
+                "trend_score": None,
+                "trend_direction": "WAIT",
+                "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
+                "five_minute_bars": count,
+                "required_bars": minimum_bars,
+                "time_span_minutes": round(span_seconds / 60.0, 2),
+                "structure_segment_counts": segment_counts,
+                "horizon_returns_pct": horizon_returns,
+                "reason": (
+                    "희소 5m 구조 구간 데이터 부족("
+                    + "/".join(str(value) for value in segment_counts)
+                    + "; 각 구간 2개 이상 필요)"
+                ),
+            }
 
-    segment_ranges = [
-        {
-            "high": max(_number(item.get("high"), item["close"]) for item in segment),
-            "low": min(_number(item.get("low"), item["close"]) for item in segment),
-        }
-        for segment in segments
-    ]
+        def _step_direction(current, previous):
+            delta = _pct_change(current, previous)
+            if delta is None or abs(delta) < 0.05:
+                return 0.0
+            return 1.0 if delta > 0 else -1.0
 
-    def _step_direction(current, previous):
-        delta = _pct_change(current, previous)
-        if delta is None or abs(delta) < 0.05:
-            return 0.0
-        return 1.0 if delta > 0 else -1.0
+        high_progression = (
+            _step_direction(segment_ranges[1]["high"], segment_ranges[0]["high"])
+            + _step_direction(segment_ranges[2]["high"], segment_ranges[1]["high"])
+        ) / 2.0
+        low_progression = (
+            _step_direction(segment_ranges[1]["low"], segment_ranges[0]["low"])
+            + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
+        ) / 2.0
+        structure_pattern = _structure_pattern_from_progression(
+            high_progression, low_progression
+        )
+        structure_metadata = {"structure_method": "THREE_TIME_RANGE_BLOCKS"}
 
-    high_progression = (
-        _step_direction(segment_ranges[1]["high"], segment_ranges[0]["high"])
-        + _step_direction(segment_ranges[2]["high"], segment_ranges[1]["high"])
-    ) / 2.0
-    low_progression = (
-        _step_direction(segment_ranges[1]["low"], segment_ranges[0]["low"])
-        + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
-    ) / 2.0
     structure_score = (high_progression + low_progression) / 2.0
-    structure_pattern = _structure_pattern_from_progression(
-        high_progression, low_progression
-    )
     score = horizon_score + structure_score * 20.0
 
     return_15m = horizon_returns.get("15m", 0.0)
@@ -413,6 +561,7 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
         "structure_segment_counts": segment_counts,
         "last_bar_timestamp": latest_ts,
         "segment_ranges": segment_ranges,
+        **structure_metadata,
         "reason": (
             f"희소 5m 완료봉 시간기반 추세 분석({count}개, "
             f"연속 {consecutive_tail}개, 공백 유지)"
@@ -536,45 +685,10 @@ def analyze_support_sparse_intraday_trend(
     score = max(-100.0, min(
         100.0, 100.0 * math.tanh(move_30m_pct / 0.45)
     ))
-    # Require two actual completed candles in each of three elapsed-time blocks
-    # before a sparse support ETF can claim HH+HL or LH+LL structure.
-    structure_span = min(span_seconds, window_sec)
-    structure_start = latest_ts - structure_span
-    segment_width = structure_span / 3.0 if structure_span > 0 else 0.0
-    structure_segments = [[], [], []]
-    if segment_width > 0:
-        for row in recent:
-            segment_index = min(
-                2, int((row["timestamp"] - structure_start) / segment_width)
-            )
-            structure_segments[segment_index].append(row)
-    structure_pattern = "UNCONFIRMED"
-    if all(len(segment) >= 2 for segment in structure_segments):
-        segment_ranges = [
-            {
-                "high": max(row["high"] for row in segment),
-                "low": min(row["low"] for row in segment),
-            }
-            for segment in structure_segments
-        ]
-
-        def _support_step(current, previous):
-            delta = _pct_change(current, previous)
-            if delta is None or abs(delta) < 0.05:
-                return 0.0
-            return 1.0 if delta > 0 else -1.0
-
-        high_progression = (
-            _support_step(segment_ranges[1]["high"], segment_ranges[0]["high"])
-            + _support_step(segment_ranges[2]["high"], segment_ranges[1]["high"])
-        ) / 2.0
-        low_progression = (
-            _support_step(segment_ranges[1]["low"], segment_ranges[0]["low"])
-            + _support_step(segment_ranges[2]["low"], segment_ranges[1]["low"])
-        ) / 2.0
-        structure_pattern = _structure_pattern_from_progression(
-            high_progression, low_progression
-        )
+    # Sparse support ETFs use actual confirmed pivots too. Four real candles may
+    # support a regression score, but cannot establish two swing highs and lows.
+    swing = _confirmed_swing_structure(recent)
+    structure_pattern = swing["structure_pattern"]
     direction = (
         "BULLISH" if score >= 18.0
         else "BEARISH" if score <= -18.0
@@ -588,6 +702,13 @@ def analyze_support_sparse_intraday_trend(
         "regression_30m_change_pct": round(move_30m_pct, 4),
         "regression_r2": round(fit_r2, 4),
         "structure_pattern": structure_pattern,
+        "structure_method": swing["method"],
+        "structure_pivot_counts": swing["pivot_counts"],
+        "structure_high_change_pct": swing["high_change_pct"],
+        "structure_low_change_pct": swing["low_change_pct"],
+        "swing_high_pivots": swing["high_pivots"],
+        "swing_low_pivots": swing["low_pivots"],
+        "structure_reason": swing["reason"],
         "max_gap_minutes": round(max_gap_seconds / 60.0, 2),
         "reason": (
             f"보조 ETF 희소 5m 회귀 추세({count}개 실측봉, "
@@ -751,7 +872,10 @@ def _analyze_kor_opening_session_trend(values):
                        f"{span_seconds / 60.0:.1f}분; 전일 데이터 제외)")
 
 
-def analyze_completed_trend(values, daily=False, input_interval_minutes=1, opening_session=False):
+def analyze_completed_trend(
+    values, daily=False, input_interval_minutes=1, opening_session=False,
+    structure_method="range_blocks",
+):
     """Score completed-bar trends with multi-horizon returns and HH/HL vs LH/LL structure.
 
     Intraday inputs may be completed 1-minute OHLC bars (strictly aggregated
@@ -803,6 +927,7 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
             sparse_result = _analyze_sparse_intraday_trend(
                 all_candles,
                 interval_minutes=5,
+                structure_method=structure_method,
             )
             sparse_result["consecutive_five_minute_bars"] = consecutive_count
             sparse_result.setdefault("gaps_present", consecutive_count < len(all_candles))
@@ -868,8 +993,8 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
         horizon_returns[label] = round(change, 4)
         horizon_score += weight * math.tanh(change / scale_pct)
 
-    # Compare the high and low ranges of three consecutive blocks. Rising
-    # highs AND rising lows indicate HH/HL; falling highs AND lows indicate LH/LL.
+    # The default range-block method is retained for KOR compatibility.
+    # USA uses confirmed local swing pivots from real, completed 5m OHLC candles.
     required_structure_bars = segment_width * 3
     structure_candles = candles[-required_structure_bars:]
     segments = [
@@ -884,24 +1009,44 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
         for segment in segments
     ]
 
-    def _step_direction(current, previous):
-        delta = _pct_change(current, previous)
-        if delta is None or abs(delta) < 0.05:
-            return 0.0
-        return 1.0 if delta > 0 else -1.0
+    structure_metadata = {}
+    if not daily and str(structure_method or "").lower() == "confirmed_swings":
+        swing = _confirmed_swing_structure(structure_candles)
+        high_progression = swing["high_progression"]
+        low_progression = swing["low_progression"]
+        structure_pattern = swing["structure_pattern"]
+        structure_metadata = {
+            "structure_method": swing["method"],
+            "structure_pivot_counts": swing["pivot_counts"],
+            "structure_high_change_pct": swing["high_change_pct"],
+            "structure_low_change_pct": swing["low_change_pct"],
+            "swing_high_pivots": swing["high_pivots"],
+            "swing_low_pivots": swing["low_pivots"],
+            "structure_reason": swing["reason"],
+        }
+    else:
+        def _step_direction(current, previous):
+            delta = _pct_change(current, previous)
+            if delta is None or abs(delta) < 0.05:
+                return 0.0
+            return 1.0 if delta > 0 else -1.0
 
-    high_progression = (
-        _step_direction(segment_ranges[1]["high"], segment_ranges[0]["high"])
-        + _step_direction(segment_ranges[2]["high"], segment_ranges[1]["high"])
-    ) / 2.0
-    low_progression = (
-        _step_direction(segment_ranges[1]["low"], segment_ranges[0]["low"])
-        + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
-    ) / 2.0
+        high_progression = (
+            _step_direction(segment_ranges[1]["high"], segment_ranges[0]["high"])
+            + _step_direction(segment_ranges[2]["high"], segment_ranges[1]["high"])
+        ) / 2.0
+        low_progression = (
+            _step_direction(segment_ranges[1]["low"], segment_ranges[0]["low"])
+            + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
+        ) / 2.0
+        structure_pattern = _structure_pattern_from_progression(
+            high_progression, low_progression
+        )
+        structure_metadata = {
+            "structure_method": "DAILY_RANGE_BLOCKS" if daily else "THREE_BAR_RANGE_BLOCKS"
+        }
+
     structure_score = (high_progression + low_progression) / 2.0
-    structure_pattern = _structure_pattern_from_progression(
-        high_progression, low_progression
-    )
     score = horizon_score + structure_score * 20.0
 
     # A rapid counter-move changes the decision only when the broader one-hour
@@ -941,6 +1086,7 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
             candles[-1].get("timestamp") if not daily and candles else None
         ),
         "segment_ranges": segment_ranges,
+        **structure_metadata,
     }
 
 
@@ -2157,7 +2303,7 @@ def score_usa_decision(
                         scoring_item.get("structure_pattern") or ""
                     ).upper()
                 if (
-                    structure_pattern not in {"HH_HL", "LH_LL"}
+                    structure_pattern in {"", "MIXED"}
                     and isinstance(nested_trend, dict)
                 ):
                     high_progression = _number(
@@ -2187,6 +2333,20 @@ def score_usa_decision(
                     or (structure_pattern == "LH_LL" and raw_price_signal is not None and raw_price_signal < 0.0)
                 )
                 row["structure_pattern"] = structure_pattern or "UNCONFIRMED"
+                row["structure_method"] = (
+                    str(nested_trend.get("structure_method") or "LEGACY_RANGE_BLOCKS")
+                    if isinstance(nested_trend, dict) else "LEGACY_RANGE_BLOCKS"
+                )
+                if isinstance(nested_trend, dict):
+                    row["structure_high_change_pct"] = nested_trend.get(
+                        "structure_high_change_pct"
+                    )
+                    row["structure_low_change_pct"] = nested_trend.get(
+                        "structure_low_change_pct"
+                    )
+                    row["structure_pivot_counts"] = nested_trend.get(
+                        "structure_pivot_counts"
+                    )
                 row["structure_direction"] = (
                     "BULLISH" if structure_pattern == "HH_HL"
                     else "BEARISH" if structure_pattern == "LH_LL"
@@ -2200,8 +2360,26 @@ def score_usa_decision(
                         if raw_price_signal is not None else signal * 100.0
                     )
                     row["structure_blocked_score"] = round(blocked_score, 2)
+                    high_delta = row.get("structure_high_change_pct")
+                    low_delta = row.get("structure_low_change_pct")
+                    pivot_counts = row.get("structure_pivot_counts")
+                    detail_parts = []
+                    if high_delta is not None:
+                        detail_parts.append(f"고점 Δ={float(high_delta):+.2f}%")
+                    if low_delta is not None:
+                        detail_parts.append(f"저점 Δ={float(low_delta):+.2f}%")
+                    if isinstance(pivot_counts, dict):
+                        detail_parts.append(
+                            f"피벗 H/L={pivot_counts.get('high', 0)}/"
+                            f"{pivot_counts.get('low', 0)}"
+                        )
+                    detail_parts.append(
+                        f"원시신호={raw_price_signal:+.1f}"
+                        if raw_price_signal is not None else "원시신호=N/A"
+                    )
                     structure_fallbacks.append(
-                        f"{key}: HH+HL/LH+LL 구조 미확정 또는 원시 신호 불일치"
+                        f"{key}: 구조={structure_pattern or 'UNCONFIRMED'} "
+                        f"({'; '.join(detail_parts)})"
                     )
                     signal = 0.0
             if (
