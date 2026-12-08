@@ -1,4 +1,6 @@
-**USA 23-hour trading schedule and 05:50~06:00 KST liquidation — 12.08.13:**
+**USA market-timing alert alignment — 12.08.14:** USA timing alerts still require READY, 60%+ direction consensus, ±15 total score, and two consecutive completed 5-minute samples. QQQ/SOXX define the synchronized primary 5m sample; VIXY remains part of the score and must have valid 5m context but may lag the primary sample by one completed 5m bucket (and no more than the existing 10-minute completed-bar freshness window). Diagnostic logs now show each core ETF's source frequency, bucket, completion age, and the exact reason when the 5m timing sample is unavailable. This affects only timing-alert publication; the independent order-entry, two-sample position confirmation, session, and risk policies are unchanged.
+
+**USA 23-hour trading schedule and 05:50~06:00 KST liquidation — 12.08.14:**
 
 The U.S. session cycle follows New York exchange time. DAY/overnight begins at NY 21:00 (KST 11:00 standard time / 10:00 daylight time); PREMARKET is NY 04:00~09:30; REGULAR is NY 09:30~16:00; AFTER is NY 16:00~20:00; and the NY 20:00~21:00 GAP is maintenance-only.
 
