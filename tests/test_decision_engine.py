@@ -348,14 +348,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(bullish["direction"], "BULLISH")
         self.assertEqual(set(bullish["factor_weights"]), set(USA_DIRECTION_WEIGHTS))
         self.assertEqual(set(bullish["component_scores"]), set(USA_DIRECTION_WEIGHTS))
-        self.assertTrue(all(
-            bullish["factor_rows"][key]["structure_gate"] == "PASS"
-            for key in ("QQQ", "SOXX")
-        ))
-        self.assertTrue(all(
-            bullish["factor_rows"][key]["structure_gate"] == "NOT_REQUIRED"
-            for key in ("VIXY", "USO", "IEF", "UUP")
-        ))
+        self.assertFalse(bullish["structure_required"])
+        self.assertNotIn("structure_gate", bullish["factor_rows"]["QQQ"])
+        self.assertNotIn("structure_gate", bullish["factor_rows"]["SOXX"])
         self.assertGreater(bullish["component_scores"]["VIXY"], 0.0)
 
         bearish_snapshot = {
@@ -370,6 +365,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         bearish = score_market_forecast("USA", bearish_snapshot, now_ts=NOW)
         self.assertEqual(bearish["status"], "READY")
         self.assertEqual(bearish["direction"], "BEARISH")
+        self.assertNotIn("structure_gate", bearish["factor_rows"]["QQQ"])
+        self.assertNotIn("structure_gate", bearish["factor_rows"]["SOXX"])
         self.assertLess(bearish["component_scores"]["VIXY"], 0.0)
 
         unconfirmed_snapshot = {
