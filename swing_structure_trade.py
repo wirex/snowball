@@ -175,15 +175,15 @@ def analyze_swing_structure(
 
     bullish_setup = bool(
         pattern == "HH_HL"
-        and latest_high["index"] < latest_low["index"]
+        and previous_low["index"] < latest_high["index"] < latest_low["index"]
     )
     bearish_setup = bool(
         pattern == "LH_LL"
-        and latest_low["index"] < latest_high["index"]
+        and previous_high["index"] < latest_low["index"] < latest_high["index"]
     )
 
     result.update({
-        "ready": pattern in {"HH_HL", "LH_LL"},
+        "ready": bool(bullish_setup or bearish_setup),
         "structure_pattern": pattern,
         "high_change_pct": round(high_change, 4),
         "low_change_pct": round(low_change, 4),
@@ -212,11 +212,11 @@ def analyze_swing_structure(
 
     # These inverse-side breakouts are used only as the opposite ETF's
     # structure-based early-exit confirmation.
-    if pattern == "HH_HL":
+    if bullish_setup:
         result["break_above_hh"] = (
             price > latest_high["price"] * (1.0 + entry_buffer)
         )
-    elif pattern == "LH_LL":
+    elif bearish_setup:
         result["break_below_ll"] = (
             price < latest_low["price"] * (1.0 - entry_buffer)
         )
@@ -266,8 +266,8 @@ def analyze_usa_swing_trade_structure(
     )
 
     vixy_market_direction = (
-        "BULLISH" if vixy.get("structure_pattern") == "LH_LL"
-        else "BEARISH" if vixy.get("structure_pattern") == "HH_HL"
+        "BULLISH" if vixy.get("bearish_setup")
+        else "BEARISH" if vixy.get("bullish_setup")
         else ""
     )
     entry_direction = ""
@@ -289,16 +289,16 @@ def analyze_usa_swing_trade_structure(
         soxx.get("break_below_hl")
         or vixy.get("break_above_hh")
         or (
-            soxx.get("structure_pattern") == "LH_LL"
-            and vixy.get("structure_pattern") == "HH_HL"
+            soxx.get("bearish_setup")
+            and vixy.get("bullish_setup")
         )
     )
     exit_bearish = bool(
         soxx.get("break_above_lh")
         or vixy.get("break_below_ll")
         or (
-            soxx.get("structure_pattern") == "HH_HL"
-            and vixy.get("structure_pattern") == "LH_LL"
+            soxx.get("bullish_setup")
+            and vixy.get("bearish_setup")
         )
     )
 
