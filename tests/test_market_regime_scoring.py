@@ -8,7 +8,7 @@ import market_regime_strategy as strategy
 
 
 class MarketRegimeStrategyTests(unittest.TestCase):
-    def test_simple_usa_snapshot_uses_kis_only_for_all_six_etf_inputs(self):
+    def test_simple_usa_snapshot_uses_kis_only_for_qqq_soxx_vixy(self):
         kis_rows = {
             ticker: {
                 "last": 100.0, "age_sec": 20.0, "timestamp": 1_795_000_080.0,
@@ -16,7 +16,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 "trend": {"ready": True, "trend_score": 12.0,
                           "five_minute_bars": 10, "required_bars": 10},
             }
-            for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+            for ticker in ("QQQ", "SOXX", "VIXY")
         }
         with patch.object(
             strategy, "_fetch_intraday_snapshot_with_fallbacks", create=True
@@ -53,7 +53,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
 
         now_ts = 1_800_000_000.0
 
-        def ready_factor(age_sec=30.0):
+        def ready_factor(age_sec=30.0, trend_score=25.0):
             return {
                 "last": 100.0,
                 "timestamp": now_ts - age_sec - 60.0,
@@ -61,10 +61,11 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 "source": "KIS OpenAPI",
                 "source_frequency": "1m",
                 "trend": {
-                    "ready": True, "trend_score": 25.0,
+                    "ready": True, "trend_score": trend_score,
+                    "structure_pattern": "HH_HL" if trend_score >= 0 else "LH_LL",
                     "five_minute_bars": 12, "required_bars": 10,
                 },
-                "trend_score": 25.0,
+                "trend_score": trend_score,
                 "change_1m_pct": 0.10,
                 "change_5m_pct": 0.30,
                 "change_15m_pct": 0.50,
@@ -72,7 +73,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
 
         snapshot = {
             key: ready_factor()
-            for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+            for key in ("QQQ", "SOXX", "VIXY")
         }
         snapshot["SOXX"] = ready_factor(age_sec=9180.0)
 
@@ -585,6 +586,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         now_ts = 1_800_000_000.0
 
         def ready_factor(trend_score, change):
+            structure_pattern = "HH_HL" if trend_score >= 0 else "LH_LL"
             return {
                 "last": 100.0,
                 "timestamp": now_ts - 60.0,
@@ -595,6 +597,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 "trend": {
                     "ready": True,
                     "trend_score": trend_score,
+                    "structure_pattern": structure_pattern,
                     "five_minute_bars": 12,
                     "required_bars": 10,
                 },
@@ -653,6 +656,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 "source_frequency": "1m",
                 "trend": {
                     "ready": True, "trend_score": 20.0,
+                    "structure_pattern": "HH_HL",
                     "five_minute_bars": 12, "required_bars": 10,
                 },
                 "trend_score": 20.0,
@@ -687,7 +691,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIsNotNone(result["us_market_scores"]["QQQ"])
         self.assertIsNotNone(result["us_market_scores"]["SOXX"])
         self.assertIn("US_VIXY", result["reason"])
-        self.assertIn("US_MARKET (2/6개 준비", result["reason"])
+        self.assertIn("US_MARKET (2/3개 준비", result["reason"])
         self.assertNotIn("K200F (", result["reason"])
         self.assertNotIn("SAMSUNG (", result["reason"])
         self.assertNotIn("SK_HYNIX (", result["reason"])
