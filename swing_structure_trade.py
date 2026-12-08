@@ -328,7 +328,7 @@ def analyze_usa_swing_trade_structure(
         )
 
     return {
-        "ready": bool(soxx.get("ready") and vixy.get("ready")),
+        "ready": bool(soxx.get("ready")),
         "entry_direction": entry_direction,
         "exit_bullish_position": exit_bullish,
         "exit_bearish_position": exit_bearish,
