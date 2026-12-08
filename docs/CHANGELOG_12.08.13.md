@@ -31,3 +31,10 @@ Session mapping follows New York exchange time and shifts automatically for U.S.
 ## Validation
 - Regression coverage updated for standard-time/DST session boundaries, the fixed 05:50~06:00 sell-only window, AFTER resumption, and the USA close supervisor.
 - GitHub Actions must execute tests successfully before they can be reported as passing.
+
+## Follow-up — 12.08.14 USA market-timing alert alignment
+- Keep READY, consensus >= 60%, score threshold ±15, and two consecutive distinct completed 5m samples.
+- QQQ and SOXX remain mandatory synchronized timing anchors. VIXY remains a required supporting 5m context input but may lag by one completed 5m bucket, within the existing 10-minute completed-bar freshness bound.
+- USA timing logs now show source frequency, bucket number, completion age, and the exact reason when a timing bucket is not available.
+- This follow-up changes timing-alert publication only; actual order entry, position confirmation, session and risk gates remain unchanged.
+- Source-declared release version is now 12.08.14 in server.py, decision_engine.py, and forecast_engine.py.
