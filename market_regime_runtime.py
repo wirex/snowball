@@ -384,37 +384,6 @@ def _market_regime_timing_price_line(mode, direction, now_kst=None):
     )
 
 
-def _market_regime_log_confirmed_timing_sheet(mode, direction, message):
-    """Write a successfully delivered confirmed timing alert to TRADING history."""
-    mode = str(mode or "").upper().strip()
-    direction = str(direction or "").upper().strip()
-    sheet_logger = globals().get("log_to_all")
-    if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
-        return False
-    if not callable(sheet_logger):
-        logger = globals().get("log_event_keepalive")
-        if callable(logger):
-            logger(
-                f"MARKET_TIMING_SHEET_UNAVAILABLE_{mode}",
-                f"⚠️ [{mode}] 확정 매매 타이밍 시트 기록 함수 사용 불가",
-                interval_sec=60,
-            )
-        return False
-    try:
-        summary_column = globals().get("COL_SUMM", 14)
-        sheet_logger(summary_column, str(message or ""), trend_direction=direction)
-        return True
-    except Exception as exc:
-        logger = globals().get("log_event_keepalive")
-        if callable(logger):
-            logger(
-                f"MARKET_TIMING_SHEET_ERROR_{mode}",
-                f"⚠️ [{mode}] 확정 매매 타이밍 시트 기록 요청 실패 "
-                f"| {type(exc).__name__}: {str(exc)[:160]}",
-                interval_sec=60,
-            )
-        return False
-
 
 def _market_regime_signal_message(mode, direction, result, action_text):
     local_label = "KST" if mode == "KOR" else "New York"
@@ -1129,9 +1098,6 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
                         interval_sec=60,
                     )
                 if sent:
-                    _market_regime_log_confirmed_timing_sheet(
-                        "USA", signal_direction, message
-                    )
                     now_kst = _as_kst_datetime(now_kst)
                     hold_direction = signal_direction
                     previous.update({
@@ -1513,7 +1479,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    _market_regime_log_confirmed_timing_sheet(mode, direction, message)
     previous.update({
         "last_timing_action": action,
         "last_timing_direction": direction,
@@ -1804,18 +1769,14 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     now_kst = _as_kst_datetime(now_kst)
     _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # Keep the full score breakdown on Sheets. Telegram gets confirmed trade
-    # timing alerts plus one current-direction summary after each process restart.
+    # Market status and structure observations belong in runtime logs, not TRADING history.
+    # Telegram gets only the configured startup snapshot and confirmed timing notifications.
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
     _market_regime_notify_structure_break(mode, result, now_kst=now_kst)
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
-    log_to_all(
-        COL_SUMM,
-        message,
-        trend_direction=str(result.get("direction") or "NEUTRAL"),
-    )
+    log_to_file(message)
     _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
     return True
 
@@ -3428,7 +3389,6 @@ def install_market_regime_runtime(namespace):
         "_market_regime_local_clock", "_market_regime_position_direction",
         "_market_regime_exit_request_matches", "_market_regime_auto_on_mismatch_exit",
         "_market_regime_direction_ticker", "_market_regime_timing_price_line",
-        "_market_regime_log_confirmed_timing_sheet",
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
         "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
