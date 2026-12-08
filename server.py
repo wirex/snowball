@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.03
+# Version: 12.09.04
+# 12.09.04: Keep operational session notices in file logs, not TRADING sheet.
 # 12.09.03: Keep non-trade market status and timing alerts out of TRADING sheet.
 # 12.09.02: Wire the USA two-sample FAST timing notifier into the publication path.
 # 12.09.01: Recognize current colored Decision Engine headings in TRADING sheet rows.
@@ -129,7 +130,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.09.03"
+VERSION = "12.09.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1396,95 +1397,32 @@ def notify_market_session_boundaries():
                     notice_state[market] = current
                     continue
 
+            # Session status is operational context, not a trading event.
+            # Keep the complete transition in dated runtime logs; never route it
+            # through log_to_sheet_col(), whose allowlist is intentionally trade-only.
             expected_parts = {part_id for part_id, _message in message_parts}
-            expected_deliveries = {
-                f"{part_id}:SHEET" for part_id in expected_parts
-            }
-            raw_sent_state = partial_transitions.get(transition_key)
-            if isinstance(raw_sent_state, dict):
-                sent_by_part = {
-                    str(part_id): set(channels or [])
-                    for part_id, channels in raw_sent_state.items()
-                }
-            elif isinstance(raw_sent_state, list):
-                # Backward compatibility: older state marked a part sent after
-                # Telegram, but did not track worksheet delivery independently.
-                # Legacy entries only recorded Telegram delivery. Session notices
-                # are now worksheet-only, so force a one-time worksheet write.
-                sent_by_part = {str(part_id): set() for part_id in raw_sent_state}
-            else:
-                sent_by_part = {}
-            for part_id in expected_parts:
-                sent_by_part.setdefault(part_id, set())
-
-            # Retry each channel independently. A Telegram success must not hide
-            # a failed worksheet write, or vice versa.
             for part_id, message in message_parts:
-                for channel in ("SHEET",):
-                    if channel in sent_by_part[part_id]:
-                        continue
-
-                    part_attempt_key = f"{transition_key}:{part_id}:{channel}"
-                    last_attempt = float(attempts.get(part_attempt_key, 0) or 0)
-                    now_ts = time.time()
-                    if last_attempt > 0 and now_ts - last_attempt < 30.0:
-                        continue
-                    attempts[part_attempt_key] = now_ts
-
-                    try:
-                        sent = bool(log_to_sheet_col(
-                            COL_SUMM, message, dedup_sec=5
-                        ))
-                    except Exception as _session_delivery_error:
-                        sent = False
-                        log_to_file(
-                            f"⚠️ [SESSION NOTICE] {market} {part_id} {channel} 예외: "
-                            f"{type(_session_delivery_error).__name__}: {_session_delivery_error}"
-                        )
-
-                    if sent:
-                        sent_by_part[part_id].add(channel)
-                        partial_transitions[transition_key] = {
-                            key: sorted(value)
-                            for key, value in sent_by_part.items()
-                        }
-                        LIVE_CONFIG["_MARKET_SESSION_NOTICE_PARTIALS"] = partial_transitions
-                        attempts.pop(part_attempt_key, None)
-                        log_to_file(
-                            f"✅ [SESSION NOTICE] {market} {part_id} {channel} 전송 성공 "
-                            f"| session={current_session} key={current_key}"
-                        )
-                    else:
-                        log_event_keepalive(
-                            f"SESSION_NOTICE_RETRY_{market}_{part_id}_{channel}",
-                            f"⚠️ [SESSION NOTICE] {market} {part_id} {channel} 실패 — 30초 후 재시도",
-                            interval_sec=30,
-                        )
-
-            sent_deliveries = {
-                f"{part_id}:{channel}"
-                for part_id, channels in sent_by_part.items()
-                for channel in channels
-            }
-            if expected_deliveries.issubset(sent_deliveries):
-                notice_state[market] = current
-                partial_transitions.pop(transition_key, None)
-                for part_id in expected_parts:
-                    for channel in ("SHEET",):
-                        attempts.pop(f"{transition_key}:{part_id}:{channel}", None)
-                if market == "KOR" and current_session == "REGULAR":
-                    LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
+                log_to_file(message)
                 log_to_file(
-                    f"✅ [SESSION NOTICE] {market} 세션 알림 완료 "
-                    f"| channels=SHEET "
-                    f"| parts={','.join(sorted(expected_parts))} "
+                    f"✅ [SESSION NOTICE] {market} {part_id} FILE 로그 기록 "
                     f"| session={current_session} key={current_key}"
                 )
-            else:
-                partial_transitions[transition_key] = {
-                    key: sorted(value)
-                    for key, value in sent_by_part.items()
-                }
+
+            # Clear any retry state left by older releases that attempted to insert
+            # the operational notice into the TRADING worksheet.
+            partial_transitions.pop(transition_key, None)
+            for part_id in expected_parts:
+                attempts.pop(f"{transition_key}:{part_id}:SHEET", None)
+
+            notice_state[market] = current
+            if market == "KOR" and current_session == "REGULAR":
+                LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
+            log_to_file(
+                f"✅ [SESSION NOTICE] {market} 세션 알림 완료 "
+                f"| channels=FILE "
+                f"| parts={','.join(sorted(expected_parts))} "
+                f"| session={current_session} key={current_key}"
+            )
 
         LIVE_CONFIG["_MARKET_SESSION_NOTICE_STATE"] = notice_state
         LIVE_CONFIG["_MARKET_SESSION_NOTICE_ATTEMPTS"] = attempts
