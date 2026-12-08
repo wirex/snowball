@@ -116,12 +116,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("usa_market_regime_thread", installed)
         self.assertEqual(
             installed["USA_ETF_INPUT_KEYS"],
-            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            ("QQQ", "SOXX", "VIXY"),
         )
         namespace.update(installed)
         self.assertEqual(
             namespace["USA_ETF_INPUT_KEYS"],
-            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            ("QQQ", "SOXX", "VIXY"),
         )
         self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
 
@@ -173,11 +173,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
                     "USO": -10.0, "IEF": 3.5, "UUP": -4.0,
                 },
                 "factor_weights": {
-                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
+                    "VIXY": 20.0, "SOXX": 46.67, "QQQ": 33.33,
                     "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "effective_factor_weights": {
-                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
+                    "VIXY": 20.0, "SOXX": 46.67, "QQQ": 33.33,
                     "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "factor_rows": {
@@ -203,11 +203,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             include_quality_diagnostics=False,
         )
         self.assertIn(
-            "VIXY 변동성 ETF: +17.1→-17.1 | 15% 반영 -2.56점 "
+            "VIXY 변동성 ETF: +17.1→-17.1 | 20% 반영 -3.42점 "
             "| $19.01 (+3.99%, +$0.73 vs 12/03 $18.28)",
             message,
         )
-        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 35% 반영 +3.50점", message)
+        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 47% 반영 +4.67점", message)
         self.assertNotIn("원시 추세·모멘텀", message)
         self.assertNotIn("마지막 완료봉 가격 참고", message)
 
@@ -275,7 +275,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('source_exchange=exchange', market_data_source)
         self.assertIn('exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)', market_data_source)
         self.assertIn('_usa_kis_quote_exchange_code(ticker_clean, usa_session)', server_source)
-        self.assertIn('for ticker in ("VIXY", "USO", "IEF", "UUP"):', market_data_source)
+        self.assertIn('for ticker in tickers:', market_data_source)
         self.assertNotIn('products=("NQ",)', market_data_source)
         self.assertNotIn("NQ=F", market_data_source)
         self.assertIn('for ticker in ("QQQ", "SOXX"):', market_data_source)
@@ -296,16 +296,16 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('from forecast_engine import (', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS,', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS = {', forecast_source)
-        self.assertIn('"QQQ": 25.0', forecast_source)
-        self.assertIn('"SOXX": 35.0', forecast_source)
-        self.assertIn('"VIXY": 15.0', forecast_source)
-        self.assertIn('"USO": 5.0', forecast_source)
-        self.assertIn('"IEF": 10.0', forecast_source)
-        self.assertIn('"UUP": 10.0', forecast_source)
+        self.assertIn('"QQQ": 33.33', forecast_source)
+        self.assertIn('"SOXX": 46.67', forecast_source)
+        self.assertIn('"VIXY": 20.0', forecast_source)
+        self.assertNotIn('"USO": 5.0', forecast_source)
+        self.assertNotIn('"IEF": 10.0', forecast_source)
+        self.assertNotIn('"UUP": 10.0', forecast_source)
         self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
         self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)
-        self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
+        self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")', runtime_source)
 
         self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
         self.assertIn("_fetch_kis_kor_decision_snapshot(", market_data_source)
