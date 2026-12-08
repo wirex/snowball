@@ -829,7 +829,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매수 체결시각:", TRADES)
         self.assertIn("• 매도 체결시각:", TRADES)
 
-    def test_detailed_sheet_status_writes_each_distinct_evaluated_bar(self):
+    def test_detailed_usa_status_logs_distinct_bars_without_score_telegram(self):
         file_rows = []
         telegram_statuses = []
         namespace = {
@@ -852,7 +852,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL"},
             start,
         ))
-        # A second distinct bar with the same NEUTRAL state is written to the runtime file.
+        # Distinct evaluated bars are written to the runtime file.
+        # USA score-only status never sends a Telegram direction notification.
         # Duplicate snapshots never create duplicate file rows or timing notifications.
         self.assertTrue(publish(
             "USA",
@@ -866,10 +867,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             start + timedelta(seconds=20),
         ))
         self.assertEqual(file_rows, ["USA:bar-1", "USA:bar-2"])
-        self.assertEqual(
-            telegram_statuses,
-            ["USA:bar-1:None", "USA:bar-2:None", "USA:bar-2:None"],
-        )
+        # USA composite-score status is diagnostic only. Confirmed
+        # SOXX/VIXY structure signals own USA Telegram trade notifications.
+        self.assertEqual(telegram_statuses, [])
         publish_source_start = REGIME.index("def _market_regime_publish_status(")
         publish_source_end = REGIME.index("def _market_regime_try_buy(", publish_source_start)
         publish_source = REGIME[publish_source_start:publish_source_end]
