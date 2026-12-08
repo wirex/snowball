@@ -4,6 +4,7 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
+from swing_structure_trade import analyze_usa_swing_trade_structure
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
@@ -3739,6 +3740,9 @@ def install_market_regime_runtime(namespace):
         "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
         "_market_regime_notify_structure_break",
+        "_market_regime_usa_swing_structure_snapshot",
+        "_market_regime_usa_swing_exit_details",
+        "_market_regime_apply_usa_swing_structure",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
