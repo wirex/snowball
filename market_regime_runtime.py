@@ -3288,9 +3288,6 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         return False
     if not _market_regime_engine_window_active("USA", now_kst):
         return False
-    source_key = str(signal.get("source_key") or "").strip()
-    if not source_key:
-        return False
 
     _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
     market_state = _market_regime_market_state("USA", session_date)
