@@ -4383,8 +4383,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     log_msg = str(trade_log_text or "")
     if not log_msg.strip():
         return False
-    # Direction/FAST timing alerts are notifications, not trades; never write them to TRADING.
+    # Non-trade classifications are retained as false values for the algorithm-label helper only.
+    # They are deliberately excluded from the TRADING worksheet allowlist below.
     is_market_timing_row = False
+    is_choch_observation_row = False
+    is_operational_state_row = False
+    is_ai_api_error_row = False
+    is_quant_fallback_row = False
     is_confirmed_fill_row = bool(
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
