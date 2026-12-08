@@ -295,6 +295,7 @@ def build_usa_intraday_snapshot_from_bars(
     trend = analyze_usa_trend(
         trend_inputs,
         input_interval_minutes=interval_minutes,
+        structure_method="confirmed_swings",
     )
     return {
         "last": latest,
