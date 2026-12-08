@@ -1206,6 +1206,17 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             result.get("usa_timing_5m_bucket"), None
         )
         if sample_bucket_value is None:
+            alignment_detail = str(
+                result.get("usa_timing_5m_diagnostic") or "5분봉 정렬 정보 없음"
+            )
+            alignment_logger = globals().get("log_event_keepalive")
+            if callable(alignment_logger):
+                alignment_logger(
+                    "USA_TIMING_ALIGNMENT_WAIT",
+                    f"⏳ [MARKET TIMING] USA 방향 알림 대기 "
+                    f"| 사유={alignment_detail[:240]}",
+                    interval_sec=60,
+                )
             previous.update({
                 "telegram_last_source_key": source_key,
                 "telegram_candidate_direction": "",
@@ -1260,6 +1271,18 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             and score_qualifies
         )
         if not usa_directional_ready:
+            wait_reason = (
+                f"status={status} confidence={confidence:.1f}% "
+                f"score={score if score is not None else 'N/A'} "
+                f"direction={direction}"
+            )
+            wait_logger = globals().get("log_event_keepalive")
+            if callable(wait_logger):
+                wait_logger(
+                    "USA_TIMING_DIRECTION_QUALIFICATION_WAIT",
+                    f"⏳ [MARKET TIMING] USA 방향 알림 조건 미충족 | {wait_reason}",
+                    interval_sec=60,
+                )
             previous.update({
                 "telegram_last_source_key": source_key,
                 "telegram_candidate_direction": "",
@@ -1349,6 +1372,15 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             **neutral_reset,
         })
         if candidate_count < required_samples:
+            if mode == "USA":
+                progress_logger = globals().get("log_to_file")
+                if callable(progress_logger):
+                    progress_logger(
+                        f"⏳ [MARKET TIMING] USA {direction} 확인 진행 "
+                        f"{candidate_count}/{required_samples} "
+                        f"| score={score:+.2f} 합의도={confidence:.0f}% "
+                        f"| 5m_bucket={usa_sample_bucket}"
+                    )
             notifications[mode] = previous
             _market_regime_state_save()
             return False
@@ -1395,6 +1427,14 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             return False
 
     if suppress_main_alert:
+        suppress_logger = globals().get("log_event_keepalive")
+        if callable(suppress_logger):
+            suppress_logger(
+                f"USA_TIMING_MAIN_ALERT_SUPPRESSED_{direction}",
+                f"⏭️ [MARKET TIMING] USA 기본 방향 알림 보류 "
+                f"| 선행 FAST 알림 방향과 충돌 | 현재={direction}",
+                interval_sec=300,
+            )
         notifications[mode] = previous
         _market_regime_state_save()
         return False
@@ -1455,6 +1495,15 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             interval_sec=60,
         )
     if not sent:
+        delivery_logger = globals().get("log_event_keepalive")
+        if callable(delivery_logger):
+            delivery_logger(
+                f"MARKET_TIMING_TELEGRAM_NOT_DELIVERED_{mode}",
+                f"⚠️ [MARKET TIMING] {mode} {action_label} 확정 후 Telegram 미전달 "
+                f"| direction={direction} score={score_text} "
+                f"consensus={confidence:.0f}% source={source_key}",
+                interval_sec=60,
+            )
         notifications[mode] = previous
         _market_regime_state_save()
         return False
