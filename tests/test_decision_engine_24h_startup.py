@@ -282,8 +282,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "_as_kst_datetime": lambda value=None: value,
             "dtime": dtime,
             "KOR_HOLIDAYS": set(),
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
-            "USA_ETF_DISPLAY_ORDER": ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
+            "USA_ETF_DISPLAY_ORDER": ("VIXY", "SOXX", "QQQ"),
         }
         builder = _install_market_regime_runtime(namespace)["_market_regime_status_message"]
         result = {
@@ -347,7 +347,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "_safe_float": safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "REGULAR",
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
             "dtime": dtime,
             "KOR_HOLIDAYS": set(),
         }
@@ -401,7 +401,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "_safe_float": safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "CLOSED",
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
             "dtime": dtime,
             "KOR_HOLIDAYS": set(),
         }
