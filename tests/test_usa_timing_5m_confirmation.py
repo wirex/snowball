@@ -35,6 +35,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
             "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
         installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
         return installed, state, messages, now
 
     def test_installer_publishes_usa_timing_constants_to_shared_namespace(self):

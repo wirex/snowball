@@ -31,9 +31,10 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         notice_start = source.index("def notify_market_session_boundaries():")
         notice_end = source.index("def is_usa_open_warmup_active", notice_start)
         notice = source[notice_start:notice_end]
-        self.assertIn('for channel in ("SHEET",)', notice)
+        self.assertIn("log_to_file(message)", notice)
         self.assertNotIn("send_telegram_message(", notice)
-        self.assertIn("log_to_sheet_col(", notice)
+        self.assertNotIn("log_to_sheet_col(", notice)
+        self.assertIn("channels=FILE", notice)
 
     def test_sheet_filter_does_not_discard_whitelisted_operational_rows(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
@@ -43,8 +44,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             end = len(source)
         sheet_logger = source[start:end]
         self.assertNotIn("if not is_confirmed_fill_row:", sheet_logger)
-        self.assertIn("is_operational_state_row", sheet_logger)
-        self.assertIn("MODE|BOOT|SYSTEM|SESSION", sheet_logger)
+        self.assertIn("is_trade_signal_row", sheet_logger)
+        self.assertIn("is_confirmed_fill_row", sheet_logger)
+        self.assertIn("is_order_status_row", sheet_logger)
+        self.assertIn("is_order_request_row", sheet_logger)
+        self.assertNotIn("MODE|BOOT|SYSTEM|SESSION", sheet_logger)
 
     def test_rebound_function_uses_the_original_server_namespace(self):
         source_globals = {"SHARED_VALUE": "module"}
@@ -213,7 +217,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         namespace = {"SERVER_SENTINEL": "shared"}
         installed = install_market_data_runtime(namespace)
         expected = {
-            "_market_data_cached_snapshot", "_symbol_market_db_number", "_symbol_market_db_connection", "_symbol_market_db_get_slow_5m_history", "_symbol_market_db_upsert_trend_context", "_symbol_market_db_get_trend_context", "_symbol_market_db_upsert_snapshot", "_symbol_market_db_upsert_bars", "_symbol_market_db_get_bars", "_symbol_market_db_latest_cycle_key", "_symbol_market_db_get_fetch_state", "_symbol_market_db_should_fetch", "_symbol_market_db_record_fetch", "_symbol_market_db_get_snapshot", "_symbol_market_db_get_snapshots", "_refresh_usa_symbol_market_db", "_fetch_kis_usa_kor_context_history", "_market_regime_read_kor_us_context_snapshot", "_market_regime_fetch_shared_usa_snapshot", "_market_regime_read_usa_symbol_db_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_kis_market_data_request_with_timeout_retry", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_usa_kis_pinc_for_session", "_usa_kis_exchange_routes_for_symbol", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
+            "_market_data_cached_snapshot", "_symbol_market_db_number", "_symbol_market_db_connection", "_symbol_market_db_get_slow_5m_history", "_symbol_market_db_upsert_trend_context", "_symbol_market_db_get_trend_context", "_symbol_market_db_upsert_snapshot", "_symbol_market_db_upsert_bars", "_symbol_market_db_get_bars", "_symbol_market_db_latest_cycle_key", "_symbol_market_db_get_fetch_state", "_symbol_market_db_should_fetch", "_symbol_market_db_record_fetch", "_symbol_market_db_get_snapshot", "_symbol_market_db_get_snapshots", "_refresh_usa_symbol_market_db", "_fetch_kis_usa_kor_context_history", "_market_regime_read_kor_us_context_snapshot", "_market_regime_fetch_shared_usa_snapshot", "_market_regime_read_usa_symbol_db_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_kis_market_data_request_with_timeout_retry", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_usa_kis_pinc_for_session", "_usa_kis_exchange_routes_for_symbol", "_fetch_kis_kor_previous_close", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
         }
         self.assertEqual(set(installed), expected)
         namespace.update(installed)
@@ -271,7 +275,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"IEF": ("NAS", "BAQ")', market_data_source)
         self.assertIn('"UUP": ("AMS", "BAA")', market_data_source)
         self.assertIn('source_exchange=exchange', market_data_source)
-        self.assertIn('exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)', market_data_source)
+        self.assertIn('exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session, now_ts=now_ts)', market_data_source)
         self.assertIn('_usa_kis_quote_exchange_code(ticker_clean, usa_session)', server_source)
         self.assertIn('for ticker in ("VIXY", "USO", "IEF", "UUP"):', market_data_source)
         self.assertNotIn('products=("NQ",)', market_data_source)
