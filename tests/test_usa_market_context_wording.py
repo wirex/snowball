@@ -102,6 +102,40 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("if USA_ADAPTIVE_WEIGHTS_ENABLED:", self.server)
         self.assertIn("if adaptive_enabled:", self.runtime)
 
+    def test_usa_trade_timing_uses_only_soxx_vixy_hh_hl_lh_ll(self):
+        swing_start = self.runtime.index("def _market_regime_usa_swing_structure_snapshot(")
+        swing_end = self.runtime.index("def _market_regime_usa_swing_exit_details(", swing_start)
+        swing_reader = self.runtime[swing_start:swing_end]
+        self.assertIn('for ticker in ("SOXX", "VIXY")', swing_reader)
+        for other in ("QQQ", "USO", "IEF", "UUP"):
+            self.assertNotIn(other, swing_reader)
+
+        from_start = self.runtime.index("def _market_regime_apply_usa_swing_structure(")
+        from_end = self.runtime.index("def _market_regime_usa_tick(", from_start)
+        trade_path = self.runtime[from_start:from_end]
+        self.assertIn("_market_regime_apply_direction(\"USA\", trade_result", trade_path)
+        self.assertIn("SOXX/VIXY", trade_path)
+        self.assertIn("USA_SWING_STRUCTURE", trade_path)
+
+        tick_start = self.runtime.index("def _market_regime_usa_tick(")
+        tick_end = self.runtime.index("def usa_market_regime_thread(", tick_start)
+        tick = self.runtime[tick_start:tick_end]
+        self.assertIn("_market_regime_usa_swing_structure_snapshot(", tick)
+        self.assertIn("_market_regime_apply_usa_swing_structure(", tick)
+        self.assertNotIn('_market_regime_apply_direction("USA", result', tick)
+
+        publish_start = self.runtime.index("def _market_regime_publish_status(")
+        publish_end = self.runtime.index("def _market_regime_try_buy(", publish_start)
+        publish = self.runtime[publish_start:publish_end]
+        self.assertIn('if mode != "USA":', publish)
+        self.assertIn("_market_regime_notify_direction_change", publish)
+
+        bos_start = self.runtime.index("def _market_regime_notify_structure_break(")
+        bos_end = self.runtime.index("def _market_regime_publish_status(", bos_start)
+        bos_observer = self.runtime[bos_start:bos_end]
+        self.assertNotIn("send_telegram_message", bos_observer)
+        self.assertIn("log_to_file", bos_observer)
+
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)
         self.assertIn("inquire-time-fuopchartprice", self.market_data)
