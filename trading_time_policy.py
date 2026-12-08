@@ -160,10 +160,13 @@ def is_trade_time_allowed(
     settings: dict | None = None,
     side: str | None = None,
 ) -> bool:
-    """Check KST worksheet order window with a sell-only 10-minute close interval.
+    """Check the KST USA 23-hour windows and the fixed worksheet CLOSE interval.
 
-    BUY is allowed only before CLOSE. SELL remains allowed until CLOSE+10m.
-    With no side, retain the legacy open-to-close window semantics.
+    USA uses the configured winter-time opening (11:00 by default), shifted
+    one hour earlier during DST. BUY is blocked from 05:50 through 06:00 KST;
+    SELL is allowed through 06:00 for liquidation. AFTER orders resume at
+    06:00 and continue until the NY 20:00 maintenance gap. KOR semantics remain
+    the configured open-to-close window plus its ten-minute sell-only interval.
     """
     market = str(mode or "").upper().strip()
     window = get_trade_allowed_windows(settings).get(market)
