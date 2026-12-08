@@ -64,7 +64,11 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
                 self.assertNotIn(raw_symbol, self.forecast)
         self.assertIn("required_bars", self.forecast)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.forecast)
-        self.assertIn('"QQQ": 25.0', self.forecast)
+        self.assertIn('"QQQ": 33.33', self.forecast)
+        self.assertIn('"SOXX": 46.67', self.forecast)
+        self.assertIn('"VIXY": 20.0', self.forecast)
+        for unused_weight in ('"USO": 5.0', '"IEF": 10.0', '"UUP": 10.0'):
+            self.assertNotIn(unused_weight, self.forecast)
         self.assertIn("KIS OpenAPI only", self.strategy)
         self.assertIn('if not source_name.upper().startswith("KIS"):', self.strategy)
         self.assertNotIn("fetch_yahoo_intraday_snapshot", self.strategy)
@@ -94,18 +98,26 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn('"us_market_snapshot"', self.market_data)
         self.assertIn("symbol_market_db", self.server)
 
-    def test_all_usa_etf_route_fetch_diagnostics_are_reported(self):
+    def test_active_usa_etf_route_fetch_diagnostics_are_reported(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 
-        # Diagnostics cover all six decision ETFs, including the four macro
-        # proxies whose missing/old bars previously appeared only as DATA_WAIT.
+        # Active USA scoring only collects the three directional ETF inputs.
         self.assertIn('if isinstance(route_diagnostics, list):', runtime)
         self.assertIn('("5m", "five_minute_fetch")', runtime)
         self.assertIn('("1m", "one_minute_fetch")', runtime)
         self.assertIn('source_errors.get(f"ETF:{key}")', runtime)
         self.assertIn('elif exchange_errors:', market_data)
         self.assertIn('대체 경로 사용/일부 조회 실패', market_data)
+
+    def test_gemini_adaptive_code_is_retained_but_automatic_queries_are_disabled(self):
+        self.assertIn("def usa_adaptive_weight_thread(", self.server)
+        self.assertIn("USA_ADAPTIVE_WEIGHTS_ENABLED = False", self.server)
+        self.assertNotIn(
+            't_adaptive_weights = threading.Thread(target=usa_adaptive_weight_thread',
+            self.server,
+        )
+        self.assertIn("if USA_ADAPTIVE_WEIGHTS_ENABLED:", self.server)
 
     def test_retired_parallel_trade_and_local_ai_workers_are_absent(self):
         for marker in (
