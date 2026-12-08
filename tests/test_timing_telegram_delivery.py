@@ -34,7 +34,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
     def _timing_notifier_harness(self, price_lookup=None, now=None, telegram_success=True):
         messages = []
-        state = {"notifications": {"USA": {}}, "sheet_rows": []}
+        state = {"notifications": {"USA": {}}, "sheet_rows": [], "file_logs": []}
         fixed_now = now or datetime(
             2026, 12, 3, 10, 45, tzinfo=timezone(timedelta(hours=9))
         )
@@ -78,7 +78,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 state["sheet_rows"].append((column, message, trend_direction)) or True
             ),
             "log_event_keepalive": lambda *args, **kwargs: None,
-            "log_to_file": lambda *args, **kwargs: None,
+            "log_to_file": lambda *args, **kwargs: state["file_logs"].append(str(args[0])) if args else None,
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
@@ -181,6 +181,31 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(state["sheet_rows"][0][0], 14)
         self.assertEqual(state["sheet_rows"][0][2], "BULLISH")
         self.assertEqual(state["sheet_rows"][0][1], messages[0])
+
+    def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        base = {
+            "evaluated": True,
+            "status": "READY",
+            "direction": "BEARISH",
+            "confidence": 82.0,
+            "score": -35.52,
+            "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
+        }
+        self.assertFalse(notify("USA", {
+            **base, "data_key": "bearish-5m-100", "usa_timing_5m_bucket": 100,
+        }, now_kst=now))
+        self.assertTrue(any(
+            "USA BEARISH 확인 진행 1/2" in line for line in state["file_logs"]
+        ))
+        self.assertEqual(messages, [])
+        self.assertTrue(notify("USA", {
+            **base, "data_key": "bearish-5m-101", "usa_timing_5m_bucket": 101,
+        }, now_kst=now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("BEARISH 2/2 완료", messages[0])
+        self.assertEqual(len(state["sheet_rows"]), 1)
+        self.assertEqual(state["sheet_rows"][0][2], "BEARISH")
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
         notify, messages, state, now = self._timing_notifier_harness(
