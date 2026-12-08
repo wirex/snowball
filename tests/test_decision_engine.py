@@ -302,13 +302,13 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 35.0)
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
 
-    def test_live_usa_direction_uses_only_three_etfs_and_confirms_swing_structure(self):
+    def test_live_usa_direction_uses_all_six_etfs_and_confirms_anchor_swings(self):
         from forecast_engine import USA_DIRECTION_WEIGHTS, score_market_forecast
 
-        self.assertEqual(set(USA_DIRECTION_WEIGHTS), {"QQQ", "SOXX", "VIXY"})
-        self.assertAlmostEqual(USA_DIRECTION_WEIGHTS["QQQ"], 100.0 / 3.0)
-        self.assertAlmostEqual(USA_DIRECTION_WEIGHTS["SOXX"], 140.0 / 3.0)
-        self.assertAlmostEqual(USA_DIRECTION_WEIGHTS["VIXY"], 20.0)
+        self.assertEqual(USA_DIRECTION_WEIGHTS, {
+            "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
+            "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+        })
         self.assertAlmostEqual(sum(USA_DIRECTION_WEIGHTS.values()), 100.0)
 
         def factor(ticker, trend_score, structure_pattern):
@@ -338,7 +338,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "SOXX": factor("SOXX", 70.0, "HH_HL"),
             # VIXY price making LH+LL is positive for risk assets after inversion.
             "VIXY": factor("VIXY", -70.0, "LH_LL"),
-            # Large opposing values must not enter the live USA direction score.
+            # The supporting ETFs now contribute at their original fixed weights.
             "USO": factor("USO", -100.0, "LH_LL"),
             "IEF": factor("IEF", -100.0, "LH_LL"),
             "UUP": factor("UUP", -100.0, "LH_LL"),
@@ -346,19 +346,26 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         bullish = score_market_forecast("USA", bullish_snapshot, now_ts=NOW)
         self.assertEqual(bullish["status"], "READY")
         self.assertEqual(bullish["direction"], "BULLISH")
-        self.assertEqual(set(bullish["factor_weights"]), {"QQQ", "SOXX", "VIXY"})
-        self.assertEqual(set(bullish["component_scores"]), {"QQQ", "SOXX", "VIXY"})
+        self.assertEqual(set(bullish["factor_weights"]), set(USA_DIRECTION_WEIGHTS))
+        self.assertEqual(set(bullish["component_scores"]), set(USA_DIRECTION_WEIGHTS))
         self.assertTrue(all(
             bullish["factor_rows"][key]["structure_gate"] == "PASS"
-            for key in ("QQQ", "SOXX", "VIXY")
+            for key in ("QQQ", "SOXX")
+        ))
+        self.assertTrue(all(
+            bullish["factor_rows"][key]["structure_gate"] == "NOT_REQUIRED"
+            for key in ("VIXY", "USO", "IEF", "UUP")
         ))
         self.assertGreater(bullish["component_scores"]["VIXY"], 0.0)
 
         bearish_snapshot = {
             "QQQ": factor("QQQ", -70.0, "LH_LL"),
             "SOXX": factor("SOXX", -70.0, "LH_LL"),
-            # VIXY rising with HH+HL is a bearish market contribution.
+            # VIXY, USO and UUP rising with HH+HL are adverse after inversion.
             "VIXY": factor("VIXY", 70.0, "HH_HL"),
+            "USO": factor("USO", 70.0, "HH_HL"),
+            "IEF": factor("IEF", -70.0, "LH_LL"),
+            "UUP": factor("UUP", 70.0, "HH_HL"),
         }
         bearish = score_market_forecast("USA", bearish_snapshot, now_ts=NOW)
         self.assertEqual(bearish["status"], "READY")
@@ -369,20 +376,24 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "QQQ": factor("QQQ", 70.0, "MIXED"),
             "SOXX": factor("SOXX", 70.0, "MIXED"),
             "VIXY": factor("VIXY", -70.0, "MIXED"),
+            "USO": factor("USO", -10.0, "MIXED"),
+            "IEF": factor("IEF", 5.0, "MIXED"),
+            "UUP": factor("UUP", -5.0, "MIXED"),
         }
         unconfirmed = score_market_forecast(
             "USA", unconfirmed_snapshot, now_ts=NOW
         )
         self.assertEqual(unconfirmed["status"], "PARTIAL")
         self.assertEqual(unconfirmed["direction"], "NEUTRAL")
+        self.assertEqual(unconfirmed["factor_rows"]["QQQ"]["structure_gate"], "WAIT")
+        self.assertEqual(unconfirmed["factor_rows"]["SOXX"]["structure_gate"], "WAIT")
         self.assertTrue(all(
-            unconfirmed["factor_rows"][key]["structure_gate"] == "WAIT"
-            for key in ("QQQ", "SOXX", "VIXY")
+            unconfirmed["factor_rows"][key]["structure_gate"] == "NOT_REQUIRED"
+            for key in ("VIXY", "USO", "IEF", "UUP")
         ))
-        self.assertTrue(all(
-            abs(value or 0.0) < 0.001
-            for value in unconfirmed["component_scores"].values()
-        ))
+        self.assertEqual(unconfirmed["component_scores"]["QQQ"], 0.0)
+        self.assertEqual(unconfirmed["component_scores"]["SOXX"], 0.0)
+        self.assertGreater(unconfirmed["component_scores"]["VIXY"], 0.0)
 
     def test_usa_adaptive_profile_changes_only_the_shadow_scorer_inputs(self):
         from forecast_engine import score_usa_decision
