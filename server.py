@@ -126,7 +126,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.14"
+VERSION = "12.08.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1252,10 +1252,7 @@ def notify_market_session_boundaries():
             "session": usa_session,
             "session_key": f"USA:{usa_date}:{usa_session}",
             "label": usa_labels.get(usa_session, f"USA {usa_session}"),
-            "range": _usa_session_time_range_label(usa_session) or (
-                if usa_session == "GAP" else "정규 거래시간 외"
-                if usa_session == "GAP" else "정규 거래시간 외"
-            ),
+            "range": _usa_session_time_range_label(usa_session) or "정규 거래시간 외",
             "date": usa_date,
         }
 
@@ -4410,6 +4407,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
+    is_bos_observation_row = bool(
+        re.search(
+            r"(?m)^\s*📌\s*\[BOS 구조 관찰\]\s+(?:KOR|USA)\b",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+    )
     is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
@@ -4479,6 +4483,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     if not (
         is_trade_signal_row
         or is_choch_observation_row
+        or is_bos_observation_row
         or is_confirmed_fill_row
         or is_order_status_row
         or is_buy_signal_row
@@ -4664,6 +4669,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
         # New CHoCH notices are classified as observation-only WATCH rows.
         if is_choch_observation_row:
+            return "BOS_CHOCH_WATCH_5M"
+        if is_bos_observation_row:
             return "BOS_CHOCH_WATCH_5M"
 
         if is_ai_api_error_row:
