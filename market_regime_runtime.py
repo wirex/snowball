@@ -5,9 +5,11 @@ from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 
-USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
-# Presentation order only; keep USA_ETF_INPUT_KEYS unchanged for data/scoring paths.
-USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
+USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")
+USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ")
+# KOR's embedded U.S. macro context retains its pre-existing six-factor model.
+KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
 # USA Telegram timing is intentionally stricter than the minute-level scorer.
 USA_TIMING_CORE_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -654,7 +656,7 @@ def _market_regime_status_message(
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
 
-        lines.append("  - VIXY·USO·UUP는 역방향 보정")
+        lines.append("  - VIXY는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
@@ -737,7 +739,7 @@ def _market_regime_status_message(
         }
 
         lines.append("  - VIXY·USO·UUP는 역방향 보정")
-        for key in USA_ETF_DISPLAY_ORDER:
+        for key in KOR_US_CONTEXT_DISPLAY_ORDER:
             value = _safe_float(us_scores.get(key), None)
             row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
             raw_signal_score = _safe_float(row.get("raw_signal_score"), value)
@@ -886,7 +888,10 @@ def _market_regime_status_message(
             "IEF": "미국 국채 ETF",
             "UUP": "달러 ETF",
         }
-        for key in USA_ETF_INPUT_KEYS:
+        source_input_keys = (
+            KOR_US_CONTEXT_KEYS if mode == "KOR" else USA_ETF_INPUT_KEYS
+        )
+        for key in source_input_keys:
             row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
             source = str(row.get("source") or "").strip()
             symbol = str(row.get("proxy_symbol") or row.get("symbol") or "").strip()
@@ -899,7 +904,11 @@ def _market_regime_status_message(
     source_errors = details.get("source_errors")
     if isinstance(source_errors, dict) and source_errors:
         diagnostic_items = []
-        for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP", "KIS"):
+        diagnostic_keys = (
+            (*KOR_US_CONTEXT_KEYS, "KIS")
+            if mode == "KOR" else (*USA_ETF_INPUT_KEYS, "KIS")
+        )
+        for key in diagnostic_keys:
             # ETF collector errors are keyed as ETF:<symbol>; support both
             # that canonical form and the older plain-symbol form.
             message = str(
@@ -2299,7 +2308,7 @@ def _market_regime_kor_result(now_kst, market):
         snapshot.get("futures"),
         snapshot["stocks"].get("SAMSUNG"),
         snapshot["stocks"].get("SK_HYNIX"),
-        *(snapshot["us_market"].get(key) for key in USA_ETF_INPUT_KEYS),
+        *(snapshot["us_market"].get(key) for key in KOR_US_CONTEXT_KEYS),
         snapshot.get("foreign_flow"),
         snapshot.get("usdkrw"),
     ):
@@ -2948,45 +2957,50 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         market_date = now_kst.astimezone(
             ZoneInfo("America/New_York")
         ).strftime("%Y-%m-%d")
-        profile_getter = globals().get("_adaptive_weights_profile_for_day")
-        sample_writer = globals().get("_adaptive_weights_record_shadow")
-        outcome_resolver = globals().get("_adaptive_weights_resolve_shadow_outcomes")
-        adaptive_profile = (
-            profile_getter(market_date) if callable(profile_getter) else None
+        adaptive_enabled = bool(
+            globals().get("USA_ADAPTIVE_WEIGHTS_ENABLED", False)
         )
-        if (
-            adaptive_profile
-            and callable(sample_writer)
-            and result.get("evaluated")
-            and not result.get("duplicate_bar")
-        ):
-            from decision_engine import _normalize_result
-            from forecast_engine import score_usa_decision
+        if adaptive_enabled:
+            market_date = now_kst.astimezone(
+                ZoneInfo("America/New_York")
+            ).strftime("%Y-%m-%d")
+            profile_getter = globals().get("_adaptive_weights_profile_for_day")
+            sample_writer = globals().get("_adaptive_weights_record_shadow")
+            outcome_resolver = globals().get("_adaptive_weights_resolve_shadow_outcomes")
+            adaptive_profile = (
+                profile_getter(market_date) if callable(profile_getter) else None
+            )
+            if (
+                adaptive_profile
+                and callable(sample_writer)
+                and result.get("evaluated")
+                and not result.get("duplicate_bar")
+            ):
+                from decision_engine import _normalize_result
+                from forecast_engine import score_usa_decision
 
-            adaptive_shadow_raw = score_usa_decision(
-                snapshot,
-                now_ts=now_kst.timestamp(),
-                adaptive_profile=adaptive_profile,
-            )
-            # Apply exactly the same confidence and direction normalization
-            # used by the live DecisionEngine before comparing predictions.
-            adaptive_shadow_result = _normalize_result(
-                "USA", adaptive_shadow_raw
-            )
-            sample_writer(
-                market_date,
-                completed_bar_key,
-                result,
-                adaptive_shadow_result,
-                snapshot,
-            )
-        bar_reader = globals().get("_symbol_market_db_get_bars")
-        if callable(bar_reader) and callable(outcome_resolver):
-            soxx_shadow_bars = bar_reader(
-                "SOXX", 1, max_bars=1200,
-                now_ts=now_kst.timestamp(), cycle_key=None,
-            )
-            outcome_resolver(soxx_shadow_bars)
+                adaptive_shadow_raw = score_usa_decision(
+                    snapshot,
+                    now_ts=now_kst.timestamp(),
+                    adaptive_profile=adaptive_profile,
+                )
+                adaptive_shadow_result = _normalize_result(
+                    "USA", adaptive_shadow_raw
+                )
+                sample_writer(
+                    market_date,
+                    completed_bar_key,
+                    result,
+                    adaptive_shadow_result,
+                    snapshot,
+                )
+            bar_reader = globals().get("_symbol_market_db_get_bars")
+            if callable(bar_reader) and callable(outcome_resolver):
+                soxx_shadow_bars = bar_reader(
+                    "SOXX", 1, max_bars=1200,
+                    now_ts=now_kst.timestamp(), cycle_key=None,
+                )
+                outcome_resolver(soxx_shadow_bars)
     except Exception as shadow_exc:
         shadow_logger = globals().get("log_event_keepalive")
         if callable(shadow_logger):
@@ -3043,7 +3057,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF "
+        "| 입력=QQQ/SOXX/VIXY ETF "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
@@ -3117,6 +3131,8 @@ def install_market_regime_runtime(namespace):
     return {
         "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
         "USA_ETF_DISPLAY_ORDER": USA_ETF_DISPLAY_ORDER,
+        "KOR_US_CONTEXT_KEYS": KOR_US_CONTEXT_KEYS,
+        "KOR_US_CONTEXT_DISPLAY_ORDER": KOR_US_CONTEXT_DISPLAY_ORDER,
         "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
