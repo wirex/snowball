@@ -2554,6 +2554,11 @@ def _market_regime_kor_result(now_kst, market):
             if isinstance(market, dict) and isinstance(market.get("flow_context"), dict)
             else None
         ),
+        "foreign_flow_history": [
+            dict(item)
+            for item in (market.get("flow_history") or [])
+            if isinstance(item, dict)
+        ] if isinstance(market, dict) else [],
         "usdkrw": (
             dict(market.get("fx_context"))
             if isinstance(market, dict) and isinstance(market.get("fx_context"), dict)
@@ -2587,6 +2592,22 @@ def _market_regime_kor_result(now_kst, market):
     result = DECISION_ENGINE.evaluate_minute(
         "KOR", completed_bar_key, snapshot=snapshot
     )
+    # Independent KOR crash-risk assessment; never changes the baseline score.
+    assessor = globals().get("_kor_crash_warning_assess")
+    if callable(assessor) and isinstance(result, dict):
+        try:
+            result["_kor_crash_warning"] = assessor(
+                snapshot, result, now_ts=now_ts
+            )
+        except Exception as exc:
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    "KOR_CRASH_WARNING_ASSESS_ERROR",
+                    f"⚠️ [KOR CRASH EARLY WARNING] 계산 오류 "
+                    f"| {type(exc).__name__}: {str(exc)[:120]}",
+                    interval_sec=300,
+                )
     index_etf = domestic.get("index_etf")
     index_bars = (
         index_etf.get("minute_bars")
@@ -2839,6 +2860,20 @@ def _market_regime_kor_tick(now_kst=None, market=None):
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
+    warning = result.pop("_kor_crash_warning", None) if isinstance(result, dict) else None
+    publisher = globals().get("_kor_crash_warning_publish")
+    if isinstance(warning, dict) and callable(publisher):
+        try:
+            publisher(warning, now_kst=now_kst)
+        except Exception as exc:
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    "KOR_CRASH_WARNING_PUBLISH_ERROR",
+                    f"⚠️ [KOR CRASH EARLY WARNING] 알림 처리 오류 "
+                    f"| {type(exc).__name__}: {str(exc)[:120]}",
+                    interval_sec=300,
+                )
     _market_regime_apply_kor_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
