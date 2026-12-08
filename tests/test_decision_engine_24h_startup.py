@@ -123,9 +123,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         startup = SERVER[main_start:]
         self.assertIn('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] =', startup)
         self.assertIn('LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = set()', startup)
-        wait_notice_at = startup.index(
-            "_market_regime_startup_direction_notice(\\n            _startup_mode, None"
-        )
+        wait_notice_call = startup.index("_market_regime_startup_direction_notice(")
+        wait_notice_at = startup.index("_startup_mode, None", wait_notice_call)
         self.assertLess(wait_notice_at, startup.index("t_kor_decision.start()"))
         self.assertLess(wait_notice_at, startup.index("t_usa_regime.start()"))
         self.assertLess(
