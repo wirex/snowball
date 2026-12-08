@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.03"
+VERSION = "12.08.04"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -1551,6 +1551,8 @@ def _kor_context_factor(context, key, now_ts):
         signal = sum(weight * value for weight, value in parts) / total_weight
         row.update({
             "score": round(signal * 100.0, 2),
+            "raw_signal_score": round(signal * 100.0, 2),
+            "inverse_adjustment": False,
             "futures_foreign_net_qty": futures,
             "spot_foreign_net_qty": spot,
             "reason": "외국인 선물 70%·현물 30% (가용 입력 기준)",
@@ -1564,14 +1566,17 @@ def _kor_context_factor(context, key, now_ts):
         trend_score = _number(context.get("trend_score"), None)
         change_15m = _number(context.get("change_15m_pct"), None)
         if trend_score is not None:
-            signal = -_clamp(trend_score / 100.0)
+            raw_signal = _clamp(trend_score / 100.0)
         elif change_15m is not None:
-            signal = -math.tanh(change_15m / 0.15)
+            raw_signal = math.tanh(change_15m / 0.15)
         else:
             row.update({"score": None, "reason": "환율 추세 점수 없음"})
             return None, row
+        signal = -raw_signal
         row.update({
             "score": round(signal * 100.0, 2),
+            "raw_signal_score": round(raw_signal * 100.0, 2),
+            "inverse_adjustment": True,
             "last": _number(context.get("last"), None),
             "change_15m_pct": change_15m,
             "reason": "원/달러 상승은 부정적, 하락은 긍정적",
@@ -1616,6 +1621,7 @@ def score_kor_decision(snapshot, now_ts=None):
             now_ts=now_value,
             max_age_sec=domestic_limit,
             allow_trend_only=True,
+            allow_momentum_only=True,
         )
         top_rows[key] = row
         all_snapshots.append(source_snapshot)
@@ -1623,8 +1629,15 @@ def score_kor_decision(snapshot, now_ts=None):
             missing.append(f"{key} ({reason})")
         else:
             top_values[key] = signal
-            if row.get("momentum_fallback"):
-                fallbacks.append(f"{key}: 추세 점수만 사용")
+            fallback = str(row.get("momentum_fallback") or "").upper()
+            if fallback == "TREND_ONLY":
+                fallbacks.append(
+                    f"{key}: 모멘텀 미수신, 완료 추세 {TREND_WEIGHT * 100:.0f}%만 사용"
+                )
+            elif fallback == "MOMENTUM_ONLY":
+                fallbacks.append(
+                    f"{key}: 추세 미확정, 확인된 모멘텀 {MOMENTUM_WEIGHT * 100:.0f}%만 사용"
+                )
 
     # Use the exact USA Decision Engine scorer for every embedded U.S. ETF.
     # This preserves its session-specific trend anchors, support-trend fallbacks,
@@ -1754,6 +1767,7 @@ def score_kor_decision(snapshot, now_ts=None):
         "us_market_rows": us_rows,
         "us_market_effective_weights": dict(us_effective_weights),
         "us_market_engine_status": str(usa_context_result.get("status") or ""),
+        "effective_factor_weights": effective_factor_weights,
         "kor_weight_profile": kor_weight_profile,
         "kor_base_factor_weights": dict(base_kor_weights),
         "kor_domestic_freshness": domestic_freshness,
@@ -1786,12 +1800,42 @@ def score_kor_decision(snapshot, now_ts=None):
             for key in SIMPLE_US_WEIGHTS
         },
     }
+    # Apply the same data-quality adjustment to KOR confidence as USA:
+    # trend-only factors carry 60% weight and momentum-only factors 40%.
+    domestic_effective_weights = {}
+    for key in ("K200F", "SAMSUNG", "SK_HYNIX"):
+        row = top_rows.get(key) if isinstance(top_rows.get(key), dict) else {}
+        quality = _number(row.get("signal_quality_factor"), 0.0) or 0.0
+        quality = max(0.0, min(1.0, quality)) if key in top_values else 0.0
+        domestic_effective_weights[key] = float(kor_weights[key]) * quality
+
+    us_effective_share = sum(
+        max(0.0, _number(us_effective_weights.get(key), 0.0) or 0.0)
+        for key in SIMPLE_US_WEIGHTS
+    )
+    effective_factor_weights = {
+        **{
+            key: round(domestic_effective_weights[key], 2)
+            for key in domestic_effective_weights
+        },
+        "US_MARKET": round(
+            float(kor_weights["US_MARKET"])
+            * max(0.0, min(100.0, us_effective_share)) / 100.0,
+            2,
+        ),
+        "FOREIGN_FLOW": (
+            float(kor_weights["FOREIGN_FLOW"]) if flow_signal is not None else 0.0
+        ),
+        "USDKRW": (
+            float(kor_weights["USDKRW"]) if fx_signal is not None else 0.0
+        ),
+    }
     consensus_weights = {
-        "K200F": kor_weights["K200F"],
-        "SAMSUNG": kor_weights["SAMSUNG"],
-        "SK_HYNIX": kor_weights["SK_HYNIX"],
-        "FOREIGN_FLOW": kor_weights["FOREIGN_FLOW"],
-        "USDKRW": kor_weights["USDKRW"],
+        "K200F": effective_factor_weights["K200F"],
+        "SAMSUNG": effective_factor_weights["SAMSUNG"],
+        "SK_HYNIX": effective_factor_weights["SK_HYNIX"],
+        "FOREIGN_FLOW": effective_factor_weights["FOREIGN_FLOW"],
+        "USDKRW": effective_factor_weights["USDKRW"],
         **{
             f"US_{key}": kor_weights["US_MARKET"] * (
                 _number(us_effective_weights.get(key), inner_weight) or 0.0
@@ -1810,7 +1854,7 @@ def score_kor_decision(snapshot, now_ts=None):
         )
         return _missing_result(
             "KOR",
-            "KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: "
+            "KOSPI200 선물의 유효 완료봉 추세 또는 확인된 모멘텀이 없어 최종 국장 방향 판정을 보류합니다: "
             + anchor_reason
             + " | 나머지 항목은 개별 평가 완료 | "
             + weight_profile_text,
@@ -1827,7 +1871,7 @@ def score_kor_decision(snapshot, now_ts=None):
         if missing:
             reasons.append("일부 입력 누락은 해당 가중치 0점 처리: " + "; ".join(missing))
         if fallbacks:
-            reasons.append("모멘텀 입력 부족은 추세 점수만 사용: " + ", ".join(fallbacks))
+            reasons.append("추세/모멘텀 일부 미수신은 확인된 비중만 반영: " + ", ".join(fallbacks))
         return _partial_result(
             "KOR",
             top_values,
