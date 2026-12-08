@@ -11765,6 +11765,10 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         session["outcome"] = outcome
         session["finished_at_kst"] = now_kst.isoformat()
         session["remaining"] = dict(remaining)
+        if mode == "USA" and outcome == "SOLD":
+            usa_trade_date = now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+            session["usa_trade_date"] = usa_trade_date
+            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = usa_trade_date
         _save()
         summary = (
             f"✅ [{mode} MARKET CLOSE] 전량 청산 확인 완료 "
@@ -12871,16 +12875,37 @@ if __name__ == "__main__":
             after_liquidation_done_date = str(
                 LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_DONE_DATE") or ""
             )
+            if not after_liquidation_done_date:
+                try:
+                    _close_state = _decision_engine_trade_state_load() or {}
+                    _usa_close_state = (
+                        (_close_state.get("market_close") or {}).get("USA") or {}
+                    )
+                    if (
+                        bool(_usa_close_state.get("completed"))
+                        and str(_usa_close_state.get("outcome") or "").upper() == "SOLD"
+                    ):
+                        after_liquidation_done_date = str(
+                            _usa_close_state.get("usa_trade_date") or ""
+                        )
+                        if not after_liquidation_done_date:
+                            _close_key = str(_usa_close_state.get("session_key") or "")
+                            after_liquidation_done_date = _close_key.rsplit(":", 1)[-1][:8]
+                        LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = after_liquidation_done_date
+                except Exception:
+                    after_liquidation_done_date = ""
+            _usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"
             usa_is_open_day, _usa_open_reason = is_trading_day(mode="USA")
             if (
-                kst_hm >= "0700"
+                kst_hm >= _usa_after_end_hm
                 and after_liquidation_done_date == now_ny.strftime("%Y%m%d")
                 and usa_is_open_day
                 and not us_reset_done_today
             ):
                 log_to_all(
                     COL_SUMM,
-                    f"🇺🇸 [SYSTEM] 미국 AFTER 종료(07:00 KST) 및 전량 청산 처리 후 일일 변수 초기화 "
+                    f"🇺🇸 [SYSTEM] 미국 AFTER 종료({_usa_after_end_hm[:2]}:{_usa_after_end_hm[2:]} KST) "
+                    "및 05:50~06:00 전량 청산 확인 후 일일 변수 초기화 "
                     f"(처리 완료 {now_kst_us.strftime('%H:%M')})"
                 )
                 _active_mode_for_usa_reset = str(
