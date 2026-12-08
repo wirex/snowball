@@ -4383,19 +4383,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     log_msg = str(trade_log_text or "")
     if not log_msg.strip():
         return False
-    _sheet_title_line = next(
-        (line for line in log_msg.splitlines() if line.strip()), ""
-    )
     # Direction/FAST timing alerts are notifications, not trades; never write them to TRADING.
     is_market_timing_row = False
     is_confirmed_fill_row = bool(
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
     )
-    # Do not reject non-fill rows here. The allowlist below also admits
-    # explicit SYSTEM/BOOT/SESSION state events and Decision Engine directions.
-    # 10.14.12: TRADING 탭은 매매 판단/체결 + 요청된 운영 상태 태그를 기록한다.
-    # [매매]는 WAIT/BLOCKED 및 관망모드도 판단 이력으로 기록하고, 일반 관망/리스크 진단은 제외한다.
+    # Only explicit trading decisions, broker order lifecycle events, and verified fills
+    # are admitted to the TRADING worksheet. Market/status notifications are excluded.
     is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
