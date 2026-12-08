@@ -88,7 +88,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertTrue(
             all(function.__globals__ is self.namespace for function in self.installed.values())
         )
-    
+
     def test_kor_previous_close_adapter_reads_stock_and_futures_fields(self):
         calls = []
         self.namespace.update({
@@ -120,7 +120,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
     def test_kor_previous_close_adapter_fails_closed_for_bad_quote(self):
         self.namespace.update({
             "CONFIG": {"URL_BASE": "https://kis.example"},
-            "build_headers": lambda _tr_id: {},
+            "build_headers": lambda tr_id: {"tr_id": tr_id},
             "kis_request": lambda *_args, **_kwargs: SimpleNamespace(
                 json=lambda: {"rt_cd": "1", "msg1": "no quote"}
             ),
