@@ -4030,9 +4030,9 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         #
         # PRE   : 04:00 ~ 09:30 NY
         # REG   : 09:30 ~ 16:00 NY
-        # AFTER : NY 16:00~18:00(DST) / 16:00~17:00(standard), KST 07:00 종료
-        # GAP   : KST 07:00~10:00 주문 중단
-        # DAY   : KST 10:00~17:00(DST) / 18:00(standard)
+        # AFTER : NY 16:00~20:00, KST 05:00~09:00(DST) / 06:00~10:00(ST)
+        # GAP   : NY 20:00~21:00, KST 09:00~10:00(DST) / 10:00~11:00(ST)
+        # DAY   : NY 21:00~04:00, KST 10:00~17:00(DST) / 11:00~18:00(ST)
         #
         # ★ 11.05.09:
         # KST DAY 구간은 직전 미국 거래일의 마지막 구간으로 취급한다.
