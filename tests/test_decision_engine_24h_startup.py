@@ -603,7 +603,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("15:20", close_router)
         self.assertIn("def _market_close_liquidation_tick(", SERVER)
         self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", SERVER)
-        self.assertIn("CLOSE+10", SERVER)  # KOR-only worksheet liquidation remains.
+        self.assertIn("CLOSE+10", SERVER)  # KOR and USA use the shared close-window supervisor.
         close_start = SERVER.index("def _market_close_liquidation_tick(")
         close_end = SERVER.index("\ndef decision_engine_exit_monitor_thread(", close_start)
         close_runner = SERVER[close_start:close_end]
