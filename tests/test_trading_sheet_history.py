@@ -18,13 +18,9 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         cls.sheet_logger = cls.server[start:end if end >= 0 else None]
 
     def test_current_colored_decision_engine_heading_is_allowed_in_trading_sheet(self):
-        pattern_text = (
-            r"(?m)^\\s*(?:(?:🟢|🔴|🟡|⚪)\\s+)?"
-            r"\\[(?:KOR|USA)\\]\\s+\\[DIRECTION\\]\\s+"
-            r"\\[DECISION ENGINE\\](?:\\s|$)"
-        )
+        pattern_text = r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)"
         self.assertIn(
-            r"(?m)^\\s*(?:(?:🟢|🔴|🟡|⚪)\\s+)?\\[(?:KOR|USA)\\]\\s+\\[DIRECTION\\]\\s+\\[DECISION ENGINE\\](?:\\s|$)",
+            pattern_text,
             self.sheet_logger,
         )
         pattern = re.compile(pattern_text, flags=re.IGNORECASE)
