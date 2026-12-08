@@ -116,7 +116,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("usa_market_regime_thread", installed)
         self.assertEqual(
             installed["USA_ETF_INPUT_KEYS"],
-            ("QQQ", "SOXX", "VIXY"),
+            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
         )
         self.assertEqual(
             installed["KOR_US_CONTEXT_KEYS"],
@@ -125,7 +125,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         namespace.update(installed)
         self.assertEqual(
             namespace["USA_ETF_INPUT_KEYS"],
-            ("QQQ", "SOXX", "VIXY"),
+            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
         )
         self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
 
