@@ -3129,6 +3129,9 @@ def usa_market_regime_thread():
 def install_market_regime_runtime(namespace):
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
+    namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
+    namespace.setdefault("USA_TIMING_MIN_SCORE", USA_TIMING_MIN_SCORE)
+    namespace.setdefault("USA_TIMING_CONFIRM_BARS", USA_TIMING_CONFIRM_BARS)
     names = (
         "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_usa_timing_5m_bucket",
@@ -3160,6 +3163,9 @@ def install_market_regime_runtime(namespace):
     return {
         "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
         "USA_ETF_DISPLAY_ORDER": USA_ETF_DISPLAY_ORDER,
+        "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,
+        "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
+        "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         **{
             name: bind_server_function(globals()[name], namespace)
