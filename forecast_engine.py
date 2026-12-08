@@ -1767,7 +1767,6 @@ def score_kor_decision(snapshot, now_ts=None):
         "us_market_rows": us_rows,
         "us_market_effective_weights": dict(us_effective_weights),
         "us_market_engine_status": str(usa_context_result.get("status") or ""),
-        "effective_factor_weights": effective_factor_weights,
         "kor_weight_profile": kor_weight_profile,
         "kor_base_factor_weights": dict(base_kor_weights),
         "kor_domestic_freshness": domestic_freshness,
@@ -1843,6 +1842,7 @@ def score_kor_decision(snapshot, now_ts=None):
             for key, inner_weight in SIMPLE_US_WEIGHTS.items()
         },
     }
+    extra["effective_factor_weights"] = effective_factor_weights
 
     # Evaluate every KOR factor before applying the indispensable KOSPI200
     # direction gate. Supporting scores remain visible even while final direction
