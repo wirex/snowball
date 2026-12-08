@@ -18,7 +18,7 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         cls.sheet_logger = cls.server[start:end if end >= 0 else None]
 
     def test_current_colored_decision_engine_heading_is_allowed_in_trading_sheet(self):
-        pattern_text = r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)"
+        pattern_text = r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)"
         self.assertIn(
             pattern_text,
             self.sheet_logger,
@@ -28,6 +28,7 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
             "🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -35.52/100",
             "🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +0.00/100",
             "[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]",
+            "🧭 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]",
         ):
             with self.subTest(heading=heading):
                 self.assertIsNotNone(pattern.search(heading))
