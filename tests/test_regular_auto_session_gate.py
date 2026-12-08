@@ -103,7 +103,14 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 5, 50)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 50)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 59)))
-        self.assertFalse(self.gate("USA", "SELL", self.kst(2026, 12, 3, 6, 0)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 6, 0)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 6, 30)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 9, 59)))
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 0)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 11, 0)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 10, 0)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 8, 59)))
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 7, 15, 9, 0)))
 
     def test_usa_weekends_and_exchange_holidays_remain_blocked(self):
         # 00:00 KST on Nov 27 is 10:00 NY on Thanksgiving, Nov 26.
@@ -163,13 +170,13 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn("is_market_close=True", SERVER_SOURCE)
         self.assertIn("cancel_working_order(", SERVER_SOURCE)
         self.assertIn('_market_close_liquidation_tick("KOR", now_kst)', SERVER_SOURCE)
-        self.assertNotIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
+        self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
         close_start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
         close_end = SERVER_SOURCE.index("\ndef decision_engine_exit_monitor_thread(", close_start)
         close_runner = SERVER_SOURCE[close_start:close_end]
-        self.assertIn('if mode == "USA":', close_runner)
-        self.assertIn("USA holdings may carry overnight", close_runner)
-        self.assertLess(close_runner.index('if mode == "USA":'), close_runner.index("get_market_close_window"))
+        self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", close_runner)
+        self.assertNotIn("USA holdings may carry overnight", close_runner)
+        self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
 
     def test_market_close_priority_is_restored_from_persisted_state(self):
         start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
