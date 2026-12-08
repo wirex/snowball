@@ -82,7 +82,7 @@ def get_trade_allowed_windows(settings: dict | None = None) -> dict:
             dst_start = (datetime.combine(datetime.min.date(), start) - timedelta(hours=1)).time()
             label = (
                 f"KST {start:%H:%M} (표준시) / {dst_start:%H:%M} (서머타임)"
-                f"~익일 {end:%H:%M} + AFTER 06:00~10:00 (표준시) / 06:00~09:00 (서머타임)"
+                f"~익일 {end:%H:%M} + AFTER 06:00~10:00 (표준시) / 05:00~09:00 (서머타임, 05:50~06:00 청산)"
             )
         else:
             label = f"KST {start:%H:%M}~{end:%H:%M}"
