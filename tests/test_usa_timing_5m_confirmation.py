@@ -31,9 +31,6 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
             "send_telegram_message": lambda message, **_kwargs: (
                 messages.append(message) or True
             ),
-            "_market_regime_log_confirmed_timing_sheet": (
-                lambda *_args, **_kwargs: True
-            ),
             "log_to_file": lambda *_args, **_kwargs: None,
             "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
