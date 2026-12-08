@@ -5,9 +5,9 @@ from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 
-USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")
-USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ")
-# KOR's embedded U.S. macro context retains its pre-existing six-factor model.
+USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
+# USA direction and KOR's embedded U.S. context share the six-factor model.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
@@ -3057,7 +3057,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 입력=QQQ/SOXX/VIXY ETF "
+        "| 방향입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
