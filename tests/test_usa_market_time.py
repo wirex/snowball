@@ -90,12 +90,12 @@ class TestUsaMarketTime(unittest.TestCase):
 
     def test_after_close_guard_is_kst_based_in_dst_and_standard_time(self):
         cases = (
-            (datetime(2026, 7, 15, 17, 55, tzinfo=ZoneInfo("America/New_York")), True),
-            (datetime(2026, 7, 15, 17, 49, tzinfo=ZoneInfo("America/New_York")), False),
-            (datetime(2026, 7, 15, 18, 0, tzinfo=ZoneInfo("America/New_York")), False),
-            (datetime(2026, 11, 12, 16, 55, tzinfo=ZoneInfo("America/New_York")), True),
-            (datetime(2026, 11, 12, 16, 49, tzinfo=ZoneInfo("America/New_York")), False),
-            (datetime(2026, 11, 12, 17, 0, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 7, 15, 19, 55, tzinfo=ZoneInfo("America/New_York")), True),
+            (datetime(2026, 7, 15, 19, 49, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 7, 15, 20, 0, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 11, 12, 19, 55, tzinfo=ZoneInfo("America/New_York")), True),
+            (datetime(2026, 11, 12, 19, 49, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 11, 12, 20, 0, tzinfo=ZoneInfo("America/New_York")), False),
         )
         for now_ny, expected in cases:
             with self.subTest(now_ny=now_ny):
