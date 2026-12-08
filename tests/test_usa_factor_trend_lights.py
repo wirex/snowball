@@ -18,7 +18,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "_safe_float": _safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "PREMARKET",
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
@@ -30,9 +30,6 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "QQQ": {"trend_direction": "BULLISH"},
             "SOXX": {"trend_direction": "BULLISH"},
             "VIXY": {"trend_direction": "BEARISH"},
-            "USO": {"trend_direction": "BEARISH"},
-            "IEF": {"trend_direction": "BEARISH"},
-            "UUP": {"trend_direction": "BULLISH"},
         }
         result = {
             "direction": "NEUTRAL",
@@ -43,13 +40,13 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "details": {
                 "component_scores": {
                     "QQQ": -5.8, "SOXX": -5.3, "VIXY": 47.3,
-                    "USO": 52.6, "IEF": 1.3, "UUP": -0.5,
                 },
                 "factor_weights": {
-                    "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
-                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+                    "QQQ": 33.3333333333,
+                    "SOXX": 46.6666666667,
+                    "VIXY": 20.0,
                 },
-                "effective_factor_weights": {"IEF": 7.4, "UUP": 4.6},
+                "effective_factor_weights": {},
                 "factor_rows": rows,
             },
         }
@@ -62,9 +59,6 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "  - 🟢 VIXY 변동성 ETF:",
             "  - 🔴 SOXX 반도체 ETF:",
             "  - 🔴 QQQ 나스닥 ETF:",
-            "  - 🟢 USO 원유 ETF:",
-            "  - 🟢 IEF 미국채 ETF:",
-            "  - 🔴 UUP 달러 ETF:",
         )
         positions = [message.index(line) for line in expected]
         self.assertEqual(positions, sorted(positions), "USA factor rows must follow the configured display order")
@@ -77,7 +71,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "_safe_float": _safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "PREMARKET",
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
@@ -90,8 +84,14 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "confidence": 60.0,
             "reason": "test",
             "details": {
-                "component_scores": {"QQQ": 0.0, "SOXX": None},
-                "factor_weights": {"QQQ": 25.0, "SOXX": 35.0},
+                "component_scores": {
+                    "QQQ": 0.0, "SOXX": None, "VIXY": None,
+                },
+                "factor_weights": {
+                    "QQQ": 33.3333333333,
+                    "SOXX": 46.6666666667,
+                    "VIXY": 20.0,
+                },
                 "factor_rows": {},
             },
         }
@@ -101,6 +101,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
         self.assertIn("  - 🟡 QQQ 나스닥 ETF:", message)
         self.assertIn("  - 🟡 SOXX 반도체 ETF:", message)
+        self.assertIn("  - 🟡 VIXY 변동성 ETF:", message)
 
 
     def test_rounded_near_zero_contributions_use_yellow(self):
@@ -108,7 +109,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "_safe_float": _safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "PREMARKET",
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
@@ -122,10 +123,12 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "reason": "test",
             "details": {
                 "component_scores": {
-                    "QQQ": -0.04, "SOXX": 0.04, "VIXY": -0.16, "USO": 0.16,
+                    "QQQ": -0.04, "SOXX": 0.04, "VIXY": -0.16,
                 },
                 "factor_weights": {
-                    "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0, "USO": 5.0,
+                    "QQQ": 33.3333333333,
+                    "SOXX": 46.6666666667,
+                    "VIXY": 20.0,
                 },
                 "factor_rows": {},
             },
@@ -138,14 +141,16 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("🟡 QQQ 나스닥 ETF: -0.0→-0.0", message)
         self.assertIn("🟡 SOXX 반도체 ETF: +0.0→+0.0", message)
         self.assertIn("🔴 VIXY 변동성 ETF: -0.2→-0.2", message)
-        self.assertIn("🟢 USO 원유 ETF: +0.2→+0.2", message)
+        self.assertNotIn("USO 원유 ETF", message)
 
     def test_kor_component_and_us_context_rows_show_matching_traffic_lights(self):
         namespace = {
             "_safe_float": _safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "PREMARKET",
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
+            "KOR_US_CONTEXT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "KOR_US_CONTEXT_DISPLAY_ORDER": ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
@@ -319,7 +324,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "_safe_float": _safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "DAY",
-            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
             "dtime": __import__("datetime").time,
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
@@ -333,7 +338,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "reason": "test",
             "details": {
                 "component_scores": {"VIXY": -47.3},
-                "factor_weights": {"VIXY": 15.0},
+                "factor_weights": {"VIXY": 20.0},
                 "factor_rows": {
                     "VIXY": {
                         "raw_signal_score": 47.3,
@@ -351,7 +356,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
         self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
-        self.assertIn("🔴 VIXY 변동성 ETF: +47.3→-47.3 | 15% 반영", message)
+        self.assertIn("🔴 VIXY 변동성 ETF: +47.3→-47.3 | 20% 반영", message)
         self.assertIn("$18.32 (+0.22%, +$0.04 vs 12/03 $18.28)", message)
 
 
