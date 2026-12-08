@@ -138,6 +138,7 @@ class StructureBreakTelegramTests(unittest.TestCase):
             "state_load_error": False,
         }
         messages = []
+        logs = []
         namespace = {
             "datetime": datetime,
             "timezone": timezone,
@@ -151,7 +152,7 @@ class StructureBreakTelegramTests(unittest.TestCase):
             "send_telegram_message": lambda message, **_kwargs: (
                 messages.append(message) or True
             ),
-            "log_to_file": lambda *_args, **_kwargs: None,
+            "log_to_file": lambda message, **_kwargs: logs.append(str(message)),
             "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
         installed = runtime.install_market_regime_runtime(namespace)
@@ -172,10 +173,12 @@ class StructureBreakTelegramTests(unittest.TestCase):
         self.assertFalse(
             installed["_market_regime_notify_structure_break"]("USA", result, now)
         )
-        self.assertEqual(len(messages), 1)
-        self.assertIn("BOS 상향 돌파", messages[0])
-        self.assertIn("완료 5분봉", messages[0])
-        self.assertIn("관찰 전용", messages[0])
+        self.assertEqual(messages, [])
+        diagnostic = "\\n".join(logs)
+        self.assertIn("BOS 상향 돌파", diagnostic)
+        self.assertIn("완료 5분봉", diagnostic)
+        self.assertIn("관찰 전용", diagnostic)
+        self.assertIn("파일 로그 기록", diagnostic)
         self.assertIn("structure_break_event_keys", state["notifications"]["USA"])
 
     def test_stale_or_unconfirmed_structure_event_is_not_sent(self):
