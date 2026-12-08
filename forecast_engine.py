@@ -340,9 +340,16 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         if not eligible or latest_index < 1:
             continue
         pivot = eligible[-1]
+        previous_stamp = rows[latest_index - 1]["timestamp"]
+        current_stamp = rows[latest_index]["timestamp"]
+        consecutive = (
+            previous_stamp is not None
+            and current_stamp is not None
+            and abs(current_stamp - previous_stamp - 300.0) <= 1.0
+        )
         previous_close = rows[latest_index - 1]["close"]
         current_close = rows[latest_index]["close"]
-        crossed = (
+        crossed = consecutive and (
             previous_close <= pivot["price"] and current_close > pivot["price"]
             if direction == "BULLISH"
             else previous_close >= pivot["price"] and current_close < pivot["price"]
@@ -362,9 +369,14 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         timestamps_are_consecutive = (
             rows[confirmation_index]["timestamp"] is not None
             and rows[break_index]["timestamp"] is not None
+            and rows[break_index - 1]["timestamp"] is not None
             and abs(
                 rows[confirmation_index]["timestamp"]
                 - rows[break_index]["timestamp"] - 300.0
+            ) <= 1.0
+            and abs(
+                rows[break_index]["timestamp"]
+                - rows[break_index - 1]["timestamp"] - 300.0
             ) <= 1.0
         )
         if timestamps_are_consecutive:
