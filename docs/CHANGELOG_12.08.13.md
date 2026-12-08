@@ -24,6 +24,10 @@ Session mapping follows New York exchange time and shifts automatically for U.S.
 - Updated USA session and order-time policy, server session labels and close supervisor, market-data GAP diagnostics, Telegram /auto schedule, and operating docs.
 - Source-declared versions in server.py, decision_engine.py, and forecast_engine.py are 12.08.13.
 
+## KIS order-routing note
+- The new DAY/overnight window retains the existing `daytime-order` API path and its existing TR IDs. PREMARKET/REGULAR/AFTER retain the normal overseas-stock order path. No undocumented overnight TR ID is assumed.
+- Broker availability and account enrollment remain authoritative. The currently published KIS guide describes AFTER extended trading only through 09:00 KST with the required service application; the requested standard-time 09:00~10:00 tail must be verified against the user's actual KIS account/API eligibility before assuming fills.
+
 ## Validation
 - Regression coverage updated for standard-time/DST session boundaries, the fixed 05:50~06:00 sell-only window, AFTER resumption, and the USA close supervisor.
 - GitHub Actions must execute tests successfully before they can be reported as passing.
