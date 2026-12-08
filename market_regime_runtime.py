@@ -1413,7 +1413,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         )
         qualification_line = (
             "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
-            "QQQ/SOXX/VIXY 동일 완료 5분봉"
+            "QQQ/SOXX 동기화 · VIXY 최대 1개 완료 5분봉 지연 허용"
         )
     else:
         confirmation_line = (
