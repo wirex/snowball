@@ -404,8 +404,8 @@ def handle_telegram_command(text, chat_id):
             if "USA" in selected:
                 lines.extend([
                     "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
-                    "[USA] GAP: KST 07:00~10:00 자동주문 중단",
-                    "[USA] 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음",
+                    "[USA] GAP: KST 09:00~10:00 (서머타임) / 10:00~11:00 (표준시) 자동주문 중단",
+                    "[USA] 청산: 매일 KST 05:50~06:00 보유분 전량 청산 (실제 자동청산은 /auto ON 필요)",
                 ])
             if not selected:
                 lines.append("⚠️ SETTING의 CURRENT_MODE 및 DUAL_MARKET_MONITOR_ENABLED를 확인하세요.")
