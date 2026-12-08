@@ -168,6 +168,10 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                     "SK_HYNIX": 10.0, "US_MARKET": 35.0,
                     "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
                 },
+                "factor_rows": {
+                    "FOREIGN_FLOW": {"raw_signal_score": 6.2},
+                    "USDKRW": {"raw_signal_score": 3.2, "inverse_adjustment": True},
+                },
                 "us_market_scores": {
                     "QQQ": -5.9, "SOXX": -20.1, "VIXY": -38.0,
                     "USO": 10.7, "IEF": -0.04, "UUP": -0.5,
@@ -231,7 +235,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "  - 🟢 SK하이닉스: +7.8→+7.8 | 10% 반영 +0.78점",
             "  - 🔴 미국시장 종합: -12.6→-12.6 | 35%(합의 29.4%) 반영 -4.41점",
             "  - 🟢 외국인 선물·현물 수급: +6.2→+6.2 | 5% 반영 +0.31점",
-            "  - 🔴 원/달러 환율: -3.2→-3.2 | 10% 반영 -0.32점",
+            "  - 🔴 원/달러 환율: +3.2→-3.2 | 10% 반영 -0.32점",
             "  - 🔴 VIXY 변동성 ETF: +38.0→-38.0 | 15% 반영 -5.70점 | $18.73 (+2.46%, +$0.45 vs 12/03 $18.28)",
             "  - 🔴 SOXX 반도체 ETF: -20.1→-20.1 | 35% 반영 -7.04점 | $140.34 (-4.71%, -$6.94 vs 12/03 $147.28)",
             "  - 🔴 QQQ 나스닥 ETF: -5.9→-5.9 | 25% 반영 -1.48점 | $661.17 (-1.61%, -$10.84 vs 12/03 $672.01)",
