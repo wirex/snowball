@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.08.10
+# Version: 12.08.11
+# 12.08.11: Send an immediate per-market startup wait notice; report the first directional PARTIAL result without weakening order confirmation.
 # 12.08.10: Restore all six USA ETFs to direction scoring, retain sparse-support contributions, and use confirmed swing pivots for QQQ/SOXX.
 # 12.08.09: Classify USA structure from confirmed swing pivots and report pivot diagnostics.
 # 12.08.08: Use QQQ/SOXX/VIXY with HH/HL or LH/LL for USA direction; pause automatic Gemini queries.
@@ -122,7 +123,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.10"
+VERSION = "12.08.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12762,6 +12763,7 @@ if __name__ == "__main__":
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = set(
         _startup_direction_markets
     )
+    LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = set()
     log_to_file(
         "🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 "
         f"| selected={','.join(sorted(_startup_direction_markets)) or 'NONE'} "
@@ -12793,9 +12795,13 @@ if __name__ == "__main__":
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
+    t_tele.start()
+    for _startup_mode in sorted(_startup_direction_markets):
+        _market_regime_startup_direction_notice(
+            _startup_mode, None, now_kst=_as_kst_datetime()
+        )
     t_kor_decision.start()
     t_stop.start()
-    t_tele.start()
     t_decision_exit.start()
     t_usa_regime.start()
     if USA_ADAPTIVE_WEIGHTS_ENABLED:
