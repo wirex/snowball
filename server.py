@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.08.14
+# Version: 12.09.01
+# 12.09.01: Recognize current colored Decision Engine headings in TRADING sheet rows.
 # 12.08.14: Keep two 5m timing confirmations but tolerate one delayed VIXY bar and explain alignment waits.
 # 12.08.13: Extend USA to 23-hour sessions, preserve 05:50~06:00 KST USA liquidation, and trade AFTER through 10:00 ST / 09:00 DST.
 # 12.08.12: Restore 12.07.01 USA scoring; MIXED swing structure no longer zeros QQQ/SOXX direction scores.
@@ -126,7 +127,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.16"
+VERSION = "12.09.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4453,7 +4454,16 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     # 11.05.22: Confirmed direction state updates are first-class TRADING rows,
     # independent from whether a BUY/SELL timing alert or order was generated.
     is_direction_row = bool(
-        re.search(r"(?m)^\s*🧭\s*\[DIRECTION\]\s", log_msg, flags=re.IGNORECASE)
+        re.search(
+            r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+        or re.search(
+            r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
     )
     # 11.13.04: A confirmed startup direction is a first-class direction audit row.
     is_start_direction_row = bool(
