@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.11"
+VERSION = "12.08.12"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -2555,10 +2555,8 @@ def score_market_forecast(market, snapshot, now_ts=None):
     if market_code == "KOR":
         return score_kor_decision(snapshot, now_ts=now_ts)
     if market_code == "USA":
-        return score_usa_decision(
-            snapshot,
-            now_ts=now_ts,
-            weights_override=USA_DIRECTION_WEIGHTS,
-            require_hh_hl_lh_ll=True,
-        )
+        # Match the 12.07.01 live scoring contract: completed-bar trend and
+        # confirmed momentum determine each ETF score. Swing structure remains
+        # diagnostic only and must not zero the QQQ/SOXX contribution.
+        return score_usa_decision(snapshot, now_ts=now_ts)
     raise ValueError("market must be 'KOR' or 'USA'")
