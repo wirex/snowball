@@ -5,9 +5,9 @@ from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 
-USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
-# Presentation order only; keep USA_ETF_INPUT_KEYS unchanged for data/scoring paths.
-USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
+USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")
+# USA direction factors and display order are limited to QQQ, SOXX, and VIXY.
+USA_ETF_DISPLAY_ORDER = ("QQQ", "SOXX", "VIXY")
 
 # USA Telegram timing is intentionally stricter than the minute-level scorer.
 USA_TIMING_CORE_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -650,11 +650,10 @@ def _market_regime_status_message(
     else:
         names = {
             "QQQ": "QQQ 나스닥 ETF", "SOXX": "SOXX 반도체 ETF",
-            "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
-            "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
+            "VIXY": "VIXY 변동성 ETF",
         }
 
-        lines.append("  - VIXY·USO·UUP는 역방향 보정")
+        lines.append("  - VIXY는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
@@ -732,11 +731,10 @@ def _market_regime_status_message(
         lines.append("• 미국시장 세부 항목")
         names = {
             "QQQ": "QQQ 나스닥 ETF", "SOXX": "SOXX 반도체 ETF",
-            "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
-            "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
+            "VIXY": "VIXY 변동성 ETF",
         }
 
-        lines.append("  - VIXY·USO·UUP는 역방향 보정")
+        lines.append("  - VIXY는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(us_scores.get(key), None)
             row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
@@ -882,9 +880,6 @@ def _market_regime_status_message(
             "QQQ": "NASDAQ ETF",
             "SOXX": "반도체 ETF",
             "VIXY": "변동성 ETF",
-            "USO": "원유 ETF",
-            "IEF": "미국 국채 ETF",
-            "UUP": "달러 ETF",
         }
         for key in USA_ETF_INPUT_KEYS:
             row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
@@ -899,7 +894,7 @@ def _market_regime_status_message(
     source_errors = details.get("source_errors")
     if isinstance(source_errors, dict) and source_errors:
         diagnostic_items = []
-        for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP", "KIS"):
+        for key in ("QQQ", "SOXX", "VIXY", "KIS"):
             # ETF collector errors are keyed as ETF:<symbol>; support both
             # that canonical form and the older plain-symbol form.
             message = str(
@@ -2948,9 +2943,21 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         market_date = now_kst.astimezone(
             ZoneInfo("America/New_York")
         ).strftime("%Y-%m-%d")
-        profile_getter = globals().get("_adaptive_weights_profile_for_day")
-        sample_writer = globals().get("_adaptive_weights_record_shadow")
-        outcome_resolver = globals().get("_adaptive_weights_resolve_shadow_outcomes")
+        adaptive_enabled = bool(
+            globals().get("USA_ADAPTIVE_WEIGHTS_ENABLED", False)
+        )
+        profile_getter = (
+            globals().get("_adaptive_weights_profile_for_day")
+            if adaptive_enabled else None
+        )
+        sample_writer = (
+            globals().get("_adaptive_weights_record_shadow")
+            if adaptive_enabled else None
+        )
+        outcome_resolver = (
+            globals().get("_adaptive_weights_resolve_shadow_outcomes")
+            if adaptive_enabled else None
+        )
         adaptive_profile = (
             profile_getter(market_date) if callable(profile_getter) else None
         )
@@ -3043,7 +3050,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF "
+        "| 입력=QQQ/SOXX/VIXY ETF 
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
