@@ -438,7 +438,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_kor_decision(snapshot, now_ts=NOW)
 
         # The futures anchor still blocks a final direction, but it must not
-        # prevent the other five KOR factors and all six U.S. ETF context inputs
+        # prevent the other five KOR factors and the three active U.S. ETF context inputs
         # from being scored and exposed for diagnostics.
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
@@ -450,7 +450,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertGreater(result["component_scores"]["FOREIGN_FLOW"], 0.0)
         self.assertGreater(result["component_scores"]["USDKRW"], 0.0)
-        self.assertEqual(result["factor_rows"]["US_MARKET"]["available_inputs"], 6)
+        self.assertEqual(result["factor_rows"]["US_MARKET"]["available_inputs"], 3)
         self.assertEqual(set(result["us_market_scores"]), set(SIMPLE_US_WEIGHTS))
         self.assertTrue(all(
             value is not None for value in result["us_market_scores"].values()
@@ -458,7 +458,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["factor_weights"], SIMPLE_KOR_WEIGHTS)
         self.assertTrue(any(item.startswith("K200F ") for item in result["missing"]))
 
-    def test_kor_scores_all_six_primary_factor_groups_with_macro_trend_fallbacks(self):
+    def test_kor_scores_three_usa_etf_context_inputs_without_macro_factors(self):
         result = score_kor_decision({
             "futures": snap(70, "KOSPI200"),
             "stocks": {
@@ -487,20 +487,18 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 "change_15m_pct": -0.05,
             },
         }, now_ts=NOW)
-        # KOR's six top-level factor groups are all scored. IEF/UUP are
-        # intentionally trend-only slow macro context, so the overall result
-        # remains PARTIAL and must disclose those two momentum fallbacks.
-        self.assertEqual(result["status"], "PARTIAL")
+        # KOR's six top-level factor groups remain intact; its embedded U.S.
+        # context is calculated from QQQ, SOXX, and VIXY only.
+        self.assertEqual(result["status"], "READY")
         self.assertGreater(result["score"], 18.0)
         self.assertEqual(set(result["component_scores"]), set(SIMPLE_KOR_WEIGHTS))
         self.assertTrue(all(
             value is not None for value in result["component_scores"].values()
         ))
-        self.assertTrue(any(
-            item.startswith("US_IEF:") for item in result["momentum_fallbacks"]
-        ))
-        self.assertTrue(any(
-            item.startswith("US_UUP:") for item in result["momentum_fallbacks"]
+        self.assertEqual(set(result["us_market_scores"]), {"QQQ", "SOXX", "VIXY"})
+        self.assertFalse(any(
+            item.startswith(("US_IEF:", "US_UUP:", "US_USO:"))
+            for item in result["momentum_fallbacks"]
         ))
 
     def test_usa_risk_factor_uses_only_qqq_soxx_vixy_and_inverts_vixy(self):
