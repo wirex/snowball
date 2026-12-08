@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.09"
+VERSION = "12.08.10"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -62,13 +62,14 @@ SIMPLE_US_WEIGHTS = {
     "UUP": 10.0,
 }
 
-# Live USA direction uses only QQQ, SOXX and inverse-scored VIXY.
-# Preserve their original 25:35:15 proportions after normalizing to 100%.
-USA_DIRECTION_WEIGHTS = {
-    "QQQ": 100.0 / 3.0,
-    "SOXX": 140.0 / 3.0,
-    "VIXY": 20.0,
-}
+# Live USA direction includes all six ETF inputs at their original fixed weights.
+# Inverse price factors are normalized by _factor_signal before market scoring.
+USA_DIRECTION_WEIGHTS = dict(SIMPLE_US_WEIGHTS)
+
+# Confirmed swing structure is a hard gate for the two liquid directional anchors.
+# Supporting/macro ETFs contribute with quality-adjusted consensus even when
+# sparse prints cannot confirm two pivot pairs.
+USA_STRUCTURE_REQUIRED_ETF_KEYS = frozenset({"QQQ", "SOXX"})
 
 TREND_WEIGHT = 0.60
 MOMENTUM_WEIGHT = 0.40
@@ -2353,35 +2354,41 @@ def score_usa_decision(
                     else "NEUTRAL"
                 )
                 row["structure_market_direction"] = structure_market_direction
-                row["structure_gate"] = "PASS" if structure_matches else "WAIT"
-                if not structure_matches:
-                    blocked_score = (
-                        raw_price_signal
-                        if raw_price_signal is not None else signal * 100.0
-                    )
-                    row["structure_blocked_score"] = round(blocked_score, 2)
-                    high_delta = row.get("structure_high_change_pct")
-                    low_delta = row.get("structure_low_change_pct")
-                    pivot_counts = row.get("structure_pivot_counts")
-                    detail_parts = []
-                    if high_delta is not None:
-                        detail_parts.append(f"고점 Δ={float(high_delta):+.2f}%")
-                    if low_delta is not None:
-                        detail_parts.append(f"저점 Δ={float(low_delta):+.2f}%")
-                    if isinstance(pivot_counts, dict):
-                        detail_parts.append(
-                            f"피벗 H/L={pivot_counts.get('high', 0)}/"
-                            f"{pivot_counts.get('low', 0)}"
+                if key in USA_STRUCTURE_REQUIRED_ETF_KEYS:
+                    row["structure_gate"] = "PASS" if structure_matches else "WAIT"
+                    if not structure_matches:
+                        blocked_score = (
+                            raw_price_signal
+                            if raw_price_signal is not None else signal * 100.0
                         )
-                    detail_parts.append(
-                        f"원시신호={raw_price_signal:+.1f}"
-                        if raw_price_signal is not None else "원시신호=N/A"
-                    )
-                    structure_fallbacks.append(
-                        f"{key}: 구조={structure_pattern or 'UNCONFIRMED'} "
-                        f"({'; '.join(detail_parts)})"
-                    )
-                    signal = 0.0
+                        row["structure_blocked_score"] = round(blocked_score, 2)
+                        high_delta = row.get("structure_high_change_pct")
+                        low_delta = row.get("structure_low_change_pct")
+                        pivot_counts = row.get("structure_pivot_counts")
+                        detail_parts = []
+                        if high_delta is not None:
+                            detail_parts.append(f"고점 Δ={float(high_delta):+.2f}%")
+                        if low_delta is not None:
+                            detail_parts.append(f"저점 Δ={float(low_delta):+.2f}%")
+                        if isinstance(pivot_counts, dict):
+                            detail_parts.append(
+                                f"피벗 H/L={pivot_counts.get('high', 0)}/"
+                                f"{pivot_counts.get('low', 0)}"
+                            )
+                        detail_parts.append(
+                            f"원시신호={raw_price_signal:+.1f}"
+                            if raw_price_signal is not None else "원시신호=N/A"
+                        )
+                        structure_fallbacks.append(
+                            f"{key}: 구조={structure_pattern or 'UNCONFIRMED'} "
+                            f"({'; '.join(detail_parts)})"
+                        )
+                        signal = 0.0
+                else:
+                    # Supporting ETFs still contribute; sparse regression R²
+                    # discounts their confidence weight without deleting their score.
+                    row["structure_gate"] = "NOT_REQUIRED"
+
             if (
                 key in USA_SUPPORT_ETF_KEYS
                 and key not in USA_SLOW_CONTEXT_ETF_KEYS
@@ -2446,6 +2453,10 @@ def score_usa_decision(
         "fast_timing_signal": _usa_fast_timing_signal(snapshot, now_ts=now_value),
         "adaptive_profile_used": adaptive_used,
         "structure_required": bool(require_hh_hl_lh_ll),
+        "structure_required_etfs": sorted(USA_STRUCTURE_REQUIRED_ETF_KEYS),
+        "structure_optional_etfs": [
+            key for key in usa_weights if key not in USA_STRUCTURE_REQUIRED_ETF_KEYS
+        ],
         "structure_fallbacks": list(structure_fallbacks),
         "adaptive_profile": {
             "etf_weights": dict(usa_weights),
@@ -2513,7 +2524,7 @@ def score_usa_decision(
             usa_weights,
             component_rows=rows,
             data_key=data_key,
-            reason="USA QQQ/SOXX/VIXY 부분 점수 | " + " | ".join(reasons),
+            reason="USA 6개 ETF 부분 점수 | " + " | ".join(reasons),
             missing=missing + fallbacks + trend_fallbacks + structure_fallbacks,
             extra=extra,
             consensus_values=raw_values,
