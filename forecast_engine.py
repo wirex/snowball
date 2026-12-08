@@ -2133,6 +2133,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
                 row["market_score_before_structure"] = round(
                     pre_structure_signal * 100.0, 2
                 )
+                row["signal_quality_factor"] = 0.0
                 signal = 0.0
                 trend_fallbacks.append(
                     f"{key}: {structure_label} 구조 미확정 또는 점수 방향 불일치 — 방향 기여 0점"
