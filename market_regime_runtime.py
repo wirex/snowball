@@ -1598,6 +1598,151 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     return True
 
 
+def _market_regime_notify_structure_break(mode, result, now_kst=None):
+    """Publish fresh USA QQQ/SOXX BOS/CHoCH events; never changes trading state."""
+    mode = str(mode or "").upper().strip()
+    result = result if isinstance(result, dict) else {}
+    if (
+        mode != "USA"
+        or result.get("evaluated") is False
+        or bool(result.get("duplicate_bar"))
+    ):
+        return False
+
+    details = result.get("details")
+    details = details if isinstance(details, dict) else {}
+    factor_rows = details.get("factor_rows")
+    factor_rows = factor_rows if isinstance(factor_rows, dict) else {}
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+    events = []
+
+    # HH/HL and LH/LL swing-pivot structure is authoritative only on the two
+    # liquid USA anchors. Supporting ETFs remain score inputs, not BOS anchors.
+    for ticker in ("QQQ", "SOXX"):
+        row = factor_rows.get(ticker)
+        row = row if isinstance(row, dict) else {}
+        event = row.get("structure_event")
+        if not isinstance(event, dict):
+            continue
+        event_type = str(event.get("type") or "").upper().strip()
+        direction = str(event.get("direction") or "").upper().strip()
+        event_ts = _safe_float(event.get("timestamp"), None)
+        level = _safe_float(event.get("level"), None)
+        close = _safe_float(event.get("close"), None)
+        if (
+            event_type not in {"BOS", "CHOCH"}
+            or direction not in {"BULLISH", "BEARISH"}
+            or event_ts is None
+            or level is None
+            or close is None
+            or event_ts <= 0.0
+            or level <= 0.0
+            or close <= 0.0
+        ):
+            continue
+
+        # Source timestamps mark the opening of the completed 5-minute bar.
+        # Reject old/replayed breaks during startup or market-data gaps.
+        completed_bar_age = now_ts - (event_ts + 300.0)
+        if completed_bar_age < -30.0 or completed_bar_age > 600.0:
+            continue
+
+        pattern = str(
+            event.get("structure_pattern") or row.get("structure_pattern") or ""
+        ).upper().strip()
+        event_key = str(event.get("key") or "").strip() or (
+            f"{event_ts:.3f}:{event_type}:{direction}:{level:.8f}"
+        )
+        events.append({
+            "ticker": ticker,
+            "type": event_type,
+            "direction": direction,
+            "level": level,
+            "close": close,
+            "timestamp": event_ts,
+            "pattern": pattern,
+            "key": f"{ticker}:{event_key}",
+        })
+
+    if not events:
+        return False
+
+    state = _market_regime_state_load()
+    if not isinstance(state, dict) or bool(state.get("state_load_error")):
+        return False
+    notifications = state.setdefault("notifications", {"KOR": None, "USA": None})
+    if not isinstance(notifications, dict):
+        notifications = {}
+        state["notifications"] = notifications
+    previous = notifications.get(mode)
+    previous = previous if isinstance(previous, dict) else {}
+    sent_keys = previous.get("structure_break_event_keys")
+    sent_keys = [str(item) for item in sent_keys] if isinstance(sent_keys, list) else []
+    sent_key_set = set(sent_keys)
+    new_events = [event for event in events if event["key"] not in sent_key_set]
+    if not new_events:
+        return False
+
+    lines = ["📐 [USA] [STRUCTURE BREAK] 완료 5분봉 구조 돌파 확정"]
+    for event in new_events:
+        bullish = event["direction"] == "BULLISH"
+        light = "🟢" if bullish else "🔴"
+        if event["type"] == "BOS":
+            event_label = "상승 BOS 상향 돌파" if bullish else "하락 BOS 하향 이탈"
+        else:
+            event_label = "상승 CHoCH 전환" if bullish else "하락 CHoCH 전환"
+        pattern_label = (
+            "HH/HL" if event["pattern"] == "HH_HL"
+            else "LH/LL" if event["pattern"] == "LH_LL"
+            else event["pattern"] or "미확인"
+        )
+        bar_time = datetime.fromtimestamp(
+            event["timestamp"], tz=timezone.utc
+        ).astimezone(ZoneInfo("Asia/Seoul"))
+        lines.extend([
+            f"{light} {event['ticker']} | {event_label}",
+            f"• 기존 구조: {pattern_label}",
+            f"• 기준 스윙 가격: ${event['level']:,.2f} | 완료봉 종가: ${event['close']:,.2f}",
+            f"• 완료봉 시각: {bar_time:%Y-%m-%d %H:%M:%S} KST",
+        ])
+    lines.append("• 판정: 완료 5분봉 종가가 확정 스윙 기준선을 교차한 경우만 알림")
+    lines.append("• 관찰 전용: 공식 방향·매수·매도·청산 주문은 변경하지 않습니다.")
+    message = "\n".join(lines)
+
+    try:
+        sent = bool(send_telegram_message(message, apply_direction_light=False))
+    except Exception as exc:
+        sent = False
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_STRUCTURE_BREAK_TELEGRAM_ERROR",
+                f"⚠️ [USA STRUCTURE BREAK] Telegram 전송 오류 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}",
+                interval_sec=60,
+            )
+    if not sent:
+        return False
+
+    previous["structure_break_event_keys"] = (sent_keys + [
+        event["key"] for event in new_events
+    ])[-100:]
+    notifications[mode] = previous
+    _market_regime_state_save()
+    file_logger = globals().get("log_to_file")
+    if callable(file_logger):
+        file_logger(
+            "✅ [USA STRUCTURE BREAK] Telegram 전송 "
+            + " | ".join(
+                f"{event['ticker']}:{event['type']}:{event['direction']}"
+                f"@{event['level']:.2f}"
+                for event in new_events
+            )
+        )
+    return True
+
+
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Write status to Sheets and send one fresh startup direction summary."""
     mode = str(mode or "").upper().strip()
@@ -1610,6 +1755,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
+    _market_regime_notify_structure_break(mode, result, now_kst=now_kst)
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
     log_to_all(
         COL_SUMM,
@@ -3232,6 +3378,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
         "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
+        "_market_regime_notify_structure_break",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
