@@ -40,6 +40,13 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         installed = install_market_regime_runtime(namespace)
         return installed, state, messages, now
 
+    def test_installer_publishes_usa_timing_constants_to_shared_namespace(self):
+        namespace = {}
+        install_market_regime_runtime(namespace)
+        self.assertEqual(namespace["USA_TIMING_CORE_KEYS"], ("QQQ", "SOXX", "VIXY"))
+        self.assertEqual(namespace["USA_TIMING_MIN_SCORE"], 15.0)
+        self.assertEqual(namespace["USA_TIMING_CONFIRM_BARS"], 2)
+
     @staticmethod
     def _result(bucket, data_key, *, direction="BULLISH", score=20.0, status="READY"):
         return {
