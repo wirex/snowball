@@ -2094,10 +2094,13 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
         )
         if not isinstance(structure_source, dict) or not structure_source.get("structure_pattern"):
             structure_source = nested_trend
-        structure_pattern = (
-            str(structure_source.get("structure_pattern") or "").upper()
-            if isinstance(structure_source, dict) else ""
+        structure_pattern_value = (
+            structure_source.get("structure_pattern")
+            if isinstance(structure_source, dict) else None
         )
+        if not structure_pattern_value and isinstance(item, dict):
+            structure_pattern_value = item.get("structure_pattern")
+        structure_pattern = str(structure_pattern_value or "").upper()
         if structure_pattern not in {"HH_HL", "LH_LL"}:
             structure_pattern = "MIXED"
         # VIXY is inverse-scored: falling highs/lows support a bullish risk market.
