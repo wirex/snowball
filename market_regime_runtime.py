@@ -522,7 +522,7 @@ def _market_regime_status_message(
         _market_regime_confirmation_progress(mode, result, now_kst=now_kst),
         f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
         "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
-        "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
+        "• 계산 방식: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | USA 방향은 QQQ·SOXX·VIXY HH+HL/LH+LL 구조 일치 시 반영(VIXY 역방향)",
     ]
 
     factors = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
@@ -693,6 +693,28 @@ def _market_regime_status_message(
                 f"{raw_label} | {weight_label} 반영 "
                 f"{weighted_contribution:+.2f}점"
             )
+            structure_pattern = str(row.get("structure_pattern") or "MIXED").upper()
+            structure_market_direction = str(
+                row.get("structure_market_direction") or "NEUTRAL"
+            ).upper()
+            structure_pattern_label = (
+                "HH+HL" if structure_pattern == "HH_HL"
+                else "LH+LL" if structure_pattern == "LH_LL"
+                else "미확정"
+            )
+            structure_market_label = (
+                "시장상승" if structure_market_direction == "BULLISH"
+                else "시장하락" if structure_market_direction == "BEARISH"
+                else "방향대기"
+            )
+            structure_gate_label = (
+                "확인" if str(row.get("structure_gate") or "").upper() == "PASS"
+                else "대기"
+            )
+            suffix += (
+                f" | 구조 {structure_pattern_label}→{structure_market_label}"
+                f"({structure_gate_label})"
+            )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
@@ -766,6 +788,28 @@ def _market_regime_status_message(
             suffix = (
                 f"{raw_label} | {weight_label} 반영 "
                 f"{weighted_contribution:+.2f}점"
+            )
+            structure_pattern = str(row.get("structure_pattern") or "MIXED").upper()
+            structure_market_direction = str(
+                row.get("structure_market_direction") or "NEUTRAL"
+            ).upper()
+            structure_pattern_label = (
+                "HH+HL" if structure_pattern == "HH_HL"
+                else "LH+LL" if structure_pattern == "LH_LL"
+                else "미확정"
+            )
+            structure_market_label = (
+                "시장상승" if structure_market_direction == "BULLISH"
+                else "시장하락" if structure_market_direction == "BEARISH"
+                else "방향대기"
+            )
+            structure_gate_label = (
+                "확인" if str(row.get("structure_gate") or "").upper() == "PASS"
+                else "대기"
+            )
+            suffix += (
+                f" | 구조 {structure_pattern_label}→{structure_market_label}"
+                f"({structure_gate_label})"
             )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
