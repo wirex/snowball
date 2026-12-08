@@ -2657,12 +2657,19 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
         "fetched_at": now_ts,
     }
 
-    def _previous_kor_session_key(timestamp):
+    def _previous_kor_session_key(timestamp, futures_night=False):
         try:
-            current_date = datetime.fromtimestamp(
+            local_timestamp = datetime.fromtimestamp(
                 float(timestamp), timezone.utc
-            ).astimezone(ZoneInfo("Asia/Seoul")).date()
-            previous_date = current_date - timedelta(days=1)
+            ).astimezone(ZoneInfo("Asia/Seoul"))
+            current_date = local_timestamp.date()
+            # A night futures session beginning at/after 18:00 belongs to
+            # the next business session; its prior cash settlement is today.
+            previous_date = (
+                current_date
+                if futures_night and local_timestamp.hour >= 18
+                else current_date - timedelta(days=1)
+            )
             holidays = set(KOR_HOLIDAYS or ())
             while (
                 previous_date.weekday() >= 5
@@ -2905,7 +2912,9 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                 result["futures"].update({
                     "previous_regular_close": previous_close,
                     "previous_regular_close_cycle_key": (
-                        _previous_kor_session_key(latest_ts)
+                        _previous_kor_session_key(
+                            latest_ts, futures_night=True
+                        )
                         if previous_close is not None and previous_close > 0 else ""
                     ),
                 })
