@@ -374,6 +374,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "usdkrw": {
                 "status": "READY", "age_sec": 30.0,
                 "trend_score": -35.0, "last": 1450.0,
+                "previous_close": 1451.2,
+                "previous_close_cycle_key": "2026-12-07",
                 "change_15m_pct": -0.05,
             },
         }
@@ -382,6 +384,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertGreater(positive["component_scores"]["USDKRW"], 0.0)
         self.assertEqual(positive["factor_weights"]["FOREIGN_FLOW"], 5.0)
         self.assertEqual(positive["factor_weights"]["USDKRW"], 10.0)
+        self.assertEqual(positive["factor_rows"]["USDKRW"]["last_value"], 1450.0)
+        self.assertEqual(positive["factor_rows"]["USDKRW"]["previous_close"], 1451.2)
+        self.assertEqual(
+            positive["factor_rows"]["USDKRW"]["previous_close_cycle_key"],
+            "2026-12-07",
+        )
 
         adverse = dict(base)
         adverse["foreign_flow"] = {
