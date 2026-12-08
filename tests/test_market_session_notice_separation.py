@@ -28,11 +28,14 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         )
         cls.function_source = ast.get_source_segment(source, function)
 
-    def _namespace(self, sheet_results):
+    def _namespace(self, sheet_results=None):
+        # Legacy argument is intentionally ignored; session notices no longer
+        # attempt worksheet delivery.
         sent = []
         send_flags = []
         sheet_rows = []
         keepalive = []
+        file_logs = []
         now = datetime(2026, 11, 20, 18, 0, 1, tzinfo=ZoneInfo("Asia/Seoul"))
         previous = {
             "session": "DAY",
@@ -72,34 +75,35 @@ class SessionNoticeSeparationTests(unittest.TestCase):
                 sheet_rows.append(message)
                 or (sheet_results.pop(0) if sheet_results else True)
             ),
-            "log_to_file": lambda _message: None,
+            "log_to_file": lambda message: file_logs.append(message),
             "log_event_keepalive": lambda *args, **kwargs: keepalive.append(args),
             "COL_SUMM": 14,
         }
         exec(compile(self.function_source, "server.py", "exec"), namespace)
-        return namespace, sent, sheet_rows, clock, live, send_flags
+        return namespace, sent, sheet_rows, clock, live, send_flags, file_logs, keepalive
 
-    def test_session_changes_and_worksheet_hours_are_written_to_sheet_only(self):
-        namespace, sent, sheet_rows, _clock, _live, send_flags = self._namespace([])
+    def test_session_changes_and_order_windows_are_file_logged_only(self):
+        namespace, sent, sheet_rows, _clock, live, send_flags, file_logs, keepalive = self._namespace([])
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(sent, [])
         self.assertEqual(send_flags, [])
-        self.assertEqual(len(sheet_rows), 2)
-        self.assertIn("[SESSION] END", sheet_rows[0])
-        self.assertNotIn("[SESSION] START", sheet_rows[0])
-        self.assertIn("[SESSION] START", sheet_rows[1])
-        self.assertNotIn("[SESSION] END", sheet_rows[1])
-        self.assertIn("주문 허용 시간(SETTING): KST 11:00 (표준시) / 10:00 (서머타임)", sheet_rows[0])
-        self.assertIn("주문 허용 시간(SETTING): KST 11:00 (표준시) / 10:00 (서머타임)", sheet_rows[1])
-        self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", sheet_rows[0])
-        self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", sheet_rows[1])
-        self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", sheet_rows[0])
-        self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", sheet_rows[1])
-        self.assertIn("감지 시각:", sheet_rows[0])
-        self.assertIn("감지 시각:", sheet_rows[1])
+        self.assertEqual(sheet_rows, [])
+        messages = [line for line in file_logs if "[SESSION] END" in line or "[SESSION] START" in line]
+        self.assertEqual(len(messages), 2)
+        self.assertIn("[SESSION] END", messages[0])
+        self.assertNotIn("[SESSION] START", messages[0])
+        self.assertIn("[SESSION] START", messages[1])
+        self.assertNotIn("[SESSION] END", messages[1])
+        for message in messages:
+            self.assertIn("주문 허용 시간(SETTING): KST 11:00 (표준시) / 10:00 (서머타임)", message)
+            self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", message)
+            self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", message)
+            self.assertIn("감지 시각:", message)
+        self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
+        self.assertEqual(keepalive, [])
 
     def test_gap_session_uses_its_specific_ny_kst_range_label(self):
-        namespace, sent, sheet_rows, _clock, _live, _send_flags = self._namespace([])
+        namespace, sent, sheet_rows, _clock, _live, _send_flags, file_logs, _keepalive = self._namespace([])
         namespace["get_usa_session"] = lambda _now=None: "GAP"
         namespace["_usa_session_time_range_label"] = lambda session: (
             "NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / "
@@ -110,30 +114,32 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         namespace["notify_market_session_boundaries"]()
 
         self.assertEqual(sent, [])
-        self.assertEqual(len(sheet_rows), 2)
+        self.assertEqual(sheet_rows, [])
+        messages = [line for line in file_logs if "[SESSION] END" in line or "[SESSION] START" in line]
+        self.assertEqual(len(messages), 2)
         self.assertIn(
             "세션 시간: NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / "
             "10:00~11:00 (표준시) — 신규 주문 중단",
-            sheet_rows[1],
+            messages[1],
         )
-    def test_retry_only_resends_the_worksheet_part_that_failed(self):
-        namespace, sent, sheet_rows, clock, live, send_flags = self._namespace([True, False])
+
+    def test_session_transition_is_not_retried_after_file_logging(self):
+        namespace, sent, sheet_rows, clock, live, _send_flags, file_logs, keepalive = self._namespace([False])
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(sent, [])
-        self.assertEqual(len(sheet_rows), 2)
-        partials = live["_MARKET_SESSION_NOTICE_PARTIALS"]
-        transition_key = next(iter(partials))
-        self.assertEqual(partials[transition_key]["END"], ["SHEET"])
-        self.assertEqual(partials[transition_key]["START"], [])
-        clock.value = 1031.0
-        sheet_rows.clear()
-        namespace["notify_market_session_boundaries"]()
-        self.assertEqual(sent, [])
-        self.assertEqual(len(sheet_rows), 1)
-        self.assertIn("[SESSION] START", sheet_rows[0])
-        self.assertNotIn("[SESSION] END", sheet_rows[0])
-        self.assertNotIn(transition_key, live["_MARKET_SESSION_NOTICE_PARTIALS"])
+        self.assertEqual(sheet_rows, [])
+        messages = [line for line in file_logs if "[SESSION] END" in line or "[SESSION] START" in line]
+        self.assertEqual(len(messages), 2)
         self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
+        self.assertEqual(live["_MARKET_SESSION_NOTICE_PARTIALS"], {})
+        self.assertEqual(keepalive, [])
+
+        first_log_count = len(file_logs)
+        clock.value = 1031.0
+        namespace["notify_market_session_boundaries"]()
+        self.assertEqual(len(file_logs), first_log_count)
+        self.assertEqual(sheet_rows, [])
+        self.assertEqual(keepalive, [])
 
 
 if __name__ == "__main__":
