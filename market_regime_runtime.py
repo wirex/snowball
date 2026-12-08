@@ -1409,8 +1409,8 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     )
     return True
 
-def _market_regime_startup_direction_notice(mode, result, now_kst=None):
-    """Send one independent restart direction summary for the selected market."""
+def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
+    """Send a boot-time wait notice, then one current directional snapshot per selected market."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
@@ -1418,29 +1418,17 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
     if not _market_regime_mode_selected(mode):
         return False
 
-    result = result if isinstance(result, dict) else {}
-    if not bool(result.get("evaluated")) or bool(result.get("duplicate_bar")):
-        return False
-    status = str(result.get("status") or "").upper().strip()
-    if status not in {"READY", "PARTIAL"}:
-        return False
-    direction = str(result.get("direction") or "").upper().strip()
-    if direction not in {"BULLISH", "BEARISH"}:
-        return False
-    confidence = _safe_float(result.get("confidence"), 0.0)
-    if status == "PARTIAL" and confidence < 60.0:
-        return False
-    score = _safe_float(result.get("score"), None)
-    if score is None:
-        return False
-
     now_kst = _as_kst_datetime(now_kst)
-    # Startup is a read-only status snapshot, not a trade authorization.
-    # Report the first valid direction immediately and show the live 1/2 or
-    # 2/2 entry-confirmation progress. The USA timing notifier and order path
-    # retain their independent two-completed-5m-bar confirmation gates.
-    confirmation_progress = _market_regime_confirmation_progress(
-        mode, result, now_kst=now_kst
+    result = result if isinstance(result, dict) else {}
+    status = str(result.get("status") or "").upper().strip()
+    direction = str(result.get("direction") or "").upper().strip()
+    score = _safe_float(result.get("score"), None)
+    has_current_direction = bool(
+        result.get("evaluated")
+        and not result.get("duplicate_bar")
+        and status in {"READY", "PARTIAL"}
+        and direction in {"BULLISH", "BEARISH"}
+        and score is not None
     )
 
     session = get_usa_session(now_kst) if mode == "USA" else (
@@ -1450,12 +1438,58 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
         and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
         else "CLOSED"
     )
-    light = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}[direction]
-    label = {
-        "BULLISH": "BULLISH (상승)",
-        "BEARISH": "BEARISH (하락)",
-        "NEUTRAL": "NEUTRAL (중립)",
-    }[direction]
+
+    if not has_current_direction:
+        # A restart must be visible even when market data has not produced a
+        # directional result yet. This notice never consumes the actual-direction
+        # pending flag, so the first fresh BULLISH/BEARISH sample is still sent.
+        wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
+        if not isinstance(wait_sent, set):
+            wait_sent = set()
+            LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+        if mode in wait_sent:
+            return False
+
+        status_text = status if status else "INITIALIZING"
+        score_text = f" | 총점 참고: {score:+.2f}/100" if score is not None else ""
+        message = (
+            f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
+            "재시작 후 현재 방향 확인 대기\n"
+            "• 현재 방향: 최신 완료봉 데이터 확인 중\n"
+            f"• 판정 상태: 방향 산출 대기 ({status_text}){score_text}\n"
+            "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
+            f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
+            "• 상태 안내 전용이며 신규 매수·매도 주문 지시가 아닙니다."
+        )
+        try:
+            sent = bool(send_telegram_message(message, apply_direction_light=False))
+        except Exception as exc:
+            log_event_keepalive(
+                f"STARTUP_DIRECTION_WAIT_NOTICE_ERROR_{mode}",
+                f"⚠️ [{mode}] 재시작 방향 확인 대기 텔레그램 전송 실패 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            return False
+        if not sent:
+            return False
+
+        wait_sent.add(mode)
+        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+        log_to_file(
+            f"✅ [{mode}] 재시작 방향 확인 대기 텔레그램 전송 완료 "
+            f"| first_valid_direction_pending=YES"
+        )
+        return True
+
+    # Startup output is informational only. A PARTIAL directional result is
+    # still useful to show; confidence and execution gates remain untouched.
+    confidence = _safe_float(result.get("confidence"), 0.0)
+    confirmation_progress = _market_regime_confirmation_progress(
+        mode, result, now_kst=now_kst
+    )
+    light = "🟢" if direction == "BULLISH" else "🔴"
+    label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
     confidence_text = (
         f" | 방향 합의도: {confidence:.0f}%"
         if status == "READY" or confidence > 0
