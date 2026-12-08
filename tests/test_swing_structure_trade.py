@@ -1,0 +1,141 @@
+"""Tests for the SOXX/VIXY-only HH/HL and LH/LL trade timing engine."""
+import unittest
+
+from swing_structure_trade import (
+    analyze_swing_structure,
+    analyze_usa_swing_trade_structure,
+)
+
+
+def _bars(closes, start=1_800_000_000.0):
+    return [
+        {
+            "timestamp": start + index * 60.0,
+            "open": close,
+            "high": close + 0.10,
+            "low": close - 0.10,
+            "close": close,
+            "volume": 1000.0,
+        }
+        for index, close in enumerate(closes)
+    ]
+
+
+def _mirror(closes, base=200.0):
+    return [base - value for value in closes]
+
+
+class SwingStructureTradeTests(unittest.TestCase):
+    def setUp(self):
+        # A confirmed HH is followed by a higher low. Price above 105 is the
+        # breakout point shown in the user's chart.
+        self.soxx_bullish = _bars([
+            100, 101, 103, 101, 100, 101, 102, 105, 102, 101, 102, 101, 100,
+        ])
+        # VIXY forms LH/LL, confirming risk-on / SOXL direction.
+        self.vixy_bullish = _bars([
+            30, 32, 33, 31, 30, 29, 30, 31, 32, 30, 29, 28, 27,
+            28, 29, 28.5, 28, 27.5, 27, 26, 25,
+        ])
+
+    def test_bullish_entry_requires_hh_then_hl_then_hh_breakout_and_vixy_lh_ll(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish,
+            self.vixy_bullish,
+            soxx_price=105.20,
+            vixy_price=25.50,
+        )
+        self.assertTrue(signal["ready"])
+        self.assertEqual(signal["soxx"]["structure_pattern"], "HH_HL")
+        self.assertEqual(signal["vixy"]["structure_pattern"], "LH_LL")
+        self.assertTrue(signal["soxx"]["bullish_setup"])
+        self.assertEqual(signal["entry_direction"], "BULLISH")
+        self.assertEqual(signal["vixy_market_direction"], "BULLISH")
+
+    def test_bullish_entry_waits_until_soxx_breaks_the_confirmed_hh(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish,
+            self.vixy_bullish,
+            soxx_price=104.90,
+            vixy_price=25.50,
+        )
+        self.assertEqual(signal["soxx"]["structure_pattern"], "HH_HL")
+        self.assertFalse(signal["soxx"]["bullish_breakout"])
+        self.assertEqual(signal["entry_direction"], "")
+
+    def test_vixy_structure_must_confirm_soxx_breakout(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish,
+            self.soxx_bullish,
+            soxx_price=105.20,
+            vixy_price=105.20,
+        )
+        self.assertTrue(signal["soxx"]["bullish_breakout"])
+        self.assertNotEqual(signal["vixy_market_direction"], "BULLISH")
+        self.assertEqual(signal["entry_direction"], "")
+
+    def test_bearish_entry_uses_soxx_lh_ll_breakdown_and_vixy_hh_hl(self):
+        soxx_bearish = _bars(_mirror([100, 101, 103, 101, 100, 101, 102, 105, 102, 101, 102, 101, 100]))
+        vixy_bearish = _bars(_mirror([
+            30, 32, 33, 31, 30, 29, 30, 31, 32, 30, 29, 28, 27,
+            28, 29, 28.5, 28, 27.5, 27, 26, 25,
+        ]))
+        signal = analyze_usa_swing_trade_structure(
+            soxx_bearish,
+            vixy_bearish,
+            soxx_price=94.80,
+            vixy_price=174.50,
+        )
+        self.assertTrue(signal["ready"])
+        self.assertEqual(signal["soxx"]["structure_pattern"], "LH_LL")
+        self.assertEqual(signal["vixy"]["structure_pattern"], "HH_HL")
+        self.assertTrue(signal["soxx"]["bearish_setup"])
+        self.assertEqual(signal["entry_direction"], "BEARISH")
+
+    def test_long_position_exits_on_hl_support_break_before_ll_is_confirmed(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish,
+            self.vixy_bullish,
+            soxx_price=100.70,
+            vixy_price=25.50,
+        )
+        self.assertEqual(signal["soxx"]["structure_pattern"], "HH_HL")
+        self.assertTrue(signal["soxx"]["break_below_hl"])
+        self.assertTrue(signal["exit_bullish_position"])
+
+    def test_short_position_exits_when_soxx_reclaims_confirmed_lh(self):
+        soxx_bearish = _bars(_mirror([100, 101, 103, 101, 100, 101, 102, 105, 102, 101, 102, 101, 100]))
+        vixy_bearish = _bars(_mirror([
+            30, 32, 33, 31, 30, 29, 30, 31, 32, 30, 29, 28, 27,
+            28, 29, 28.5, 28, 27.5, 27, 26, 25,
+        ]))
+        signal = analyze_usa_swing_trade_structure(
+            soxx_bearish,
+            vixy_bearish,
+            soxx_price=95.30,
+            vixy_price=174.50,
+        )
+        self.assertTrue(signal["soxx"]["break_above_lh"])
+        self.assertTrue(signal["exit_bearish_position"])
+
+    def test_missing_or_stale_style_inputs_fail_closed(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish[:8],
+            self.vixy_bullish,
+            soxx_price=105.20,
+            vixy_price=25.50,
+        )
+        self.assertFalse(signal["ready"])
+        self.assertEqual(signal["entry_direction"], "")
+
+    def test_mixed_structure_does_not_create_entry_or_exit(self):
+        mixed = _bars([100, 101, 103, 101, 100, 101, 102, 104, 102, 100, 103, 101, 99])
+        result = analyze_swing_structure(mixed, 102.0)
+        self.assertNotEqual(result["structure_pattern"], "HH_HL")
+        self.assertNotEqual(result["structure_pattern"], "LH_LL")
+        self.assertFalse(result["bullish_breakout"])
+        self.assertFalse(result["bearish_breakdown"])
+
+
+if __name__ == "__main__":
+    unittest.main()
