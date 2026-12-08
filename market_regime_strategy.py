@@ -325,7 +325,7 @@ def build_usa_intraday_snapshot_from_bars(
 def fetch_simple_us_market_snapshot(
     now_ts=None, kis_snapshot_fetcher=None
 ):
-    """Fetch the six USA Decision Engine ETFs from KIS OpenAPI only.
+    """Fetch the three QQQ/SOXX/VIXY USA Decision Engine ETFs from KIS OpenAPI only.
 
     Missing or incomplete KIS candles remain missing/partial so the
     Decision Engine can report DATA_WAIT/PARTIAL. USA scoring does not expire
