@@ -65,7 +65,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
                 "USA": {"label": "KST 11:00 (표준시) / 10:00 (서머타임)~익일 05:50 + AFTER", "liquidation_label": "KST 05:50~06:00"},
             },
             "is_trade_time_allowed": lambda market, now, settings, side=None: False,
-            "VERSION": "11.20.21",
+            "VERSION": "12.08.16",
             "time": clock,
             "send_telegram_message": send,
             "log_to_sheet_col": lambda _col, message, dedup_sec=5: (
@@ -98,6 +98,24 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertIn("감지 시각:", sheet_rows[0])
         self.assertIn("감지 시각:", sheet_rows[1])
 
+    def test_gap_session_uses_its_specific_ny_kst_range_label(self):
+        namespace, sent, sheet_rows, _clock, _live, _send_flags = self._namespace([])
+        namespace["get_usa_session"] = lambda _now=None: "GAP"
+        namespace["_usa_session_time_range_label"] = lambda session: (
+            "NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / "
+            "10:00~11:00 (표준시) — 신규 주문 중단"
+            if session == "GAP" else ""
+        )
+
+        namespace["notify_market_session_boundaries"]()
+
+        self.assertEqual(sent, [])
+        self.assertEqual(len(sheet_rows), 2)
+        self.assertIn(
+            "세션 시간: NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / "
+            "10:00~11:00 (표준시) — 신규 주문 중단",
+            sheet_rows[1],
+        )
     def test_retry_only_resends_the_worksheet_part_that_failed(self):
         namespace, sent, sheet_rows, clock, live, send_flags = self._namespace([True, False])
         namespace["notify_market_session_boundaries"]()
