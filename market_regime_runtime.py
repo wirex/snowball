@@ -18,6 +18,10 @@ USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 1
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
 
+# Confirmed five-minute swing breaks are observation-only for the main USA anchors.
+USA_BOS_STRUCTURE_KEYS = ("QQQ", "SOXX")
+USA_BOS_EVENT_MAX_AGE_SEC = 900.0
+
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
     """Build the USA timing sample bucket from aligned QQQ/SOXX bars.
@@ -1477,6 +1481,199 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         f"{sample_label}"
     )
     return True
+
+def _market_regime_notify_bos_structure(snapshot, now_kst=None):
+    """Send separate observation-only alerts for confirmed USA 5m BOS/CHoCH events."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    if not _market_regime_mode_selected("USA"):
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+    state = _market_regime_state_load()
+    if bool(state.get("state_load_error")):
+        return False
+    notifications = state.get("notifications")
+    if not isinstance(notifications, dict):
+        notifications = {}
+        state["notifications"] = notifications
+    previous = notifications.get("USA")
+    previous = previous if isinstance(previous, dict) else {}
+    sent_keys = previous.get("bos_last_sent_event_keys")
+    if not isinstance(sent_keys, dict):
+        sent_keys = {}
+    pending = previous.get("bos_pending_events")
+    if not isinstance(pending, dict):
+        pending = {}
+
+    changed = False
+    for ticker in USA_BOS_STRUCTURE_KEYS:
+        item = snapshot.get(ticker)
+        item = item if isinstance(item, dict) else {}
+        trend = item.get("trend")
+        trend = trend if isinstance(trend, dict) else {}
+        event = trend.get("bos_event")
+        if not isinstance(event, dict):
+            continue
+        event_key = str(event.get("event_key") or "").strip()
+        direction = str(event.get("direction") or "").upper().strip()
+        event_type = str(event.get("event_type") or "").upper().strip()
+        confirmation_ts = _safe_float(
+            event.get("confirmation_timestamp"), 0.0
+        )
+        event_age = now_ts - confirmation_ts if confirmation_ts > 0.0 else None
+        if (
+            not event_key
+            or direction not in {"BULLISH", "BEARISH"}
+            or event_type not in {"BOS", "CHOCH"}
+            or event_age is None
+            or event_age < -30.0
+            or event_age > USA_BOS_EVENT_MAX_AGE_SEC
+            or event_key == str(sent_keys.get(ticker) or "")
+        ):
+            continue
+        existing = pending.get(ticker)
+        if isinstance(existing, dict) and str(existing.get("event_key") or "") == event_key:
+            continue
+        pending[ticker] = {
+            "event_key": event_key,
+            "event": dict(event),
+            "telegram_sent": False,
+            "sheet_written": False,
+        }
+        changed = True
+
+    # Keep failed channel deliveries queued briefly so a transient Telegram or
+    # Sheets error can recover on the next market-engine cycle without duplicates.
+    for ticker, item in list(pending.items()):
+        event = item.get("event") if isinstance(item, dict) else None
+        event = event if isinstance(event, dict) else {}
+        confirmation_ts = _safe_float(event.get("confirmation_timestamp"), 0.0)
+        if confirmation_ts <= 0.0 or now_ts - confirmation_ts > USA_BOS_EVENT_MAX_AGE_SEC:
+            pending.pop(ticker, None)
+            changed = True
+
+    if not pending:
+        previous["bos_last_sent_event_keys"] = sent_keys
+        previous["bos_pending_events"] = pending
+        notifications["USA"] = previous
+        if changed:
+            _market_regime_state_save()
+        return False
+
+    ordered_events = [
+        (ticker, item)
+        for ticker, item in pending.items()
+        if isinstance(item, dict) and isinstance(item.get("event"), dict)
+    ]
+    if not ordered_events:
+        previous["bos_last_sent_event_keys"] = sent_keys
+        previous["bos_pending_events"] = {}
+        notifications["USA"] = previous
+        _market_regime_state_save()
+        return False
+
+    lines = [
+        "📌 [BOS 구조 관찰] USA 완료 5분봉 구조 돌파 확정",
+        f"• 확인 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+    ]
+    for ticker, pending_item in ordered_events:
+        event = pending_item["event"]
+        direction = str(event.get("direction") or "").upper()
+        icon = "🟢" if direction == "BULLISH" else "🔴"
+        event_type = str(event.get("event_type") or "BOS").upper()
+        pattern = str(event.get("structure_pattern") or "UNCONFIRMED")
+        level = _safe_float(event.get("level"), None)
+        break_close = _safe_float(event.get("break_close"), None)
+        confirmation_close = _safe_float(event.get("confirmation_close"), None)
+        distance_atr = _safe_float(event.get("break_distance_atr"), None)
+        relative_volume = _safe_float(event.get("relative_volume"), None)
+        mode = str(event.get("confirmation_mode") or "")
+        level_text = f"{level:,.4f}" if level is not None else "N/A"
+        break_text = f"{break_close:,.4f}" if break_close is not None else "N/A"
+        confirm_text = (
+            f"{confirmation_close:,.4f}" if confirmation_close is not None else "N/A"
+        )
+        atr_text = f"{distance_atr:.2f} ATR" if distance_atr is not None else "N/A"
+        volume_text = (
+            f"{relative_volume:.2f}x" if relative_volume is not None else "미산출"
+        )
+        confirmation_text = (
+            "강한 돌파 즉시 확정" if mode == "STRONG_IMMEDIATE"
+            else "다음 완료 5분봉 종가 유지 확인"
+        )
+        lines.append(
+            f"• {ticker}: {icon} {direction} {event_type} "
+            f"| 구조 {pattern} | 기준 {level_text}"
+        )
+        lines.append(
+            f"  돌파 종가 {break_text} | 유지 종가 {confirm_text} "
+            f"| 강도 {atr_text} | 거래량 {volume_text}"
+        )
+        lines.append(f"  확인: {confirmation_text}")
+    lines.append(
+        "• 관찰 전용 신호입니다. Decision Engine 방향·자동주문·포지션 전환은 변경하지 않습니다."
+    )
+    message = "\n".join(lines)
+
+    if any(not bool(item.get("telegram_sent")) for _ticker, item in ordered_events):
+        try:
+            telegram_sent = bool(
+                send_telegram_message(message, apply_direction_light=False)
+            )
+        except Exception as exc:
+            telegram_sent = False
+            log_event_keepalive(
+                "USA_BOS_STRUCTURE_TELEGRAM_ERROR",
+                f"⚠️ [USA BOS 구조 관찰] Telegram 전송 오류 "
+                f"| {type(exc).__name__}: {str(exc)[:160]}",
+                interval_sec=60,
+            )
+        if telegram_sent:
+            for _ticker, item in ordered_events:
+                item["telegram_sent"] = True
+
+    if any(not bool(item.get("sheet_written")) for _ticker, item in ordered_events):
+        try:
+            sheet_logger = globals().get("log_to_all")
+            if not callable(sheet_logger):
+                raise RuntimeError("log_to_all is unavailable")
+            sheet_ok = bool(sheet_logger(
+                globals().get("COL_SUMM", 14),
+                message,
+                trend_direction=str(ordered_events[0][1]["event"].get("direction") or "NEUTRAL"),
+            ))
+        except Exception as exc:
+            sheet_ok = False
+            log_event_keepalive(
+                "USA_BOS_STRUCTURE_SHEET_ERROR",
+                f"⚠️ [USA BOS 구조 관찰] 워크시트 기록 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:160]}",
+                interval_sec=60,
+            )
+        if sheet_ok:
+            for _ticker, item in ordered_events:
+                item["sheet_written"] = True
+
+    completed = []
+    for ticker, item in ordered_events:
+        if bool(item.get("telegram_sent")) and bool(item.get("sheet_written")):
+            sent_keys[ticker] = str(item.get("event_key") or "")
+            pending.pop(ticker, None)
+            completed.append(ticker)
+
+    previous["bos_last_sent_event_keys"] = sent_keys
+    previous["bos_pending_events"] = pending
+    notifications["USA"] = previous
+    _market_regime_state_save()
+
+    if completed:
+        log_to_file(
+            "✅ [USA BOS 구조 관찰] 채널 기록 완료 "
+            f"| tickers={','.join(completed)}"
+        )
+    return bool(completed)
+
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     """Send a boot-time wait notice, then one current directional snapshot per selected market."""
@@ -3129,6 +3326,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     publish_started = time.perf_counter()
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
+    _market_regime_notify_bos_structure(snapshot, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
     apply_started = time.perf_counter()
@@ -3221,6 +3419,7 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("USA_TIMING_CONFIRM_BARS", USA_TIMING_CONFIRM_BARS)
     names = (
         "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
+        "_market_regime_notify_bos_structure",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
         "_market_regime_state_default", "_market_regime_state_load",
@@ -3256,6 +3455,8 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
+        "USA_BOS_STRUCTURE_KEYS": USA_BOS_STRUCTURE_KEYS,
+        "USA_BOS_EVENT_MAX_AGE_SEC": USA_BOS_EVENT_MAX_AGE_SEC,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         **{
             name: bind_server_function(globals()[name], namespace)
