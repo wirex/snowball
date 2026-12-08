@@ -25,9 +25,6 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
                 float(value) if value is not None else default
             ),
             "_as_kst_datetime": lambda value=None: value or now,
-            "_market_regime_timing_price_line": lambda *_args, **_kwargs: (
-                "• 현재가: test"
-            ),
             "send_telegram_message": lambda message, **_kwargs: (
                 messages.append(message) or True
             ),
@@ -35,6 +32,12 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
             "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
         installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        # Keep this notifier-only quote stub after the installer binds its
+        # production helper into the shared namespace.
+        namespace["_market_regime_timing_price_line"] = lambda *_args, **_kwargs: (
+            "• 현재가: test"
+        )
         return installed, state, messages, now
 
     def test_installer_publishes_usa_timing_constants_to_shared_namespace(self):

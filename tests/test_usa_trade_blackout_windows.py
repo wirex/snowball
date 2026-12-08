@@ -104,6 +104,12 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50), settings))
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 23, 59), settings))
 
+        # DST shifts a 00:00 KST winter anchor back to 23:00 without date underflow.
+        dst_before_open = datetime(2026, 7, 8, 22, 59, tzinfo=KST)
+        dst_open = datetime(2026, 7, 8, 23, 0, tzinfo=KST)
+        self.assertFalse(is_trade_time_allowed("USA", dst_before_open, settings))
+        self.assertTrue(is_trade_time_allowed("USA", dst_open, settings))
+
     def test_2400_and_decimal_formatted_sheet_values_are_normalized(self):
         self.assertEqual(parse_trade_time_value("2400").strftime("%H:%M"), "00:00")
         self.assertEqual(parse_trade_time_value("550.00").strftime("%H:%M"), "05:50")

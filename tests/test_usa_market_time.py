@@ -154,7 +154,8 @@ class TestKstFirstMarketWindows(unittest.TestCase):
             (datetime(2026, 11, 14, 9, 59, tzinfo=self.kst), "AFTER"),
             (datetime(2026, 11, 14, 10, 0, tzinfo=self.kst), "GAP"),
             (datetime(2026, 11, 14, 10, 59, tzinfo=self.kst), "GAP"),
-            (datetime(2026, 11, 14, 11, 0, tzinfo=self.kst), "DAY"),
+            (datetime(2026, 11, 13, 11, 0, tzinfo=self.kst), "DAY"),
+            (datetime(2026, 11, 14, 11, 0, tzinfo=self.kst), "CLOSED"),
         )
         for stamp, expected in cases:
             with self.subTest(stamp=stamp):

@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.09.04"
+VERSION = "12.09.05"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -2182,7 +2182,7 @@ def score_usa_decision(
     snapshot, now_ts=None, adaptive_profile=None, *,
     weights_override=None, require_hh_hl_lh_ll=False,
 ):
-    """Score a U.S. ETF set; live USA direction can require confirmed swing structure."""
+    """Score U.S. ETF inputs; optional swing-structure gating is disabled by default."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:

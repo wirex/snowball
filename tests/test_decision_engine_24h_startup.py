@@ -519,12 +519,18 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         notify = _install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
         now = datetime(2026, 12, 3, 2, 0, tzinfo=timezone(timedelta(hours=9)))
 
-        def sample(direction, key, score, *, status="READY", confidence=100.0, evaluated=True):
-            return {
+        def sample(
+            direction, key, score, *, status="READY", confidence=100.0,
+            evaluated=True, usa_bucket=None,
+        ):
+            result = {
                 "status": status, "confidence": confidence, "direction": direction,
                 "evaluated": evaluated, "duplicate_bar": not evaluated,
                 "bar_key": key, "score": score,
             }
+            if usa_bucket is not None:
+                result["usa_timing_5m_bucket"] = usa_bucket
+            return result
 
         # BULLISH requires two distinct completed bars and maps to BUY.
         self.assertFalse(notify("KOR", sample("BULLISH", "kor-bull-1", 22.0), now))
@@ -542,28 +548,28 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         # They also clear a pending directional confirmation sequence.
         confidence = 80.0
         self.assertFalse(notify(
-            "USA", sample("BULLISH", "usa-bull-pending", 8.0), now
+            "USA", sample("BULLISH", "usa-bull-pending", 8.0, usa_bucket=100), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-1", -8.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-1", -8.0, status="PARTIAL", confidence=confidence, usa_bucket=101), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-2", -3.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-2", -3.0, status="PARTIAL", confidence=confidence, usa_bucket=102), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-3", 2.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-3", 2.0, status="PARTIAL", confidence=confidence, usa_bucket=103), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-4", -3.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-4", -3.0, status="PARTIAL", confidence=confidence, usa_bucket=104), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-5", -8.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-5", -8.0, status="PARTIAL", confidence=confidence, usa_bucket=105), now
         ))
         self.assertEqual(len(messages), 2)
 
         # The first BULLISH sample after NEUTRAL must start a fresh 2-bar run.
-        self.assertFalse(notify("USA", sample("BULLISH", "usa-bull-1", 12.0), now))
-        self.assertTrue(notify("USA", sample("BULLISH", "usa-bull-2", 14.0), now))
+        self.assertFalse(notify("USA", sample("BULLISH", "usa-bull-1", 16.0, usa_bucket=106), now))
+        self.assertTrue(notify("USA", sample("BULLISH", "usa-bull-2", 18.0, usa_bucket=107), now))
         self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[2])
         self.assertEqual(len(messages), 3)
 
@@ -735,7 +741,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("UUP 달러 ETF", REGIME)
         self.assertIn("include_quality_diagnostics=True", REGIME)
         self.assertIn('if mode == "USA" and include_quality_diagnostics:', REGIME)
-        self.assertIn("log_to_all(\n        COL_SUMM,\n        message,", REGIME)
+        self.assertIn("log_to_file(message)", REGIME)
         self.assertNotIn("STALE_CONTEXT×80%", REGIME)
         self.assertNotIn("STALE_CONTEXT×50%", REGIME)
         self.assertNotIn("STALE_CONTEXT×25%", REGIME)
@@ -793,14 +799,14 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         publisher = REGIME[start:end]
         self.assertIn("_market_regime_notify_direction_change(", publisher)
         self.assertNotIn("send_telegram_message(", publisher)
-        self.assertIn("log_to_all(", publisher)
+        self.assertIn("log_to_file(message)", publisher)
 
     def test_market_timing_notifier_suppresses_neutral_score_changes(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
         end = REGIME.index("def _market_regime_startup_direction_notice(", start)
         notifier = REGIME[start:end]
         self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', notifier)
-        self.assertIn('if direction == "NEUTRAL":', notifier)
+        self.assertIn('if direction == "NEUTRAL" and not neutral_ready:', notifier)
         self.assertIn('"telegram_neutral_count": 0', notifier)
         self.assertIn('"telegram_neutral_score": None', notifier)
         self.assertIn('"telegram_neutral_candidate_action": ""', notifier)
@@ -824,7 +830,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매도 체결시각:", TRADES)
 
     def test_detailed_sheet_status_writes_each_distinct_evaluated_bar(self):
-        sheet_rows = []
+        file_rows = []
         telegram_statuses = []
         namespace = {
             "_as_kst_datetime": lambda value=None: value,
@@ -834,9 +840,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "_market_regime_status_message": lambda mode, result, now_kst=None: (
                 f"{mode}:{result.get('bar_key')}"
             ),
-            "log_to_all": lambda column, message, trend_direction=None: sheet_rows.append(
-                (column, message, trend_direction)
-            ),
+            "log_to_file": lambda message: file_rows.append(message),
             "_market_regime_startup_direction_notice": lambda *args, **kwargs: False,
             "COL_SUMM": 14,
         }
@@ -848,8 +852,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL"},
             start,
         ))
-        # A second distinct bar with the same NEUTRAL state is written to the sheet.
-        # Duplicate snapshots never create duplicate sheet rows or timing notifications.
+        # A second distinct bar with the same NEUTRAL state is written to the runtime file.
+        # Duplicate snapshots never create duplicate file rows or timing notifications.
         self.assertTrue(publish(
             "USA",
             {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL"},
@@ -861,8 +865,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
              "direction": "NEUTRAL"},
             start + timedelta(seconds=20),
         ))
-        self.assertEqual([row[1] for row in sheet_rows], ["USA:bar-1", "USA:bar-2"])
-        self.assertEqual([row[2] for row in sheet_rows], ["NEUTRAL", "NEUTRAL"])
+        self.assertEqual(file_rows, ["USA:bar-1", "USA:bar-2"])
         self.assertEqual(
             telegram_statuses,
             ["USA:bar-1:None", "USA:bar-2:None", "USA:bar-2:None"],

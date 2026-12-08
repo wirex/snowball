@@ -835,7 +835,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
 
     def test_usa_daymarket_premarket_regular_history_is_one_trade_cycle(self):
         kst = ZoneInfo("Asia/Seoul")
-        current = datetime(2026, 11, 30, 10, 0, tzinfo=kst)
+        current = datetime(2026, 11, 30, 11, 0, tzinfo=kst)
         end = datetime(2026, 12, 1, 0, 35, tzinfo=kst)
         full_history = []
         index = 0

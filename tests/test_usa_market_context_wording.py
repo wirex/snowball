@@ -76,11 +76,10 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("_fetch_intraday_snapshot_with_fallbacks", simple_fetcher)
         self.assertIn("if count >= 49:", self.forecast)
 
-    def test_live_usa_direction_uses_all_six_etfs_and_requires_anchor_structure(self):
-        self.assertIn("USA_DIRECTION_WEIGHTS = dict(SIMPLE_US_WEIGHTS)", self.forecast)
-        self.assertIn('USA_STRUCTURE_REQUIRED_ETF_KEYS = frozenset({"QQQ", "SOXX"})', self.forecast)
-        self.assertIn('weights_override=USA_DIRECTION_WEIGHTS', self.forecast)
-        self.assertIn('require_hh_hl_lh_ll=True', self.forecast)
+    def test_live_usa_direction_uses_all_six_etfs_without_structure_score_gate(self):
+        self.assertIn("return score_usa_decision(snapshot, now_ts=now_ts)", self.forecast)
+        self.assertNotIn("require_hh_hl_lh_ll=True", self.forecast)
+        self.assertNotIn("weights_override=USA_DIRECTION_WEIGHTS", self.forecast)
         self.assertIn("def _confirmed_swing_structure(", self.forecast)
         self.assertIn('structure_method="confirmed_swings"', self.strategy)
         self.assertIn("structure_high_change_pct", self.forecast)
