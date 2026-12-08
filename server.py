@@ -1399,7 +1399,7 @@ def notify_market_session_boundaries():
 
             # Session status is operational context, not a trading event.
             # Keep the complete transition in dated runtime logs; never route it
-            # through log_to_sheet_col(), whose allowlist is intentionally trade-only.
+            # through the TRADING worksheet insertion path, which is intentionally trade-only.
             expected_parts = {part_id for part_id, _message in message_parts}
             for part_id, message in message_parts:
                 log_to_file(message)
