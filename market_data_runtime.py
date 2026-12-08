@@ -3984,7 +3984,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         if not ticker or ticker.isdigit():
             return pd.DataFrame()
 
-        # KST 07:00~10:00 is the KIS AFTER-to-DAY handoff.
+        # NY 20:00~21:00 is the AFTER-to-DAY handoff:
+        # KST 09:00~10:00 during DST / 10:00~11:00 during standard time.
         # Keep the analysis loop alive using the last real market bars, but do
         # not manufacture flat one-minute candles or imply that a fresh quote exists.
         if str(get_usa_session() or "").upper().strip() == "GAP":
@@ -3995,7 +3996,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 log_event_keepalive(
                     f"USA_GAP_CACHED_MONITOR_{ticker}",
                     f"👀 [USA GAP MONITOR] {ticker} 마지막 정상 시장봉으로 상태 감시 "
-                    f"| cached_rows={len(_gap_frame)} | KST 07:00~10:00 신규 주문 중단",
+                    f"| cached_rows={len(_gap_frame)} | KST 09:00~10:00 (DST) / 10:00~11:00 (ST) 신규 주문 중단",
                     interval_sec=300,
                 )
                 return _gap_frame
