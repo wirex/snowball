@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.08.04
+# Version: 12.08.05
+# 12.08.05: Show KOR previous-close price changes alongside domestic factor scores.
 # 12.08.04: Align KOR momentum-only fallback, consensus weights, and factor display with USA.
 # 12.08.03: Require two consecutive completed 5m bars, READY inputs, and ±15 score for USA timing alerts.
 # 12.08.02: Separate USA Flash Crash warnings from official two-sample Decision Engine direction and orders.
