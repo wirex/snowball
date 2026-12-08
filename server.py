@@ -4455,7 +4455,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     # independent from whether a BUY/SELL timing alert or order was generated.
     is_direction_row = bool(
         re.search(
-            r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)",
+            r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)",
             log_msg,
             flags=re.IGNORECASE,
         )
