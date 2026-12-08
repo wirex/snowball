@@ -1213,7 +1213,7 @@ def _usa_session_time_range_label(session) -> str:
 
 
 def notify_market_session_boundaries():
-    """Send each session END/START notice as its own Telegram message."""
+    """Log each session END/START notice separately; never write it to TRADING."""
     try:
         LIVE_CONFIG["_SESSION_BOUNDARY_TELEGRAM_V2"] = True
         now_kst = _as_kst_datetime()
