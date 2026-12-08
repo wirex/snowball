@@ -302,6 +302,88 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 35.0)
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
 
+    def test_live_usa_direction_uses_only_three_etfs_and_confirms_swing_structure(self):
+        from forecast_engine import USA_DIRECTION_WEIGHTS, score_market_forecast
+
+        self.assertEqual(set(USA_DIRECTION_WEIGHTS), {"QQQ", "SOXX", "VIXY"})
+        self.assertAlmostEqual(USA_DIRECTION_WEIGHTS["QQQ"], 100.0 / 3.0)
+        self.assertAlmostEqual(USA_DIRECTION_WEIGHTS["SOXX"], 140.0 / 3.0)
+        self.assertAlmostEqual(USA_DIRECTION_WEIGHTS["VIXY"], 20.0)
+        self.assertAlmostEqual(sum(USA_DIRECTION_WEIGHTS.values()), 100.0)
+
+        def factor(ticker, trend_score, structure_pattern):
+            item = snap(
+                trend_score, ticker, "VIXY" if ticker == "VIXY" else ""
+            )
+            item.update({
+                "trend": {
+                    "ready": True,
+                    "trend_score": float(trend_score),
+                    "trend_direction": (
+                        "BULLISH" if trend_score > 0
+                        else "BEARISH" if trend_score < 0 else "WAIT"
+                    ),
+                    "structure_pattern": structure_pattern,
+                    "five_minute_bars": 12,
+                    "required_bars": 10,
+                },
+                "change_1m_pct": 0.0,
+                "change_5m_pct": 0.0,
+                "change_15m_pct": 0.0,
+            })
+            return item
+
+        bullish_snapshot = {
+            "QQQ": factor("QQQ", 70.0, "HH_HL"),
+            "SOXX": factor("SOXX", 70.0, "HH_HL"),
+            # VIXY price making LH+LL is positive for risk assets after inversion.
+            "VIXY": factor("VIXY", -70.0, "LH_LL"),
+            # Large opposing values must not enter the live USA direction score.
+            "USO": factor("USO", -100.0, "LH_LL"),
+            "IEF": factor("IEF", -100.0, "LH_LL"),
+            "UUP": factor("UUP", -100.0, "LH_LL"),
+        }
+        bullish = score_market_forecast("USA", bullish_snapshot, now_ts=NOW)
+        self.assertEqual(bullish["status"], "READY")
+        self.assertEqual(bullish["direction"], "BULLISH")
+        self.assertEqual(set(bullish["factor_weights"]), {"QQQ", "SOXX", "VIXY"})
+        self.assertEqual(set(bullish["component_scores"]), {"QQQ", "SOXX", "VIXY"})
+        self.assertTrue(all(
+            bullish["factor_rows"][key]["structure_gate"] == "PASS"
+            for key in ("QQQ", "SOXX", "VIXY")
+        ))
+        self.assertGreater(bullish["component_scores"]["VIXY"], 0.0)
+
+        bearish_snapshot = {
+            "QQQ": factor("QQQ", -70.0, "LH_LL"),
+            "SOXX": factor("SOXX", -70.0, "LH_LL"),
+            # VIXY rising with HH+HL is a bearish market contribution.
+            "VIXY": factor("VIXY", 70.0, "HH_HL"),
+        }
+        bearish = score_market_forecast("USA", bearish_snapshot, now_ts=NOW)
+        self.assertEqual(bearish["status"], "READY")
+        self.assertEqual(bearish["direction"], "BEARISH")
+        self.assertLess(bearish["component_scores"]["VIXY"], 0.0)
+
+        unconfirmed_snapshot = {
+            "QQQ": factor("QQQ", 70.0, "MIXED"),
+            "SOXX": factor("SOXX", 70.0, "MIXED"),
+            "VIXY": factor("VIXY", -70.0, "MIXED"),
+        }
+        unconfirmed = score_market_forecast(
+            "USA", unconfirmed_snapshot, now_ts=NOW
+        )
+        self.assertEqual(unconfirmed["status"], "PARTIAL")
+        self.assertEqual(unconfirmed["direction"], "NEUTRAL")
+        self.assertTrue(all(
+            unconfirmed["factor_rows"][key]["structure_gate"] == "WAIT"
+            for key in ("QQQ", "SOXX", "VIXY")
+        ))
+        self.assertTrue(all(
+            abs(value or 0.0) < 0.001
+            for value in unconfirmed["component_scores"].values()
+        ))
+
     def test_usa_adaptive_profile_changes_only_the_shadow_scorer_inputs(self):
         from forecast_engine import score_usa_decision
 
