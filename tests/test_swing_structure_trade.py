@@ -118,6 +118,21 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertTrue(signal["soxx"]["break_above_lh"])
         self.assertTrue(signal["exit_bearish_position"])
 
+    def test_soxx_hl_exit_does_not_wait_for_a_complete_vixy_pivot_pattern(self):
+        mixed_vixy = _bars([
+            30, 32, 33, 31, 30, 31, 32, 31, 29, 30, 31, 29, 28,
+        ])
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish,
+            mixed_vixy,
+            soxx_price=100.70,
+            vixy_price=29.50,
+        )
+        self.assertTrue(signal["ready"])
+        self.assertEqual(signal["soxx"]["structure_pattern"], "HH_HL")
+        self.assertNotIn(signal["vixy"]["structure_pattern"], {"HH_HL", "LH_LL"})
+        self.assertTrue(signal["exit_bullish_position"])
+
     def test_missing_or_stale_style_inputs_fail_closed(self):
         signal = analyze_usa_swing_trade_structure(
             self.soxx_bullish[:8],
