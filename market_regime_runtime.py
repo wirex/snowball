@@ -1730,30 +1730,20 @@ def _market_regime_notify_structure_break(mode, result, now_kst=None):
     lines.append("• 관찰 전용: 공식 방향·매수·매도·청산 주문은 변경하지 않습니다.")
     message = "\n".join(lines)
 
-    try:
-        sent = bool(send_telegram_message(message, apply_direction_light=False))
-    except Exception as exc:
-        sent = False
-        logger = globals().get("log_event_keepalive")
-        if callable(logger):
-            logger(
-                "USA_STRUCTURE_BREAK_TELEGRAM_ERROR",
-                f"⚠️ [USA STRUCTURE BREAK] Telegram 전송 오류 "
-                f"| {type(exc).__name__}: {str(exc)[:120]}",
-                interval_sec=60,
-            )
-    if not sent:
-        return False
+    # BOS/CHoCH is retained as a file-only diagnostic; it is not an
+    # independent USA order signal and does not send Telegram.
+    file_logger = globals().get("log_to_file")
+    if callable(file_logger):
+        file_logger(message)
 
     previous["structure_break_event_keys"] = (sent_keys + [
         event["key"] for event in new_events
     ])[-100:]
     notifications[mode] = previous
     _market_regime_state_save()
-    file_logger = globals().get("log_to_file")
     if callable(file_logger):
         file_logger(
-            "✅ [USA STRUCTURE BREAK] Telegram 전송 "
+            "📝 [USA STRUCTURE DIAGNOSTIC] 파일 로그 기록 "
             + " | ".join(
                 f"{event['ticker']}:{event['type']}:{event['direction']}"
                 f"@{event['level']:.2f}"
@@ -1772,8 +1762,8 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     if mode != "USA":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # Market status and structure observations belong in runtime logs, not TRADING history.
-    # Telegram gets only the configured startup snapshot and confirmed timing notifications.
+    # Market status and BOS/CHoCH structure observations belong in runtime logs.
+    # USA trade alerts come from the separate SOXX/VIXY HH/HL and LH/LL engine.
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
@@ -3306,6 +3296,30 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
     market_state = _market_regime_market_state("USA", session_date)
     if not isinstance(market_state, dict):
         return False
+
+    # Upgrade from the former six-ETF score-driven trade path exactly once.
+    # Old score samples must never count as the first HH/HL structure sample.
+    strategy_marker = "SOXX_VIXY_HH_HL_LH_LL_V1"
+    if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
+        market_state["usa_trade_signal_strategy"] = strategy_marker
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["last_source_key"] = ""
+        market_state["swing_entry_candidate_direction"] = ""
+        market_state["swing_entry_candidate_count"] = 0
+        market_state["swing_entry_candidate_key"] = ""
+        _market_regime_state_save()
+
+    if not source_key:
+        # Missing/stale SOXX or VIXY data breaks consecutive confirmation.
+        if not bool(signal.get("ready")):
+            market_state["candidate_direction"] = ""
+            market_state["candidate_count"] = 0
+            market_state["swing_entry_candidate_direction"] = ""
+            market_state["swing_entry_candidate_count"] = 0
+            market_state["swing_entry_candidate_key"] = ""
+            _market_regime_state_save()
+        return False
     if str(market_state.get("last_swing_structure_source_key") or "") == source_key:
         return False
     market_state["last_swing_structure_source_key"] = source_key
@@ -3333,6 +3347,8 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         )
 
     if not bool(signal.get("ready")):
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
         market_state["swing_entry_candidate_direction"] = ""
         market_state["swing_entry_candidate_count"] = 0
         market_state["swing_entry_candidate_key"] = ""
