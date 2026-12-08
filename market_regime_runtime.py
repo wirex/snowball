@@ -1454,11 +1454,11 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         score_text = f" | 총점 참고: {score:+.2f}/100" if score is not None else ""
         message = (
             f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
-            "재시작 후 현재 방향 확인 대기\\n"
-            "• 현재 방향: 최신 완료봉 데이터 확인 중\\n"
-            f"• 판정 상태: 방향 산출 대기 ({status_text}){score_text}\\n"
-            "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\\n"
-            f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\\n"
+            "재시작 후 현재 방향 확인 대기\n"
+            "• 현재 방향: 최신 완료봉 데이터 확인 중\n"
+            f"• 판정 상태: 방향 산출 대기 ({status_text}){score_text}\n"
+            "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
+            f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
             "• 상태 안내 전용이며 신규 매수·매도 주문 지시가 아닙니다."
         )
         try:
@@ -1497,13 +1497,13 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
     message = (
         f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
-        "재시작 후 현재 방향 확인\\n"
-        f"• 현재 방향: {label}\\n"
+        "재시작 후 현재 방향 확인\n"
+        f"• 현재 방향: {label}\n"
         f"• 종합 점수: {score:+.2f}/100 | 판정: {status}"
-        f"{confidence_text}\\n"
-        f"{confirmation_progress}\\n"
+        f"{confidence_text}\n"
+        f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
-        "\\n• 해당 시장의 새 완료봉 데이터 기준 상태 보고이며, 신규 매수·매도 주문 지시가 아닙니다."
+        "\n• 해당 시장의 새 완료봉 데이터 기준 상태 보고이며, 신규 매수·매도 주문 지시가 아닙니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -1527,6 +1527,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"| direction={direction} | score={score:+.2f} | status={status}"
     )
     return True
+
 
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Write status to Sheets and send one fresh startup direction summary."""
