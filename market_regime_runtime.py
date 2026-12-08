@@ -1574,14 +1574,15 @@ def _market_regime_notify_bos_structure(snapshot, now_kst=None):
         return False
 
     lines = [
-        "📌 [BOS 구조 관찰] USA 완료 5분봉 구조 돌파 확정",
+        "📌 [USA] [BOS 구조 관찰] 완료 5분봉 구조 돌파 확정",
         f"• 확인 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
     ]
     for ticker, pending_item in ordered_events:
         event = pending_item["event"]
         direction = str(event.get("direction") or "").upper()
         icon = "🟢" if direction == "BULLISH" else "🔴"
-        event_type = str(event.get("event_type") or "BOS").upper()
+        event_type_value = str(event.get("event_type") or "BOS").upper()
+        event_type = "CHoCH" if event_type_value == "CHOCH" else "BOS"
         pattern = str(event.get("structure_pattern") or "UNCONFIRMED")
         level = _safe_float(event.get("level"), None)
         break_close = _safe_float(event.get("break_close"), None)
