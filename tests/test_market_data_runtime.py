@@ -416,7 +416,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         ).timestamp()
         upsert = self.installed["_symbol_market_db_upsert_bars"]
 
-        for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"):
+        for ticker in ("QQQ", "SOXX", "VIXY"):
             minute_bars = [
                 {
                     "timestamp": regular_open + index * 60.0,
@@ -477,7 +477,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         snapshot = self.installed["_market_regime_read_kor_us_context_snapshot"](
             now_ts=now_ts
         )
-        for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"):
+        for ticker in ("QQQ", "SOXX", "VIXY"):
             with self.subTest(ticker=ticker):
                 row = snapshot[ticker]
                 self.assertEqual(row["source_session"], "REGULAR")
@@ -545,7 +545,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
     def test_kor_and_usa_share_the_exact_same_usa_snapshot(self):
         calls = []
-        symbols = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+        symbols = ("QQQ", "SOXX", "VIXY")
         sample_ts = datetime(
             2026, 12, 2, 14, 56, tzinfo=ZoneInfo("Asia/Seoul")
         ).timestamp()
@@ -1151,7 +1151,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(to_float({"close": "1,234.50"}, ["close"]), 1234.5)
         self.assertIsNone(to_float({"close": "N/A"}, ["close"]))
 
-    def test_usa_simple_snapshot_uses_qqq_and_soxx_etfs_without_futures(self):
+    def test_usa_simple_snapshot_uses_only_qqq_soxx_vixy_without_macro_extras(self):
         calls = []
         self.namespace.update({
             "datetime": datetime,
@@ -1164,10 +1164,10 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 )
             ),
             "_fetch_kis_usa_macro_etf_snapshots": (
-                lambda now_ts: {
+                lambda now_ts, symbols=None: {
                     "macro": {
-                        "UUP": {
-                            "last": 28.0, "timestamp": now_ts - 60.0,
+                        "VIXY": {
+                            "last": 18.5, "timestamp": now_ts - 60.0,
                             "age_sec": 60.0, "trend": {"ready": True, "trend_score": 22.0},
                         },
                     },
@@ -1182,12 +1182,12 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
         self.assertIsNone(result["QQQ"])
         self.assertIsNone(result["SOXX"])
-        self.assertIsNone(result["VIXY"])
-        self.assertIsNone(result["USO"])
-        self.assertIsNone(result["IEF"])
-        self.assertEqual(result["UUP"]["proxy_symbol"], "UUP")
-        self.assertEqual(result["UUP"]["symbol"], "UUP")
-        self.assertEqual(set(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")).issubset(result), True)
+        self.assertEqual(result["VIXY"]["proxy_symbol"], "VIXY")
+        self.assertEqual(result["VIXY"]["symbol"], "VIXY")
+        self.assertNotIn("USO", result)
+        self.assertNotIn("IEF", result)
+        self.assertNotIn("UUP", result)
+        self.assertEqual(set(("QQQ", "SOXX", "VIXY")).issubset(result), True)
         self.assertNotIn("NQ", result)
         self.assertFalse(any(call[0] == "futures" for call in calls))
         stock_calls = [call for call in calls if call[0] == "stock"]
