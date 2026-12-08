@@ -390,6 +390,88 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("전일 종가 비교 불가", unavailable_message)
         self.assertNotIn("12/02", unavailable_message)
 
+    def test_kor_decision_engine_status_shows_domestic_price_changes(self):
+        def safe_float(value, default=None):
+            try:
+                return float(value)
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "_safe_float": safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "get_usa_session": lambda _value: "CLOSED",
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "dtime": dtime,
+            "KOR_HOLIDAYS": set(),
+        }
+        builder = _install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        now_kst = datetime(
+            2026, 12, 8, 11, 0, tzinfo=timezone(timedelta(hours=9))
+        )
+        factor_rows = {
+            "K200F": {
+                "last_value": 845.10, "previous_close": 842.40,
+                "previous_close_cycle_key": "2026-12-07",
+            },
+            "SAMSUNG": {
+                "last_value": 102000.0, "previous_close": 100760.0,
+                "previous_close_cycle_key": "2026-12-07",
+            },
+            "SK_HYNIX": {
+                "last_value": 180000.0, "previous_close": 175000.0,
+                "previous_close_cycle_key": "2026-12-07",
+            },
+            "USDKRW": {
+                "last_value": 1434.25, "previous_close": 1435.45,
+            },
+        }
+        result = {
+            "direction": "BEARISH",
+            "status": "PARTIAL",
+            "score": -24.0,
+            "confidence": 70.0,
+            "reason": "test",
+            "details": {
+                "component_scores": {
+                    "K200F": -40.3, "SAMSUNG": -54.5, "SK_HYNIX": -41.0,
+                    "US_MARKET": 9.7, "FOREIGN_FLOW": 49.5, "USDKRW": -42.5,
+                },
+                "factor_weights": {
+                    "K200F": 35.0, "SAMSUNG": 15.0, "SK_HYNIX": 15.0,
+                    "US_MARKET": 20.0, "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
+                },
+                "effective_factor_weights": {
+                    "K200F": 35.0, "SAMSUNG": 15.0, "SK_HYNIX": 15.0,
+                    "US_MARKET": 16.0, "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
+                },
+                "factor_rows": factor_rows,
+            },
+        }
+
+        message = builder("KOR", result, now_kst, include_quality_diagnostics=False)
+        self.assertIn(
+            "845.10pt (+0.32%, +2.70pt vs 12/07 842.40pt)", message
+        )
+        self.assertIn(
+            "₩102,000 (+1.23%, +₩1,240 vs 12/07 ₩100,760)", message
+        )
+        self.assertIn(
+            "₩180,000 (+2.86%, +₩5,000 vs 12/07 ₩175,000)", message
+        )
+        self.assertIn(
+            "₩1,434.25 (-0.08%, -₩1.20 vs 전일 ₩1,435.45)", message
+        )
+
+        # Price fields are informational: removing prior closes removes only
+        # the delta display, not the current-price display or factor score.
+        for row in factor_rows.values():
+            row["previous_close"] = None
+        unavailable = builder("KOR", result, now_kst, include_quality_diagnostics=False)
+        self.assertIn("845.10pt", unavailable)
+        self.assertNotIn("vs 12/07", unavailable)
+        self.assertNotIn("전일 ₩1,435.45", unavailable)
+
     def test_decision_engine_status_title_starts_with_direction_light(self):
         start = REGIME.index("def _market_regime_status_message(")
         end = REGIME.index("def _market_regime_notify_direction_change(", start)
