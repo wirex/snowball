@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.06
+# Version: 12.09.07
+# 12.09.07: Add KOR crash-risk early warning; alert-only, isolated from orders.
 # 12.09.06: Use SOXX/VIXY HH-HL and LH-LL structure for USA trade timing.
 # 12.09.05: Fix midnight/DST clock rollover and align regression coverage.
 # 12.09.04: Keep operational session notices in file logs, not TRADING sheet.
@@ -134,7 +135,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.06"
+VERSION = "12.09.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1842,6 +1843,9 @@ def send_telegram_message(
         "[STARTUP DIRECTION]" in str(msg)
         and _telegram_decision_status
     )
+    _telegram_kor_crash_warning = (
+        "[KOR] [CRASH EARLY WARNING]" in str(msg)
+    )
     # Market-state chatter remains silent except for one fresh startup direction
     # summary per selected market, after the Decision Engine returns a valid sample.
     if not (
@@ -1849,6 +1853,7 @@ def send_telegram_message(
         or _verified_trade_fill
         or _telegram_market_timing
         or _telegram_startup_direction
+        or _telegram_kor_crash_warning
     ):
         return False
 
@@ -1940,6 +1945,7 @@ def send_telegram_message(
         and not _telegram_startup_notice
         and not _telegram_decision_status
         and not _telegram_market_timing
+        and not _telegram_kor_crash_warning
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA NY20:00~21:00 (KST 09:00~10:00 DST / 10:00~11:00 ST) 일반 알림 억제 "
@@ -1954,6 +1960,7 @@ def send_telegram_message(
         for marker in (
             "[매매]", "[매매 타이밍]", "[DIRECTION]", "[체결]", "[주문 완료]", "[매수 완료]",
             "[매도 완료]", "[청산 완료]", "[손절 체결]", "[실제 체결]",
+            "[CRASH EARLY WARNING]",
         )
     )
     _telegram_background_only_markers = (
@@ -1988,6 +1995,7 @@ def send_telegram_message(
         is_market_opening_warmup_active(_opening_warmup_mode)
         and not _telegram_market_timing
         and not _telegram_startup_direction
+        and not _telegram_kor_crash_warning
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
@@ -11013,6 +11021,7 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
     history = state.get("flow_history") or []
     current_flow = history[-1] if history else None
     market = {
+        "flow_history": [dict(item) for item in history[-12:] if isinstance(item, dict)],
         "ready": bool(
             isinstance(current_flow, dict)
             and current_flow.get("futures_ok")
@@ -12464,6 +12473,8 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
+from kor_crash_warning_runtime import install_kor_crash_warning_runtime as _install_kor_crash_warning_runtime
+globals().update(_install_kor_crash_warning_runtime(globals()))
 from market_regime_runtime import install_market_regime_runtime as _install_market_regime_runtime
 globals().update(_install_market_regime_runtime(globals()))
 from adaptive_weight_runtime import install_adaptive_weight_runtime as _install_adaptive_weight_runtime
