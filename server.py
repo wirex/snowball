@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.08.07
+# Version: 12.08.08
+# 12.08.08: Use QQQ/SOXX/VIXY with HH/HL or LH/LL for USA direction; pause automatic Gemini queries.
 # 12.08.07: Send read-only KOR/USA startup direction after the first valid evaluation.
 # 12.08.06: Publish USA timing constants to rebound runtime functions.
 # 12.08.05: Show KOR previous-close price changes alongside domestic factor scores.
@@ -119,7 +120,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.07"
+VERSION = "12.08.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -156,6 +157,8 @@ from auto_mode_state_runtime import save_auto_mode_state
 # 11.30.17: Automatic direction and reversal are owned exclusively by the shared Decision Engine.
 # Trend scoring uses completed source bars; no BOS, Stochastic, or legacy EMA strategy is loaded.
 MARKET_REGIME_TRADING_ENABLED = True
+# Keep the adaptive-weight Gemini code installed, but do not schedule or query it.
+USA_ADAPTIVE_WEIGHTS_ENABLED = False
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
 DECISION_ENGINE_TREND = "DECISION_ENGINE"
@@ -12561,7 +12564,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # ==============================================================================
 # 11.30.12: One-minute market-regime execution.
 # KOR = KOSPI200 futures + Samsung + SK hynix + compact US context.
-# USA = QQQ + SOXX + VIXY + USO + IEF ETFs.
+# USA direction = QQQ + SOXX + VIXY; KOR keeps its existing U.S. context.
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
@@ -12765,7 +12768,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
-        "USA QQQ+SOXX+VIXY+USO+IEF. "
+        "USA QQQ+SOXX+VIXY (HH/HL·LH/LL). "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
@@ -12786,7 +12789,6 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
-    t_adaptive_weights = threading.Thread(target=usa_adaptive_weight_thread, name="USAAdaptiveWeightAI", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_kor_decision.start()
@@ -12794,7 +12796,18 @@ if __name__ == "__main__":
     t_tele.start()
     t_decision_exit.start()
     t_usa_regime.start()
-    t_adaptive_weights.start()
+    if USA_ADAPTIVE_WEIGHTS_ENABLED:
+        t_adaptive_weights = threading.Thread(
+            target=usa_adaptive_weight_thread,
+            name="USAAdaptiveWeightAI",
+            daemon=True,
+        )
+        t_adaptive_weights.start()
+    else:
+        log_to_file(
+            "⏸️ [USA ADAPTIVE WEIGHTS] Gemini 자동 문의 중단 "
+            "| 분석 모듈과 API 코드는 보존"
+        )
     t_manual_guard.start()
     t_range_guard.start()
 
