@@ -374,6 +374,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "usdkrw": {
                 "status": "READY", "age_sec": 30.0,
                 "trend_score": -35.0, "last": 1450.0,
+                "previous_close": 1451.2,
+                "previous_close_cycle_key": "2026-12-07",
                 "change_15m_pct": -0.05,
             },
         }
@@ -382,6 +384,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertGreater(positive["component_scores"]["USDKRW"], 0.0)
         self.assertEqual(positive["factor_weights"]["FOREIGN_FLOW"], 5.0)
         self.assertEqual(positive["factor_weights"]["USDKRW"], 10.0)
+        self.assertEqual(positive["factor_rows"]["USDKRW"]["last_value"], 1450.0)
+        self.assertEqual(positive["factor_rows"]["USDKRW"]["previous_close"], 1451.2)
+        self.assertEqual(
+            positive["factor_rows"]["USDKRW"]["previous_close_cycle_key"],
+            "2026-12-07",
+        )
 
         adverse = dict(base)
         adverse["foreign_flow"] = {
@@ -565,6 +573,46 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(
             result["factor_rows"]["QQQ"]["previous_close_cycle_key"], "2026-12-02"
         )
+
+    def test_kor_factor_rows_preserve_previous_regular_close_for_reporting(self):
+        snapshot = {
+            "off_session": False,
+            "usa_session": "CLOSED",
+            "futures": snap(25.0, "KOSPI200 FUTURES"),
+            "stocks": {
+                "SAMSUNG": snap(20.0, "005930"),
+                "SK_HYNIX": snap(15.0, "000660"),
+            },
+            "us_market": {
+                "QQQ": snap(20.0, "QQQ"),
+                "SOXX": snap(15.0, "SOXX"),
+                "VIXY": snap(-10.0, "VIXY", "VIXY"),
+                "USO": snap(-5.0, "USO", "USO"),
+                "IEF": snap(5.0, "IEF", "IEF"),
+                "UUP": snap(-5.0, "UUP", "UUP"),
+            },
+        }
+        baseline = score_kor_decision(snapshot, now_ts=NOW)
+        snapshot["futures"].update({
+            "previous_regular_close": 842.4,
+            "previous_regular_close_cycle_key": "2026-12-07",
+        })
+        snapshot["stocks"]["SAMSUNG"].update({
+            "previous_regular_close": 100760.0,
+            "previous_regular_close_cycle_key": "2026-12-07",
+        })
+        snapshot["stocks"]["SK_HYNIX"].update({
+            "previous_regular_close": 175000.0,
+            "previous_regular_close_cycle_key": "2026-12-07",
+        })
+
+        result = score_kor_decision(snapshot, now_ts=NOW)
+
+        self.assertAlmostEqual(result["score"], baseline["score"], places=8)
+        self.assertEqual(result["direction"], baseline["direction"])
+        self.assertEqual(result["factor_rows"]["K200F"]["previous_close"], 842.4)
+        self.assertEqual(result["factor_rows"]["SAMSUNG"]["previous_close"], 100760.0)
+        self.assertEqual(result["factor_rows"]["SK_HYNIX"]["previous_close"], 175000.0)
 
     def test_usa_previous_session_bars_are_scored_without_age_gate(self):
         snapshot = {

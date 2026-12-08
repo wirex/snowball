@@ -52,6 +52,7 @@ EXPECTED = {
     "_usa_market_regime_history_merge",
     "_usa_kis_pinc_for_session",
     "_usa_kis_exchange_routes_for_symbol",
+    "_fetch_kis_kor_previous_close",
     "_fetch_kis_kor_decision_snapshot",
     "_fetch_kis_usa_instrument_snapshot",
     "_fetch_kis_usa_macro_etf_snapshots",
@@ -86,6 +87,46 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertTrue(all(callable(function) for function in self.installed.values()))
         self.assertTrue(
             all(function.__globals__ is self.namespace for function in self.installed.values())
+        )
+
+    def test_kor_previous_close_adapter_reads_stock_and_futures_fields(self):
+        calls = []
+        self.namespace.update({
+            "CONFIG": {"URL_BASE": "https://kis.example"},
+            "build_headers": lambda tr_id: {"tr_id": tr_id},
+        })
+
+        def fake_kis_request(method, url, headers=None, params=None, timeout=None):
+            calls.append((method, url, headers, dict(params or {}), timeout))
+            if "domestic-futureoption" in url:
+                body = {"rt_cd": "0", "output1": {"futs_prdy_clpr": "842.40"}}
+            else:
+                body = {"rt_cd": "0", "output": {"stck_prdy_clpr": "100760"}}
+            return SimpleNamespace(json=lambda: body)
+
+        self.namespace["kis_request"] = fake_kis_request
+        helper = self.installed["_fetch_kis_kor_previous_close"]
+
+        self.assertEqual(helper("005930", instrument="STOCK"), 100760.0)
+        self.assertEqual(helper("A01612", instrument="FUTURES"), 842.4)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0][2]["tr_id"], "FHKST01010100")
+        self.assertEqual(calls[0][3]["FID_INPUT_ISCD"], "005930")
+        self.assertTrue(calls[0][1].endswith("/uapi/domestic-stock/v1/quotations/inquire-price"))
+        self.assertEqual(calls[1][2]["tr_id"], "FHMIF10000000")
+        self.assertEqual(calls[1][3]["FID_INPUT_ISCD"], "A01612")
+        self.assertTrue(calls[1][1].endswith("/uapi/domestic-futureoption/v1/quotations/inquire-price"))
+
+    def test_kor_previous_close_adapter_fails_closed_for_bad_quote(self):
+        self.namespace.update({
+            "CONFIG": {"URL_BASE": "https://kis.example"},
+            "build_headers": lambda tr_id: {"tr_id": tr_id},
+            "kis_request": lambda *_args, **_kwargs: SimpleNamespace(
+                json=lambda: {"rt_cd": "1", "msg1": "no quote"}
+            ),
+        })
+        self.assertIsNone(
+            self.installed["_fetch_kis_kor_previous_close"]("005930", "STOCK")
         )
 
     def test_bound_usa_instrument_collector_has_timezone_in_server_namespace(self):

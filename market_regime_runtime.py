@@ -579,8 +579,66 @@ def _market_regime_status_message(
                     f"{raw_label} | {weight_label} 반영 "
                     f"{weighted_contribution:+.2f}점"
                 )
+            price_suffix = ""
+            if key in {"K200F", "SAMSUNG", "SK_HYNIX", "USDKRW"}:
+                price = _safe_float(
+                    row.get("last_value", row.get("last")), None
+                )
+                previous_close = _safe_float(row.get("previous_close"), None)
+                previous_cycle = str(
+                    row.get("previous_close_cycle_key") or ""
+                ).strip()
+                if price is not None and price > 0:
+                    previous_date = (
+                        f"{previous_cycle[5:7]}/{previous_cycle[8:10]}"
+                        if len(previous_cycle) >= 10
+                        and previous_cycle[4:5] == "-"
+                        else "전일"
+                    )
+                    if key == "K200F":
+                        if previous_close is not None and previous_close > 0:
+                            change = price - previous_close
+                            change_pct = change / previous_close * 100.0
+                            amount_text = f"{change:+.2f}pt"
+                            price_suffix = (
+                                f" | {price:,.2f}pt "
+                                f"({change_pct:+.2f}%, {amount_text} vs "
+                                f"{previous_date} {previous_close:,.2f}pt)"
+                            )
+                        else:
+                            price_suffix = f" | {price:,.2f}pt"
+                    elif key == "USDKRW":
+                        if previous_close is not None and previous_close > 0:
+                            change = price - previous_close
+                            change_pct = change / previous_close * 100.0
+                            amount_text = (
+                                f"+₩{abs(change):,.2f}"
+                                if change >= 0 else f"-₩{abs(change):,.2f}"
+                            )
+                            price_suffix = (
+                                f" | ₩{price:,.2f} "
+                                f"({change_pct:+.2f}%, {amount_text} vs "
+                                f"{previous_date} ₩{previous_close:,.2f})"
+                            )
+                        else:
+                            price_suffix = f" | ₩{price:,.2f}"
+                    else:
+                        if previous_close is not None and previous_close > 0:
+                            change = price - previous_close
+                            change_pct = change / previous_close * 100.0
+                            amount_text = (
+                                f"+₩{abs(change):,.0f}"
+                                if change >= 0 else f"-₩{abs(change):,.0f}"
+                            )
+                            price_suffix = (
+                                f" | ₩{price:,.0f} "
+                                f"({change_pct:+.2f}%, {amount_text} vs "
+                                f"{previous_date} ₩{previous_close:,.0f})"
+                            )
+                        else:
+                            price_suffix = f" | ₩{price:,.0f}"
             lines.append(
-                f"  - {contribution_light} {factor_labels[key]}: {suffix}"
+                f"  - {contribution_light} {factor_labels[key]}: {suffix}{price_suffix}"
             )
         us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
         us_weights = details.get("us_market_weights") if isinstance(details.get("us_market_weights"), dict) else {}

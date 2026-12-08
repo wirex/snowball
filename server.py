@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.08.04
+# Version: 12.08.05
+# 12.08.05: Show KOR previous-close price changes alongside domestic factor scores.
 # 12.08.04: Align KOR momentum-only fallback, consensus weights, and factor display with USA.
 # 12.08.03: Require two consecutive completed 5m bars, READY inputs, and ±15 score for USA timing alerts.
 # 12.08.02: Separate USA Flash Crash warnings from official two-sample Decision Engine direction and orders.
@@ -115,7 +116,8 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.08.04"
+# 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
+VERSION = "12.08.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10984,11 +10986,15 @@ def _fetch_kor_usdkrw_trend(force=False):
     last_poll = float(state.get("fx_last_poll_ts", 0.0) or 0.0)
     points = state.get("fx_points") or []
     if not force and points and now_ts - last_poll < interval:
-        return analyze_kor_usdkrw_trend(
+        cached_fx = analyze_kor_usdkrw_trend(
             points,
             now_ts=now_ts,
             max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
         )
+        cached_previous_close = _safe_float(state.get("fx_previous_close"), None)
+        if cached_previous_close is not None and cached_previous_close > 0:
+            cached_fx["previous_close"] = cached_previous_close
+        return cached_fx
     state["fx_last_poll_ts"] = now_ts
     try:
         response = requests.get(
@@ -11004,6 +11010,20 @@ def _fetch_kor_usdkrw_trend(force=False):
             raise ValueError("Yahoo FX chart result missing")
         timestamps = result.get("timestamp") or []
         quote_rows = (((result.get("indicators") or {}).get("quote") or [{}])[0] or {})
+        metadata = result.get("meta") if isinstance(result.get("meta"), dict) else {}
+        previous_close = next(
+            (
+                value for value in (
+                    _safe_float(metadata.get("chartPreviousClose"), None),
+                    _safe_float(metadata.get("previousClose"), None),
+                    _safe_float(metadata.get("regularMarketPreviousClose"), None),
+                )
+                if value is not None and value > 0
+            ),
+            None,
+        )
+        if previous_close is not None:
+            state["fx_previous_close"] = float(previous_close)
         closes = quote_rows.get("close") or []
         new_points = []
         for timestamp, close in zip(timestamps, closes):
@@ -11018,6 +11038,9 @@ def _fetch_kor_usdkrw_trend(force=False):
             now_ts=now_ts,
             max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
         )
+        cached_previous_close = _safe_float(state.get("fx_previous_close"), None)
+        if cached_previous_close is not None and cached_previous_close > 0:
+            fx["previous_close"] = cached_previous_close
         _kor_decision_context_state_save(force=True)
         return fx
     except Exception as exc:
