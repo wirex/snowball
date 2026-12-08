@@ -3307,6 +3307,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         market_state["swing_entry_candidate_key"] = ""
         _market_regime_state_save()
 
+    source_key = str(signal.get("source_key") or "").strip()
     if not source_key:
         # Missing/stale SOXX or VIXY data breaks consecutive confirmation.
         if not bool(signal.get("ready")):
