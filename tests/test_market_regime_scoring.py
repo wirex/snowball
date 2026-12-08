@@ -927,6 +927,47 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIn("HH/HL", strategy.analyze_usa_trend.__doc__)
 
 
+    def test_usa_snapshot_uses_confirmed_swing_pivots_for_hh_hl_and_lh_ll(self):
+        from market_regime_strategy import build_usa_intraday_snapshot_from_bars
+
+        base_ts = 1_795_000_000
+        wave = (0.0, 0.5, 0.9, 0.5, 0.0, -0.5, -0.9, -0.5)
+
+        def bars_for_direction(direction):
+            rows = []
+            for index in range(72):
+                baseline = 100.0 + index * 0.08 if direction == "UP" else 160.0 - index * 0.08
+                close = baseline + wave[index % len(wave)] * 0.45
+                rows.append({
+                    "timestamp": base_ts + index * 300,
+                    "open": close - 0.02,
+                    "high": close + 0.05,
+                    "low": close - 0.05,
+                    "close": close,
+                    "volume": 1000.0,
+                })
+            return rows
+
+        bullish = build_usa_intraday_snapshot_from_bars(
+            bars_for_direction("UP"),
+            now_ts=base_ts + 72 * 300,
+            bar_interval_minutes=5,
+        )["trend"]
+        bearish = build_usa_intraday_snapshot_from_bars(
+            bars_for_direction("DOWN"),
+            now_ts=base_ts + 72 * 300,
+            bar_interval_minutes=5,
+        )["trend"]
+
+        self.assertEqual(bullish["structure_method"], "CONFIRMED_SWING_PIVOTS")
+        self.assertEqual(bullish["structure_pattern"], "HH_HL")
+        self.assertGreaterEqual(bullish["structure_pivot_counts"]["high"], 2)
+        self.assertGreaterEqual(bullish["structure_pivot_counts"]["low"], 2)
+        self.assertEqual(bearish["structure_pattern"], "LH_LL")
+        self.assertLess(bearish["structure_high_change_pct"], 0.0)
+        self.assertLess(bearish["structure_low_change_pct"], 0.0)
+
+
     def test_usa_trend_waits_when_five_minute_history_is_too_short(self):
         bars = [
             {
