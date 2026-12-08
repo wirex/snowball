@@ -112,7 +112,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         signal = analyze_usa_swing_trade_structure(
             soxx_bearish,
             vixy_bearish,
-            soxx_price=95.30,
+            soxx_price=99.20,
             vixy_price=174.50,
         )
         self.assertTrue(signal["soxx"]["break_above_lh"])
