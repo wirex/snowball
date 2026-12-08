@@ -1426,59 +1426,13 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
         return False
 
     now_kst = _as_kst_datetime(now_kst)
-    if mode == "USA":
-        usa_bucket = _safe_float(result.get("usa_timing_5m_bucket"), None)
-        usa_score_ok = (
-            status == "READY"
-            and confidence >= 60.0
-            and (
-                (direction == "BULLISH" and score >= USA_TIMING_MIN_SCORE)
-                or (direction == "BEARISH" and score <= -USA_TIMING_MIN_SCORE)
-            )
-        )
-        timing_state = _market_regime_state_load()
-        timing_notifications = (
-            timing_state.get("notifications")
-            if isinstance(timing_state, dict) else {}
-        )
-        timing_progress = (
-            timing_notifications.get("USA")
-            if isinstance(timing_notifications, dict) else {}
-        )
-        if not isinstance(timing_progress, dict):
-            timing_progress = {}
-        saved_bucket = _safe_float(
-            timing_progress.get("telegram_last_5m_bucket"), None
-        )
-        try:
-            confirmed_count = int(
-                timing_progress.get("telegram_candidate_count") or 0
-            )
-        except (TypeError, ValueError, OverflowError):
-            confirmed_count = 0
-        if (
-            not usa_score_ok
-            or usa_bucket is None
-            or saved_bucket is None
-            or int(saved_bucket) != int(usa_bucket)
-            or str(timing_progress.get("telegram_candidate_direction") or "").upper() != direction
-            or confirmed_count < USA_TIMING_CONFIRM_BARS
-        ):
-            return False
-        confirmation_progress = (
-            f"• 진입 확인: {direction} {USA_TIMING_CONFIRM_BARS}/"
-            f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 연속 완료 5분봉 기준)"
-        )
-    else:
-        confirmation_progress = _market_regime_confirmation_progress(
-            mode, result, now_kst=now_kst
-        )
-        try:
-            required_samples = max(1, int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES or 2))
-        except (TypeError, ValueError, OverflowError):
-            required_samples = 2
-        if f"{direction} {required_samples}/{required_samples}" not in confirmation_progress:
-            return False
+    # Startup is a read-only status snapshot, not a trade authorization.
+    # Report the first valid direction immediately and show the live 1/2 or
+    # 2/2 entry-confirmation progress. The USA timing notifier and order path
+    # retain their independent two-completed-5m-bar confirmation gates.
+    confirmation_progress = _market_regime_confirmation_progress(
+        mode, result, now_kst=now_kst
+    )
 
     session = get_usa_session(now_kst) if mode == "USA" else (
         "REGULAR"
