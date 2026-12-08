@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.07"
+VERSION = "12.08.08"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -62,6 +62,14 @@ SIMPLE_US_WEIGHTS = {
     "UUP": 10.0,
 }
 
+# Live USA direction uses only QQQ, SOXX and inverse-scored VIXY.
+# Preserve their original 25:35:15 proportions after normalizing to 100%.
+USA_DIRECTION_WEIGHTS = {
+    "QQQ": 100.0 / 3.0,
+    "SOXX": 140.0 / 3.0,
+    "VIXY": 20.0,
+}
+
 TREND_WEIGHT = 0.60
 MOMENTUM_WEIGHT = 0.40
 BULLISH_THRESHOLD = 10.0
@@ -100,6 +108,17 @@ def _pct_change(current, previous):
     if current is None or previous is None or previous <= 0:
         return None
     return (current / previous - 1.0) * 100.0
+
+
+def _structure_pattern_from_progression(high_progression, low_progression):
+    """Require both consecutive highs and lows to rise/fall for structure confirmation."""
+    high_value = _number(high_progression, 0.0) or 0.0
+    low_value = _number(low_progression, 0.0) or 0.0
+    if high_value >= 0.999 and low_value >= 0.999:
+        return "HH_HL"
+    if high_value <= -0.999 and low_value <= -0.999:
+        return "LH_LL"
+    return "MIXED"
 
 
 def _aggregate_completed_five_minute_bars(values):
@@ -345,6 +364,9 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
         + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
     ) / 2.0
     structure_score = (high_progression + low_progression) / 2.0
+    structure_pattern = _structure_pattern_from_progression(
+        high_progression, low_progression
+    )
     score = horizon_score + structure_score * 20.0
 
     return_15m = horizon_returns.get("15m", 0.0)
@@ -380,6 +402,7 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
         "high_progression": round(high_progression, 3),
         "low_progression": round(low_progression, 3),
         "structure_score": round(structure_score * 100.0, 2),
+        "structure_pattern": structure_pattern,
         "five_minute_bars": count,
         "daily_bars": None,
         "bars_used": count,
@@ -513,6 +536,45 @@ def analyze_support_sparse_intraday_trend(
     score = max(-100.0, min(
         100.0, 100.0 * math.tanh(move_30m_pct / 0.45)
     ))
+    # Require two actual completed candles in each of three elapsed-time blocks
+    # before a sparse support ETF can claim HH+HL or LH+LL structure.
+    structure_span = min(span_seconds, window_sec)
+    structure_start = latest_ts - structure_span
+    segment_width = structure_span / 3.0 if structure_span > 0 else 0.0
+    structure_segments = [[], [], []]
+    if segment_width > 0:
+        for row in recent:
+            segment_index = min(
+                2, int((row["timestamp"] - structure_start) / segment_width)
+            )
+            structure_segments[segment_index].append(row)
+    structure_pattern = "UNCONFIRMED"
+    if all(len(segment) >= 2 for segment in structure_segments):
+        segment_ranges = [
+            {
+                "high": max(row["high"] for row in segment),
+                "low": min(row["low"] for row in segment),
+            }
+            for segment in structure_segments
+        ]
+
+        def _support_step(current, previous):
+            delta = _pct_change(current, previous)
+            if delta is None or abs(delta) < 0.05:
+                return 0.0
+            return 1.0 if delta > 0 else -1.0
+
+        high_progression = (
+            _support_step(segment_ranges[1]["high"], segment_ranges[0]["high"])
+            + _support_step(segment_ranges[2]["high"], segment_ranges[1]["high"])
+        ) / 2.0
+        low_progression = (
+            _support_step(segment_ranges[1]["low"], segment_ranges[0]["low"])
+            + _support_step(segment_ranges[2]["low"], segment_ranges[1]["low"])
+        ) / 2.0
+        structure_pattern = _structure_pattern_from_progression(
+            high_progression, low_progression
+        )
     direction = (
         "BULLISH" if score >= 18.0
         else "BEARISH" if score <= -18.0
@@ -525,6 +587,7 @@ def analyze_support_sparse_intraday_trend(
         "trend_direction": direction,
         "regression_30m_change_pct": round(move_30m_pct, 4),
         "regression_r2": round(fit_r2, 4),
+        "structure_pattern": structure_pattern,
         "max_gap_minutes": round(max_gap_seconds / 60.0, 2),
         "reason": (
             f"보조 ETF 희소 5m 회귀 추세({count}개 실측봉, "
@@ -836,6 +899,9 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
         + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
     ) / 2.0
     structure_score = (high_progression + low_progression) / 2.0
+    structure_pattern = _structure_pattern_from_progression(
+        high_progression, low_progression
+    )
     score = horizon_score + structure_score * 20.0
 
     # A rapid counter-move changes the decision only when the broader one-hour
@@ -866,6 +932,7 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1, openi
         "high_progression": round(high_progression, 3),
         "low_progression": round(low_progression, 3),
         "structure_score": round(structure_score * 100.0, 2),
+        "structure_pattern": structure_pattern,
         "five_minute_bars": count if not daily else None,
         "daily_bars": count if daily else None,
         "bars_used": count,
@@ -1908,19 +1975,22 @@ def score_kor_decision(snapshot, now_ts=None):
 
 
 
-def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
-    """USA scorer; optional validated adaptive profile is reserved for shadow scoring."""
+def score_usa_decision(
+    snapshot, now_ts=None, adaptive_profile=None, *,
+    weights_override=None, require_hh_hl_lh_ll=False,
+):
+    """Score a U.S. ETF set; live USA direction can require confirmed swing structure."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:
         import time
         now_value = time.time()
-    usa_weights = dict(SIMPLE_US_WEIGHTS)
+    usa_weights = dict(weights_override or SIMPLE_US_WEIGHTS)
     adaptive_used = False
     trend_weight = TREND_WEIGHT
     momentum_weight = MOMENTUM_WEIGHT
     horizon_weights = {"1m": 20.0, "5m": 50.0, "15m": 30.0}
-    if isinstance(adaptive_profile, dict):
+    if isinstance(adaptive_profile, dict) and weights_override is None:
         candidate_etf = adaptive_profile.get("etf_weights")
         candidate_blend = adaptive_profile.get("trend_momentum_weights")
         candidate_horizons = adaptive_profile.get("momentum_horizon_weights")
@@ -1979,6 +2049,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
     fallbacks = []
     trend_fallbacks = []
     signal_quality_fallbacks = []
+    structure_fallbacks = []
     consensus_weights = {}
 
     for key in usa_weights:
@@ -2076,6 +2147,63 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             if isinstance(scoring_item, dict) else None
         )
         if signal is not None:
+            if require_hh_hl_lh_ll:
+                structure_pattern = (
+                    str(nested_trend.get("structure_pattern") or "").upper()
+                    if isinstance(nested_trend, dict) else ""
+                )
+                if not structure_pattern and isinstance(scoring_item, dict):
+                    structure_pattern = str(
+                        scoring_item.get("structure_pattern") or ""
+                    ).upper()
+                if (
+                    structure_pattern not in {"HH_HL", "LH_LL"}
+                    and isinstance(nested_trend, dict)
+                ):
+                    high_progression = _number(
+                        nested_trend.get("high_progression"), None
+                    )
+                    low_progression = _number(
+                        nested_trend.get("low_progression"), None
+                    )
+                    if high_progression is not None and low_progression is not None:
+                        structure_pattern = _structure_pattern_from_progression(
+                            high_progression, low_progression
+                        )
+                raw_price_signal = _number(row.get("raw_signal_score"), None)
+                structure_market_direction = (
+                    "BULLISH" if structure_pattern == "HH_HL"
+                    else "BEARISH" if structure_pattern == "LH_LL"
+                    else "NEUTRAL"
+                )
+                if key in _INVERSE_FACTORS:
+                    structure_market_direction = (
+                        "BEARISH" if structure_market_direction == "BULLISH"
+                        else "BULLISH" if structure_market_direction == "BEARISH"
+                        else "NEUTRAL"
+                    )
+                structure_matches = (
+                    (structure_pattern == "HH_HL" and raw_price_signal is not None and raw_price_signal > 0.0)
+                    or (structure_pattern == "LH_LL" and raw_price_signal is not None and raw_price_signal < 0.0)
+                )
+                row["structure_pattern"] = structure_pattern or "UNCONFIRMED"
+                row["structure_direction"] = (
+                    "BULLISH" if structure_pattern == "HH_HL"
+                    else "BEARISH" if structure_pattern == "LH_LL"
+                    else "NEUTRAL"
+                )
+                row["structure_market_direction"] = structure_market_direction
+                row["structure_gate"] = "PASS" if structure_matches else "WAIT"
+                if not structure_matches:
+                    blocked_score = (
+                        raw_price_signal
+                        if raw_price_signal is not None else signal * 100.0
+                    )
+                    row["structure_blocked_score"] = round(blocked_score, 2)
+                    structure_fallbacks.append(
+                        f"{key}: HH+HL/LH+LL 구조 미확정 또는 원시 신호 불일치"
+                    )
+                    signal = 0.0
             if (
                 key in USA_SUPPORT_ETF_KEYS
                 and key not in USA_SLOW_CONTEXT_ETF_KEYS
@@ -2139,6 +2267,8 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
     extra = {
         "fast_timing_signal": _usa_fast_timing_signal(snapshot, now_ts=now_value),
         "adaptive_profile_used": adaptive_used,
+        "structure_required": bool(require_hh_hl_lh_ll),
+        "structure_fallbacks": list(structure_fallbacks),
         "adaptive_profile": {
             "etf_weights": dict(usa_weights),
             "trend_momentum_weights": {
@@ -2181,7 +2311,10 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
 
     # Missing optional inputs retain zero contribution at their fixed weights.
     # No time-based decay or age-based confidence adjustment is applied.
-    if len(values) < len(usa_weights) or fallbacks or trend_fallbacks:
+    if (
+        len(values) < len(usa_weights)
+        or fallbacks or trend_fallbacks or structure_fallbacks
+    ):
         reasons = []
         if missing:
             reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
@@ -2189,6 +2322,8 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             reasons.append("모멘텀 입력 부족은 추세 점수만 사용: " + ", ".join(fallbacks))
         if trend_fallbacks:
             reasons.append("희소 데이터 보완 추세: " + ", ".join(trend_fallbacks))
+        if structure_fallbacks:
+            reasons.append("시장 구조 확인 대기: " + ", ".join(structure_fallbacks))
         if signal_quality_fallbacks:
             reasons.append(
                 "희소 회귀 적합도에 따라 추세·합의 가중치 감쇠: "
@@ -2200,8 +2335,8 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             usa_weights,
             component_rows=rows,
             data_key=data_key,
-            reason="USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | " + " | ".join(reasons),
-            missing=missing + fallbacks + trend_fallbacks,
+            reason="USA QQQ/SOXX/VIXY 부분 점수 | " + " | ".join(reasons),
+            missing=missing + fallbacks + trend_fallbacks + structure_fallbacks,
             extra=extra,
             consensus_values=raw_values,
             consensus_weights=consensus_weights,
@@ -2231,5 +2366,10 @@ def score_market_forecast(market, snapshot, now_ts=None):
     if market_code == "KOR":
         return score_kor_decision(snapshot, now_ts=now_ts)
     if market_code == "USA":
-        return score_usa_decision(snapshot, now_ts=now_ts)
+        return score_usa_decision(
+            snapshot,
+            now_ts=now_ts,
+            weights_override=USA_DIRECTION_WEIGHTS,
+            require_hh_hl_lh_ll=True,
+        )
     raise ValueError("market must be 'KOR' or 'USA'")
