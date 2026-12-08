@@ -519,12 +519,18 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         notify = _install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
         now = datetime(2026, 12, 3, 2, 0, tzinfo=timezone(timedelta(hours=9)))
 
-        def sample(direction, key, score, *, status="READY", confidence=100.0, evaluated=True):
-            return {
+        def sample(
+            direction, key, score, *, status="READY", confidence=100.0,
+            evaluated=True, usa_bucket=None,
+        ):
+            result = {
                 "status": status, "confidence": confidence, "direction": direction,
                 "evaluated": evaluated, "duplicate_bar": not evaluated,
                 "bar_key": key, "score": score,
             }
+            if usa_bucket is not None:
+                result["usa_timing_5m_bucket"] = usa_bucket
+            return result
 
         # BULLISH requires two distinct completed bars and maps to BUY.
         self.assertFalse(notify("KOR", sample("BULLISH", "kor-bull-1", 22.0), now))
@@ -542,28 +548,28 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         # They also clear a pending directional confirmation sequence.
         confidence = 80.0
         self.assertFalse(notify(
-            "USA", sample("BULLISH", "usa-bull-pending", 8.0), now
+            "USA", sample("BULLISH", "usa-bull-pending", 8.0, usa_bucket=100), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-1", -8.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-1", -8.0, status="PARTIAL", confidence=confidence, usa_bucket=101), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-2", -3.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-2", -3.0, status="PARTIAL", confidence=confidence, usa_bucket=102), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-3", 2.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-3", 2.0, status="PARTIAL", confidence=confidence, usa_bucket=103), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-4", -3.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-4", -3.0, status="PARTIAL", confidence=confidence, usa_bucket=104), now
         ))
         self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-5", -8.0, status="PARTIAL", confidence=confidence), now
+            "USA", sample("NEUTRAL", "usa-neutral-5", -8.0, status="PARTIAL", confidence=confidence, usa_bucket=105), now
         ))
         self.assertEqual(len(messages), 2)
 
         # The first BULLISH sample after NEUTRAL must start a fresh 2-bar run.
-        self.assertFalse(notify("USA", sample("BULLISH", "usa-bull-1", 16.0), now))
-        self.assertTrue(notify("USA", sample("BULLISH", "usa-bull-2", 18.0), now))
+        self.assertFalse(notify("USA", sample("BULLISH", "usa-bull-1", 16.0, usa_bucket=106), now))
+        self.assertTrue(notify("USA", sample("BULLISH", "usa-bull-2", 18.0, usa_bucket=107), now))
         self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[2])
         self.assertEqual(len(messages), 3)
 
