@@ -607,9 +607,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         close_start = SERVER.index("def _market_close_liquidation_tick(")
         close_end = SERVER.index("\ndef decision_engine_exit_monitor_thread(", close_start)
         close_runner = SERVER[close_start:close_end]
-        self.assertIn('if mode == "USA":', close_runner)
-        self.assertIn("USA holdings may carry overnight", close_runner)
-        self.assertNotIn('_market_close_liquidation_tick("USA", now_kst)', SERVER)
+        self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", close_runner)
+        self.assertNotIn("USA holdings may carry overnight", close_runner)
+        self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER)
 
         self.assertNotIn("def close_all_positions_at_market_close(", SERVER)
         self.assertNotIn("def _close_manual_positions_at_market_close(", SERVER)
