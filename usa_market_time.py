@@ -100,7 +100,7 @@ def usa_after_market_bounds_kst(now_kst: datetime) -> tuple[datetime, datetime, 
     current_kst = _as_kst(now_kst)
     current_ny = current_kst.astimezone(NEW_YORK)
     session_date = current_ny.date()
-    if current_ny.time() > dtime(20, 0):
+    if current_ny.time() >= dtime(21, 0):
         session_date += timedelta(days=1)
 
     after_start_ny = datetime.combine(session_date, dtime(16, 0), tzinfo=NEW_YORK)
