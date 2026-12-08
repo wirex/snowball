@@ -29,6 +29,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("send_telegram_message(message", function_source)
         self.assertNotIn("is_regular_auto_trade_session", function_source)
         self.assertIn("get_trade_allowed_windows", function_source)
+        self.assertIn("_market_regime_notify_fast_usa_timing(", function_source)
         self.assertNotIn("is_trade_time_allowed", function_source)
         self.assertNotIn("get_usa_session", function_source)
         self.assertNotIn('("QQQ", "SOXX")', function_source)
@@ -420,6 +421,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "direction": "BULLISH",
                 "confidence": 85.0,
                 "score": 24.0,
+                "usa_timing_5m_bucket": 400 + index,
+                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
 
