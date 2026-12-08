@@ -4390,10 +4390,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     is_operational_state_row = False
     is_ai_api_error_row = False
     is_quant_fallback_row = False
-    is_confirmed_fill_row = bool(
-        re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
-        and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
-    )
     # Only explicit trading decisions, broker order lifecycle events, and verified fills
     # are admitted to the TRADING worksheet. Market/status notifications are excluded.
     is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)
