@@ -38,7 +38,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
             "session": "DAY",
             "session_key": "USA:2026-11-20:DAY",
             "label": "USA DAY 주간거래",
-            "range": "KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)",
+            "range": "NY 21:00~04:00 / KST 10:00~17:00 (서머타임) / 11:00~18:00 (표준시)",
             "date": "2026-11-20",
         }
         live = {
@@ -62,7 +62,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
             "_usa_session_time_range_label": lambda _session: "NY 04:00~09:30 / KST 18:00~23:30 (표준시)",
             "get_trade_allowed_windows": lambda _settings: {
                 "KOR": {"label": "KST 10:30~15:20", "liquidation_label": "KST 15:20~15:30"},
-                "USA": {"label": "KST 00:00~05:50", "liquidation_label": "KST 05:50~06:00"},
+                "USA": {"label": "KST 11:00 (표준시) / 10:00 (서머타임)~익일 05:50 + AFTER", "liquidation_label": "KST 05:50~06:00"},
             },
             "is_trade_time_allowed": lambda market, now, settings, side=None: False,
             "VERSION": "11.20.21",
@@ -89,8 +89,8 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertNotIn("[SESSION] START", sheet_rows[0])
         self.assertIn("[SESSION] START", sheet_rows[1])
         self.assertNotIn("[SESSION] END", sheet_rows[1])
-        self.assertIn("주문 허용 시간(SETTING): KST 00:00~05:50", sheet_rows[0])
-        self.assertIn("주문 허용 시간(SETTING): KST 00:00~05:50", sheet_rows[1])
+        self.assertIn("주문 허용 시간(SETTING): KST 11:00 (표준시) / 10:00 (서머타임)", sheet_rows[0])
+        self.assertIn("주문 허용 시간(SETTING): KST 11:00 (표준시) / 10:00 (서머타임)", sheet_rows[1])
         self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", sheet_rows[0])
         self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", sheet_rows[1])
         self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", sheet_rows[0])
