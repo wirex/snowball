@@ -1199,6 +1199,11 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
 
+    if mode == "USA":
+        fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
+            result, previous, source_key, now_kst
+        )
+
     usa_consecutive_5m_sample = False
     usa_sample_bucket = None
     if mode == "USA":
@@ -1230,7 +1235,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             previous.pop("telegram_last_5m_bucket", None)
             notifications[mode] = previous
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
 
         usa_sample_bucket = int(sample_bucket_value)
         previous_bucket_value = _safe_float(
@@ -1243,7 +1248,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
                 previous["telegram_last_source_key"] = source_key
                 notifications[mode] = previous
                 _market_regime_state_save()
-                return False
+                return bool(fast_sent)
             usa_consecutive_5m_sample = usa_sample_bucket == previous_bucket + 1
 
         previous["telegram_last_5m_bucket"] = usa_sample_bucket
@@ -1291,7 +1296,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             })
             notifications[mode] = previous
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         directional_ready = True
         neutral_ready = False
     else:
@@ -1314,7 +1319,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if direction in {"BULLISH", "BEARISH"} and not directional_ready:
         previous.update({
             "telegram_last_source_key": source_key,
@@ -1324,7 +1329,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
     if direction == "NEUTRAL" and not neutral_ready:
         previous.update({
             "telegram_last_source_key": source_key,
@@ -1334,7 +1339,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     action = ""
     confirmation_text = ""
@@ -1383,7 +1388,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
                     )
             notifications[mode] = previous
             _market_regime_state_save()
-            return False
+            return bool(fast_sent)
         action = "BUY" if direction == "BULLISH" else "SELL"
     else:
         previous.update({
@@ -1394,7 +1399,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         })
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     if mode == "KOR":
         windows_getter = globals().get("get_trade_allowed_windows")
@@ -1437,7 +1442,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             )
         notifications[mode] = previous
         _market_regime_state_save()
-        return False
+        return bool(fast_sent)
 
     action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
     action_icon = "🟢" if action == "BUY" else "🔴"
