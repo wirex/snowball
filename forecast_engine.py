@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.14"
+VERSION = "12.08.15"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -123,11 +123,13 @@ def _structure_pattern_from_progression(high_progression, low_progression):
 
 
 def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
-    """Classify structure from confirmed local swing highs and lows.
+    """Classify confirmed HH/HL or LH/LL swings and detect completed-close BOS.
 
     A pivot is confirmed only after pivot_window completed candles have
-    printed on its right. Nearby extrema are de-duplicated, and no synthetic
-    candles are inserted for missing timestamps.
+    printed on its right. BOS requires a close through the latest already
+    confirmed swing level. A normal break must hold on the next contiguous
+    completed 5m candle; a sufficiently strong volume-backed break may confirm
+    immediately. Wick-only crossings never qualify.
     """
     rows = []
     for item in list(candles or []):
@@ -137,12 +139,15 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         high = _number(item.get("high"), close)
         low = _number(item.get("low"), close)
         stamp = _number(item.get("timestamp"), None)
+        volume = _number(item.get("volume"), 0.0) or 0.0
         if close is None or close <= 0 or high is None or low is None:
             continue
         rows.append({
             "timestamp": stamp,
             "high": max(close, high),
             "low": min(close, low),
+            "close": close,
+            "volume": max(0.0, volume),
         })
 
     window = max(1, int(_number(pivot_window, 2)))
@@ -157,6 +162,7 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         "pivot_counts": {"high": 0, "low": 0},
         "high_pivots": [],
         "low_pivots": [],
+        "bos_event": None,
     }
     if len(rows) < (window * 2 + 4):
         empty["reason"] = (
@@ -231,6 +237,179 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
     pattern = _structure_pattern_from_progression(
         high_progression, low_progression
     )
+
+    def atr_at(index, period=10):
+        true_ranges = []
+        first = max(1, index - period + 1)
+        for pos in range(first, index + 1):
+            current = rows[pos]
+            previous_close = rows[pos - 1]["close"]
+            true_ranges.append(max(
+                current["high"] - current["low"],
+                abs(current["high"] - previous_close),
+                abs(current["low"] - previous_close),
+            ))
+        return (
+            sum(true_ranges) / len(true_ranges)
+            if len(true_ranges) >= min(5, period) else None
+        )
+
+    def relative_volume_at(index, period=10):
+        current_volume = rows[index]["volume"]
+        prior_volumes = [
+            rows[pos]["volume"]
+            for pos in range(max(0, index - period), index)
+            if rows[pos]["volume"] > 0.0
+        ]
+        if current_volume <= 0.0 or len(prior_volumes) < 3:
+            return None
+        average_volume = sum(prior_volumes) / len(prior_volumes)
+        return current_volume / average_volume if average_volume > 0.0 else None
+
+    def build_break_event(index, pivot, direction, confirmation_index, mode):
+        level = float(pivot["price"])
+        candle = rows[index]
+        atr = atr_at(index)
+        if atr is None or atr <= 0.0:
+            return None
+        distance_atr = (
+            (candle["close"] - level) / atr
+            if direction == "BULLISH"
+            else (level - candle["close"]) / atr
+        )
+        volume_ratio = relative_volume_at(index)
+        if mode == "STRONG_IMMEDIATE":
+            if distance_atr < 0.40 or volume_ratio is None or volume_ratio < 2.00:
+                return None
+        else:
+            if volume_ratio is None:
+                if distance_atr < 0.35:
+                    return None
+            elif distance_atr < 0.15 or volume_ratio < 1.20:
+                return None
+
+        confirmation = rows[confirmation_index]
+        break_timestamp = candle["timestamp"]
+        confirmation_timestamp = confirmation["timestamp"]
+        if break_timestamp is None or confirmation_timestamp is None:
+            return None
+        bias = (
+            "BULLISH" if pattern == "HH_HL"
+            else "BEARISH" if pattern == "LH_LL"
+            else "MIXED"
+        )
+        event_type = (
+            "CHoCH" if bias in {"BULLISH", "BEARISH"} and bias != direction
+            else "BOS"
+        )
+        return {
+            "event_key": (
+                f"{direction}:{int(break_timestamp)}:{int(confirmation_timestamp)}:"
+                f"{level:.8f}"
+            ),
+            "event_type": event_type,
+            "direction": direction,
+            "structure_pattern": pattern,
+            "structure_bias": bias,
+            "level": level,
+            "break_close": float(candle["close"]),
+            "confirmation_close": float(confirmation["close"]),
+            "atr": float(atr),
+            "break_distance_atr": float(distance_atr),
+            "relative_volume": (
+                float(volume_ratio) if volume_ratio is not None else None
+            ),
+            "confirmation_mode": mode,
+            "break_timestamp": float(break_timestamp),
+            "confirmation_timestamp": float(confirmation_timestamp),
+            "reference_pivot_timestamp": pivot["timestamp"],
+        }
+
+    break_events = []
+    # First evaluate an immediate high-quality break on the latest closed bar.
+    # The reference pivot must already have been confirmed before that bar.
+    latest_index = len(rows) - 1
+    for direction, pivots, field in (
+        ("BULLISH", high_pivots, "high"),
+        ("BEARISH", low_pivots, "low"),
+    ):
+        eligible = [
+            pivot for pivot in pivots
+            if pivot["index"] + window < latest_index
+        ]
+        if not eligible or latest_index < 1:
+            continue
+        pivot = eligible[-1]
+        previous_close = rows[latest_index - 1]["close"]
+        current_close = rows[latest_index]["close"]
+        crossed = (
+            previous_close <= pivot["price"] and current_close > pivot["price"]
+            if direction == "BULLISH"
+            else previous_close >= pivot["price"] and current_close < pivot["price"]
+        )
+        if crossed:
+            event = build_break_event(
+                latest_index, pivot, direction, latest_index, "STRONG_IMMEDIATE"
+            )
+            if event:
+                break_events.append(event)
+
+    # A normal break is confirmed only when the following completed 5m candle
+    # closes beyond the level and is contiguous with the original break candle.
+    break_index = len(rows) - 2
+    confirmation_index = len(rows) - 1
+    if break_index >= 1:
+        timestamps_are_consecutive = (
+            rows[confirmation_index]["timestamp"] is not None
+            and rows[break_index]["timestamp"] is not None
+            and abs(
+                rows[confirmation_index]["timestamp"]
+                - rows[break_index]["timestamp"] - 300.0
+            ) <= 1.0
+        )
+        if timestamps_are_consecutive:
+            for direction, pivots in (
+                ("BULLISH", high_pivots),
+                ("BEARISH", low_pivots),
+            ):
+                eligible = [
+                    pivot for pivot in pivots
+                    if pivot["index"] + window < break_index
+                ]
+                if not eligible:
+                    continue
+                pivot = eligible[-1]
+                previous_close = rows[break_index - 1]["close"]
+                break_close = rows[break_index]["close"]
+                confirmation_close = rows[confirmation_index]["close"]
+                crossed = (
+                    previous_close <= pivot["price"] and break_close > pivot["price"]
+                    if direction == "BULLISH"
+                    else previous_close >= pivot["price"] and break_close < pivot["price"]
+                )
+                held = (
+                    confirmation_close > pivot["price"]
+                    if direction == "BULLISH"
+                    else confirmation_close < pivot["price"]
+                )
+                if crossed and held:
+                    event = build_break_event(
+                        break_index, pivot, direction, confirmation_index,
+                        "NEXT_BAR_HOLD",
+                    )
+                    if event:
+                        break_events.append(event)
+
+    bos_event = (
+        max(
+            break_events,
+            key=lambda item: (
+                item["confirmation_timestamp"],
+                item["break_timestamp"],
+            ),
+        )
+        if break_events else None
+    )
     result.update({
         "ready": pattern in {"HH_HL", "LH_LL"},
         "structure_pattern": pattern,
@@ -238,6 +417,7 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         "low_progression": low_progression,
         "high_change_pct": round(high_change, 4) if high_change is not None else None,
         "low_change_pct": round(low_change, 4) if low_change is not None else None,
+        "bos_event": bos_event,
         "reason": (
             "확정 스윙 고점·저점 상승" if pattern == "HH_HL"
             else "확정 스윙 고점·저점 하락" if pattern == "LH_LL"
@@ -245,7 +425,6 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         ),
     })
     return result
-
 
 def _aggregate_completed_five_minute_bars(values):
     """Aggregate only five-minute buckets containing all five completed 1m candles."""
@@ -268,6 +447,9 @@ def _aggregate_completed_five_minute_bars(values):
             grouped[-1]["low"] = min(grouped[-1]["low"], low)
             grouped[-1]["close"] = close
             grouped[-1]["minute_count"] += 1
+            grouped[-1]["volume"] += max(
+                0.0, _number(item.get("volume"), 0.0) or 0.0
+            )
             grouped[-1]["minute_offsets"].add(minute_offset)
         else:
             grouped.append({
@@ -277,6 +459,7 @@ def _aggregate_completed_five_minute_bars(values):
                 "low": low,
                 "close": close,
                 "minute_count": 1,
+                "volume": max(0.0, _number(item.get("volume"), 0.0) or 0.0),
                 "minute_offsets": {minute_offset},
             })
 
@@ -308,6 +491,7 @@ def _normalize_native_five_minute_bars(values):
             "high": max(close, high if high is not None else close),
             "low": min(close, low if low is not None else close),
             "close": close,
+            "volume": max(0.0, _number(item.get("volume"), 0.0) or 0.0),
             "minute_count": 5,
         }
     return [by_bucket[key] for key in sorted(by_bucket)][-120:]
@@ -476,6 +660,7 @@ def _analyze_sparse_intraday_trend(
             "swing_high_pivots": swing["high_pivots"],
             "swing_low_pivots": swing["low_pivots"],
             "structure_reason": swing["reason"],
+            "bos_event": swing.get("bos_event"),
         }
     else:
         if any(len(segment) < 2 for segment in segments):
@@ -1024,6 +1209,7 @@ def analyze_completed_trend(
             "swing_high_pivots": swing["high_pivots"],
             "swing_low_pivots": swing["low_pivots"],
             "structure_reason": swing["reason"],
+            "bos_event": swing.get("bos_event"),
         }
     else:
         def _step_direction(current, previous):
