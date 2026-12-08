@@ -1763,7 +1763,7 @@ def _market_regime_notify_structure_break(mode, result, now_kst=None):
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Write status to Sheets and send one fresh startup direction summary."""
+    """Log the market status to runtime files and send one fresh startup direction summary."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
