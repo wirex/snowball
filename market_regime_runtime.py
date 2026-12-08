@@ -567,7 +567,11 @@ def _market_regime_status_message(
             else:
                 raw_signal_score = _safe_float(row.get("raw_signal_score"), value)
                 raw_label = f"{raw_signal_score:+.1f}→{value:+.1f}"
-                weight_label = f"{factor_weight:.0f}%"
+                weight_label = (
+                    f"{factor_weight:.0f}%"
+                    if abs(factor_weight - round(factor_weight)) < 0.05
+                    else f"{factor_weight:.1f}%"
+                )
                 if effective_weight + 0.001 < factor_weight:
                     weight_label += f"(합의 {effective_weight:.1f}%)"
                 weighted_contribution = value * factor_weight / 100.0
