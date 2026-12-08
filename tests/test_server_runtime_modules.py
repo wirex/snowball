@@ -307,7 +307,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
         self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)
-        self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")', runtime_source)
+        self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
         self.assertIn('KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
         self.assertIn("USA_ADAPTIVE_WEIGHTS_ENABLED = False", server_source)
         self.assertIn("if USA_ADAPTIVE_WEIGHTS_ENABLED:", server_source)
