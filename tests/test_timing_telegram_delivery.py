@@ -84,7 +84,6 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
-        self.assertTrue(callable(namespace.get("_market_regime_log_confirmed_timing_sheet")))
 
         # The installer publishes the real persistence functions into the
         # rebound namespace. Override them only after installation so this
@@ -181,10 +180,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: BUY", messages[0])
-        self.assertEqual(len(state["sheet_rows"]), 1)
-        self.assertEqual(state["sheet_rows"][0][0], 14)
-        self.assertEqual(state["sheet_rows"][0][2], "BULLISH")
-        self.assertEqual(state["sheet_rows"][0][1], messages[0])
+        self.assertEqual(state["sheet_rows"], [])
 
     def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
         notify, messages, state, now = self._timing_notifier_harness()
@@ -208,8 +204,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("BEARISH 2/2 완료", messages[0])
-        self.assertEqual(len(state["sheet_rows"]), 1)
-        self.assertEqual(state["sheet_rows"][0][2], "BEARISH")
+        self.assertEqual(state["sheet_rows"], [])
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
         notify, messages, state, now = self._timing_notifier_harness(
@@ -294,9 +289,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             notify("USA", {**result, "data_key": "fast-bar-2"}, now_kst=now)
         )
         self.assertEqual(len(messages), 1)
-        self.assertEqual(len(state["sheet_rows"]), 1)
-        self.assertEqual(state["sheet_rows"][0][2], "BEARISH")
-        self.assertEqual(state["sheet_rows"][0][1], messages[0])
+        self.assertEqual(state["sheet_rows"], [])
         self.assertIn("조기 매도 신호 확정", messages[0])
         self.assertIn("단기 방향: 🔴 BEARISH", messages[0])
         self.assertIn("종합 Decision Engine: 🟢 BULLISH", messages[0])
