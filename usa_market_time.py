@@ -170,7 +170,12 @@ def usa_session_from_kst(now_kst: datetime) -> str:
         if day_start <= kst_hm < day_end:
             return "DAY"
 
-    # NY weekday is the U.S. exchange calendar identifier for all overnight legs.
+    # The Sunday NY 20:00~21:00 pre-open maintenance gap maps to Monday
+    # 09:00~10:00 DST / 10:00~11:00 standard KST and precedes Monday DAY.
+    if current_ny.weekday() == 6 and dtime(20, 0) <= current_ny.time() < dtime(21, 0):
+        return "GAP"
+
+    # NY weekday is the U.S. exchange calendar identifier for all other legs.
     if current_ny.weekday() >= 5:
         return "CLOSED"
 
