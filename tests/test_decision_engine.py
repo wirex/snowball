@@ -20,6 +20,7 @@ def snap(score, symbol="TEST", proxy="", age=10.0):
         "age_sec": age,
         "last": 100.0,
         "trend_score": float(score),
+        "structure_pattern": "HH_HL" if float(score) >= 0.0 else "LH_LL",
         "source": "KIS OpenAPI",
         "symbol": symbol,
         "proxy_symbol": proxy,
@@ -100,8 +101,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         })
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
         self.assertEqual(SIMPLE_US_WEIGHTS, {
-            "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
-            "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+            "QQQ": 33.33, "SOXX": 46.67, "VIXY": 20.0,
         })
 
 
@@ -299,7 +299,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertAlmostEqual(TREND_WEIGHT, 0.60)
         self.assertAlmostEqual(MOMENTUM_WEIGHT, 0.40)
-        self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 35.0)
+        self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 46.67)
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
 
     def test_usa_adaptive_profile_changes_only_the_shadow_scorer_inputs(self):
@@ -307,11 +307,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         trends = {
             "QQQ": 28.0, "SOXX": 62.0, "VIXY": -24.0,
-            "USO": 18.0, "IEF": -8.0, "UUP": 12.0,
         }
         snapshot = {}
         for ticker, trend in trends.items():
-            item = snap(trend, ticker, ticker if ticker in {"VIXY", "USO", "IEF", "UUP"} else "")
+            item = snap(trend, ticker, ticker if ticker == "VIXY" else "")
             item.update({
                 "change_1m_pct": 0.18,
                 "change_5m_pct": 0.28,
@@ -321,8 +320,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         adaptive_profile = {
             "etf_weights": {
-                "QQQ": 26.0, "SOXX": 36.0, "VIXY": 14.0,
-                "USO": 6.0, "IEF": 9.0, "UUP": 9.0,
+                "QQQ": 34.0, "SOXX": 46.0, "VIXY": 20.0,
             },
             "trend_momentum_weights": {"trend": 55.0, "momentum": 45.0},
             "momentum_horizon_weights": {"1m": 25.0, "5m": 45.0, "15m": 30.0},
@@ -505,7 +503,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             item.startswith("US_UUP:") for item in result["momentum_fallbacks"]
         ))
 
-    def test_usa_risk_factor_directions_are_inverted_and_proxies_are_supported(self):
+    def test_usa_risk_factor_uses_only_qqq_soxx_vixy_and_inverts_vixy(self):
         result = score_usa_decision({
             "QQQ": snap(60, "QQQ"),
             "SOXX": snap(60, "SOXX"),
@@ -517,9 +515,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertGreater(result["score"], 18.0)
         self.assertGreater(result["component_scores"]["VIXY"], 0.0)
-        self.assertGreater(result["component_scores"]["USO"], 0.0)
-        self.assertGreater(result["component_scores"]["IEF"], 0.0)
-        self.assertGreater(result["component_scores"]["UUP"], 0.0)
+        self.assertEqual(set(result["component_scores"]), {"QQQ", "SOXX", "VIXY"})
+        self.assertNotIn("USO", result["factor_rows"])
+        self.assertNotIn("IEF", result["factor_rows"])
+        self.assertNotIn("UUP", result["factor_rows"])
 
     def test_usa_minute_momentum_updates_score_without_changing_5m_trend(self):
         stable = {
@@ -540,7 +539,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         updated = score_usa_decision(accelerating_down, now_ts=NOW)
         self.assertEqual(baseline["status"], "READY")
-        self.assertEqual(updated["status"], "READY")
+        self.assertEqual(updated["status"], "PARTIAL")
         self.assertEqual(
             accelerating_down["QQQ"]["trend_score"],
             stable["QQQ"]["trend_score"],
@@ -828,7 +827,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
 
         self.assertEqual(result["status"], "PARTIAL")
-        for key in ("QQQ", "SOXX", "VIXY", "USO"):
+        for key in ("QQQ", "SOXX", "VIXY"):
             with self.subTest(symbol=key):
                 row = result["factor_rows"][key]
                 self.assertIsNotNone(result["component_scores"][key])
@@ -839,18 +838,6 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                     SIMPLE_US_WEIGHTS[key] * 0.40,
                 )
 
-        # IEF/UUP intentionally remain slow-context trend inputs. Their latest
-        # completed trend is retained; intraday quote momentum is not replayed.
-        for key in ("IEF", "UUP"):
-            with self.subTest(symbol=key):
-                row = result["factor_rows"][key]
-                self.assertIsNotNone(result["component_scores"][key])
-                self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
-                self.assertAlmostEqual(row["signal_quality_factor"], 0.60)
-                self.assertAlmostEqual(
-                    result["effective_factor_weights"][key],
-                    SIMPLE_US_WEIGHTS[key] * 0.60,
-                )
 
     def test_usa_support_etfs_older_than_15_minutes_are_not_age_excluded(self):
         snapshot = {
@@ -864,7 +851,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
 
         self.assertEqual(result["status"], "READY")
-        for key in ("VIXY", "USO", "IEF", "UUP"):
+        for key in SIMPLE_US_WEIGHTS:
             self.assertIsNotNone(result["component_scores"][key])
 
     def test_usa_slow_context_sparse_trend_uses_multi_session_window(self):
@@ -946,22 +933,14 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(row["trend_quality_adjusted_score"], -4.0, places=2)
         # VIXY is inverse: positive price momentum can outweigh the small
         # positive market contribution from the low-quality bearish trend.
-        self.assertLess(result["component_scores"]["VIXY"], 0.0)
+        # Positive VIXY price momentum conflicts with its bearish market structure;
+        # the HH/HL-LH/LL gate blocks the counter-direction contribution.
+        self.assertEqual(result["component_scores"]["VIXY"], 0.0)
         self.assertGreater(row["momentum_score"], 0.0)
-        self.assertAlmostEqual(row["signal_quality_factor"], 0.46, places=4)
-        expected_component = -(
-            0.6 * (-0.40 * 0.10)
-            + 0.4 * (row["momentum_score"] / 100.0)
-        ) * 100.0
-        self.assertAlmostEqual(
-            result["component_scores"]["VIXY"], expected_component, places=2
-        )
-        self.assertAlmostEqual(row["effective_score"], expected_component, places=2)
-        self.assertAlmostEqual(
-            result["effective_factor_weights"]["VIXY"],
-            SIMPLE_US_WEIGHTS["VIXY"] * 0.46,
-            places=2,
-        )
+        self.assertEqual(row["structure_gate"], "WAIT")
+        self.assertEqual(row["signal_quality_factor"], 0.0)
+        self.assertEqual(result["effective_factor_weights"]["VIXY"], 0.0)
+        self.assertLess(row["market_score_before_structure"], 0.0)
         self.assertTrue(any(
             "VIXY" in item and "R²=0.01" in item
             for item in result["signal_quality_fallbacks"]
@@ -1109,29 +1088,30 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             for item in result.get("trend_fallbacks", [])
         ))
 
-    def test_usa_old_uso_data_is_scored_without_age_decay(self):
-        result = score_usa_decision({
-            "off_session": False,
-            "QQQ": snap(10, "QQQ"),
-            "SOXX": snap(-20, "SOXX"),
-            "VIXY": snap(30, "VIXY", "VIXY"),
-            "USO": snap(-25, "USO", "USO", age=24862.0),
-            "IEF": snap(10, "IEF", "IEF"),
-            "UUP": snap(10, "UUP", "UUP"),
-        }, now_ts=NOW)
-
+    def test_usa_macro_etfs_are_ignored_by_the_live_direction_score(self):
+        core = {
+            "QQQ": snap(35, "QQQ"),
+            "SOXX": snap(35, "SOXX"),
+            "VIXY": snap(-35, "VIXY", "VIXY"),
+        }
+        baseline = score_usa_decision(core, now_ts=NOW)
+        with_macro = dict(core)
+        with_macro.update({
+            "USO": snap(-90, "USO", "USO"),
+            "IEF": snap(90, "IEF", "IEF"),
+            "UUP": snap(-90, "UUP", "UUP"),
+        })
+        result = score_usa_decision(with_macro, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
-        self.assertIsNotNone(result["score"])
-        self.assertIsNotNone(result["component_scores"]["USO"])
+        self.assertEqual(result["score"], baseline["score"])
+        self.assertEqual(set(result["factor_rows"]), {"QQQ", "SOXX", "VIXY"})
+        self.assertEqual(set(result["component_scores"]), {"QQQ", "SOXX", "VIXY"})
 
     def test_usa_bearish_risk_factors_reduce_score(self):
         result = score_usa_decision({
             "QQQ": snap(-60, "QQQ"),
             "SOXX": snap(-50, "SOXX"),
             "VIXY": snap(70, "VIXY", "VIXY"),
-            "USO": snap(50, "USO", "USO"),
-            "IEF": snap(-60, "IEF", "IEF"),
-            "UUP": snap(60, "UUP", "UUP"),
         }, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
         self.assertLess(result["score"], -18.0)
@@ -1226,9 +1206,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
 
 
-    def test_usa_requires_qqq_soxx_vixy_core_and_treats_other_etfs_as_optional(self):
+    def test_usa_requires_exactly_qqq_soxx_vixy_and_ignores_other_etfs(self):
         complete = {
-            key: snap(35.0, key, key if key not in {"QQQ", "SOXX"} else "")
+            key: snap(35.0, key, key if key == "VIXY" else "")
             for key in SIMPLE_US_WEIGHTS
         }
         for missing_key in SIMPLE_US_WEIGHTS:
@@ -1236,112 +1216,74 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 incomplete = {key: dict(value) for key, value in complete.items()}
                 incomplete[missing_key] = None
                 result = score_usa_decision(incomplete, now_ts=NOW)
-                if missing_key in {"QQQ", "SOXX", "VIXY"}:
-                    self.assertEqual(result["status"], "DATA_WAIT")
-                    self.assertIsNone(result["score"])
-                else:
-                    self.assertEqual(result["status"], "PARTIAL")
-                    self.assertIsNotNone(result["score"])
+                self.assertEqual(result["status"], "DATA_WAIT")
+                self.assertIsNone(result["score"])
                 self.assertTrue(any(missing_key in item for item in result["missing"]))
 
-        core_only = {key: dict(value) for key, value in complete.items()}
-        for key in ("USO", "IEF", "UUP"):
-            core_only[key] = None
-        core_result = score_usa_decision(core_only, now_ts=NOW)
-        self.assertEqual(core_result["status"], "PARTIAL")
-        self.assertIsNotNone(core_result["score"])
-        self.assertIsNotNone(core_result["component_scores"]["VIXY"])
-
-        missing_vixy = {key: dict(value) for key, value in complete.items()}
-        missing_vixy["VIXY"] = None
-        unavailable = score_usa_decision(missing_vixy, now_ts=NOW)
-        self.assertEqual(unavailable["status"], "DATA_WAIT")
-        self.assertIsNone(unavailable["score"])
-        self.assertTrue(any("VIXY" in item for item in unavailable["missing"]))
+        baseline = score_usa_decision(complete, now_ts=NOW)
+        with_unused = dict(complete)
+        with_unused.update({
+            "USO": None, "IEF": None, "UUP": None,
+        })
+        result = score_usa_decision(with_unused, now_ts=NOW)
+        self.assertEqual(result["status"], baseline["status"])
+        self.assertEqual(result["score"], baseline["score"])
+        self.assertEqual(set(result["factor_rows"]), {"QQQ", "SOXX", "VIXY"})
+        self.assertEqual(set(result["component_scores"]), {"QQQ", "SOXX", "VIXY"})
 
 
-    def test_usa_ief_uup_old_context_does_not_decay_with_age(self):
+    def test_usa_ief_uup_old_context_does_not_change_live_score(self):
         snapshot = {
-            key: snap(
-                -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
-                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
-                age=4 * 3600.0 if key in {"IEF", "UUP"} else 10.0,
-            )
+            key: snap(-40.0 if key == "VIXY" else 40.0, key, key if key == "VIXY" else "")
             for key in SIMPLE_US_WEIGHTS
         }
-        for key in ("IEF", "UUP"):
-            snapshot[key]["source_frequency"] = "1m"
-            snapshot[key]["change_1m_pct"] = 9.0
-            snapshot[key]["change_5m_pct"] = 9.0
-            snapshot[key]["change_15m_pct"] = 9.0
-
+        baseline = score_usa_decision(snapshot, now_ts=NOW)
+        snapshot.update({
+            "IEF": snap(-90.0, "IEF", "IEF", age=4 * 3600.0),
+            "UUP": snap(90.0, "UUP", "UUP", age=4 * 3600.0),
+        })
         result = score_usa_decision(snapshot, now_ts=NOW)
-        self.assertEqual(result["status"], "READY")
-        for key in ("IEF", "UUP"):
-            row = result["factor_rows"][key]
-            self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
-            self.assertIsNone(row["momentum_score"])
-            self.assertNotIn("freshness_state", row)
-            self.assertAlmostEqual(
-                result["effective_factor_weights"][key],
-                SIMPLE_US_WEIGHTS[key] * 0.60,
-                places=2,
-            )
+        self.assertEqual(result["score"], baseline["score"])
+        self.assertNotIn("IEF", result["factor_rows"])
+        self.assertNotIn("UUP", result["factor_rows"])
 
-    def test_usa_ief_uup_persisted_trend_context_is_used_without_momentum(self):
+    def test_usa_ief_uup_persisted_context_is_not_scored(self):
         snapshot = {
-            key: snap(
-                -35.0 if key in {"VIXY", "USO", "UUP"} else 35.0,
-                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
-            )
+            key: snap(-35.0 if key == "VIXY" else 35.0, key, key if key == "VIXY" else "")
             for key in SIMPLE_US_WEIGHTS
         }
-        for key in ("IEF", "UUP"):
-            snapshot[key]["trend"] = {
-                "ready": False,
-                "trend_score": None,
-                "five_minute_bars": 2,
-                "required_bars": 10,
-                "reason": "sparse current candles",
-            }
-            snapshot[key]["usa_support_trend"] = {
+        baseline = score_usa_decision(snapshot, now_ts=NOW)
+        snapshot["IEF"] = {
+            **snap(28.0, "IEF", "IEF"),
+            "trend": {"ready": True, "trend_score": 28.0},
+            "usa_support_trend": {
                 "ready": True,
                 "trend_score": 28.0,
                 "trend_direction": "BULLISH",
                 "basis": "SUPPORT_SPARSE_5M_REGRESSION",
                 "regression_r2": 0.81,
-                "five_minute_bars": 4,
-                "last_bar_timestamp": NOW - 6 * 3600.0,
-            }
-            snapshot[key]["usa_support_trend_age_sec"] = 6 * 3600.0
-            snapshot[key]["change_1m_pct"] = 99.0
-            snapshot[key]["change_5m_pct"] = 99.0
-            snapshot[key]["change_15m_pct"] = 99.0
-
+            },
+        }
+        snapshot["UUP"] = snap(-90.0, "UUP", "UUP")
         result = score_usa_decision(snapshot, now_ts=NOW)
-        self.assertEqual(result["status"], "READY")
-        for key in ("IEF", "UUP"):
-            row = result["factor_rows"][key]
-            self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
-            self.assertIsNone(row["momentum_score"])
-            self.assertEqual(row["trend_score"], 28.0)
-            self.assertNotIn("freshness_state", row)
-            self.assertFalse(any(key in item for item in result["missing"]))
+        self.assertEqual(result["score"], baseline["score"])
+        self.assertNotIn("IEF", result["factor_rows"])
+        self.assertNotIn("UUP", result["factor_rows"])
 
-    def test_usa_day_session_scores_available_prior_macro_context_without_age_gate(self):
-        result = score_usa_decision({
+    def test_usa_day_session_ignores_prior_macro_context(self):
+        core = {
             "off_session": True,
             "QQQ": snap(10, "QQQ", age=30.0),
             "SOXX": snap(-20, "SOXX", age=30.0),
             "VIXY": snap(30, "VIXY", "VIXY", age=30.0),
-            "USO": snap(-25, "USO", "USO", age=30.0),
-            "IEF": snap(25, "IEF", "IEF", age=14_400.0),
-            "UUP": None,
-        }, now_ts=NOW)
-        self.assertEqual(result["status"], "PARTIAL")
-        self.assertIsNotNone(result["score"])
-        self.assertIsNotNone(result["component_scores"]["IEF"])
-        self.assertNotIn("freshness_ok", result["factor_rows"]["IEF"])
+        }
+        baseline = score_usa_decision(core, now_ts=NOW)
+        core["IEF"] = snap(25, "IEF", "IEF", age=14_400.0)
+        core["UUP"] = None
+        result = score_usa_decision(core, now_ts=NOW)
+        self.assertEqual(result["score"], baseline["score"])
+        self.assertNotIn("IEF", result["factor_rows"])
+        self.assertNotIn("UUP", result["factor_rows"])
 
     def test_low_directional_consensus_keeps_result_neutral(self):
         inputs = {
@@ -1349,10 +1291,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             for key in SIMPLE_US_WEIGHTS
         }
         inputs["QQQ"]["trend_score"] = 100.0
-        for key in ("VIXY", "USO", "UUP"):
-            inputs[key]["trend_score"] = -100.0
+        inputs["QQQ"]["structure_pattern"] = "HH_HL"
+        inputs["SOXX"]["trend_score"] = -30.0
+        inputs["SOXX"]["structure_pattern"] = "LH_LL"
+        inputs["VIXY"]["structure_pattern"] = "MIXED"
         result = score_usa_decision(inputs, now_ts=NOW)
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "PARTIAL")
         self.assertGreater(result["score"], 10.0)
         self.assertEqual(result["direction"], "NEUTRAL")
         self.assertLess(result["confidence"], 60.0)
