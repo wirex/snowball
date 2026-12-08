@@ -388,8 +388,6 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "direction": "BULLISH",
                 "confidence": 85.0,
                 "score": 24.0,
-                "usa_timing_5m_bucket": 400 + index,
-                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
             }, now_kst=now)
             self.assertFalse(sent)
         self.assertEqual(messages, [])
