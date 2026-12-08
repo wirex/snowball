@@ -17,50 +17,62 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         end = cls.server.find("\ndef ", start + 1)
         cls.sheet_logger = cls.server[start:end if end >= 0 else None]
 
-    def test_current_colored_decision_engine_heading_is_allowed_in_trading_sheet(self):
-        pattern_text = r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)"
-        self.assertIn(
-            pattern_text,
-            self.sheet_logger,
-        )
-        pattern = re.compile(pattern_text, flags=re.IGNORECASE)
+    def test_colored_decision_engine_status_headings_are_excluded(self):
+        self.assertIn("is_direction_row = False", self.sheet_logger)
+        self.assertIn("is_start_direction_row = False", self.sheet_logger)
+        self.assertIn("is_final_direction_row = False", self.sheet_logger)
+        self.assertNotIn("(?:(?:🟢|🔴|🟡|⚪|🧭)", self.sheet_logger)
         for heading in (
-            "🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -35.52/100",
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -15.60/100",
             "🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +0.00/100",
-            "[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]",
-            "🧭 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]",
+            "🟢 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]",
         ):
-            with self.subTest(heading=heading):
-                self.assertIsNotNone(pattern.search(heading))
+            self.assertTrue(
+                "[DIRECTION]" in heading and "[매매]" not in heading
+            )
 
-    def test_direction_and_operational_rows_are_allowed_in_trading_sheet(self):
+    def test_only_trade_and_order_lifecycle_rows_are_allowed(self):
+        gate_start = self.sheet_logger.index("    if not (")
+        gate_end = self.sheet_logger.index("    ):\n        return False", gate_start)
+        gate = self.sheet_logger[gate_start:gate_end]
         for marker in (
-            "is_direction_row = bool(",
-            "is_start_direction_row = bool(",
-            "is_operational_state_row = bool(",
-            "or is_direction_row",
-            "or is_start_direction_row",
-            "or is_operational_state_row",
+            "is_trade_signal_row",
+            "is_confirmed_fill_row",
+            "is_order_status_row",
+            "is_buy_signal_row",
+            "is_buy_attempt_row",
+            "is_order_request_row",
+            "is_telegram_trade_command_row",
         ):
-            self.assertIn(marker, self.sheet_logger)
+            self.assertIn(marker, gate)
+        for marker in (
+            "is_direction_row",
+            "is_start_direction_row",
+            "is_final_direction_row",
+            "is_market_timing_row",
+            "is_operational_state_row",
+            "is_choch_observation_row",
+            "is_ai_api_error_row",
+            "is_quant_fallback_row",
+        ):
+            self.assertNotIn(marker, gate)
 
-    def test_confirmed_timing_rows_are_allowed_and_capture_action_and_long_reference(self):
-        self.assertIn("is_market_timing_row = bool(", self.sheet_logger)
-        self.assertIn("or is_market_timing_row", self.sheet_logger)
-        self.assertIn("sheet_price_ticker = (", self.sheet_logger)
-        self.assertIn('USA_LEV if sheet_price_market_mode == "USA" else KOR_LEV', self.sheet_logger)
-        self.assertIn("sheet_event_price_snapshot", self.sheet_logger)
-        self.assertIn("new_row_data[12] = timing_decision", self.sheet_logger)
-        self.assertIn("or is_market_timing_row", self.sheet_logger)
+    def test_confirmed_timing_alerts_are_not_written_to_trading_sheet(self):
+        self.assertIn("is_market_timing_row = False", self.sheet_logger)
+        gate_start = self.sheet_logger.index("    if not (")
+        gate_end = self.sheet_logger.index("    ):\n        return False", gate_start)
+        gate = self.sheet_logger[gate_start:gate_end]
+        self.assertNotIn("is_market_timing_row", gate)
+        self.assertNotIn("_market_regime_log_confirmed_timing_sheet", self.runtime)
 
-    def test_decision_engine_direction_change_reaches_telegram_and_sheet(self):
-        self.assertIn(
-            "sent = bool(send_telegram_message(message, apply_direction_light=False))",
-            self.runtime,
-        )
-        self.assertIn("def _market_regime_publish_status(", self.runtime)
-        self.assertIn("log_to_all(\n        COL_SUMM,\n        message,", self.runtime)
-        self.assertIn("trend_direction=str(result.get", self.runtime)
+    def test_decision_engine_status_is_logged_but_not_written_to_trading_sheet(self):
+        start = self.runtime.index("def _market_regime_publish_status(")
+        end = self.runtime.index("\ndef _market_regime_try_buy(", start)
+        publisher = self.runtime[start:end]
+        self.assertIn("log_to_file(message)", publisher)
+        self.assertNotIn("log_to_all(", publisher)
+        self.assertIn("_market_regime_notify_direction_change(", publisher)
+        self.assertIn("_market_regime_startup_direction_notice(", publisher)
 
     def test_direction_status_has_market_session_and_evaluation_time(self):
         self.assertIn('f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE]', self.runtime)
