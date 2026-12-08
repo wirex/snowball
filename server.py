@@ -4409,7 +4409,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     )
     is_bos_observation_row = bool(
         re.search(
-            r"(?m)^\s*📌\s*\[(?:KOR|USA)\]\s*\[BOS 구조 관찰\]\b",
+            r"(?m)^\s*📌\s*\[(?:KOR|USA)\]\s*\[BOS 구조 관찰\]",
             log_msg,
             flags=re.IGNORECASE,
         )
