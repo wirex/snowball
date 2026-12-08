@@ -3576,10 +3576,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         )
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
-    swing_reader = globals().get("_market_regime_usa_swing_structure_snapshot")
-    result["swing_structure_trade"] = (
-        swing_reader(snapshot, now_kst=now_kst)
-        if callable(swing_reader) else {"ready": False, "reason": "구조 엔진 미설치"}
+    result["swing_structure_trade"] = _market_regime_usa_swing_structure_snapshot(
+        snapshot, now_kst=now_kst
     )
     score_elapsed = time.perf_counter() - score_started
 
@@ -3653,9 +3651,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
     apply_started = time.perf_counter()
     if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
-        swing_applier = globals().get("_market_regime_apply_usa_swing_structure")
-        if callable(swing_applier):
-            swing_applier(result.get("swing_structure_trade"), now_kst=now_kst)
+        _market_regime_apply_usa_swing_structure(
+            result.get("swing_structure_trade"), now_kst=now_kst
+        )
     apply_elapsed = time.perf_counter() - apply_started
 
     input_ages = []
