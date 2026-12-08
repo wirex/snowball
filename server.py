@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.02
+# Version: 12.09.03
+# 12.09.03: Keep non-trade market status and timing alerts out of TRADING sheet.
 # 12.09.02: Wire the USA two-sample FAST timing notifier into the publication path.
 # 12.09.01: Recognize current colored Decision Engine headings in TRADING sheet rows.
 # 12.08.14: Keep two 5m timing confirmations but tolerate one delayed VIXY bar and explain alignment waits.
@@ -128,7 +129,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.09.02"
+VERSION = "12.09.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4382,33 +4383,15 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     log_msg = str(trade_log_text or "")
     if not log_msg.strip():
         return False
-    _sheet_title_line = next(
-        (line for line in log_msg.splitlines() if line.strip()), ""
-    )
-    is_market_timing_row = bool(
-        re.search(
-            r"\[DIRECTION\].*(?:\[매매 타이밍\]|\[FAST TIMING\])",
-            _sheet_title_line,
-            flags=re.IGNORECASE,
-        )
-    )
-    is_confirmed_fill_row = bool(
-        re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
-        and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
-    )
-    # Do not reject non-fill rows here. The allowlist below also admits
-    # explicit SYSTEM/BOOT/SESSION state events and Decision Engine directions.
-    # 10.14.12: TRADING 탭은 매매 판단/체결 + 요청된 운영 상태 태그를 기록한다.
-    # [매매]는 WAIT/BLOCKED 및 관망모드도 판단 이력으로 기록하고, 일반 관망/리스크 진단은 제외한다.
-    # 11.14.18: Keep 5m CHoCH structure notices in Sheets as WATCH rows only.
-    # This observer must never be interpreted as an actual SELL/BUY order event.
-    is_choch_observation_row = bool(
-        re.search(
-            r"(?m)^\s*📌\s*\[CHoCH 구조 관찰\]\s+(?:KOR|USA)\b",
-            log_msg,
-            flags=re.IGNORECASE,
-        )
-    )
+    # Non-trade classifications are retained as false values for the algorithm-label helper only.
+    # They are deliberately excluded from the TRADING worksheet allowlist below.
+    is_market_timing_row = False
+    is_choch_observation_row = False
+    is_operational_state_row = False
+    is_ai_api_error_row = False
+    is_quant_fallback_row = False
+    # Only explicit trading decisions, broker order lifecycle events, and verified fills
+    # are admitted to the TRADING worksheet. Market/status notifications are excluded.
     is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
@@ -4445,61 +4428,20 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     is_telegram_trade_command_row = bool(
         re.search(r"(?m)^\s*🕹️\s*\[TRADE COMMAND\]\s+(?:KOR|USA)\s+/", log_msg)
     )
-    is_operational_state_row = bool(
-        re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
-    )
-    # 10.21.28: Explicitly allow only these two AI operational exceptions in addition
-    # to the existing trade/fill/session state rows; general AI analysis stays excluded.
-    is_ai_api_error_row = bool(re.search(r"\[AI API 오류\]", log_msg, flags=re.IGNORECASE))
-    is_quant_fallback_row = bool(re.search(r"\[USA QUANT FALLBACK\]", log_msg, flags=re.IGNORECASE))
-    # 11.05.22: Confirmed direction state updates are first-class TRADING rows,
-    # independent from whether a BUY/SELL timing alert or order was generated.
-    is_direction_row = bool(
-        re.search(
-            r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)",
-            log_msg,
-            flags=re.IGNORECASE,
-        )
-        or re.search(
-            r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
-            log_msg,
-            flags=re.IGNORECASE,
-        )
-    )
-    # 11.13.04: A confirmed startup direction is a first-class direction audit row.
-    is_start_direction_row = bool(
-        re.search(
-            r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*🚀\s*\[(?:(?:KOR 국장|USA 미장) )?시작 방향\]\s*$",
-            log_msg,
-        )
-    )
-    # 11.06.16: The consolidated binary USA direction is also a first-class TRADING row.
-    is_final_direction_row = bool(
-        re.search(
-            r"(?m)^\s*🧭\s*\[USA FINAL DIRECTION\]\s*(?:🟢|🔴)\s*(?:BULLISH|BEARISH)\s*$",
-            log_msg,
-            flags=re.IGNORECASE,
-        )
-    )
-    # 11.16.03: Restore the full 11.14.19 TRADING history policy.
-    # Operational events, confirmed direction decisions, order lifecycle events,
-    # structure observations and verified fills are all audit history, not trade fills.
+    # Market-direction snapshots and startup notices are status, not trade history.
+    is_direction_row = False
+    is_start_direction_row = False
+    is_final_direction_row = False
+    # TRADING sheet is reserved for trade decisions, order lifecycle, and verified fills.
+    # Market snapshots, session/system events, structure observations, and timing alerts stay in logs/Telegram.
     if not (
         is_trade_signal_row
-        or is_choch_observation_row
         or is_confirmed_fill_row
         or is_order_status_row
         or is_buy_signal_row
         or is_buy_attempt_row
         or is_order_request_row
         or is_telegram_trade_command_row
-        or is_operational_state_row
-        or is_ai_api_error_row
-        or is_quant_fallback_row
-        or is_direction_row
-        or is_start_direction_row
-        or is_final_direction_row
-        or is_market_timing_row
     ):
         return False
 
