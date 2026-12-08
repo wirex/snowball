@@ -162,7 +162,7 @@ class BosAlertDeliveryTests(unittest.TestCase):
         self.assertTrue(notify(snapshot, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertEqual(len(sheet_rows), 1)
-        self.assertIn("[BOS 구조 관찰] USA", messages[0])
+        self.assertIn("[USA] [BOS 구조 관찰]", messages[0])
         self.assertIn("BULLISH BOS", messages[0])
         self.assertIn("자동주문", messages[0])
         self.assertEqual(
