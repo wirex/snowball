@@ -2003,7 +2003,7 @@ def send_telegram_message(
         and not _telegram_market_timing
     ):
         log_to_file(
-            f"⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 "
+            f"⏭️ [TELEGRAM GAP QUIET] USA NY20:00~21:00 (KST 09:00~10:00 DST / 10:00~11:00 ST) 일반 알림 억제 "
             f"| prefix={str(msg).splitlines()[0][:120]}"
         )
         # Treat intentional suppression as handled: do not retry or replay it at 10:00.
@@ -9634,8 +9634,8 @@ def update_hybrid_market_mode():
                 usa_session = get_usa_session()
                 LIVE_CONFIG["USA_SESSION"] = usa_session
                 session_label = {
-                    "DAY": "USA 주간거래 (KST 10:00~17:00/18:00)",
-                    "GAP": "USA 세션 공백 (KST 07:00~10:00, 주문 중단)",
+                    "DAY": "USA 주간거래 (KST 10:00~17:00 DST / 11:00~18:00 ST)",
+                    "GAP": "USA 세션 공백 (KST 09:00~10:00 DST / 10:00~11:00 ST, 주문 중단)",
                     "PREMARKET": f"USA 프리마켓 ({_usa_session_time_range_label('PREMARKET')})",
                     "REGULAR": f"USA 정규장 ({_usa_session_time_range_label('REGULAR')})",
                     "AFTER": f"USA 애프터마켓 ({_usa_session_time_range_label('AFTER')})",
