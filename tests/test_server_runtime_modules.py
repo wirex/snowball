@@ -116,12 +116,16 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("usa_market_regime_thread", installed)
         self.assertEqual(
             installed["USA_ETF_INPUT_KEYS"],
+            ("QQQ", "SOXX", "VIXY"),
+        )
+        self.assertEqual(
+            installed["KOR_US_CONTEXT_KEYS"],
             ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
         )
         namespace.update(installed)
         self.assertEqual(
             namespace["USA_ETF_INPUT_KEYS"],
-            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            ("QQQ", "SOXX", "VIXY"),
         )
         self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
 
@@ -170,15 +174,14 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             "details": {
                 "component_scores": {
                     "VIXY": -17.1, "SOXX": 10.0, "QQQ": 5.0,
-                    "USO": -10.0, "IEF": 3.5, "UUP": -4.0,
                 },
                 "factor_weights": {
-                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
-                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+                    "VIXY": 20.0, "SOXX": 46.6666666667,
+                    "QQQ": 33.3333333333,
                 },
                 "effective_factor_weights": {
-                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
-                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+                    "VIXY": 20.0, "SOXX": 46.6666666667,
+                    "QQQ": 33.3333333333,
                 },
                 "factor_rows": {
                     "VIXY": {
@@ -190,9 +193,6 @@ class ServerRuntimeModuleTests(unittest.TestCase):
                     },
                     "SOXX": {"raw_signal_score": 10.0},
                     "QQQ": {"raw_signal_score": 5.0},
-                    "USO": {"raw_signal_score": 10.0, "inverse_adjustment": True},
-                    "IEF": {"raw_signal_score": 3.5},
-                    "UUP": {"raw_signal_score": 4.0, "inverse_adjustment": True},
                 },
             },
         }
@@ -203,11 +203,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             include_quality_diagnostics=False,
         )
         self.assertIn(
-            "VIXY 변동성 ETF: +17.1→-17.1 | 15% 반영 -2.56점 "
+            "VIXY 변동성 ETF: +17.1→-17.1 | 20% 반영 -3.42점 "
             "| $19.01 (+3.99%, +$0.73 vs 12/03 $18.28)",
             message,
         )
-        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 35% 반영 +3.50점", message)
+        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 47% 반영 +4.67점", message)
+        self.assertIn("QQQ 나스닥 ETF: +5.0→+5.0 | 33% 반영 +1.67점", message)
         self.assertNotIn("원시 추세·모멘텀", message)
         self.assertNotIn("마지막 완료봉 가격 참고", message)
 
@@ -305,7 +306,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
         self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)
-        self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
+        self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")', runtime_source)
+        self.assertIn('KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
+        self.assertIn("USA_ADAPTIVE_WEIGHTS_ENABLED = False", server_source)
+        self.assertIn("if USA_ADAPTIVE_WEIGHTS_ENABLED:", server_source)
+        self.assertIn("Gemini 자동 문의 중단", server_source)
+        self.assertIn("if adaptive_enabled:", runtime_source)
 
         self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
         self.assertIn("_fetch_kis_kor_decision_snapshot(", market_data_source)
