@@ -1930,7 +1930,8 @@ def send_telegram_message(
             msg = _filtered_telegram_msg
             _msg_lower = str(msg or "").lower()
 
-    # 11.12.03: USA KST 07:00~10:00 GAP은 계산 공백이 아니라 사용자 알림 공백이다.
+    # USA NY 20:00~21:00 GAP (KST 09:00~10:00 DST / 10:00~11:00 ST)
+    # is a maintenance/notification gap, not a synthetic-candle interval.
     # KIS 분봉/EMA/BOS/CHoCH 상태 계산은 data_thread에서 계속 진행하며,
     # 여기서는 일반 방향·관찰·세션 메시지만 차단한다. 실제 체결/주문 및 위험 알림,
     # 사용자가 직접 입력한 명령 응답은 예외로 보존한다.
@@ -9427,7 +9428,8 @@ def check_market_time():
                 )
                 return True
 
-            # AUTO ON: 기본 AFTER 거래는 종료 10분 전까지 허용한다.
+            # AUTO ON: AFTER trading remains available through NY 20:00.
+            # The following NY 20:00~21:00 gap is handled as maintenance-only.
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
@@ -12868,14 +12870,23 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # USA daily counters reset only after the AFTER-market liquidation window
-            # has ended at KST 07:00 (06:50~07:00 liquidation is unchanged).
+            # Reset USA daily counters only after AFTER has ended (NY 20:00),
+            # and only after the fixed 05:50~06:00 KST liquidation was verified flat.
             now_kst_us = now_kr
             kst_hm = now_kst_us.strftime("%H%M")
+            _usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"
             after_liquidation_done_date = str(
                 LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_DONE_DATE") or ""
             )
-            if not after_liquidation_done_date:
+            _restore_liquidation_checked_date = str(
+                LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_RESTORE_CHECKED_DATE") or ""
+            )
+            if (
+                not after_liquidation_done_date
+                and kst_hm >= _usa_after_end_hm
+                and _restore_liquidation_checked_date != now_ny.strftime("%Y%m%d")
+            ):
+                LIVE_CONFIG["_USA_AFTER_LIQUIDATION_RESTORE_CHECKED_DATE"] = now_ny.strftime("%Y%m%d")
                 try:
                     _close_state = _decision_engine_trade_state_load() or {}
                     _usa_close_state = (
@@ -12894,7 +12905,6 @@ if __name__ == "__main__":
                         LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = after_liquidation_done_date
                 except Exception:
                     after_liquidation_done_date = ""
-            _usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"
             usa_is_open_day, _usa_open_reason = is_trading_day(mode="USA")
             if (
                 kst_hm >= _usa_after_end_hm
