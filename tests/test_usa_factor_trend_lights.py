@@ -180,6 +180,10 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                     "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
                     "USO": 5.0, "IEF": 0.4, "UUP": 3.6,
                 },
+                "effective_factor_weights": {
+                    "K200F": 30.0, "SAMSUNG": 6.0, "SK_HYNIX": 10.0,
+                    "US_MARKET": 25.0, "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
+                },
                 "us_market_rows": {
                     "QQQ": {
                         "proxy_symbol": "QQQ", "raw_signal_score": -5.9,
@@ -223,9 +227,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
 
         for expected in (
             "  - 🟢 KOSPI200 선물: +24.1→+24.1 | 30% 반영 +7.23점",
-            "  - 🟢 삼성전자: +1.6→+1.6 | 10% 반영 +0.16점",
+            "  - 🟢 삼성전자: +1.6→+1.6 | 10%(합의 6.0%) 반영 +0.16점",
             "  - 🟢 SK하이닉스: +7.8→+7.8 | 10% 반영 +0.78점",
-            "  - 🔴 미국시장 종합: -12.6→-12.6 | 35% 반영 -4.41점",
+            "  - 🔴 미국시장 종합: -12.6→-12.6 | 35%(합의 25.0%) 반영 -4.41점",
             "  - 🟢 외국인 선물·현물 수급: +6.2→+6.2 | 5% 반영 +0.31점",
             "  - 🔴 원/달러 환율: -3.2→-3.2 | 10% 반영 -0.32점",
             "  - 🔴 VIXY 변동성 ETF: +38.0→-38.0 | 15% 반영 -5.70점 | $18.73 (+2.46%, +$0.45 vs 12/03 $18.28)",
