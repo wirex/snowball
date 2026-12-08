@@ -55,25 +55,25 @@ class TestUsaMarketTime(unittest.TestCase):
         )
 
 
-    def test_after_market_basic_close_is_0700_kst_during_dst(self):
+    def test_after_market_close_is_2000_ny_during_dst(self):
         now_ny = datetime(2026, 7, 15, 16, 30, tzinfo=ZoneInfo("America/New_York"))
         after_end, gap_end = usa_after_market_end_times_ny(now_ny)
-        close_kst = datetime(2026, 7, 15, 18, 0, tzinfo=ZoneInfo("America/New_York")).astimezone(
+        close_kst = datetime(2026, 7, 15, 20, 0, tzinfo=ZoneInfo("America/New_York")).astimezone(
             ZoneInfo("Asia/Seoul")
         )
-        self.assertEqual(after_end, "1800")
+        self.assertEqual(after_end, "2000")
         self.assertEqual(gap_end, "2100")
-        self.assertEqual(close_kst.strftime("%H:%M"), "07:00")
+        self.assertEqual(close_kst.strftime("%H:%M"), "09:00")
 
-    def test_after_market_basic_close_is_0700_kst_during_standard_time(self):
+    def test_after_market_close_is_2000_ny_during_standard_time(self):
         now_ny = datetime(2026, 11, 12, 16, 30, tzinfo=ZoneInfo("America/New_York"))
         after_end, gap_end = usa_after_market_end_times_ny(now_ny)
-        close_kst = datetime(2026, 11, 12, 17, 0, tzinfo=ZoneInfo("America/New_York")).astimezone(
+        close_kst = datetime(2026, 11, 12, 20, 0, tzinfo=ZoneInfo("America/New_York")).astimezone(
             ZoneInfo("Asia/Seoul")
         )
-        self.assertEqual(after_end, "1700")
-        self.assertEqual(gap_end, "2000")
-        self.assertEqual(close_kst.strftime("%H:%M"), "07:00")
+        self.assertEqual(after_end, "2000")
+        self.assertEqual(gap_end, "2100")
+        self.assertEqual(close_kst.strftime("%H:%M"), "10:00")
 
 
     def test_regular_session_boundaries_are_compared_in_kst_after_midnight(self):
@@ -90,12 +90,12 @@ class TestUsaMarketTime(unittest.TestCase):
 
     def test_after_close_guard_is_kst_based_in_dst_and_standard_time(self):
         cases = (
-            (datetime(2026, 7, 15, 17, 55, tzinfo=ZoneInfo("America/New_York")), True),
-            (datetime(2026, 7, 15, 17, 49, tzinfo=ZoneInfo("America/New_York")), False),
-            (datetime(2026, 7, 15, 18, 0, tzinfo=ZoneInfo("America/New_York")), False),
-            (datetime(2026, 11, 12, 16, 55, tzinfo=ZoneInfo("America/New_York")), True),
-            (datetime(2026, 11, 12, 16, 49, tzinfo=ZoneInfo("America/New_York")), False),
-            (datetime(2026, 11, 12, 17, 0, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 7, 15, 19, 55, tzinfo=ZoneInfo("America/New_York")), True),
+            (datetime(2026, 7, 15, 19, 49, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 7, 15, 20, 0, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 11, 12, 19, 55, tzinfo=ZoneInfo("America/New_York")), True),
+            (datetime(2026, 11, 12, 19, 49, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 11, 12, 20, 0, tzinfo=ZoneInfo("America/New_York")), False),
         )
         for now_ny, expected in cases:
             with self.subTest(now_ny=now_ny):
@@ -134,7 +134,9 @@ class TestKstFirstMarketWindows(unittest.TestCase):
             (datetime(2026, 7, 15, 22, 30, tzinfo=self.kst), "REGULAR"),
             (datetime(2026, 7, 16, 4, 59, tzinfo=self.kst), "REGULAR"),
             (datetime(2026, 7, 16, 5, 0, tzinfo=self.kst), "AFTER"),
-            (datetime(2026, 7, 16, 7, 0, tzinfo=self.kst), "GAP"),
+            (datetime(2026, 7, 16, 8, 59, tzinfo=self.kst), "AFTER"),
+            (datetime(2026, 7, 16, 9, 0, tzinfo=self.kst), "GAP"),
+            (datetime(2026, 7, 16, 9, 59, tzinfo=self.kst), "GAP"),
             (datetime(2026, 7, 16, 10, 0, tzinfo=self.kst), "DAY"),
         )
         for stamp, expected in cases:
@@ -149,8 +151,10 @@ class TestKstFirstMarketWindows(unittest.TestCase):
             (datetime(2026, 11, 13, 23, 30, tzinfo=self.kst), "REGULAR"),
             (datetime(2026, 11, 14, 5, 59, tzinfo=self.kst), "REGULAR"),
             (datetime(2026, 11, 14, 6, 0, tzinfo=self.kst), "AFTER"),
-            (datetime(2026, 11, 14, 7, 0, tzinfo=self.kst), "GAP"),
-            (datetime(2026, 11, 14, 10, 0, tzinfo=self.kst), "CLOSED"),
+            (datetime(2026, 11, 14, 9, 59, tzinfo=self.kst), "AFTER"),
+            (datetime(2026, 11, 14, 10, 0, tzinfo=self.kst), "GAP"),
+            (datetime(2026, 11, 14, 10, 59, tzinfo=self.kst), "GAP"),
+            (datetime(2026, 11, 14, 11, 0, tzinfo=self.kst), "DAY"),
         )
         for stamp, expected in cases:
             with self.subTest(stamp=stamp):
@@ -193,7 +197,7 @@ class TestKstFirstMarketWindows(unittest.TestCase):
             datetime(2026, 12, 12, 11, 30, tzinfo=self.kst)
         ))
 
-    def test_after_bounds_are_always_0700_close_and_1000_gap_end_kst(self):
+    def test_after_bounds_follow_ny_1600_to_2000_and_gap_to_2100(self):
         dst_start, dst_close, dst_gap = usa_after_market_bounds_kst(
             datetime(2026, 7, 16, 6, 30, tzinfo=self.kst)
         )
@@ -202,11 +206,11 @@ class TestKstFirstMarketWindows(unittest.TestCase):
         )
         self.assertEqual(
             (dst_start.strftime("%H:%M"), dst_close.strftime("%H:%M"), dst_gap.strftime("%H:%M")),
-            ("05:00", "07:00", "10:00"),
+            ("05:00", "09:00", "10:00"),
         )
         self.assertEqual(
             (std_start.strftime("%H:%M"), std_close.strftime("%H:%M"), std_gap.strftime("%H:%M")),
-            ("06:00", "07:00", "10:00"),
+            ("06:00", "10:00", "11:00"),
         )
 
     def test_next_after_bounds_roll_to_the_following_kst_date_before_the_next_session(self):
@@ -214,26 +218,26 @@ class TestKstFirstMarketWindows(unittest.TestCase):
             datetime(2026, 11, 13, 23, 30, tzinfo=self.kst)
         )
         self.assertEqual(start.strftime("%Y-%m-%d %H:%M"), "2026-11-14 06:00")
-        self.assertEqual(close.strftime("%Y-%m-%d %H:%M"), "2026-11-14 07:00")
-        self.assertEqual(gap_end.strftime("%Y-%m-%d %H:%M"), "2026-11-14 10:00")
+        self.assertEqual(close.strftime("%Y-%m-%d %H:%M"), "2026-11-14 10:00")
+        self.assertEqual(gap_end.strftime("%Y-%m-%d %H:%M"), "2026-11-14 11:00")
 
     def test_after_close_guard_uses_kst_in_both_dst_modes(self):
         cases = (
-            (datetime(2026, 7, 16, 6, 50, tzinfo=self.kst), True),
-            (datetime(2026, 7, 16, 6, 59, tzinfo=self.kst), True),
-            (datetime(2026, 7, 16, 7, 0, tzinfo=self.kst), False),
-            (datetime(2026, 11, 14, 6, 50, tzinfo=self.kst), True),
-            (datetime(2026, 11, 14, 6, 59, tzinfo=self.kst), True),
-            (datetime(2026, 11, 14, 7, 0, tzinfo=self.kst), False),
+            (datetime(2026, 7, 16, 8, 50, tzinfo=self.kst), True),
+            (datetime(2026, 7, 16, 8, 59, tzinfo=self.kst), True),
+            (datetime(2026, 7, 16, 9, 0, tzinfo=self.kst), False),
+            (datetime(2026, 11, 14, 9, 50, tzinfo=self.kst), True),
+            (datetime(2026, 11, 14, 9, 59, tzinfo=self.kst), True),
+            (datetime(2026, 11, 14, 10, 0, tzinfo=self.kst), False),
         )
         for stamp, expected in cases:
             with self.subTest(stamp=stamp):
                 self.assertEqual(is_usa_after_market_close_window_kst(stamp), expected)
         self.assertEqual(
             usa_after_market_close_window_label_kst(
-                datetime(2026, 11, 14, 6, 55, tzinfo=self.kst)
+                datetime(2026, 11, 14, 9, 55, tzinfo=self.kst)
             ),
-            "KST 06:50~07:00",
+            "KST 09:50~10:00",
         )
 
     def test_daymarket_close_guard_uses_kst_and_dst(self):

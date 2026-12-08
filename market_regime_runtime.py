@@ -13,37 +13,106 @@ KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
 # USA Telegram timing is intentionally stricter than the minute-level scorer.
 USA_TIMING_CORE_KEYS = ("QQQ", "SOXX", "VIXY")
+USA_TIMING_PRIMARY_KEYS = ("QQQ", "SOXX")
+USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 1
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
 
 
-def _market_regime_usa_timing_5m_bucket(snapshot, now_ts=None):
-    """Return one aligned, recent completed 5m bucket for all three core ETFs."""
+def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
+    """Build the USA timing sample bucket from aligned QQQ/SOXX bars.
+
+    VIXY remains part of the direction score and must have valid 5m context,
+    but a single delayed VIXY bar must not suppress the whole timing stream.
+    It may lag the aligned QQQ/SOXX bucket by at most one completed 5m bucket.
+    """
     snapshot = snapshot if isinstance(snapshot, dict) else {}
-    buckets = []
+    details = {}
+    buckets = {}
+    invalid = []
+    current_ts = _safe_float(now_ts, 0.0) if now_ts is not None else None
+
     for ticker in USA_TIMING_CORE_KEYS:
         item = snapshot.get(ticker)
         if not isinstance(item, dict):
-            return None
+            details[ticker] = "MISSING"
+            invalid.append(f"{ticker}:MISSING")
+            continue
         frequency = str(item.get("trend_source_frequency") or "").strip().lower()
-        if frequency != "5m":
-            return None
         stamp = _safe_float(item.get("trend_source_timestamp"), 0.0)
+        if frequency != "5m":
+            details[ticker] = f"FREQ={frequency or 'MISSING'}"
+            invalid.append(f"{ticker}:FREQ_{frequency or 'MISSING'}")
+            continue
         if stamp <= 0.0:
-            return None
-        buckets.append(int(stamp // 300.0))
+            details[ticker] = "NO_TIMESTAMP"
+            invalid.append(f"{ticker}:NO_TIMESTAMP")
+            continue
 
-    if not buckets or len(set(buckets)) != 1:
-        return None
-
-    bucket = buckets[0]
-    if now_ts is not None:
-        current_ts = _safe_float(now_ts, 0.0)
+        bucket = int(stamp // 300.0)
+        buckets[ticker] = bucket
         completed_at = float((bucket + 1) * 300)
-        age_sec = current_ts - completed_at
-        if age_sec < -30.0 or age_sec > 600.0:
-            return None
-    return bucket
+        age_sec = (
+            current_ts - completed_at
+            if current_ts is not None and current_ts > 0.0
+            else None
+        )
+        if age_sec is not None and (age_sec < -30.0 or age_sec > 600.0):
+            details[ticker] = f"B{bucket}:AGE={age_sec:.0f}s"
+            invalid.append(f"{ticker}:STALE_{age_sec:.0f}s")
+        else:
+            details[ticker] = (
+                f"B{bucket}" if age_sec is None else f"B{bucket}:AGE={age_sec:.0f}s"
+            )
+
+    if invalid:
+        return {
+            "bucket": None,
+            "reason": "INVALID_" + ",".join(invalid),
+            "details": details,
+            "buckets": buckets,
+        }
+
+    primary_buckets = [buckets.get(ticker) for ticker in USA_TIMING_PRIMARY_KEYS]
+    if len(primary_buckets) != 2 or None in primary_buckets:
+        return {
+            "bucket": None,
+            "reason": "PRIMARY_MISSING",
+            "details": details,
+            "buckets": buckets,
+        }
+    if primary_buckets[0] != primary_buckets[1]:
+        return {
+            "bucket": None,
+            "reason": "PRIMARY_BUCKET_MISMATCH",
+            "details": details,
+            "buckets": buckets,
+        }
+
+    primary_bucket = int(primary_buckets[0])
+    vixy_bucket = buckets.get("VIXY")
+    vixy_lag = primary_bucket - int(vixy_bucket)
+    if vixy_lag < 0 or vixy_lag > USA_TIMING_SUPPORT_MAX_STALE_BUCKETS:
+        return {
+            "bucket": None,
+            "reason": f"VIXY_BUCKET_LAG_{vixy_lag}",
+            "details": details,
+            "buckets": buckets,
+        }
+
+    return {
+        "bucket": primary_bucket,
+        "reason": f"ALIGNED_QQQ_SOXX_VIXY_LAG_{vixy_lag}",
+        "details": details,
+        "buckets": buckets,
+    }
+
+
+def _market_regime_usa_timing_5m_bucket(snapshot, now_ts=None):
+    """Return the eligible completed 5m bucket, or None when timing bars are not ready."""
+    return _market_regime_usa_timing_5m_alignment(
+        snapshot, now_ts=now_ts
+    ).get("bucket")
 
 
 def _market_regime_mode_selected(mode):
@@ -2978,8 +3047,18 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
-    result["usa_timing_5m_bucket"] = _market_regime_usa_timing_5m_bucket(
+    timing_5m_alignment = _market_regime_usa_timing_5m_alignment(
         snapshot, now_ts=now_kst.timestamp()
+    )
+    result["usa_timing_5m_bucket"] = timing_5m_alignment.get("bucket")
+    result["usa_timing_5m_diagnostic"] = (
+        f"{timing_5m_alignment.get('reason') or 'UNKNOWN'} "
+        + " ".join(
+            f"{ticker}={detail}"
+            for ticker, detail in sorted(
+                (timing_5m_alignment.get("details") or {}).items()
+            )
+        )
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
     score_elapsed = time.perf_counter() - score_started
@@ -3080,6 +3159,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         f" | status={result.get('status') or '-'}"
         f" | direction={result.get('direction') or '-'}"
         f" | timing_5m_bucket={result.get('usa_timing_5m_bucket') or 'WAIT'}"
+        f" | timing_5m_detail={result.get('usa_timing_5m_diagnostic') or 'UNAVAILABLE'}"
         f" | inputs={' '.join(input_ages)}"
     )
     return result
@@ -3132,10 +3212,16 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
+    namespace.setdefault("USA_TIMING_PRIMARY_KEYS", USA_TIMING_PRIMARY_KEYS)
+    namespace.setdefault(
+        "USA_TIMING_SUPPORT_MAX_STALE_BUCKETS",
+        USA_TIMING_SUPPORT_MAX_STALE_BUCKETS,
+    )
     namespace.setdefault("USA_TIMING_MIN_SCORE", USA_TIMING_MIN_SCORE)
     namespace.setdefault("USA_TIMING_CONFIRM_BARS", USA_TIMING_CONFIRM_BARS)
     names = (
         "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
+        "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",

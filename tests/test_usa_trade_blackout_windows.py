@@ -15,7 +15,7 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertEqual(set(TRADE_ALLOWED_WINDOWS), {"KOR", "USA"})
         self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["start"].strftime("%H:%M"), "10:30")
         self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["end"].strftime("%H:%M"), "15:20")
-        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["start"].strftime("%H:%M"), "00:00")
+        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["start"].strftime("%H:%M"), "11:00")
         self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["end"].strftime("%H:%M"), "05:50")
 
     def test_kor_boundary_semantics(self):
@@ -37,7 +37,7 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 59), side="SELL"))
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 6, 0), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 6, 0), side="SELL"))
 
     def test_market_close_window_is_close_through_close_plus_ten_minutes(self):
         kor_start = get_market_close_window("KOR", self.kst(3, 15, 20))
@@ -62,12 +62,30 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0, 4), settings, side="SELL"))
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 0, 5), settings, side="SELL"))
 
-    def test_usa_midnight_window_boundaries(self):
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 23, 59)))
-        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0, 0)))
-        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 49)))
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50)))
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 11, 59)))
+    def test_usa_23h_window_and_fixed_sell_only_liquidation(self):
+        # Winter: DAY opens at 11:00 and AFTER continues through 10:00.
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 10, 59), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 11, 0), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 23, 59), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 49), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 59), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 6, 0), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 9, 59), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 10, 0), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 11, 0), side="BUY"))
+
+    def test_usa_day_and_after_order_windows_shift_with_dst(self):
+        july = lambda hour, minute=0: datetime(2026, 7, 15, hour, minute, tzinfo=KST)
+        self.assertFalse(is_trade_time_allowed("USA", july(9, 59), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", july(10, 0), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", july(5, 49), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", july(5, 50), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", july(5, 50), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", july(6, 0), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", july(8, 59), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", july(9, 0), side="BUY"))
 
     def test_google_sheet_hhmm_settings_override_the_default_table(self):
         settings = {

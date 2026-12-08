@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.08.12
+# Version: 12.08.14
+# 12.08.14: Keep two 5m timing confirmations but tolerate one delayed VIXY bar and explain alignment waits.
+# 12.08.13: Extend USA to 23-hour sessions, preserve 05:50~06:00 KST USA liquidation, and trade AFTER through 10:00 ST / 09:00 DST.
 # 12.08.12: Restore 12.07.01 USA scoring; MIXED swing structure no longer zeros QQQ/SOXX direction scores.
 # 12.08.11: Send an immediate per-market startup wait notice; report the first directional PARTIAL result without weakening order confirmation.
 # 12.08.10: Restore all six USA ETFs to direction scoring, retain sparse-support contributions, and use confirmed swing pivots for QQQ/SOXX.
@@ -124,7 +126,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.12"
+VERSION = "12.08.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -591,7 +593,7 @@ LIVE_CONFIG = {
     # 12.03.07: Google SETTING worksheet controls actual KOR/USA order windows (KST).
     "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
     "REGULAR_TRADING_HOURS_CLOSE_KOR": "1520",
-    "REGULAR_TRADING_HOURS_OPEN_USA": "2400",
+    "REGULAR_TRADING_HOURS_OPEN_USA": "1100",
     "REGULAR_TRADING_HOURS_CLOSE_USA": "550",
     "MAX_DAILY_LOSS_PERCENT": 1.5,
     # 실제 계좌 Equity 기준 일일 손실 감시
@@ -1106,12 +1108,7 @@ def is_trading_day(mode="KOR", now_kst=None):
         mode = str(mode or "KOR").upper().strip()
         if mode == "USA":
             session = get_usa_session(now_kst)
-            if session in ("DAY", "GAP"):
-                trade_date = _previous_usa_trading_date_for_kis_day(now_kst.date())
-                today_str = trade_date.isoformat()
-            else:
-                now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-                today_str = now_ny.strftime("%Y-%m-%d")
+            today_str = _usa_trade_date_for_session(now_kst, session)
             holidays = USA_HOLIDAYS
         else:
             today_str = now_kst.strftime("%Y-%m-%d")
@@ -1193,8 +1190,8 @@ def _usa_session_time_range_label(session) -> str:
     """미국 세션의 NY 시간과 KST 환산(서머타임/표준시)을 함께 표시한다."""
     session = str(session or "").upper().strip()
     labels = {
-        "DAY": "KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)",
-        "GAP": "KST 07:00~10:00 (시장 모니터링 유지 / 신규 주문 중단)",
+        "DAY": "NY 21:00~04:00 / KST 10:00~17:00 (서머타임) / 11:00~18:00 (표준시)",
+        "GAP": "NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / 10:00~11:00 (표준시) — 신규 주문 중단",
         "PREMARKET": (
             "NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / "
             "18:00~23:30 (표준시)"
@@ -1204,8 +1201,8 @@ def _usa_session_time_range_label(session) -> str:
             "23:30~06:00 익일 (표준시)"
         ),
         "AFTER": (
-            "NY 16:00~18:00 / KST 05:00~07:00 익일 (서머타임) / "
-            "NY 16:00~17:00 / KST 06:00~07:00 익일 (표준시)"
+            "NY 16:00~20:00 / KST 05:00~09:00 익일 (서머타임) / "
+            "06:00~10:00 익일 (표준시)"
         ),
     }
     return labels.get(session, "")
@@ -1256,7 +1253,7 @@ def notify_market_session_boundaries():
             "session_key": f"USA:{usa_date}:{usa_session}",
             "label": usa_labels.get(usa_session, f"USA {usa_session}"),
             "range": _usa_session_time_range_label(usa_session) or (
-                "KST 07:00~10:00 (기본 AFTER 종료 후 DAY 시작 전, 거래 중단)"
+                if usa_session == "GAP" else "정규 거래시간 외"
                 if usa_session == "GAP" else "정규 거래시간 외"
             ),
             "date": usa_date,
@@ -1929,7 +1926,8 @@ def send_telegram_message(
             msg = _filtered_telegram_msg
             _msg_lower = str(msg or "").lower()
 
-    # 11.12.03: USA KST 07:00~10:00 GAP은 계산 공백이 아니라 사용자 알림 공백이다.
+    # USA NY 20:00~21:00 GAP (KST 09:00~10:00 DST / 10:00~11:00 ST)
+    # is a maintenance/notification gap, not a synthetic-candle interval.
     # KIS 분봉/EMA/BOS/CHoCH 상태 계산은 data_thread에서 계속 진행하며,
     # 여기서는 일반 방향·관찰·세션 메시지만 차단한다. 실제 체결/주문 및 위험 알림,
     # 사용자가 직접 입력한 명령 응답은 예외로 보존한다.
@@ -2002,7 +2000,7 @@ def send_telegram_message(
         and not _telegram_market_timing
     ):
         log_to_file(
-            f"⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 "
+            f"⏭️ [TELEGRAM GAP QUIET] USA NY20:00~21:00 (KST 09:00~10:00 DST / 10:00~11:00 ST) 일반 알림 억제 "
             f"| prefix={str(msg).splitlines()[0][:120]}"
         )
         # Treat intentional suppression as handled: do not retry or replay it at 10:00.
@@ -6702,18 +6700,26 @@ def _previous_usa_trading_date_for_kis_day(kst_day):
 
 
 def _usa_trade_date_for_session(now_ny=None, session=None) -> str:
-    """Return the USA cycle date from a KST instant; NY date is only the exchange-date key."""
+    """Return the shared KST/NY cycle key for the 23-hour USA session schedule."""
     try:
         now_kst = _as_kst_datetime(now_ny)
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         session = str(session or get_usa_session(now_kst)).upper().strip()
-        if session in ("DAY", "GAP"):
-            return _previous_usa_trading_date_for_kis_day(now_kst.date()).isoformat()
-        return now_ny.strftime("%Y-%m-%d")
+        if session == "DAY":
+            # NY 21:00 starts the next U.S. trade date; this is the current KST date.
+            return now_kst.date().isoformat()
+        if session == "GAP":
+            # Sunday NY 20:00 is the pre-open gap for Monday; weekday 20:00
+            # is the post-AFTER gap for the current New York trade date.
+            if now_ny.weekday() == 6:
+                return now_kst.date().isoformat()
+            return now_ny.date().isoformat()
+        if session in {"REGULAR", "AFTER"} and now_kst.hour < 10:
+            # After KST midnight, regular/after bars belong to the prior KST cycle.
+            return (now_kst.date() - timedelta(days=1)).isoformat()
+        return now_ny.date().isoformat()
     except Exception:
-        return _as_kst_datetime().astimezone(
-            ZoneInfo("America/New_York")
-        ).strftime("%Y-%m-%d")
+        return _as_kst_datetime().strftime("%Y-%m-%d")
 
 
 def _session_date(mode: str) -> str:
@@ -9414,8 +9420,8 @@ def check_market_time():
                     send_telegram_message(observation_status_msg)
                 LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
 
-            # USA AFTER 종료에도 전략 포지션은 강제 청산하지 않는다.
-            # KIS GAP에 들어가기 전 마지막 신호를 유지하고 다음 DAY 세션으로 이어간다.
+            # AFTER boundary itself does not liquidate; the fixed 05:50~06:00 KST
+            # USA worksheet CLOSE supervisor handles tracked positions separately.
 
             if is_observation_mode():
                 # 관망 모드에서도 가상 포지션은 AFTER 종료 직전까지 유지한다.
@@ -9426,18 +9432,18 @@ def check_market_time():
                 )
                 return True
 
-            # AUTO ON: 기본 AFTER 거래는 종료 10분 전까지 허용한다.
+            # AUTO ON: AFTER trading remains available through NY 20:00.
+            # The following NY 20:00~21:00 gap is handled as maintenance-only.
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
         if usa_session == "GAP":
-            # 기본 AFTER 종료 KST 07:00 ~ DAY 시작 10:00:
-            # 분석 루프는 유지하고 마지막 정상 완료봉으로 시장 상태만 감시한다.
-            # 이 구간의 신규 매수/매도는 is_regular_auto_trade_session()에서 차단한다.
+            # NY 20:00~21:00 handoff: retain the last real completed bars for monitoring only.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             log_event_keepalive(
                 "USA_AFTER_TO_DAY_GAP",
-                "👀 [USA SESSION GAP MONITOR] KST 07:00~10:00 | 시장 감시 유지 / 신규 주문 중단 | "
+                f"👀 [USA SESSION GAP MONITOR] {_usa_session_time_range_label('GAP')} "
+                "| 시장 감시 유지 / 신규 주문 중단 | "
                 + _format_usa_gap_data_context()
             )
             return True
@@ -9634,8 +9640,8 @@ def update_hybrid_market_mode():
                 usa_session = get_usa_session()
                 LIVE_CONFIG["USA_SESSION"] = usa_session
                 session_label = {
-                    "DAY": "USA 주간거래 (KST 10:00~17:00/18:00)",
-                    "GAP": "USA 세션 공백 (KST 07:00~10:00, 주문 중단)",
+                    "DAY": "USA 주간거래 (KST 10:00~17:00 DST / 11:00~18:00 ST)",
+                    "GAP": "USA 세션 공백 (KST 09:00~10:00 DST / 10:00~11:00 ST, 주문 중단)",
                     "PREMARKET": f"USA 프리마켓 ({_usa_session_time_range_label('PREMARKET')})",
                     "REGULAR": f"USA 정규장 ({_usa_session_time_range_label('REGULAR')})",
                     "AFTER": f"USA 애프터마켓 ({_usa_session_time_range_label('AFTER')})",
@@ -11715,20 +11721,9 @@ def _decision_engine_poll_positions(mode, now_kst):
     _decision_engine_process_exit(mode, ticker, reason, now_kst)
 
 def _market_close_liquidation_tick(mode, now_kst=None):
-    """Liquidate KOR strategy positions only; USA holdings may carry overnight."""
+    """Liquidate tracked KOR/USA strategy and manual positions during worksheet CLOSE windows."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
-        return False
-    if mode == "USA":
-        # Hard safety guard: never force-sell U.S. holdings at worksheet CLOSE.
-        # The independent Decision Engine trend/risk exit monitor remains active.
-        flags = LIVE_CONFIG.setdefault("MARKET_CLOSE_LIQUIDATION", {})
-        flags["USA"] = {"active": False, "session_key": "", "deadline_kst": ""}
-        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = any(
-            bool(item.get("active"))
-            for item in flags.values()
-            if isinstance(item, dict)
-        )
         return False
 
     now_kst = _as_kst_datetime(now_kst)
@@ -11776,6 +11771,10 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         session["outcome"] = outcome
         session["finished_at_kst"] = now_kst.isoformat()
         session["remaining"] = dict(remaining)
+        if mode == "USA" and outcome == "SOLD":
+            usa_trade_date = now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+            session["usa_trade_date"] = usa_trade_date
+            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = usa_trade_date
         _save()
         summary = (
             f"✅ [{mode} MARKET CLOSE] 전량 청산 확인 완료 "
@@ -12162,10 +12161,10 @@ def _market_close_liquidation_tick(mode, now_kst=None):
     return False
 
 def decision_engine_exit_monitor_thread():
-    """Monitor strategy exits; worksheet CLOSE+10 liquidation is KOR-only."""
+    """Monitor strategy exits plus KOR/USA worksheet CLOSE+10 liquidation."""
     log_to_file(
         "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 감시 시작 "
-        "| KOR만 워크시트 CLOSE+10분 청산 / USA는 익일 보유 허용"
+        "| USA 05:50~06:00 KST / KOR 워크시트 CLOSE+10분 청산"
     )
     while True:
         try:
@@ -12173,6 +12172,7 @@ def decision_engine_exit_monitor_thread():
                 now_kst = _as_kst_datetime()
                 # CLOSE liquidation gets priority over independent strategy/risk SELLs.
                 _market_close_liquidation_tick("KOR", now_kst)
+                _market_close_liquidation_tick("USA", now_kst)
                 _decision_engine_poll_positions("KOR", now_kst)
                 _decision_engine_poll_positions("USA", now_kst)
         except Exception as exc:
@@ -12822,8 +12822,9 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| 신규 주문 가능시간: KOR 10:30~15:20 / USA 12:00~익일 05:50 KST "
-        "| 시장 분석·모니터링은 24시간 유지"
+        "| USA 23시간 세션: DAY 11:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
+        "| USA 05:50~06:00 KST 보유분 청산 / GAP 10:00~11:00(ST)·09:00~10:00(DST) "
+        "| KOR 10:30~15:20 | 시장 분석·모니터링은 24시간 유지"
     )
     log_to_file(_system_start_msg)
     log_to_sheet_col(COL_SUMM, _system_start_msg, dedup_sec=5)
@@ -12873,23 +12874,52 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # USA daily counters reset only after the AFTER-market liquidation window
-            # has ended at KST 07:00 (06:50~07:00 liquidation is unchanged).
+            # Reset USA daily counters only after AFTER has ended (NY 20:00),
+            # and only after the fixed 05:50~06:00 KST liquidation was verified flat.
             now_kst_us = now_kr
             kst_hm = now_kst_us.strftime("%H%M")
+            _usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"
             after_liquidation_done_date = str(
                 LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_DONE_DATE") or ""
             )
+            _restore_liquidation_checked_date = str(
+                LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_RESTORE_CHECKED_DATE") or ""
+            )
+            if (
+                not after_liquidation_done_date
+                and kst_hm >= _usa_after_end_hm
+                and _restore_liquidation_checked_date != now_ny.strftime("%Y%m%d")
+            ):
+                LIVE_CONFIG["_USA_AFTER_LIQUIDATION_RESTORE_CHECKED_DATE"] = now_ny.strftime("%Y%m%d")
+                try:
+                    _close_state = _decision_engine_trade_state_load() or {}
+                    _usa_close_state = (
+                        (_close_state.get("market_close") or {}).get("USA") or {}
+                    )
+                    if (
+                        bool(_usa_close_state.get("completed"))
+                        and str(_usa_close_state.get("outcome") or "").upper() == "SOLD"
+                    ):
+                        after_liquidation_done_date = str(
+                            _usa_close_state.get("usa_trade_date") or ""
+                        )
+                        if not after_liquidation_done_date:
+                            _close_key = str(_usa_close_state.get("session_key") or "")
+                            after_liquidation_done_date = _close_key.rsplit(":", 1)[-1][:8]
+                        LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = after_liquidation_done_date
+                except Exception:
+                    after_liquidation_done_date = ""
             usa_is_open_day, _usa_open_reason = is_trading_day(mode="USA")
             if (
-                kst_hm >= "0700"
+                kst_hm >= _usa_after_end_hm
                 and after_liquidation_done_date == now_ny.strftime("%Y%m%d")
                 and usa_is_open_day
                 and not us_reset_done_today
             ):
                 log_to_all(
                     COL_SUMM,
-                    f"🇺🇸 [SYSTEM] 미국 AFTER 종료(07:00 KST) 및 전량 청산 처리 후 일일 변수 초기화 "
+                    f"🇺🇸 [SYSTEM] 미국 AFTER 종료({_usa_after_end_hm[:2]}:{_usa_after_end_hm[2:]} KST) "
+                    "및 05:50~06:00 전량 청산 확인 후 일일 변수 초기화 "
                     f"(처리 완료 {now_kst_us.strftime('%H:%M')})"
                 )
                 _active_mode_for_usa_reset = str(

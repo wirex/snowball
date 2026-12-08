@@ -11,7 +11,7 @@ KST = ZoneInfo("Asia/Seoul")
 _DEFAULT_CLOCKS = {
     "KOR": (time(10, 30), time(15, 20)),
     # Spreadsheet 2400 is interpreted as 24:00 / 00:00 KST.
-    "USA": (time(0, 0), time(5, 50)),
+    "USA": (time(11, 0), time(5, 50)),
 }
 
 _SETTING_KEYS = {
@@ -78,9 +78,16 @@ def get_trade_allowed_windows(settings: dict | None = None) -> dict:
 
         sell_end_dt = datetime.combine(datetime.min.date(), end) + timedelta(minutes=10)
         sell_end = sell_end_dt.time()
-        label = f"KST {start:%H:%M}~{end:%H:%M}"
-        if start > end:
-            label = f"KST {start:%H:%M}~익일 {end:%H:%M}"
+        if market == "USA":
+            dst_start = (datetime.combine(datetime.min.date(), start) - timedelta(hours=1)).time()
+            label = (
+                f"KST {start:%H:%M} (표준시) / {dst_start:%H:%M} (서머타임)"
+                f"~익일 {end:%H:%M} + AFTER 06:00~10:00 (표준시) / 05:00~09:00 (서머타임, 05:50~06:00 청산)"
+            )
+        else:
+            label = f"KST {start:%H:%M}~{end:%H:%M}"
+            if start > end:
+                label = f"KST {start:%H:%M}~익일 {end:%H:%M}"
         liquidation_label = f"KST {end:%H:%M}~{sell_end:%H:%M}"
         if end > sell_end:
             liquidation_label = f"KST {end:%H:%M}~익일 {sell_end:%H:%M}"
@@ -153,27 +160,48 @@ def is_trade_time_allowed(
     settings: dict | None = None,
     side: str | None = None,
 ) -> bool:
-    """Check KST worksheet order window with a sell-only 10-minute close interval.
+    """Check the KST USA 23-hour windows and the fixed worksheet CLOSE interval.
 
-    BUY is allowed only before CLOSE. SELL remains allowed until CLOSE+10m.
-    With no side, retain the legacy open-to-close window semantics.
+    USA uses the configured winter-time opening (11:00 by default), shifted
+    one hour earlier during DST. BUY is blocked from 05:50 through 06:00 KST;
+    SELL is allowed through 06:00 for liquidation. AFTER orders resume at
+    06:00 and continue until the NY 20:00 maintenance gap. KOR semantics remain
+    the configured open-to-close window plus its ten-minute sell-only interval.
     """
     market = str(mode or "").upper().strip()
     window = get_trade_allowed_windows(settings).get(market)
     if not isinstance(window, dict):
         return False
 
-    current = _as_kst(now).time().replace(tzinfo=None)
+    current_dt = _as_kst(now)
+    current = current_dt.time().replace(tzinfo=None)
     start = window["start"]
     end = window["end"]
     if start == end:
         return True
 
+    after_extension = False
+    if market == "USA":
+        # SETTING OPEN is the winter-time KST anchor; advance one hour for U.S. DST.
+        try:
+            current_ny = current_dt.astimezone(ZoneInfo("America/New_York"))
+            if bool(current_ny.dst()):
+                start = (datetime.combine(datetime.min.date(), start) - timedelta(hours=1)).time()
+        except Exception:
+            pass
+
+        # AFTER resumes at 06:00 KST, after the fixed 05:50~06:00 sell-only liquidation.
+        try:
+            from usa_market_time import usa_session_from_kst
+            after_extension = usa_session_from_kst(current_dt) == "AFTER" and current >= time(6, 0)
+        except Exception:
+            after_extension = False
+
     normalized_side = str(side or "").upper().strip()
     if normalized_side == "BUY":
-        return _clock_window_contains(current, start, end)
+        return after_extension or _clock_window_contains(current, start, end)
     if normalized_side == "SELL":
-        return _clock_window_contains(current, start, window["sell_end"])
+        return after_extension or _clock_window_contains(current, start, window["sell_end"])
     if normalized_side:
         return False
-    return _clock_window_contains(current, start, end)
+    return after_extension or _clock_window_contains(current, start, end)
