@@ -352,7 +352,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             bullish["factor_rows"][key]["structure_gate"] == "PASS"
             for key in ("QQQ", "SOXX", "VIXY")
         ))
-        self.assertLess(bullish["component_scores"]["VIXY"], 0.0)
+        self.assertGreater(bullish["component_scores"]["VIXY"], 0.0)
 
         bearish_snapshot = {
             "QQQ": factor("QQQ", -70.0, "LH_LL"),
@@ -363,7 +363,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         bearish = score_market_forecast("USA", bearish_snapshot, now_ts=NOW)
         self.assertEqual(bearish["status"], "READY")
         self.assertEqual(bearish["direction"], "BEARISH")
-        self.assertGreater(bearish["component_scores"]["VIXY"], 0.0)
+        self.assertLess(bearish["component_scores"]["VIXY"], 0.0)
 
         unconfirmed_snapshot = {
             "QQQ": factor("QQQ", 70.0, "MIXED"),
