@@ -91,37 +91,33 @@ def usa_kst_window_for_ny_clock(
 
 
 def usa_after_market_bounds_kst(now_kst: datetime) -> tuple[datetime, datetime, datetime]:
-    """Return AFTER start, AFTER close, and GAP end as KST datetimes.
+    """Return NY 16:00-20:00 AFTER and 20:00-21:00 GAP as KST instants.
 
-    The KIS base AFTER session always closes at 07:00 KST; GAP ends at 10:00.
-    Its KST start is 05:00 during U.S. DST and 06:00 during standard time.
+    Standard time maps to AFTER 06:00-10:00 / GAP 10:00-11:00 KST.
+    U.S. daylight time maps to AFTER 05:00-09:00 / GAP 09:00-10:00 KST.
+    The next DAY/overnight session begins at NY 21:00.
     """
     current_kst = _as_kst(now_kst)
     current_ny = current_kst.astimezone(NEW_YORK)
-    # 07:00 KST belongs to the current KST date during the overnight
-    # AFTER/GAP leg (00:00~09:59). From the DAY/PRE/REGULAR side (10:00+),
-    # the next AFTER close is on the following KST date.
-    close_date = current_kst.date()
-    if current_kst.hour >= 10:
-        close_date += timedelta(days=1)
-    close_at_kst = datetime.combine(
-        close_date, dtime(7, 0), tzinfo=KST
+    session_date = current_ny.date()
+    if current_ny.time() >= dtime(21, 0):
+        session_date += timedelta(days=1)
+
+    after_start_ny = datetime.combine(session_date, dtime(16, 0), tzinfo=NEW_YORK)
+    after_close_ny = datetime.combine(session_date, dtime(20, 0), tzinfo=NEW_YORK)
+    gap_end_ny = datetime.combine(session_date, dtime(21, 0), tzinfo=NEW_YORK)
+    return (
+        after_start_ny.astimezone(KST),
+        after_close_ny.astimezone(KST),
+        gap_end_ny.astimezone(KST),
     )
-    after_duration_hours = 2 if bool(current_ny.dst()) else 1
-    after_start_kst = close_at_kst - timedelta(hours=after_duration_hours)
-    gap_end_kst = close_at_kst + timedelta(hours=3)
-    return after_start_kst, close_at_kst, gap_end_kst
 
 
 def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
-    """Legacy NY labels for the AFTER/GAP boundary; do not use for comparisons."""
+    """Return New York AFTER close and next DAY open labels."""
     if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
         raise ValueError("now_ny must be a timezone-aware New York datetime")
-    now_ny = now_ny.astimezone(NEW_YORK)
-    if bool(now_ny.dst()):
-        return "1800", "2100"
-    return "1700", "2000"
-
+    return "2000", "2100"
 
 def usa_overnight_exchange_session_bounds_kst(
     now_kst: datetime,
@@ -161,18 +157,25 @@ def usa_overnight_exchange_session_active_kst(now_kst: datetime) -> bool:
 
 
 def usa_session_from_kst(now_kst: datetime) -> str:
-    """Classify DAY/PREMARKET/REGULAR/AFTER/GAP/CLOSED using KST comparisons only."""
+    """Classify DAY/PREMARKET/REGULAR/AFTER/GAP/CLOSED using KST comparisons."""
     current_kst = _as_kst(now_kst)
     current_ny = current_kst.astimezone(NEW_YORK)
     kst_hm = current_kst.strftime("%H%M")
 
-    # KIS DAY is anchored to the Korean weekday and local KST clock.
+    # The NY 21:00 overnight-exchange segment maps to 11:00-18:00 KST
+    # in standard time and 10:00-17:00 KST during daylight time.
     if current_kst.weekday() < 5:
+        day_start = "1000" if bool(current_ny.dst()) else "1100"
         day_end = "1700" if bool(current_ny.dst()) else "1800"
-        if "1000" <= kst_hm < day_end:
+        if day_start <= kst_hm < day_end:
             return "DAY"
 
-    # NY weekday is used only as the U.S. exchange calendar identifier.
+    # The Sunday NY 20:00~21:00 pre-open maintenance gap maps to Monday
+    # 09:00~10:00 DST / 10:00~11:00 standard KST and precedes Monday DAY.
+    if current_ny.weekday() == 6 and dtime(20, 0) <= current_ny.time() < dtime(21, 0):
+        return "GAP"
+
+    # NY weekday is the U.S. exchange calendar identifier for all other legs.
     if current_ny.weekday() >= 5:
         return "CLOSED"
 
@@ -187,7 +190,6 @@ def usa_session_from_kst(now_kst: datetime) -> str:
     if after_close_kst <= current_kst < gap_end_kst:
         return "GAP"
     return "CLOSED"
-
 
 def usa_regular_session_bounds_kst(now_kst: datetime) -> tuple[datetime, datetime]:
     """Return NY regular open/close boundaries as aware KST datetimes."""
