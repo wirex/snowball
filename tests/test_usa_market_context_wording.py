@@ -86,6 +86,9 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('"VIXY": 20.0', self.forecast)
         self.assertIn('weights_override=USA_DIRECTION_WEIGHTS', self.forecast)
         self.assertIn('require_hh_hl_lh_ll=True', self.forecast)
+        self.assertIn("def _confirmed_swing_structure(", self.forecast)
+        self.assertIn('structure_method="confirmed_swings"', self.strategy)
+        self.assertIn("structure_high_change_pct", self.forecast)
         self.assertIn(
             'USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY")',
             self.runtime,
