@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from server_runtime_binding import bind_server_function
 
 
-VERSION = "12.09.07"
+VERSION = "12.09.08"
 
 KOR_CRASH_WARNING_LIMITS = {
     "domestic_max_age_sec": 180.0,
@@ -419,6 +419,10 @@ def _kor_crash_warning_publish(warning, now_kst=None):
 
 def install_kor_crash_warning_runtime(namespace):
     """Bind the KOR crash-risk assessor and alert publisher into server.py."""
+    # Rebound functions use the server namespace as __globals__; preserve the
+    # imports they need when running with an isolated namespace (including tests).
+    namespace.setdefault("datetime", datetime)
+    namespace.setdefault("ZoneInfo", ZoneInfo)
     names = (
         "_kor_crash_number",
         "_kor_crash_row_is_fresh",
