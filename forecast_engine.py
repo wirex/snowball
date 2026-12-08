@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.04"
+VERSION = "12.08.05"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -1578,6 +1578,11 @@ def _kor_context_factor(context, key, now_ts):
             "raw_signal_score": round(raw_signal * 100.0, 2),
             "inverse_adjustment": True,
             "last": _number(context.get("last"), None),
+            "last_value": _number(context.get("last"), None),
+            "previous_close": _number(context.get("previous_close"), None),
+            "previous_close_cycle_key": str(
+                context.get("previous_close_cycle_key") or ""
+            ),
             "change_15m_pct": change_15m,
             "reason": "원/달러 상승은 부정적, 하락은 긍정적",
         })

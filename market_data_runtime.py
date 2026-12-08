@@ -2584,6 +2584,60 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         result["errors"]["KIS_MACRO_ETFS"] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return result
 
+def _fetch_kis_kor_previous_close(symbol, instrument="STOCK"):
+    """Fetch the prior KRX close/settlement used only for KOR report annotations."""
+    ticker = str(symbol or "").strip()
+    kind = str(instrument or "STOCK").upper().strip()
+    if not ticker or kind not in {"STOCK", "FUTURES"}:
+        return None
+
+    base = str(CONFIG.get("URL_BASE") or "").rstrip("/")
+    if not base:
+        return None
+    if kind == "FUTURES":
+        url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-price"
+        tr_id = "FHMIF10000000"
+        params = {
+            "FID_COND_MRKT_DIV_CODE": "F",
+            "FID_INPUT_ISCD": ticker,
+        }
+        output_keys = ("futs_prdy_clpr", "prdy_clpr")
+    else:
+        url = f"{base}/uapi/domestic-stock/v1/quotations/inquire-price"
+        tr_id = "FHKST01010100"
+        params = {
+            "FID_COND_MRKT_DIV_CODE": "J",
+            "FID_INPUT_ISCD": ticker,
+        }
+        output_keys = ("stck_prdy_clpr", "prdy_clpr")
+
+    try:
+        headers = build_headers(tr_id)
+        if not headers:
+            return None
+        payload = kis_request(
+            "GET", url, headers=headers, params=params, timeout=5
+        ).json()
+        if str(payload.get("rt_cd") or "") != "0":
+            return None
+        output = (
+            payload.get("output1")
+            if kind == "FUTURES" else payload.get("output")
+        )
+        if not isinstance(output, dict):
+            output = payload.get("output1")
+        if not isinstance(output, dict):
+            return None
+        for field in output_keys:
+            value = _symbol_market_db_number(output.get(field), None)
+            if value is not None and value > 0:
+                return float(value)
+    except Exception:
+        # A reporting-only reference price must never block trend scoring.
+        return None
+    return None
+
+
 def _fetch_kis_kor_decision_snapshot(now_ts=None):
     """Fetch completed KOSPI200 futures, Samsung, and SK hynix KIS trend snapshots."""
     now_ts = float(now_ts if now_ts is not None else time.time())
@@ -2602,6 +2656,30 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
         "errors": {},
         "fetched_at": now_ts,
     }
+
+    def _previous_kor_session_key(timestamp, futures_night=False):
+        try:
+            local_timestamp = datetime.fromtimestamp(
+                float(timestamp), timezone.utc
+            ).astimezone(ZoneInfo("Asia/Seoul"))
+            current_date = local_timestamp.date()
+            # A night futures session beginning at/after 18:00 belongs to
+            # the next business session; its prior cash settlement is today.
+            previous_date = (
+                current_date
+                if futures_night and local_timestamp.hour >= 18
+                else current_date - timedelta(days=1)
+            )
+            holidays = set(KOR_HOLIDAYS or ())
+            while (
+                previous_date.weekday() >= 5
+                or previous_date.strftime("%Y-%m-%d") in holidays
+            ):
+                previous_date -= timedelta(days=1)
+            return previous_date.isoformat()
+        except Exception:
+            return ""
+
     with KOR_DECISION_FETCH_LOCK:
         _kor_index_session_active = bool(
             now_kst.weekday() < 5
@@ -2790,6 +2868,9 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                         "low": min(price, low_price if low_price > 0 else price),
                         "close": price,
                         "volume": 0.0,
+                        "previous_close": _safe_float(
+                            row.get("futs_prdy_clpr") or row.get("prdy_clpr"), None
+                        ),
                     })
                 valid.sort(key=lambda item: item["timestamp"])
                 if len(valid) >= 55:
@@ -2821,6 +2902,22 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     "bars": len(closes),
                     **momentum_features_from_bars(trend_rows),
                 }
+                previous_close = _safe_float(
+                    latest_row.get("previous_close"), None
+                )
+                if previous_close is None or previous_close <= 0:
+                    previous_close = _fetch_kis_kor_previous_close(
+                        selected_code, instrument="FUTURES"
+                    )
+                result["futures"].update({
+                    "previous_regular_close": previous_close,
+                    "previous_regular_close_cycle_key": (
+                        _previous_kor_session_key(
+                            latest_ts, futures_night=True
+                        )
+                        if previous_close is not None and previous_close > 0 else ""
+                    ),
+                })
             else:
                 result["errors"]["K200F"] = (
                     f"KIS 완료 1분봉 부족({len(chart_rows)}/10)"
@@ -2907,6 +3004,16 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     "bars": int(len(close_values)),
                     **momentum_features_from_bars(minute_rows[-240:]),
                 }
+                previous_close = _fetch_kis_kor_previous_close(
+                    ticker, instrument="STOCK"
+                )
+                result["stocks"][key].update({
+                    "previous_regular_close": previous_close,
+                    "previous_regular_close_cycle_key": (
+                        _previous_kor_session_key(latest_ts)
+                        if previous_close is not None and previous_close > 0 else ""
+                    ),
+                })
             except Exception as exc:
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return result
@@ -4473,6 +4580,7 @@ def install_market_data_runtime(namespace):
         "_usa_market_regime_history_merge",
         "_usa_kis_pinc_for_session",
         "_usa_kis_exchange_routes_for_symbol",
+        "_fetch_kis_kor_previous_close",
         "_fetch_kis_kor_decision_snapshot",
         "_fetch_kis_usa_instrument_snapshot",
         "_fetch_kis_usa_macro_etf_snapshots",
