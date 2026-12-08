@@ -126,7 +126,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.14"
+VERSION = "12.08.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
