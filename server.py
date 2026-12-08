@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.01
+# Version: 12.09.02
+# 12.09.02: Wire the USA two-sample FAST timing notifier into the publication path.
 # 12.09.01: Recognize current colored Decision Engine headings in TRADING sheet rows.
 # 12.08.14: Keep two 5m timing confirmations but tolerate one delayed VIXY bar and explain alignment waits.
 # 12.08.13: Extend USA to 23-hour sessions, preserve 05:50~06:00 KST USA liquidation, and trade AFTER through 10:00 ST / 09:00 DST.
@@ -127,7 +128,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.09.01"
+VERSION = "12.09.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
