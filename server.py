@@ -1107,12 +1107,7 @@ def is_trading_day(mode="KOR", now_kst=None):
         mode = str(mode or "KOR").upper().strip()
         if mode == "USA":
             session = get_usa_session(now_kst)
-            if session in ("DAY", "GAP"):
-                trade_date = _previous_usa_trading_date_for_kis_day(now_kst.date())
-                today_str = trade_date.isoformat()
-            else:
-                now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-                today_str = now_ny.strftime("%Y-%m-%d")
+            today_str = _usa_trade_date_for_session(now_kst, session)
             holidays = USA_HOLIDAYS
         else:
             today_str = now_kst.strftime("%Y-%m-%d")
@@ -6704,18 +6699,26 @@ def _previous_usa_trading_date_for_kis_day(kst_day):
 
 
 def _usa_trade_date_for_session(now_ny=None, session=None) -> str:
-    """Return the USA cycle date from a KST instant; NY date is only the exchange-date key."""
+    """Return the shared KST/NY cycle key for the 23-hour USA session schedule."""
     try:
         now_kst = _as_kst_datetime(now_ny)
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         session = str(session or get_usa_session(now_kst)).upper().strip()
-        if session in ("DAY", "GAP"):
-            return _previous_usa_trading_date_for_kis_day(now_kst.date()).isoformat()
-        return now_ny.strftime("%Y-%m-%d")
+        if session == "DAY":
+            # NY 21:00 starts the next U.S. trade date; this is the current KST date.
+            return now_kst.date().isoformat()
+        if session == "GAP":
+            # Sunday NY 20:00 is the pre-open gap for Monday; weekday 20:00
+            # is the post-AFTER gap for the current New York trade date.
+            if now_ny.weekday() == 6:
+                return now_kst.date().isoformat()
+            return now_ny.date().isoformat()
+        if session in {"REGULAR", "AFTER"} and now_kst.hour < 10:
+            # After KST midnight, regular/after bars belong to the prior KST cycle.
+            return (now_kst.date() - timedelta(days=1)).isoformat()
+        return now_ny.date().isoformat()
     except Exception:
-        return _as_kst_datetime().astimezone(
-            ZoneInfo("America/New_York")
-        ).strftime("%Y-%m-%d")
+        return _as_kst_datetime().strftime("%Y-%m-%d")
 
 
 def _session_date(mode: str) -> str:
