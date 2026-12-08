@@ -215,6 +215,85 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(normalized["score"], 16.8, places=2)
 
 
+    def test_kor_uses_the_same_momentum_only_fallback_and_quality_consensus_as_usa(self):
+        def factor(symbol, trend_score=None, *, momentum=True):
+            item = {
+                "timestamp": NOW - 30.0,
+                "age_sec": 30.0,
+                "last": 100.0,
+                "source": "KIS OpenAPI",
+                "symbol": symbol,
+                "source_frequency": "1m",
+            }
+            if trend_score is None:
+                item["trend"] = {
+                    "ready": False,
+                    "trend_score": None,
+                    "five_minute_bars": 0,
+                    "required_bars": 10,
+                }
+            else:
+                item["trend"] = {
+                    "ready": True,
+                    "trend_score": float(trend_score),
+                    "five_minute_bars": 12,
+                    "required_bars": 10,
+                }
+                item["trend_score"] = float(trend_score)
+            if momentum:
+                item.update({
+                    "change_1m_pct": 0.12,
+                    "change_5m_pct": 0.35,
+                    "change_15m_pct": 0.75,
+                })
+            return item
+
+        snapshot = {
+            "off_session": False,
+            "usa_session": "CLOSED",
+            "futures": factor("KOSPI200 FUTURES", trend_score=None),
+            "stocks": {
+                "SAMSUNG": factor("005930", trend_score=50.0, momentum=False),
+                "SK_HYNIX": factor("000660", trend_score=25.0, momentum=True),
+            },
+            "us_market": {},
+        }
+
+        result = score_kor_decision(snapshot, now_ts=NOW)
+
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIsNotNone(result["component_scores"]["K200F"])
+        self.assertIsNotNone(result["component_scores"]["SAMSUNG"])
+        self.assertIsNotNone(result["component_scores"]["SK_HYNIX"])
+        self.assertEqual(
+            result["factor_rows"]["K200F"]["momentum_fallback"],
+            "MOMENTUM_ONLY",
+        )
+        self.assertEqual(
+            result["factor_rows"]["SAMSUNG"]["momentum_fallback"],
+            "TREND_ONLY",
+        )
+        self.assertAlmostEqual(
+            result["factor_rows"]["K200F"]["signal_quality_factor"], 0.40
+        )
+        self.assertAlmostEqual(
+            result["factor_rows"]["SAMSUNG"]["signal_quality_factor"], 0.60
+        )
+        self.assertAlmostEqual(
+            result["factor_rows"]["SK_HYNIX"]["signal_quality_factor"], 1.00
+        )
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["K200F"], 14.0
+        )
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["SAMSUNG"], 9.0
+        )
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["SK_HYNIX"], 15.0
+        )
+        self.assertAlmostEqual(result["confidence"], 38.0, places=2)
+
+
     def test_usa_uses_60_40_blend_and_soxx_priority_weights(self):
         from forecast_engine import MOMENTUM_WEIGHT, TREND_WEIGHT
 
