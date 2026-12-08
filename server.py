@@ -126,7 +126,7 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-VERSION = "12.08.15"
+VERSION = "12.08.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1252,10 +1252,7 @@ def notify_market_session_boundaries():
             "session": usa_session,
             "session_key": f"USA:{usa_date}:{usa_session}",
             "label": usa_labels.get(usa_session, f"USA {usa_session}"),
-            "range": _usa_session_time_range_label(usa_session) or (
-                if usa_session == "GAP" else "정규 거래시간 외"
-                if usa_session == "GAP" else "정규 거래시간 외"
-            ),
+            "range": _usa_session_time_range_label(usa_session) or "정규 거래시간 외",
             "date": usa_date,
         }
 
