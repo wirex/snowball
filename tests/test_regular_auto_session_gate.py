@@ -37,6 +37,7 @@ def _load_session_gate():
     wanted = {
         "_as_kst_datetime",
         "_previous_usa_trading_date_for_kis_day",
+        "_usa_trade_date_for_session",
         "is_trading_day",
         "get_usa_session",
         "is_regular_auto_trade_session",
@@ -60,6 +61,11 @@ def _load_session_gate():
         "KOR_HOLIDAYS": KOR_HOLIDAYS,
         "USA_HOLIDAYS": USA_HOLIDAYS,
         "LIVE_CONFIG": {},
+        "_as_kst_datetime": lambda value=None: (
+            datetime.now(KST) if value is None else (
+                value.replace(tzinfo=KST) if value.tzinfo is None else value.astimezone(KST)
+            )
+        ),
         "is_observation_mode": lambda: observation["enabled"],
         "is_trade_time_allowed": is_trade_time_allowed,
         "usa_session_from_kst": usa_session_from_kst,
@@ -119,6 +125,41 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 30, 0)))
         # The next KST midnight maps to Monday regular hours in New York.
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 1, 0)))
+
+    def test_usa_ny_21_00_day_session_uses_the_new_kst_trade_date(self):
+        # Monday 11:00 KST in winter is Sunday 21:00 in New York.
+        monday_day = self.kst(2026, 12, 7, 11, 0)
+        self.assertEqual(usa_session_from_kst(monday_day), "DAY")
+        self.assertEqual(
+            self.namespace["_usa_trade_date_for_session"](monday_day, "DAY"),
+            "2026-12-07",
+        )
+        self.assertTrue(
+            self.namespace["is_trading_day"]("USA", now_kst=monday_day)[0]
+        )
+
+    def test_usa_day_session_is_blocked_when_its_new_york_trade_date_is_a_holiday(self):
+        # Friday 11:00 KST maps to Thursday 21:00 NY, beginning Friday's U.S. trade date.
+        christmas_day = self.kst(2026, 12, 25, 11, 0)
+        self.assertEqual(usa_session_from_kst(christmas_day), "DAY")
+        self.assertEqual(
+            self.namespace["_usa_trade_date_for_session"](christmas_day, "DAY"),
+            "2026-12-25",
+        )
+        self.assertFalse(
+            self.namespace["is_trading_day"]("USA", now_kst=christmas_day)[0]
+        )
+
+    def test_usa_sunday_20_00_gap_maps_to_monday_trade_date(self):
+        sunday_gap = self.kst(2026, 12, 7, 10, 30)
+        self.assertEqual(usa_session_from_kst(sunday_gap), "GAP")
+        self.assertEqual(
+            self.namespace["_usa_trade_date_for_session"](sunday_gap, "GAP"),
+            "2026-12-07",
+        )
+        self.assertTrue(
+            self.namespace["is_trading_day"]("USA", now_kst=sunday_gap)[0]
+        )
 
     def test_observation_mode_blocks_automatic_orders(self):
         self.namespace["_test_observation_state"]["enabled"] = True
