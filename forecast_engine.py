@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.08.14"
+VERSION = "12.08.15"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -143,6 +143,7 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
             "timestamp": stamp,
             "high": max(close, high),
             "low": min(close, low),
+            "close": close,
         })
 
     window = max(1, int(_number(pivot_window, 2)))
@@ -157,6 +158,7 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         "pivot_counts": {"high": 0, "low": 0},
         "high_pivots": [],
         "low_pivots": [],
+        "structure_event": None,
     }
     if len(rows) < (window * 2 + 4):
         empty["reason"] = (
@@ -231,6 +233,50 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
     pattern = _structure_pattern_from_progression(
         high_progression, low_progression
     )
+    structure_event = None
+    if pattern in {"HH_HL", "LH_LL"} and len(rows) >= 2:
+        previous_close = rows[-2]["close"]
+        latest_close = rows[-1]["close"]
+        latest_high_price = latest_high["price"]
+        latest_low_price = latest_low["price"]
+        event_type = ""
+        event_direction = ""
+        event_level = None
+
+        # HH/HL continuation breaks the latest swing high (BOS); losing the
+        # latest higher low is a countertrend change of character (CHoCH).
+        if pattern == "HH_HL":
+            if latest_close > latest_high_price and previous_close <= latest_high_price:
+                event_type, event_direction = "BOS", "BULLISH"
+                event_level = latest_high_price
+            elif latest_close < latest_low_price and previous_close >= latest_low_price:
+                event_type, event_direction = "CHoCH", "BEARISH"
+                event_level = latest_low_price
+        # LH/LL continuation breaks the latest swing low (BOS); reclaiming the
+        # latest lower high is a countertrend change of character (CHoCH).
+        else:
+            if latest_close < latest_low_price and previous_close >= latest_low_price:
+                event_type, event_direction = "BOS", "BEARISH"
+                event_level = latest_low_price
+            elif latest_close > latest_high_price and previous_close <= latest_high_price:
+                event_type, event_direction = "CHoCH", "BULLISH"
+                event_level = latest_high_price
+
+        event_timestamp = rows[-1]["timestamp"]
+        if event_type and event_level is not None and event_timestamp is not None:
+            structure_event = {
+                "type": event_type,
+                "direction": event_direction,
+                "level": round(float(event_level), 8),
+                "close": round(float(latest_close), 8),
+                "timestamp": float(event_timestamp),
+                "key": (
+                    f"{int(event_timestamp)}:{event_type}:{event_direction}:"
+                    f"{float(event_level):.8f}"
+                ),
+                "structure_pattern": pattern,
+            }
+
     result.update({
         "ready": pattern in {"HH_HL", "LH_LL"},
         "structure_pattern": pattern,
@@ -238,6 +284,7 @@ def _confirmed_swing_structure(candles, pivot_window=2, min_change_pct=0.05):
         "low_progression": low_progression,
         "high_change_pct": round(high_change, 4) if high_change is not None else None,
         "low_change_pct": round(low_change, 4) if low_change is not None else None,
+        "structure_event": structure_event,
         "reason": (
             "확정 스윙 고점·저점 상승" if pattern == "HH_HL"
             else "확정 스윙 고점·저점 하락" if pattern == "LH_LL"
@@ -476,6 +523,7 @@ def _analyze_sparse_intraday_trend(
             "swing_high_pivots": swing["high_pivots"],
             "swing_low_pivots": swing["low_pivots"],
             "structure_reason": swing["reason"],
+            "structure_event": swing.get("structure_event"),
         }
     else:
         if any(len(segment) < 2 for segment in segments):
@@ -710,6 +758,7 @@ def analyze_support_sparse_intraday_trend(
         "swing_high_pivots": swing["high_pivots"],
         "swing_low_pivots": swing["low_pivots"],
         "structure_reason": swing["reason"],
+        "structure_event": swing.get("structure_event"),
         "max_gap_minutes": round(max_gap_seconds / 60.0, 2),
         "reason": (
             f"보조 ETF 희소 5m 회귀 추세({count}개 실측봉, "
@@ -1024,6 +1073,7 @@ def analyze_completed_trend(
             "swing_high_pivots": swing["high_pivots"],
             "swing_low_pivots": swing["low_pivots"],
             "structure_reason": swing["reason"],
+            "structure_event": swing.get("structure_event"),
         }
     else:
         def _step_direction(current, previous):
@@ -1374,6 +1424,12 @@ def _factor_signal(
         row["trend_required_bars"] = int(_number(nested.get("required_bars"), 0) or 0)
         row["trend_reason"] = str(nested.get("reason") or "").strip()
         row["trend_basis"] = str(nested.get("basis") or "").strip()
+        row["structure_pattern"] = str(nested.get("structure_pattern") or "").upper()
+        row["structure_method"] = str(nested.get("structure_method") or "").upper()
+        structure_event = nested.get("structure_event")
+        row["structure_event"] = (
+            dict(structure_event) if isinstance(structure_event, dict) else None
+        )
     trend = _snapshot_trend_score(snapshot)
     if trend is None:
         if not allow_momentum_only:
