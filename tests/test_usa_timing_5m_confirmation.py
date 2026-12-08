@@ -44,6 +44,8 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         namespace = {}
         install_market_regime_runtime(namespace)
         self.assertEqual(namespace["USA_TIMING_CORE_KEYS"], ("QQQ", "SOXX", "VIXY"))
+        self.assertEqual(namespace["USA_TIMING_PRIMARY_KEYS"], ("QQQ", "SOXX"))
+        self.assertEqual(namespace["USA_TIMING_SUPPORT_MAX_STALE_BUCKETS"], 1)
         self.assertEqual(namespace["USA_TIMING_MIN_SCORE"], 15.0)
         self.assertEqual(namespace["USA_TIMING_CONFIRM_BARS"], 2)
 
@@ -61,9 +63,10 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
             "usa_timing_5m_bucket": bucket,
         }
 
-    def test_only_aligned_recent_core_5m_bars_create_a_bucket(self):
+    def test_primary_5m_bars_must_align_and_vixy_may_lag_one_bucket(self):
         installed, _state, _messages, _now = self._build_runtime()
         bucket_for = installed["_market_regime_usa_timing_5m_bucket"]
+        alignment_for = installed["_market_regime_usa_timing_5m_alignment"]
         base = 100 * 300
         snapshot = {
             ticker: {
@@ -74,11 +77,38 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         }
         self.assertEqual(bucket_for(snapshot, now_ts=101 * 300 + 60), 100)
 
-        snapshot["VIXY"]["trend_source_timestamp"] = 101 * 300 + 10
-        self.assertIsNone(bucket_for(snapshot, now_ts=102 * 300 + 60))
+        # VIXY can be one completed bucket behind while remaining within the
+        # 10-minute freshness limit. QQQ and SOXX define the sample key.
+        snapshot["VIXY"]["trend_source_timestamp"] = 99 * 300 + 12
+        aligned = alignment_for(snapshot, now_ts=101 * 300 + 60)
+        self.assertEqual(bucket_for(snapshot, now_ts=101 * 300 + 60), 100)
+        self.assertEqual(aligned["reason"], "ALIGNED_QQQ_SOXX_VIXY_LAG_1")
 
-        snapshot["VIXY"]["trend_source_timestamp"] = base + 12
-        self.assertIsNone(bucket_for(snapshot, now_ts=104 * 300 + 60))
+        # Two buckets behind is stale and cannot hold up or qualify the sample.
+        snapshot["VIXY"]["trend_source_timestamp"] = 98 * 300 + 12
+        self.assertIsNone(bucket_for(snapshot, now_ts=101 * 300 + 60))
+        self.assertIn("STALE", alignment_for(snapshot, now_ts=101 * 300 + 60)["reason"])
+
+        # The two primary anchors must still be synchronized.
+        snapshot["VIXY"]["trend_source_timestamp"] = 100 * 300 + 12
+        snapshot["SOXX"]["trend_source_timestamp"] = 101 * 300 + 12
+        self.assertIsNone(bucket_for(snapshot, now_ts=102 * 300 + 60))
+        self.assertEqual(
+            alignment_for(snapshot, now_ts=102 * 300 + 60)["reason"],
+            "PRIMARY_BUCKET_MISMATCH",
+        )
+
+    def test_timing_5m_diagnostic_reports_missing_frequency_and_timestamp(self):
+        installed, _state, _messages, _now = self._build_runtime()
+        alignment_for = installed["_market_regime_usa_timing_5m_alignment"]
+        snapshot = {
+            "QQQ": {"trend_source_frequency": "1m", "trend_source_timestamp": 100 * 300},
+            "SOXX": {"trend_source_frequency": "5m", "trend_source_timestamp": 100 * 300},
+            "VIXY": {"trend_source_frequency": "5m", "trend_source_timestamp": 100 * 300},
+        }
+        result = alignment_for(snapshot, now_ts=101 * 300 + 60)
+        self.assertIsNone(result["bucket"])
+        self.assertIn("QQQ:FREQ_1m", result["reason"])
 
     def test_same_5m_bucket_is_counted_once_and_second_consecutive_bucket_sends(self):
         installed, state, messages, now = self._build_runtime()
