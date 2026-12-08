@@ -21,7 +21,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', function_source)
         self.assertIn("telegram_neutral_count", function_source)
         self.assertIn("telegram_neutral_score", function_source)
-        self.assertIn('if direction == "NEUTRAL":', function_source)
+        self.assertIn('if direction == "NEUTRAL" and not neutral_ready:', function_source)
+        self.assertIn('if direction in {"BULLISH", "BEARISH"}:', function_source)
         self.assertIn('"telegram_neutral_candidate_action": ""', function_source)
         self.assertIn('"telegram_neutral_candidate_deltas": []', function_source)
         self.assertNotIn("abs(delta)", function_source)
@@ -173,6 +174,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "direction": "BULLISH",
                 "confidence": 70.0,
                 "score": 25.0,
+                "usa_timing_5m_bucket": 100 + index,
+                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
@@ -219,6 +222,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "direction": "BULLISH",
                 "confidence": 75.0,
                 "score": 18.68,
+                "usa_timing_5m_bucket": 200 + index,
+                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
             }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertEqual(state["sheet_rows"], [])
@@ -243,14 +248,20 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     )
                 )
                 for index in (1, 2):
-                    sent = notify(mode, {
+                    payload = {
                         "evaluated": True,
                         "data_key": f"{mode.lower()}-{direction.lower()}-price-{index}",
                         "status": "READY",
                         "direction": direction,
                         "confidence": 85.0,
                         "score": 24.0 if direction == "BULLISH" else -24.0,
-                    }, now_kst=now)
+                    }
+                    if mode == "USA":
+                        payload.update({
+                            "usa_timing_5m_bucket": 300 + index,
+                            "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
+                        })
+                    sent = notify(mode, payload, now_kst=now)
                     self.assertEqual(sent, index == 2)
 
                 self.assertEqual(len(messages), 1)
@@ -376,6 +387,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "direction": "BULLISH",
                 "confidence": 85.0,
                 "score": 24.0,
+                "usa_timing_5m_bucket": 400 + index,
+                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
             }, now_kst=now)
             self.assertFalse(sent)
         self.assertEqual(messages, [])
@@ -573,7 +586,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("판정: PARTIAL", messages[3])
         self.assertIn("방향 합의도: 45%", messages[3])
         self.assertIn("세션: DAY", messages[3])
-        self.assertIn("BULLISH 1/2", messages[3])
+        self.assertIn("판정 품질 미충족", messages[3])
         self.assertNotIn("KOR", messages[3])
         self.assertEqual(pending, set())
         self.assertEqual(persisted["notifications"], {"KOR": {}, "USA": {}})
