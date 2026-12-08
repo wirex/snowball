@@ -188,7 +188,7 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
 
         # The production default-time path needs both datetime and ZoneInfo
         # in the rebound server namespace, even when now_kst is not supplied.
-        self.assertTrue(publisher(warning("WATCH", "bar-default-clock", 60)))
+        self.assertTrue(publisher(warning("HIGH", "bar-default-clock", 70)))
         self.assertEqual(len(messages), 4)
 
 
