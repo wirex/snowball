@@ -1049,6 +1049,29 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             for item in result["signal_quality_fallbacks"]
         ))
 
+    def test_sparse_support_regression_does_not_claim_structure_from_four_candles(self):
+        bars = []
+        for index, minutes in enumerate((0, 10, 20, 35)):
+            close = 100.0 - index * 0.4
+            bars.append({
+                "timestamp": NOW - (35 - minutes) * 60.0,
+                "open": close + 0.05,
+                "high": close + 0.10,
+                "low": close - 0.10,
+                "close": close,
+                "volume": 20.0,
+            })
+
+        result = analyze_support_sparse_intraday_trend(
+            bars, interval_minutes=5
+        )
+
+        self.assertTrue(result["ready"], result["reason"])
+        self.assertEqual(result["five_minute_bars"], 4)
+        self.assertEqual(result["structure_method"], "CONFIRMED_SWING_PIVOTS")
+        self.assertEqual(result["structure_pattern"], "UNCONFIRMED")
+        self.assertEqual(result["structure_pivot_counts"], {"high": 0, "low": 0})
+
     def test_usa_support_sparse_trend_fallback_rejects_one_bar(self):
         result = analyze_support_sparse_intraday_trend(
             [{"timestamp": NOW - 300.0, "close": 100.0}],
