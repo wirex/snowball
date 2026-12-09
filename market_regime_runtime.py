@@ -202,6 +202,68 @@ def _market_regime_state_save():
             )
             return False
 
+def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
+    """Persist the latest confirmed public direction for restart-only display."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return False
+
+    result = result if isinstance(result, dict) else {}
+    if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
+        return False
+
+    status = str(result.get("status") or "").upper().strip()
+    direction = str(result.get("direction") or "").upper().strip()
+    if direction not in ("BULLISH", "BEARISH"):
+        return False
+
+    reference = (
+        result.get("composite_reference")
+        if isinstance(result.get("composite_reference"), dict) else {}
+    )
+    if mode == "USA":
+        if status != "READY" or str(result.get("direction_source") or "") != "SOXX_STRUCTURE":
+            return False
+        score = _safe_float(reference.get("score"), None)
+        confidence = _safe_float(reference.get("confidence"), 0.0)
+        direction_source = "SOXX_STRUCTURE"
+    else:
+        if status not in ("READY", "PARTIAL"):
+            return False
+        score = _safe_float(result.get("score"), None)
+        confidence = _safe_float(result.get("confidence"), 0.0)
+        direction_source = "KOR_DECISION_ENGINE"
+        if score is None:
+            return False
+
+    state = _market_regime_state_load()
+    if not isinstance(state, dict) or bool(state.get("state_load_error")):
+        return False
+    markets = state.setdefault("markets", {"KOR": {}, "USA": {}})
+    if not isinstance(markets, dict):
+        return False
+    market = markets.setdefault(mode, {})
+    if not isinstance(market, dict):
+        market = {}
+        markets[mode] = market
+
+    now_kst = _as_kst_datetime(now_kst)
+    swing = result.get("swing_structure_trade")
+    swing = swing if isinstance(swing, dict) else {}
+    market.update({
+        "last_confirmed_direction": direction,
+        "last_confirmed_status": status,
+        "last_confirmed_score": score,
+        "last_confirmed_confidence": confidence,
+        "last_confirmed_at": now_kst.isoformat(timespec="seconds"),
+        "last_confirmed_direction_source": direction_source,
+        "last_confirmed_source_key": str(
+            result.get("data_key") or result.get("bar_key") or swing.get("source_key") or ""
+        ),
+    })
+    return bool(_market_regime_state_save())
+
+
 def _market_regime_market_state(mode, session_date):
     state = _market_regime_state_load()
     if bool(state.get("state_load_error")):
@@ -229,6 +291,51 @@ def _market_regime_market_state(mode, session_date):
                 "usa_flash_crash_cooldown_until",
             )
         }
+        previous_direction = str(
+            market.get("last_confirmed_direction") or ""
+        ).upper().strip()
+        previous_direction_snapshot = {}
+        if previous_direction in ("BULLISH", "BEARISH"):
+            previous_direction_snapshot = {
+                "last_confirmed_direction": previous_direction,
+                "last_confirmed_status": str(
+                    market.get("last_confirmed_status") or "READY"
+                ),
+                "last_confirmed_score": _safe_float(
+                    market.get("last_confirmed_score"), None
+                ),
+                "last_confirmed_confidence": _safe_float(
+                    market.get("last_confirmed_confidence"), 0.0
+                ),
+                "last_confirmed_at": str(
+                    market.get("last_confirmed_at") or ""
+                ),
+                "last_confirmed_direction_source": str(
+                    market.get("last_confirmed_direction_source")
+                    or ("SOXX_STRUCTURE" if mode == "USA" else "KOR_DECISION_ENGINE")
+                ),
+                "last_confirmed_source_key": str(
+                    market.get("last_confirmed_source_key") or ""
+                ),
+            }
+        else:
+            # Migrate a direction saved by releases before restart snapshots existed.
+            legacy_direction = str(
+                market.get("last_direction") or ""
+            ).upper().strip()
+            if legacy_direction in ("BULLISH", "BEARISH"):
+                previous_direction_snapshot = {
+                    "last_confirmed_direction": legacy_direction,
+                    "last_confirmed_status": "LEGACY",
+                    "last_confirmed_score": None,
+                    "last_confirmed_confidence": 0.0,
+                    "last_confirmed_at": "",
+                    "last_confirmed_direction_source": (
+                        "SOXX_STRUCTURE" if mode == "USA" else "KOR_DECISION_ENGINE"
+                    ),
+                    "last_confirmed_source_key": "",
+                }
+
         market = {
             "session_date": str(session_date),
             "last_eval_key": "",
@@ -247,6 +354,7 @@ def _market_regime_market_state(mode, session_date):
             "last_notified_status": "",
             "premarket_direction": "WAIT",
             "premarket_score": None,
+            **previous_direction_snapshot,
             "kor_flash_crash_active": bool(
                 previous_flash_guard.get("kor_flash_crash_active", False)
             ),
@@ -1729,7 +1837,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     return True
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Send a boot-time wait notice, then one current directional snapshot per selected market."""
+    """Send one restart direction snapshot, restoring the last saved direction when data is not ready."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
@@ -1761,6 +1869,56 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         and (score is not None or is_usa_structure_direction)
     )
 
+    restored_direction = False
+    restored_at = ""
+    restored_last_status = ""
+    confidence = 0.0
+    if not has_current_direction:
+        try:
+            saved_state = _market_regime_state_load()
+            saved_markets = (
+                saved_state.get("markets")
+                if isinstance(saved_state, dict)
+                and not bool(saved_state.get("state_load_error"))
+                else {}
+            )
+            saved_market = (
+                saved_markets.get(mode)
+                if isinstance(saved_markets, dict) else {}
+            )
+            saved_market = saved_market if isinstance(saved_market, dict) else {}
+            saved_direction = str(
+                saved_market.get("last_confirmed_direction")
+                or saved_market.get("last_direction")
+                or ""
+            ).upper().strip()
+            if saved_direction in ("BULLISH", "BEARISH"):
+                direction = saved_direction
+                restored_direction = True
+                restored_at = str(saved_market.get("last_confirmed_at") or "").strip()
+                restored_last_status = str(
+                    saved_market.get("last_confirmed_status") or "LEGACY"
+                ).upper().strip()
+                saved_source = str(
+                    saved_market.get("last_confirmed_direction_source") or ""
+                ).upper().strip()
+                is_usa_structure_direction = (
+                    mode == "USA" and saved_source in ("", "SOXX_STRUCTURE")
+                )
+                score = _safe_float(
+                    saved_market.get("last_confirmed_score"), None
+                )
+                confidence = _safe_float(
+                    saved_market.get("last_confirmed_confidence"), 0.0
+                )
+                status = "RESTORED"
+        except Exception as restore_error:
+            log_to_file(
+                f"⚠️ [{mode}] 재시작 마지막 확정 방향 복원 실패 "
+                f"| {type(restore_error).__name__}: {restore_error}"
+            )
+
+    has_direction = has_current_direction or restored_direction
     session = get_usa_session(now_kst) if mode == "USA" else (
         "REGULAR"
         if now_kst.weekday() < 5
@@ -1769,10 +1927,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         else "CLOSED"
     )
 
-    if not has_current_direction:
-        # A restart must be visible even when market data has not produced a
-        # directional result yet. This notice never consumes the actual-direction
-        # pending flag, so the first fresh BULLISH/BEARISH sample is still sent.
+    if not has_direction:
+        # Without a saved direction, keep the pending flag until the first
+        # fresh directional sample is available.
         wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
         if not isinstance(wait_sent, set):
             wait_sent = set()
@@ -1817,20 +1974,28 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         )
         return True
 
-    # Startup output is informational only. A PARTIAL directional result is
-    # still useful to show; confidence and execution gates remain untouched.
-    confidence = _safe_float(
-        reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
-        0.0,
-    )
-    confirmation_progress = (
-        "• 진입 조건: SOXX 구조 방향 확정 후 BOS 및 "
-        "완료 1분봉 2회 확인을 통과해야 진입"
-        if is_usa_structure_direction
-        else _market_regime_confirmation_progress(
-            mode, result, now_kst=now_kst
+    confidence = (
+        confidence
+        if restored_direction
+        else _safe_float(
+            reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
+            0.0,
         )
     )
+    if restored_direction:
+        confirmation_progress = (
+            "• 진입 조건: 새 완료봉 데이터로 최신 구조 방향 재확인 중"
+        )
+    elif is_usa_structure_direction:
+        confirmation_progress = (
+            "• 진입 조건: SOXX 구조 방향 확정 후 BOS 및 "
+            "완료 1분봉 2회 확인을 통과해야 진입"
+        )
+    else:
+        confirmation_progress = _market_regime_confirmation_progress(
+            mode, result, now_kst=now_kst
+        )
+
     light = "🟢" if direction == "BULLISH" else "🔴"
     label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
     confidence_text = (
@@ -1844,14 +2009,26 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     startup_label = "[DECISION ENGINE]"
     score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "종합 점수"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
+    status_text = (
+        f"저장 복원 (마지막 판정 {restored_last_status or '확정'})"
+        if restored_direction else status
+    )
+    restored_note = ""
+    if restored_direction:
+        restored_note = (
+            "\n• 방향 기준: 저장된 마지막 확정 방향"
+            + (f" | 저장 시각: {restored_at.replace('T', ' ', 1)}" if restored_at else "")
+            + "\n• 새 완료봉 확인 시 최신 방향으로 다시 평가합니다."
+        )
     message = (
         f"{light} [{mode}] [DIRECTION] {startup_label} [STARTUP DIRECTION] "
         "재시작 후 현재 방향 확인\n"
         f"• 현재 방향: {label}\n"
-        f"• {score_label}: {score_text} | 구조 판정: {status}"
+        f"• {score_label}: {score_text} | 구조 판정: {status_text}"
         f"{confidence_text}\n"
         f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
+        f"{restored_note}"
         "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정하며, VIXY는 참고 데이터입니다."
     )
     try:
@@ -1867,8 +2044,6 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     if not sent:
         return False
 
-    # Save only this one confirmed restart direction snapshot per market.
-    # WAIT/NEUTRAL boot notices and recurring direction updates never enter TRADING.
     sheet_writer = globals().get("log_to_sheet_col")
     sheet_column = globals().get("COL_SUMM")
     if callable(sheet_writer) and sheet_column is not None:
@@ -1896,15 +2071,17 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 f"| direction={direction}"
             )
 
-    # Each market owns its own pending flag. One market's message must not
-    # consume the other market's restart notice.
     pending.discard(mode)
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+    score_log = f"{score:+.2f}" if score is not None else "N/A"
     log_to_file(
         f"✅ [{mode}] 재시작 현재 방향 텔레그램 전송 완료 "
-        f"| direction={direction} | score={score:+.2f} | status={status}"
+        f"| direction={direction} | score={score_log} "
+        f"| source={'RESTORED' if restored_direction else 'CURRENT'} "
+        f"| status={status_text}"
     )
     return True
+
 
 
 def _market_regime_notify_structure_break(mode, result, now_kst=None):
@@ -2047,6 +2224,10 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
+    if mode in ("KOR", "USA"):
+        _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
+        # Restart delivery is independent of repeated status suppression.
+        _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
     # USA composite scores and VIXY remain diagnostic; SOXX structure owns official direction and trade timing.
     if mode != "USA":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
@@ -2091,7 +2272,6 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         message,
         trend_direction=str(result.get("direction") or "NEUTRAL"),
     )
-    _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
     return True
 
 
