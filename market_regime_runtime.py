@@ -1599,7 +1599,11 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
 
-    if mode == "USA" and str(result.get("direction_source") or "") != "SOXX_STRUCTURE":
+    is_usa_soxx_structure_direction = (
+        mode == "USA"
+        and str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
+    )
+    if mode == "USA" and not is_usa_soxx_structure_direction:
         fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
             result, previous, source_key, now_kst
         )
@@ -1663,9 +1667,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     }
 
     if mode == "USA":
-        is_usa_soxx_structure_direction = (
-            str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
-        )
         score_qualifies = is_usa_soxx_structure_direction or (
             score is not None
             and (
@@ -1850,39 +1851,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
     action_icon = "🟢" if action == "BUY" else "🔴"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
-    if mode == "USA":
-        confirmation_line = (
-            f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/"
-            f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 연속 완료 5분봉 기준)"
-        )
-        qualification_line = (
-            "• 확정 조건: SOXX HH/HL·LH/LL 구조 방향 · "
-            "서로 다른 연속 완료 5분봉 2개 확인"
-            if is_usa_soxx_structure_direction
-            else (
-                "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
-                "SOXX 완료 5분봉"
-            )
-        )
-    else:
-        confirmation_line = (
-            f"• 방향 확인: {direction} 2/2 완료 (서로 다른 완료 표본 기준)"
-        )
-        qualification_line = ""
-
-    lines = [
-        f"{action_icon} [{mode}] [DIRECTION] [DECISION ENGINE] [매매 타이밍] {action_label} 확정",
-        f"• 시장 판단: {direction} | 알림 동작: {action}",
-        f"• 총점: {score_text} | 방향 합의도: {confidence:.0f}%",
-        f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-        confirmation_line,
-        f"• 확인 근거: {confirmation_text}",
-    ]
-    if qualification_line:
-        lines.append(qualification_line)
-    lines.append(
-        "• 이 메시지는 시장 타이밍 알림이며 실제 주문은 /auto, 워크시트 시간, 세션, 리스크 조건을 별도로 통과해야 합니다."
-    )
 
     previous_timing_action = str(previous.get("last_timing_action") or "").upper()
     previous_alert_direction = str(previous.get("last_timing_direction") or "").upper()
@@ -1894,7 +1862,56 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    lines.insert(3, _market_regime_timing_price_line(mode, direction, now_kst=now_kst))
+    if is_usa_soxx_structure_direction:
+        structure_label = (
+            "SOXX HH/HL = BULLISH"
+            if direction == "BULLISH"
+            else "SOXX LH/LL = BEARISH"
+        )
+        lines = [
+            (
+                f"{action_icon} [USA] [DIRECTION] [DECISION ENGINE] "
+                f"[매매 타이밍] [SOXX STRUCTURE] {direction} 방향 확정"
+            ),
+            f"• 공식 방향: {structure_label}",
+            f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/{USA_TIMING_CONFIRM_BARS} 완료 "
+            "(서로 다른 연속 완료 5분봉 기준)",
+            "• 판정 기준: SOXX HH/HL·LH/LL 구조만 공식 방향으로 사용합니다.",
+            "• 신규 진입: SOXX BOS 및 서로 다른 완료 1분봉 2회 확인 후 별도 진행",
+            f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            "• 이 메시지는 방향 상태 알림이며 신규 매수·매도 주문 지시가 아닙니다.",
+        ]
+    else:
+        if mode == "USA":
+            confirmation_line = (
+                f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/"
+                f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 연속 완료 5분봉 기준)"
+            )
+            qualification_line = (
+                "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
+                "SOXX 완료 5분봉"
+            )
+        else:
+            confirmation_line = (
+                f"• 방향 확인: {direction} 2/2 완료 (서로 다른 완료 표본 기준)"
+            )
+            qualification_line = ""
+
+        lines = [
+            f"{action_icon} [{mode}] [DIRECTION] [DECISION ENGINE] [매매 타이밍] {action_label} 확정",
+            f"• 시장 판단: {direction} | 알림 동작: {action}",
+            f"• 총점: {score_text} | 방향 합의도: {confidence:.0f}%",
+            f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            confirmation_line,
+            f"• 확인 근거: {confirmation_text}",
+        ]
+        if qualification_line:
+            lines.append(qualification_line)
+        lines.append(
+            "• 이 메시지는 시장 타이밍 알림이며 실제 주문은 /auto, 워크시트 시간, 세션, 리스크 조건을 별도로 통과해야 합니다."
+        )
+        lines.insert(3, _market_regime_timing_price_line(mode, direction, now_kst=now_kst))
+
     message = "\n".join(lines)
 
     try:
@@ -1921,7 +1938,8 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    _market_regime_log_confirmed_timing_sheet(mode, direction, message)
+    if not is_usa_soxx_structure_direction:
+        _market_regime_log_confirmed_timing_sheet(mode, direction, message)
     previous.update({
         "last_timing_action": action,
         "last_timing_direction": direction,
@@ -2684,8 +2702,9 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
         # Restart delivery is independent of repeated status suppression.
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
-    # USA composite scores and VIXY remain diagnostic; SOXX structure owns official direction and trade timing.
-    if mode != "USA":
+    # KOR and USA publish only their confirmed market-direction timing alerts.
+    # USA's notifier uses the SOXX-only 5m bucket carried by the structure result.
+    if mode in ("KOR", "USA"):
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
     # USA status publication follows the SOXX-only structure source key,
