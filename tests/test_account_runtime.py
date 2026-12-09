@@ -13,6 +13,7 @@ EXPECTED = {
     "_get_position_snapshot",
     "_decision_engine_market_holdings",
     "_decision_engine_holding_qty",
+    "_account_adopt_startup_strategy_holding",
 }
 
 
