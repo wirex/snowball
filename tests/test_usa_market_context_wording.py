@@ -260,7 +260,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("이전 거래일 데이터 재사용 차단", self.runtime)
         self.assertIn("vixy_price_is_fresh=vixy_price_is_fresh", self.runtime)
         self.assertIn("공식 방향·진입·청산 판정에는 미반영", self.runtime)
-        self.assertIn("마지막 정상봉 캐시", self.runtime)
+        self.assertIn("참고 표시 전용", self.runtime)
         strategy = (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8")
         self.assertIn('if not vixy_price_is_fresh:', strategy)
         self.assertIn('vixy["break_above_hh"] = False', strategy)
