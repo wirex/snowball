@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from server_runtime_binding import bind_server_function
 
 
-VERSION = "12.09.23"
+VERSION = "12.09.24"
 
 KOR_CRASH_WARNING_LIMITS = {
     "domestic_max_age_sec": 180.0,
