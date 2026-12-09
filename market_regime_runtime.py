@@ -3226,7 +3226,7 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
             "reason": wait_reason, "session": session,
             "trade_signal": make_strategy_signal(
                 market="USA",
-                strategy_id="USA_SOXX_VIXY_SWING_V1",
+                strategy_id="SOXX_VIXY_HH_HL_LH_LL_V1",
                 status="WAIT",
                 reason=wait_reason,
             ),
@@ -3479,9 +3479,6 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         if entry_direction and entry_direction != held_direction:
             exit_code = "OPPOSITE_ENTRY_SIGNAL"
             exit_detail = str(entry.get("reason") or f"반대 방향 {entry_direction} 진입 신호 확인")
-        exit_direction = entry_direction or (
-            "BEARISH" if held_direction == "BULLISH" else "BULLISH"
-        )
         exit_event_key = str(
             exit_spec.get("signal_key")
             or entry.get("signal_key")
@@ -3503,7 +3500,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 trade_signal,
                 action="SELL",
                 ticker=ticker or "USA_POSITION",
-                direction=exit_direction,
+                direction=held_direction,
                 held_direction=held_direction,
                 next_direction=entry_direction if entry_direction != held_direction else "",
                 reason_code=exit_code,
