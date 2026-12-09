@@ -9,7 +9,7 @@ from trade_signal_contract import (
 )
 
 
-STRATEGY_ID = "SOXX_VIXY_HH_HL_LH_LL_V1"
+STRATEGY_ID = "SOXX_HH_HL_LH_LL_V1"
 
 
 class TradeSignalContractTests(unittest.TestCase):
@@ -17,14 +17,14 @@ class TradeSignalContractTests(unittest.TestCase):
         return make_strategy_signal(
             market="USA",
             strategy_id=STRATEGY_ID,
-            source_key="SOXX:1800000000:VIXY:1800000000",
+            source_key="SOXX:1800000000",
             status="READY",
             entry={
                 "direction": "BULLISH",
                 "ticker": "SOXL",
                 "signal_key": "BULLISH:HH_HL:1800000000",
-                "reason_code": "SOXX_HH_BREAK_VIXY_LH_LL",
-                "reason": "SOXX HH/HL 돌파 + VIXY LH/LL 확인",
+                "reason_code": "SOXX_HH_BREAK",
+                "reason": "SOXX HH/HL 상향 BOS 확인",
             },
             exit_by_direction={
                 "BULLISH": {
@@ -39,7 +39,7 @@ class TradeSignalContractTests(unittest.TestCase):
                 },
             },
             evidence={
-                "summary": "SOXX HH_HL / VIXY LH_LL",
+                "summary": "SOXX HH_HL (VIXY diagnostic only)",
                 "observations": [
                     {
                         "symbol": "SOXX",

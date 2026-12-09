@@ -76,14 +76,14 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("_fetch_intraday_snapshot_with_fallbacks", simple_fetcher)
         self.assertIn("if count >= 49:", self.forecast)
 
-    def test_live_usa_public_direction_uses_soxx_vixy_and_keeps_six_etf_reference(self):
+    def test_live_usa_public_direction_uses_soxx_only_and_keeps_six_etf_reference(self):
         self.assertIn("return score_usa_decision(snapshot, now_ts=now_ts)", self.forecast)
         self.assertIn("def _market_regime_usa_structure_direction_result(", self.runtime)
-        self.assertIn('output["direction_source"] = "SOXX_VIXY_STRUCTURE"', self.runtime)
+        self.assertIn('output["direction_source"] = "SOXX_STRUCTURE"', self.runtime)
         swing_source = (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8")
         self.assertIn('market_direction = "BULLISH"', swing_source)
         self.assertIn('market_direction = "BEARISH"', swing_source)
-        self.assertIn("[SOXX/VIXY STRUCTURE] 최종 방향", self.runtime)
+        self.assertIn("[SOXX STRUCTURE] 최종 방향", self.runtime)
         self.assertNotIn("require_hh_hl_lh_ll=True", self.forecast)
         self.assertNotIn("weights_override=USA_DIRECTION_WEIGHTS", self.forecast)
         self.assertIn("def _confirmed_swing_structure(", self.forecast)
@@ -98,8 +98,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             'USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")',
             self.runtime,
         )
-        self.assertIn('USA_TIMING_CORE_KEYS = ("SOXX", "VIXY")', self.runtime)
-        self.assertIn('USA_TIMING_PRIMARY_KEYS = ("SOXX", "VIXY")', self.runtime)
+        self.assertIn('USA_TIMING_CORE_KEYS = ("SOXX",)', self.runtime)
+        self.assertIn('USA_TIMING_PRIMARY_KEYS = ("SOXX",)', self.runtime)
         self.assertIn(
             'KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")',
             self.runtime,
@@ -109,7 +109,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("if USA_ADAPTIVE_WEIGHTS_ENABLED:", self.server)
         self.assertIn("if adaptive_enabled:", self.runtime)
 
-    def test_usa_trade_timing_uses_only_soxx_vixy_hh_hl_lh_ll(self):
+    def test_usa_trade_timing_uses_soxx_only_and_keeps_vixy_diagnostics(self):
         swing_start = self.runtime.index("def _market_regime_usa_swing_structure_snapshot(")
         swing_end = self.runtime.index("def _market_regime_usa_swing_exit_details(", swing_start)
         swing_reader = self.runtime[swing_start:swing_end]
@@ -123,7 +123,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('trade_signal = signal.get("trade_signal")', trade_path)
         self.assertIn("is_strategy_signal(trade_signal)", trade_path)
         self.assertIn('strategy_marker = str(trade_signal.get("strategy_id")', trade_path)
-        self.assertNotIn('strategy_marker = "SOXX_VIXY_HH_HL_LH_LL_V1"', trade_path)
+        self.assertIn('STRATEGY_ID = "SOXX_HH_HL_LH_LL_V1"', (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8"))
         self.assertIn("STRATEGY_ID as USA_SWING_STRATEGY_ID", self.runtime)
         installer_start = self.runtime.index("def install_market_regime_runtime(")
         installer = self.runtime[installer_start:]
@@ -131,7 +131,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('"analyze_usa_swing_trade_structure": analyze_usa_swing_trade_structure', installer)
         self.assertIn('trade_signal.get("exit_by_direction")', trade_path)
         self.assertIn("_market_regime_apply_direction(\"USA\", trade_result", trade_path)
-        self.assertIn("SOXX/VIXY", trade_path)
+        self.assertNotIn("VIXY", trade_path)
         self.assertIn("dispatch_trade_event(", trade_path)
         self.assertIn("반전 관찰", trade_path)
         self.assertIn("swing_lh_watch_active", trade_path)
@@ -213,18 +213,18 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             "confidence": 75.0,
             "swing_structure_trade": {
                 "market_direction": "BULLISH",
-                "market_direction_reason": "SOXX HH/HL + VIXY LH/LL",
-                "source_key": "SOXX:100:VIXY:101",
+                "market_direction_reason": "SOXX HH/HL",
+                "source_key": "SOXX:100",
             },
         })
         self.assertEqual(result["direction"], "BULLISH")
         self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["direction_source"], "SOXX_VIXY_STRUCTURE")
-        self.assertEqual(result["data_key"], "SOXX:100:VIXY:101")
+        self.assertEqual(result["direction_source"], "SOXX_STRUCTURE")
+        self.assertEqual(result["data_key"], "SOXX:100")
         self.assertEqual(result["composite_reference"]["direction"], "BEARISH")
         self.assertEqual(result["composite_reference"]["score"], -28.5)
 
-    def test_usa_structure_direction_waits_when_pair_is_not_aligned(self):
+    def test_usa_structure_direction_waits_when_soxx_is_unconfirmed(self):
         from market_regime_runtime import _market_regime_usa_structure_direction_result
 
         result = _market_regime_usa_structure_direction_result({
@@ -234,7 +234,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             "confidence": 80.0,
             "swing_structure_trade": {
                 "market_direction": "WAIT",
-                "reason": "SOXX/VIXY 구조 불일치",
+                "reason": "SOXX 구조 불일치/미확정",
             },
         })
         self.assertEqual(result["direction"], "WAIT")
@@ -259,8 +259,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("cycle_key=cycle_key", self.runtime)
         self.assertIn("이전 거래일 데이터 재사용 차단", self.runtime)
         self.assertIn("vixy_price_is_fresh=vixy_price_is_fresh", self.runtime)
-        self.assertIn("신규 진입 차단, SOXX 구조 청산 감시는 유지", self.runtime)
-        self.assertIn("마지막 정상봉 캐시", self.runtime)
+        self.assertIn("공식 방향·진입·청산 판정에는 미반영", self.runtime)
+        self.assertIn("참고 표시 전용", self.runtime)
         strategy = (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8")
         self.assertIn('if not vixy_price_is_fresh:', strategy)
         self.assertIn('vixy["break_above_hh"] = False', strategy)
@@ -315,8 +315,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         line = _market_regime_usa_swing_trade_basis_line(signal)
 
         self.assertIn("SOXX=LH/LL(LL $129.25 하향 BOS 확인)", line)
-        self.assertIn("VIXY=HH/HL(변동성 상승 확인)", line)
-        self.assertIn("구조 신호=SOXS 방향", line)
+        self.assertIn("VIXY=HH/HL(참고 HH/HL 구조·방향 판정 미반영)", line)
+        self.assertIn("SOXX 순방향 신호=매도 (BEARISH)", line)
         self.assertIn("완료 1분봉 2회 확인 적용", line)
         self.assertEqual(len(line.splitlines()), 1)
         self.assertIn(
@@ -350,8 +350,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         line = _market_regime_usa_swing_trade_basis_line(signal)
 
         self.assertIn("LL $129.25 하향 BOS 대기", line)
-        self.assertIn("역방향 확인 대기(필요 HH/HL)", line)
-        self.assertIn("신규 진입 대기(BOS 미확인)", line)
+        self.assertIn("VIXY=LH/LL(참고 LH/LL 구조·방향 판정 미반영)", line)
+        self.assertIn("신규 진입 대기(SOXX BOS 미확인)", line)
 
     def test_usa_status_log_includes_triggered_structure_exit_reason(self):
         from market_regime_runtime import _market_regime_usa_swing_trade_basis_line

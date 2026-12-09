@@ -22,15 +22,14 @@ USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA direction and timing use the same two structure anchors.
-USA_TIMING_CORE_KEYS = ("SOXX", "VIXY")
-USA_TIMING_PRIMARY_KEYS = ("SOXX", "VIXY")
+# USA official direction and timing use the SOXX structure anchor.
+USA_TIMING_CORE_KEYS = ("SOXX",)
+USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
 
-# SOXX remains a strict live anchor. VIXY may reuse its last successful
-# completed 1m bars from the same USA trade cycle for up to five minutes.
+# SOXX is the sole official direction/timing anchor. VIXY is optional diagnostic context.
 USA_SWING_SOXX_MAX_BAR_AGE_SEC = 180.0
 USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC = 180.0
 USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC = 300.0
@@ -38,13 +37,12 @@ USA_SWING_PAIR_MAX_BAR_GAP_SEC = 300.0
 
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
-    """Build a 5m sample bucket only when SOXX and VIXY bars align."""
+    """Build the eligible completed 5m sample bucket from SOXX alone."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     details = {}
     buckets = {}
     invalid = []
     current_ts = _safe_float(now_ts, 0.0) if now_ts is not None else None
-
     for ticker in USA_TIMING_CORE_KEYS:
         item = snapshot.get(ticker)
         if not isinstance(item, dict):
@@ -61,14 +59,12 @@ def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
             details[ticker] = "NO_TIMESTAMP"
             invalid.append(f"{ticker}:NO_TIMESTAMP")
             continue
-
         bucket = int(stamp // 300.0)
         buckets[ticker] = bucket
         completed_at = float((bucket + 1) * 300)
         age_sec = (
             current_ts - completed_at
-            if current_ts is not None and current_ts > 0.0
-            else None
+            if current_ts is not None and current_ts > 0.0 else None
         )
         if age_sec is not None and (age_sec < -30.0 or age_sec > 600.0):
             details[ticker] = f"B{bucket}:AGE={age_sec:.0f}s"
@@ -77,48 +73,22 @@ def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
             details[ticker] = (
                 f"B{bucket}" if age_sec is None else f"B{bucket}:AGE={age_sec:.0f}s"
             )
-
     if invalid:
         return {
-            "bucket": None,
-            "reason": "INVALID_" + ",".join(invalid),
-            "details": details,
-            "buckets": buckets,
+            "bucket": None, "reason": "INVALID_" + ",".join(invalid),
+            "details": details, "buckets": buckets,
         }
-
-    primary_buckets = [buckets.get(ticker) for ticker in USA_TIMING_PRIMARY_KEYS]
-    if len(primary_buckets) != 2 or None in primary_buckets:
+    primary_bucket = buckets.get("SOXX")
+    if primary_bucket is None:
         return {
-            "bucket": None,
-            "reason": "PRIMARY_MISSING",
-            "details": details,
-            "buckets": buckets,
+            "bucket": None, "reason": "SOXX_5M_BUCKET_MISSING",
+            "details": details, "buckets": buckets,
         }
-    if primary_buckets[0] != primary_buckets[1]:
-        return {
-            "bucket": None,
-            "reason": "PRIMARY_BUCKET_MISMATCH",
-            "details": details,
-            "buckets": buckets,
-        }
-
-    primary_bucket = int(primary_buckets[0])
-    vixy_bucket = buckets.get("VIXY")
-    vixy_lag = primary_bucket - int(vixy_bucket)
-    if vixy_lag < 0 or vixy_lag > USA_TIMING_SUPPORT_MAX_STALE_BUCKETS:
-        return {
-            "bucket": None,
-            "reason": f"VIXY_BUCKET_LAG_{vixy_lag}",
-            "details": details,
-            "buckets": buckets,
-        }
-
     return {
-        "bucket": primary_bucket,
-        "reason": f"ALIGNED_SOXX_VIXY",
-        "details": details,
-        "buckets": buckets,
+        "bucket": int(primary_bucket), "reason": "SOXX_5M_READY",
+        "details": details, "buckets": buckets,
     }
+
 
 
 def _market_regime_usa_timing_5m_bucket(snapshot, now_ts=None):
@@ -538,41 +508,30 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
 
 
 def _market_regime_usa_swing_trade_basis_line(signal):
-    """Explain the USA trade-only SOXX/VIXY structure in one status-log line."""
+    """Explain SOXX-only official direction and retain VIXY as diagnostics."""
     if not isinstance(signal, dict):
-        return "• 최종 방향: 🟡 WAIT (SOXX/VIXY 구조 데이터 대기) | 구조 분석 대기"
-
+        return "• 최종 방향: 🟡 WAIT (SOXX 구조 데이터 대기) | 구조 분석 대기"
     market_direction = str(signal.get("market_direction") or "WAIT").upper()
     direction_label = {
-        "BULLISH": "🟢 BULLISH (SOXX HH/HL + VIXY LH/LL)",
-        "BEARISH": "🔴 BEARISH (SOXX LH/LL + VIXY HH/HL)",
-    }.get(market_direction, "🟡 WAIT (SOXX/VIXY 구조 불일치 또는 미확정)")
+        "BULLISH": "🟢 BULLISH (SOXX HH/HL)",
+        "BEARISH": "🔴 BEARISH (SOXX LH/LL)",
+    }.get(market_direction, "🟡 WAIT (SOXX 구조 불일치 또는 미확정)")
     prefix = f"• 최종 방향: {direction_label} | 매매 근거: "
     soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
     vixy = signal.get("vixy") if isinstance(signal.get("vixy"), dict) else {}
-    trade_signal = (
-        signal.get("trade_signal")
-        if isinstance(signal.get("trade_signal"), dict) else {}
-    )
-    entry = (
-        trade_signal.get("entry")
-        if isinstance(trade_signal.get("entry"), dict) else {}
-    )
+    trade_signal = signal.get("trade_signal") if isinstance(signal.get("trade_signal"), dict) else {}
+    entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
     entry_direction = str(
         signal.get("entry_direction") or entry.get("direction") or ""
     ).upper().strip()
     if entry_direction not in {"BULLISH", "BEARISH"}:
         entry_direction = ""
-
     def _pattern(item):
         value = str(item.get("structure_pattern") or "UNCONFIRMED").upper()
         return {
-            "HH_HL": "HH/HL",
-            "LH_LL": "LH/LL",
-            "MIXED": "MIXED",
-            "UNCONFIRMED": "미확정",
+            "HH_HL": "HH/HL", "LH_LL": "LH/LL",
+            "MIXED": "MIXED", "UNCONFIRMED": "미확정",
         }.get(value, value.replace("_", "/"))
-
     def _level_price(item, key):
         level = item.get(key)
         if not isinstance(level, dict):
@@ -584,102 +543,57 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         if not (0.0 < price < float("inf")):
             return ""
         return f"${price:,.2f}"
-
     if not soxx:
-        reason = str(
-            signal.get("reason") or "SOXX/VIXY 완료 1분봉 데이터 대기"
-        ).strip()
+        reason = str(signal.get("reason") or "SOXX 완료 1분봉 데이터 대기").strip()
         return prefix + f"구조 분석 대기 — {reason[:110]}"
-
-    # Use the SOXX structure to describe the candidate setup, but do not
-    # mistake that setup for a confirmed entry. entry_direction is populated
-    # only by the strategy when BOS and inverse VIXY confirmation both agree.
     analysis_direction = entry_direction
     if not analysis_direction:
         if bool(soxx.get("bullish_setup")):
             analysis_direction = "BULLISH"
         elif bool(soxx.get("bearish_setup")):
             analysis_direction = "BEARISH"
-
     soxx_pattern = _pattern(soxx)
     if analysis_direction == "BULLISH" and bool(soxx.get("bullish_setup")):
         level = _level_price(soxx, "latest_hh")
         level_text = f"HH {level} " if level else "HH "
-        bos_state = (
-            "상향 BOS 확인" if bool(soxx.get("bullish_breakout"))
-            else "상향 BOS 대기"
-        )
+        bos_state = "상향 BOS 확인" if bool(soxx.get("bullish_breakout")) else "상향 BOS 대기"
         soxx_text = f"SOXX=HH/HL({level_text}{bos_state})"
-        expected_vixy = "LH_LL"
-        vixy_confirmed = bool(vixy.get("bearish_setup"))
     elif analysis_direction == "BEARISH" and bool(soxx.get("bearish_setup")):
         level = _level_price(soxx, "latest_ll")
         level_text = f"LL {level} " if level else "LL "
-        bos_state = (
-            "하향 BOS 확인" if bool(soxx.get("bearish_breakdown"))
-            else "하향 BOS 대기"
-        )
+        bos_state = "하향 BOS 확인" if bool(soxx.get("bearish_breakdown")) else "하향 BOS 대기"
         soxx_text = f"SOXX=LH/LL({level_text}{bos_state})"
-        expected_vixy = "HH_HL"
-        vixy_confirmed = bool(vixy.get("bullish_setup"))
     else:
-        soxx_text = f"SOXX={soxx_pattern}(진입 스윙구조 미확정)"
-        expected_vixy = ""
-        vixy_confirmed = False
-
+        soxx_text = f"SOXX={soxx_pattern}(공식 방향 구조 미확정)"
     vixy_pattern = _pattern(vixy)
-    if expected_vixy == "LH_LL":
-        vixy_state = (
-            "변동성 하락 확인" if vixy_confirmed
-            else "역방향 확인 대기(필요 LH/LL)"
-        )
-    elif expected_vixy == "HH_HL":
-        vixy_state = (
-            "변동성 상승 확인" if vixy_confirmed
-            else "역방향 확인 대기(필요 HH/HL)"
-        )
-    elif bool(vixy.get("bullish_setup")):
-        vixy_state = "변동성 상승 구조"
-    elif bool(vixy.get("bearish_setup")):
-        vixy_state = "변동성 하락 구조"
-    else:
-        vixy_state = "역방향 확인 대기"
-    vixy_data_mode = str(signal.get("vixy_data_mode") or "LIVE").upper()
-    if vixy_data_mode == "CACHED":
+    vixy_mode = str(signal.get("vixy_data_mode") or "LIVE").upper()
+    if vixy_mode == "MISSING":
+        vixy_state = "참고 데이터 미수신"
+    elif vixy_mode == "CACHED":
         try:
             cache_age = max(0.0, float(signal.get("vixy_cache_age_sec") or 0.0))
         except (TypeError, ValueError, OverflowError):
             cache_age = 0.0
-        vixy_state += f" · 마지막 정상봉 캐시 {cache_age:.0f}s"
-    elif vixy_data_mode == "MISSING":
-        vixy_state += " · 미수신(신규 진입 차단·SOXX 청산 감시)"
-    vixy_text = f"VIXY={vixy_pattern}({vixy_state})"
-
+        vixy_state = f"참고 데이터 캐시 {cache_age:.0f}s"
+    elif vixy.get("bullish_setup"):
+        vixy_state = "참고 HH/HL 구조"
+    elif vixy.get("bearish_setup"):
+        vixy_state = "참고 LH/LL 구조"
+    else:
+        vixy_state = "참고 구조 미확정"
+    vixy_text = f"VIXY={vixy_pattern}({vixy_state}·방향 판정 미반영)"
     if entry_direction:
-        ticker = str(
-            entry.get("ticker")
-            or ("SOXL" if entry_direction == "BULLISH" else "SOXS")
-        ).upper()
+        ticker = str(entry.get("ticker") or ("SOXL" if entry_direction == "BULLISH" else "SOXS")).upper()
         soxx_signal = "매수" if entry_direction == "BULLISH" else "매도"
         decision_text = (
             f"SOXX 순방향 신호={soxx_signal} ({entry_direction}) "
             f"| 주문 ETF={ticker} (완료 1분봉 2회 확인 적용)"
         )
-    elif expected_vixy and not bool(
-        soxx.get("bullish_breakout")
-        if analysis_direction == "BULLISH"
-        else soxx.get("bearish_breakdown")
-    ):
-        decision_text = "신규 진입 대기(BOS 미확인)"
-    elif expected_vixy and not vixy_confirmed:
-        decision_text = "신규 진입 대기(VIXY 역방향 확인 미충족)"
+    elif analysis_direction:
+        decision_text = "신규 진입 대기(SOXX BOS 미확인)"
     else:
         decision_text = "신규 진입 대기(SOXX 구조 미확정)"
-
-    exit_details = (
-        trade_signal.get("exit_by_direction")
-        if isinstance(trade_signal.get("exit_by_direction"), dict) else {}
-    )
+    exit_details = trade_signal.get("exit_by_direction") if isinstance(trade_signal.get("exit_by_direction"), dict) else {}
     exit_items = []
     for direction, ticker, flag in (
         ("BULLISH", "SOXL", "exit_bullish_position"),
@@ -687,32 +601,25 @@ def _market_regime_usa_swing_trade_basis_line(signal):
     ):
         if not bool(signal.get(flag)):
             continue
-        spec = (
-            exit_details.get(direction)
-            if isinstance(exit_details.get(direction), dict) else {}
-        )
-        reason = str(spec.get("reason") or "보유 방향 구조 무효화").strip()
+        spec = exit_details.get(direction) if isinstance(exit_details.get(direction), dict) else {}
+        reason = str(spec.get("reason") or "SOXX 구조 무효화").strip()
         exit_items.append(f"{ticker} 청산조건={reason[:75]}")
-
-    line = prefix + f"{soxx_text} + {vixy_text} → {decision_text}"
+    line = prefix + f"{soxx_text} | {vixy_text} → {decision_text}"
     if exit_items:
         line += " | " + " / ".join(exit_items)
     return line
 
 
-def _market_regime_usa_structure_direction_result(result):
-    """Make SOXX/VIXY structure the single public USA direction authority.
 
-    The six-ETF composite remains attached as a diagnostic reference. Entry
-    still requires SOXX BOS, inverse VIXY confirmation and two distinct
-    completed one-minute samples in the existing trade adapter.
+def _market_regime_usa_structure_direction_result(result):
+    """Use SOXX structure as the single official USA direction authority.
+
+    The six-ETF composite, including VIXY, remains diagnostic only.
     """
     source = result if isinstance(result, dict) else {}
     output = dict(source)
-    swing = (
-        output.get("swing_structure_trade")
-        if isinstance(output.get("swing_structure_trade"), dict) else {}
-    )
+    swing = output.get("swing_structure_trade")
+    swing = swing if isinstance(swing, dict) else {}
     reference = {
         "direction": str(output.get("direction") or "NEUTRAL").upper(),
         "status": str(output.get("status") or "DATA_WAIT").upper(),
@@ -722,9 +629,8 @@ def _market_regime_usa_structure_direction_result(result):
     direction = str(swing.get("market_direction") or "WAIT").upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
         direction = "WAIT"
-
     output["composite_reference"] = reference
-    output["direction_source"] = "SOXX_VIXY_STRUCTURE"
+    output["direction_source"] = "SOXX_STRUCTURE"
     output["direction"] = direction
     output["status"] = "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT"
     output["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
@@ -740,9 +646,10 @@ def _market_regime_usa_structure_direction_result(result):
     output["reason"] = str(
         swing.get("market_direction_reason")
         or swing.get("reason")
-        or "SOXX/VIXY 구조 방향 확인 대기"
+        or "SOXX 구조 방향 확인 대기"
     )
     return output
+
 
 
 def _market_regime_status_message(
@@ -756,7 +663,7 @@ def _market_regime_status_message(
     status = str(result.get("status") or "DATA_WAIT").upper()
     is_usa_structure_direction = (
         mode == "USA"
-        and str(result.get("direction_source") or "") == "SOXX_VIXY_STRUCTURE"
+        and str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
     )
     reference = (
         result.get("composite_reference")
@@ -806,26 +713,26 @@ def _market_regime_status_message(
         entry_direction = str(swing.get("entry_direction") or "").upper()
         if direction == "BULLISH":
             structure_progress = (
-                "• 진입 단계: SOXX 상향 BOS + VIXY LH/LL 확인 완료 — "
+                "• 진입 단계: SOXX 상향 BOS 확인 완료 — "
                 "서로 다른 완료 1분봉 2회 확인 후 SOXL 진입"
                 if entry_direction == "BULLISH"
                 else "• 진입 단계: BULLISH 구조 확인 — SOXX HH 상향 BOS 대기"
             )
         elif direction == "BEARISH":
             structure_progress = (
-                "• 진입 단계: SOXX 하향 BOS + VIXY HH/HL 확인 완료 — "
+                "• 진입 단계: SOXX 하향 BOS 확인 완료 — "
                 "서로 다른 완료 1분봉 2회 확인 후 SOXS 진입"
                 if entry_direction == "BEARISH"
                 else "• 진입 단계: BEARISH 구조 확인 — SOXX LL 하향 BOS 대기"
             )
         else:
-            structure_progress = "• 진입 단계: SOXX/VIXY 방향 구조 일치 대기"
+            structure_progress = "• 진입 단계: SOXX 구조 불일치·미확정 대기"
         lines = [
-            f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [SOXX/VIXY STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
+            f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
             f"• 구조 판정: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
             structure_progress,
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 실제 방향·주문 판정에는 미반영",
-            "• 공식 방향 기준: SOXX HH/HL + VIXY LH/LL = BULLISH | SOXX LH/LL + VIXY HH/HL = BEARISH | 불일치·미확정 = WAIT",
+            "• 공식 방향 기준: SOXX HH/HL = BULLISH | SOXX LH/LL = BEARISH | MIXED·불일치·미확정 = WAIT",
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
         ]
@@ -1445,7 +1352,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
 
-    if mode == "USA":
+    if mode == "USA" and str(result.get("direction_source") or "") != "SOXX_STRUCTURE":
         fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
             result, previous, source_key, now_kst
         )
@@ -1509,7 +1416,10 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     }
 
     if mode == "USA":
-        score_qualifies = (
+        is_usa_soxx_structure_direction = (
+            str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
+        )
+        score_qualifies = is_usa_soxx_structure_direction or (
             score is not None
             and (
                 (direction == "BULLISH" and score >= USA_TIMING_MIN_SCORE)
@@ -1699,8 +1609,13 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 연속 완료 5분봉 기준)"
         )
         qualification_line = (
-            "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
-            "QQQ/SOXX/VIXY 동일 완료 5분봉"
+            "• 확정 조건: SOXX HH/HL·LH/LL 구조 방향 · "
+            "서로 다른 연속 완료 5분봉 2개 확인"
+            if is_usa_soxx_structure_direction
+            else (
+                "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
+                "SOXX 완료 5분봉"
+            )
         )
     else:
         confirmation_line = (
@@ -1792,7 +1707,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     direction = str(result.get("direction") or "").upper().strip()
     is_usa_structure_direction = (
         mode == "USA"
-        and str(result.get("direction_source") or "") == "SOXX_VIXY_STRUCTURE"
+        and str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
     )
     reference = (
         result.get("composite_reference")
@@ -1873,7 +1788,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         0.0,
     )
     confirmation_progress = (
-        "• 진입 조건: SOXX/VIXY 방향 확정 후 BOS·역방향 구조 및 "
+        "• 진입 조건: SOXX 구조 방향 확정 후 BOS 및 "
         "완료 1분봉 2회 확인을 통과해야 진입"
         if is_usa_structure_direction
         else _market_regime_confirmation_progress(
@@ -1901,7 +1816,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"{confidence_text}\n"
         f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
-        "\n• 방향은 SOXX/VIXY 구조로 판정하며, 진입·청산은 BOS·구조 무효화 및 주문 안전조건을 별도로 확인합니다."
+        "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정하며, VIXY는 참고 데이터입니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -2067,11 +1982,11 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
-    # USA composite scores remain diagnostic; SOXX/VIXY structure owns trade timing.
+    # USA composite scores and VIXY remain diagnostic; SOXX structure owns official direction and trade timing.
     if mode != "USA":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # USA status publication follows the SOXX/VIXY structure source key,
+    # USA status publication follows the SOXX-only structure source key,
     # not the six-ETF composite bar key. It also publishes WAIT when structure
     # data is missing or stale, while suppressing repeated identical status lines.
     if mode == "USA":
@@ -3515,7 +3430,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
             f"• 단기 변화: 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
             f"| 3분 {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
             f"| 5분 {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%",
-            f"• 공식 방향(SOXX/VIXY 구조): {direction_light} {official_direction}",
+            f"• 공식 방향(SOXX 구조): {direction_light} {official_direction}",
             f"• 6개 ETF 참고 점수: {official_score_text} (방향·주문 판정에 미반영)",
             f"• 감지 근거: {reason}",
             "• 처리: 급변 경고 전용 — 공식 방향과 2회 확인 카운터를 변경하지 않습니다.",
@@ -3546,7 +3461,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
-    """Read current SOXX and same-cycle fresh/cached VIXY completed 1m bars."""
+    """Read strict SOXX bars and optional same-cycle VIXY diagnostic bars."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     session = get_usa_session(now_kst)
@@ -3571,7 +3486,7 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
 
     bar_reader = globals().get("_symbol_market_db_get_bars")
     if not callable(bar_reader):
-        return _wait("SOXX/VIXY SQLite 1분봉 조회기 미설치")
+        return _wait("SOXX SQLite 1분봉 조회기 미설치")
     try:
         from market_regime_strategy import usa_market_cycle_key
         cycle_key = usa_market_cycle_key(now_ts) or None
@@ -3667,22 +3582,8 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
         rows[ticker], prices[ticker] = bars, price
         stamps[ticker], ages[ticker] = stamp, age
 
-    # Keep VIXY's clock within the same five-minute allowance of live SOXX.
-    if rows.get("VIXY") and abs(stamps["SOXX"] - stamps["VIXY"]) > USA_SWING_PAIR_MAX_BAR_GAP_SEC:
-        rows.pop("VIXY", None)
-        prices.pop("VIXY", None)
-        stamps.pop("VIXY", None)
-        ages.pop("VIXY", None)
-        vixy_data_mode = "MISSING"
-        vixy_data_reason = "SOXX/VIXY 완료 1분봉 시각 차이 5분 초과"
-
-    vixy_available = bool(rows.get("VIXY"))
-    vixy_stamp_key = (
-        str(int(stamps["VIXY"])) if vixy_available else "MISSING"
-    )
-    source_key = (
-        f"SOXX:{int(stamps['SOXX'])}:VIXY:{vixy_stamp_key}"
-    )
+    # Only SOXX completed bars advance trade/direction confirmation.
+    source_key = f"SOXX:{int(stamps['SOXX'])}"
     vixy_price_is_fresh = vixy_data_mode == "LIVE"
     signal = analyze_usa_swing_trade_structure(
         rows["SOXX"], rows.get("VIXY", []),
@@ -3705,8 +3606,8 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
         "vixy_price_is_fresh": vixy_price_is_fresh,
     })
 
-    # Preserve SOXX-only protective exits when VIXY is unavailable. The
-    # paired direction and every new entry still fail closed without VIXY.
+    # VIXY is optional diagnostic context and never gates official direction,
+    # SOXX BOS entries, or SOXX structure-based exits.
     strategy_signal = signal.get("trade_signal")
     if isinstance(strategy_signal, dict):
         evidence = strategy_signal.get("evidence")
@@ -3715,15 +3616,15 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
             strategy_signal["evidence"] = evidence
         if vixy_data_mode == "CACHED":
             status_note = (
-                f"VIXY 캐시 {ages['VIXY']:.0f}s; 구조 확인에만 사용하고 "
-                "VIXY 실시간 가격 청산 신호는 비활성"
+                f"VIXY 캐시 {ages['VIXY']:.0f}s; 참고 표시 전용, "
+                "공식 방향·진입·청산 판정에는 미반영"
             )
         elif vixy_data_mode == "MISSING":
             status_note = (
-                f"{vixy_data_reason}; 신규 진입 차단, SOXX 구조 청산 감시는 유지"
+                f"{vixy_data_reason}; 공식 방향·진입·청산 판정에는 미반영"
             )
         else:
-            status_note = "VIXY 정상 실시간 데이터"
+            status_note = "VIXY 정상 참고 데이터; 공식 방향·진입·청산 판정에는 미반영"
         evidence["summary"] = (
             f"{str(evidence.get('summary') or signal.get('reason') or '').strip()} "
             f"| {status_note}"
@@ -3741,41 +3642,34 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
 
 
 def _market_regime_usa_swing_exit_details(signal, held_direction):
-    """Describe the first structure failure that exits an existing position."""
+    """Describe SOXX-only structure failures that exit an existing position."""
     signal = signal if isinstance(signal, dict) else {}
     soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
-    vixy = signal.get("vixy") if isinstance(signal.get("vixy"), dict) else {}
     held = str(held_direction or "").upper().strip()
     if held == "BULLISH":
         if soxx.get("break_below_hl"):
             level = soxx.get("latest_hl") or {}
             return "SOXX_HL_BREAK", (
-                f"SOXX 최근 HL 지지선 하향 이탈 ${_safe_float(level.get('price'), 0.0):,.2f}"
+                f"SOXX 최근 HL 지지선 하향 이탈 "
+                f"${_safe_float(level.get('price'), 0.0):,.2f}"
             )
-        if vixy.get("break_above_hh"):
-            level = vixy.get("latest_hh") or {}
-            return "VIXY_HH_BREAK", (
-                f"VIXY 최근 HH 상향 돌파 ${_safe_float(level.get('price'), 0.0):,.2f} — 변동성 상승"
-            )
-        return "PAIR_STRUCTURE_REVERSAL", "SOXX LH/LL + VIXY HH/HL 하락 방향 구조 동시 확인"
-    if held == "BEARISH":
+        if soxx.get("bearish_setup"):
+            return "SOXX_OPPOSITE_STRUCTURE", "SOXX LH/LL 하락 구조 전환"
+    elif held == "BEARISH":
         if soxx.get("break_above_lh"):
             level = soxx.get("latest_lh") or {}
             return "SOXX_LH_BREAK", (
-                f"SOXX 최근 LH 저항선 2개 연속 완료 1분봉 종가 상향 돌파 "
+                "SOXX 최근 LH 저항선 2개 연속 완료 1분봉 종가 상향 돌파 "
                 f"${_safe_float(level.get('price'), 0.0):,.2f}"
             )
-        if vixy.get("break_below_ll"):
-            level = vixy.get("latest_ll") or {}
-            return "VIXY_LL_BREAK", (
-                f"VIXY 최근 LL 하향 이탈 ${_safe_float(level.get('price'), 0.0):,.2f} — 변동성 하락"
-            )
-        return "PAIR_STRUCTURE_REVERSAL", "SOXX HH/HL + VIXY LH/LL 상승 방향 구조 동시 확인"
+        if soxx.get("bullish_setup"):
+            return "SOXX_OPPOSITE_STRUCTURE", "SOXX HH/HL 상승 구조 전환"
     return "", ""
 
 
+
 def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
-    """Use only SOXX/VIXY structure to time USA ETF entries and exits."""
+    """Use SOXX structure only to time USA ETF entries and exits."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -3817,7 +3711,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
 
     source_key = str(trade_signal.get("source_key") or "").strip()
     if not source_key:
-        # Missing/stale SOXX or VIXY data breaks consecutive confirmation.
+        # Missing/stale SOXX data breaks consecutive confirmation.
         if str(trade_signal.get("status") or "").upper() != "READY":
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
@@ -4277,7 +4171,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXX/VIXY HH/HL·LH/LL 구조 "
+        "| 공식 방향=SOXX HH/HL·LH/LL 구조 "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )

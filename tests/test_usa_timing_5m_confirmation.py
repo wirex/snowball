@@ -43,8 +43,8 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
     def test_installer_publishes_usa_timing_constants_to_shared_namespace(self):
         namespace = {}
         install_market_regime_runtime(namespace)
-        self.assertEqual(namespace["USA_TIMING_CORE_KEYS"], ("SOXX", "VIXY"))
-        self.assertEqual(namespace["USA_TIMING_PRIMARY_KEYS"], ("SOXX", "VIXY"))
+        self.assertEqual(namespace["USA_TIMING_CORE_KEYS"], ("SOXX",))
+        self.assertEqual(namespace["USA_TIMING_PRIMARY_KEYS"], ("SOXX",))
         self.assertEqual(namespace["USA_TIMING_SUPPORT_MAX_STALE_BUCKETS"], 0)
         self.assertEqual(namespace["USA_TIMING_MIN_SCORE"], 15.0)
         self.assertEqual(namespace["USA_TIMING_CONFIRM_BARS"], 2)
@@ -53,6 +53,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
     def _result(bucket, data_key, *, direction="BULLISH", score=20.0, status="READY"):
         return {
             "market": "USA",
+            "direction_source": "SOXX_STRUCTURE",
             "direction": direction,
             "status": status,
             "confidence": 80.0,
@@ -63,39 +64,36 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
             "usa_timing_5m_bucket": bucket,
         }
 
-    def test_soxx_and_vixy_5m_bars_must_align(self):
+    def test_soxx_5m_bar_alone_controls_timing_bucket(self):
         installed, _state, _messages, _now = self._build_runtime()
         bucket_for = installed["_market_regime_usa_timing_5m_bucket"]
         alignment_for = installed["_market_regime_usa_timing_5m_alignment"]
         base = 100 * 300
         snapshot = {
-            ticker: {
+            "SOXX": {
                 "trend_source_frequency": "5m",
-                "trend_source_timestamp": base + 10 + index,
-            }
-            for index, ticker in enumerate(("SOXX", "VIXY"))
+                "trend_source_timestamp": base + 10,
+            },
+            # VIXY may be absent, stale, or in a different bucket. It is not
+            # part of official direction timing alignment.
+            "VIXY": {
+                "trend_source_frequency": "5m",
+                "trend_source_timestamp": 98 * 300 + 12,
+            },
         }
         self.assertEqual(bucket_for(snapshot, now_ts=101 * 300 + 60), 100)
+        self.assertEqual(
+            alignment_for(snapshot, now_ts=101 * 300 + 60)["reason"],
+            "SOXX_5M_READY",
+        )
+        snapshot.pop("VIXY")
+        self.assertEqual(bucket_for(snapshot, now_ts=101 * 300 + 60), 100)
 
-        # Both structure anchors must share the same completed five-minute bucket.
-        snapshot["VIXY"]["trend_source_timestamp"] = 99 * 300 + 12
-        misaligned = alignment_for(snapshot, now_ts=101 * 300 + 60)
-        self.assertIsNone(bucket_for(snapshot, now_ts=101 * 300 + 60))
-        self.assertEqual(misaligned["reason"], "PRIMARY_BUCKET_MISMATCH")
-
-        # A delayed pair input beyond the freshness boundary cannot qualify.
-        snapshot["VIXY"]["trend_source_timestamp"] = 98 * 300 + 12
+        # Only a missing, malformed, or stale SOXX 5m bar blocks the sample.
+        snapshot["SOXX"]["trend_source_timestamp"] = 98 * 300 + 12
         self.assertIsNone(bucket_for(snapshot, now_ts=101 * 300 + 60))
         self.assertIn("STALE", alignment_for(snapshot, now_ts=101 * 300 + 60)["reason"])
 
-        # A different primary bucket is also rejected.
-        snapshot["VIXY"]["trend_source_timestamp"] = 100 * 300 + 12
-        snapshot["SOXX"]["trend_source_timestamp"] = 101 * 300 + 12
-        self.assertIsNone(bucket_for(snapshot, now_ts=102 * 300 + 60))
-        self.assertEqual(
-            alignment_for(snapshot, now_ts=102 * 300 + 60)["reason"],
-            "PRIMARY_BUCKET_MISMATCH",
-        )
 
     def test_timing_5m_diagnostic_reports_missing_frequency_and_timestamp(self):
         installed, _state, _messages, _now = self._build_runtime()
@@ -107,6 +105,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         result = alignment_for(snapshot, now_ts=101 * 300 + 60)
         self.assertIsNone(result["bucket"])
         self.assertIn("SOXX:FREQ_1m", result["reason"])
+
 
     def test_same_5m_bucket_is_counted_once_and_second_consecutive_bucket_sends(self):
         installed, state, messages, now = self._build_runtime()
@@ -125,7 +124,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertTrue(notify("USA", self._result(101, "minute-3"), now))
         self.assertEqual(len(messages), 1)
         self.assertIn("서로 다른 연속 완료 5분봉 2개", messages[0])
-        self.assertIn("총점 ±15 이상", messages[0])
+        self.assertIn("SOXX HH/HL·LH/LL 구조 방향", messages[0])
 
     def test_partial_sample_breaks_confirmation_and_never_sends(self):
         installed, state, messages, now = self._build_runtime()
@@ -146,19 +145,20 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertTrue(notify("USA", self._result(102, "minute-3"), now))
         self.assertEqual(len(messages), 1)
 
-    def test_borderline_score_below_15_does_not_count(self):
+    def test_low_six_etf_reference_score_does_not_block_soxx_direction_alert(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
 
         self.assertFalse(
-            notify("USA", self._result(100, "minute-1", score=14.99), now)
+            notify("USA", self._result(100, "minute-1", score=2.5), now)
         )
         self.assertEqual(
-            state["notifications"]["USA"]["telegram_candidate_count"], 0
+            state["notifications"]["USA"]["telegram_candidate_count"], 1
         )
-        self.assertFalse(notify("USA", self._result(101, "minute-2"), now))
-        self.assertTrue(notify("USA", self._result(102, "minute-3"), now))
+        self.assertTrue(notify("USA", self._result(101, "minute-2", score=-1.0), now))
         self.assertEqual(len(messages), 1)
+        self.assertIn("SOXX HH/HL·LH/LL 구조 방향", messages[0])
+
 
     def test_direction_reversal_requires_two_new_consecutive_5m_bars(self):
         installed, _state, messages, now = self._build_runtime()
