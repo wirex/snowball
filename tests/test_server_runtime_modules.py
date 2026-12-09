@@ -50,6 +50,15 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("is_order_request_row", sheet_logger)
         self.assertNotIn("MODE|BOOT|SYSTEM|SESSION", sheet_logger)
 
+    def test_log_output_has_exactly_one_trailing_newline(self):
+        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn(
+            'msg = str(format_direction_labels(msg)).rstrip("\\r\\n")',
+            source,
+        )
+        self.assertIn('target.write(f"{formatted_msg}\\n")', source)
+        self.assertIn('print(formatted_msg, flush=True)', source)
+
     def test_rebound_function_uses_the_original_server_namespace(self):
         source_globals = {"SHARED_VALUE": "module"}
         exec("def read_value():\n    return SHARED_VALUE\n", source_globals)
