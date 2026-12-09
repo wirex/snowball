@@ -57,6 +57,9 @@ class UsaVixyCachePolicyTests(unittest.TestCase):
         with (
             patch.object(runtime, "_as_kst_datetime", side_effect=lambda value: value, create=True),
             patch.object(runtime, "get_usa_session", return_value="REGULAR", create=True),
+            patch.object(runtime, "_safe_float", side_effect=lambda value, default=0.0: (
+                float(value) if value is not None else default
+            ), create=True),
             patch.object(runtime, "_symbol_market_db_get_bars", side_effect=reader, create=True),
         ):
             signal = runtime._market_regime_usa_swing_structure_snapshot(
