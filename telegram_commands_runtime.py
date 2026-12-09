@@ -33,12 +33,14 @@ def resolve_telegram_command_market(parts, live_config):
         mode = override
     elif sheet_mode in ("KOR", "USA", "NONE"):
         mode = sheet_mode
-    elif sheet_mode in ("AUTO", "") and raw_mode in ("KOR", "USA", "NONE"):
-        mode = raw_mode
-    elif sheet_mode == "AUTO" or raw_mode in ("", "AUTO", "TREND", "SIDEWAYS", "WAIT"):
-        mode = "AUTO" if raw_mode != "WAIT" and sheet_mode != "WAIT" else "NONE"
-    elif raw_mode == "WAIT" or sheet_mode == "WAIT":
+    elif sheet_mode == "WAIT" or raw_mode == "WAIT":
         mode = "NONE"
+    elif sheet_mode == "AUTO":
+        # The worksheet's AUTO is authoritative; CURRENT_MODE may only be
+        # AUTO's temporary runtime route and must never silently select a country.
+        mode = "AUTO"
+    elif raw_mode in ("KOR", "USA", "NONE"):
+        mode = raw_mode
     else:
         mode = "AUTO"
 
