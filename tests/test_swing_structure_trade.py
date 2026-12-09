@@ -220,6 +220,32 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertFalse(cached["vixy"]["break_above_hh"])
         self.assertFalse(cached["vixy"]["price_exit_enabled"])
 
+    def test_missing_vixy_keeps_soxx_opposite_structure_exit_for_both_sides(self):
+        soxx_bearish = _bars(_mirror([
+            100, 101, 103, 101, 100, 101, 102, 105, 102, 101, 102, 101, 100,
+        ]))
+        long_exit = analyze_usa_swing_trade_structure(
+            soxx_bearish, [], soxx_price=94.80, vixy_price=None,
+            vixy_price_is_fresh=False,
+        )
+        self.assertEqual(long_exit["market_direction"], "WAIT")
+        self.assertEqual(long_exit["entry_direction"], "")
+        self.assertTrue(long_exit["exit_bullish_position"])
+        self.assertEqual(
+            long_exit["trade_signal"]["exit_by_direction"]["BULLISH"]["reason_code"],
+            "SOXX_OPPOSITE_STRUCTURE",
+        )
+
+        short_exit = analyze_usa_swing_trade_structure(
+            self.soxx_bullish, [], soxx_price=105.20, vixy_price=None,
+            vixy_price_is_fresh=False,
+        )
+        self.assertEqual(short_exit["market_direction"], "WAIT")
+        self.assertTrue(short_exit["exit_bearish_position"])
+        self.assertEqual(
+            short_exit["trade_signal"]["exit_by_direction"]["BEARISH"]["reason_code"],
+            "SOXX_OPPOSITE_STRUCTURE",
+        )
     def test_mixed_structure_does_not_create_entry_or_exit(self):
         mixed = _bars([100, 101, 103, 101, 100, 101, 102, 104, 102, 100, 103, 101, 99])
         result = analyze_swing_structure(mixed, 102.0)
