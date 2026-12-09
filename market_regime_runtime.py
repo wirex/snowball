@@ -3760,7 +3760,8 @@ def _market_regime_usa_swing_exit_details(signal, held_direction):
         if soxx.get("break_above_lh"):
             level = soxx.get("latest_lh") or {}
             return "SOXX_LH_BREAK", (
-                f"SOXX 최근 LH 저항선 상향 돌파 ${_safe_float(level.get('price'), 0.0):,.2f}"
+                f"SOXX 최근 LH 저항선 2개 연속 완료 1분봉 종가 상향 돌파 "
+                f"${_safe_float(level.get('price'), 0.0):,.2f}"
             )
         if vixy.get("break_below_ll"):
             level = vixy.get("latest_ll") or {}
@@ -3897,6 +3898,90 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             position = (fast_state.get("positions") or {}).get("USA")
 
     held_direction = _market_regime_position_direction(position)
+    if isinstance(position, dict) and held_direction == "BEARISH":
+        # SOXS is bullish when the underlying semiconductor market is bearish.
+        # A live quote crossing SOXX's LH is a yellow observation, not a SELL.
+        soxx_watch = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
+        latest_lh = soxx_watch.get("latest_lh")
+        latest_lh = latest_lh if isinstance(latest_lh, dict) else {}
+        lh_price = _safe_float(latest_lh.get("price"), 0.0)
+        if lh_price > 0.0:
+            lh_level_key = (
+                f"{_safe_float(latest_lh.get('timestamp'), 0.0):.0f}:"
+                f"{lh_price:.8f}"
+            )
+            if str(market_state.get("swing_lh_watch_level_key") or "") != lh_level_key:
+                market_state["swing_lh_watch_level_key"] = lh_level_key
+                market_state["swing_lh_watch_active"] = False
+                market_state["swing_lh_watch_last_notice_key"] = ""
+            watch_active = bool(market_state.get("swing_lh_watch_active"))
+            quote_above_lh = bool(soxx_watch.get("break_above_lh_intrabar"))
+            close_count = int(_safe_float(
+                soxx_watch.get("break_above_lh_close_count"), 0
+            ) or 0)
+            if not quote_above_lh:
+                if watch_active:
+                    cancel_message = (
+                        "🟡 [USA] [반전 관찰 해제] SOXX가 LH 저항선 아래로 복귀\n"
+                        f"• SOXX 현재가 ${_safe_float(soxx_watch.get('current_price'), 0.0):,.4f} "
+                        f"| LH ${lh_price:,.4f}\n"
+                        "• SOXS 매도 확정 아님 — 다음 완료 1분봉 구조를 다시 관찰합니다."
+                    )
+                    watcher = globals().get("send_telegram_message")
+                    try:
+                        if callable(watcher):
+                            watcher(cancel_message, apply_direction_light=False)
+                    except Exception as exc:
+                        observer = globals().get("log_event_keepalive")
+                        if callable(observer):
+                            observer(
+                                "USA_SOXS_LH_WATCH_CANCEL_TELEGRAM_ERROR",
+                                f"⚠️ [USA SOXS 관찰 해제] Telegram 전송 실패 | {type(exc).__name__}: {str(exc)[:100]}",
+                                interval_sec=60,
+                            )
+                market_state["swing_lh_watch_active"] = False
+                market_state["swing_lh_watch_last_notice_key"] = ""
+            elif not bool(soxx_watch.get("break_above_lh")):
+                last_bar_ts = _safe_float(soxx_watch.get("last_bar_timestamp"), 0.0)
+                if close_count >= 1:
+                    notice_key = f"{lh_level_key}:CLOSE1:{last_bar_ts:.0f}"
+                    confirmation_line = "완료 1분봉 종가 상향 돌파 1/2 — 다음 완료봉 확인 대기"
+                else:
+                    notice_key = f"{lh_level_key}:INTRABAR"
+                    confirmation_line = "장중 현재가 상향 돌파 관찰 — 완료 1분봉 종가 확인 대기"
+                already_notified = (
+                    str(market_state.get("swing_lh_watch_last_notice_key") or "")
+                    == notice_key
+                )
+                if not already_notified and (close_count >= 1 or not watch_active):
+                    watch_message = (
+                        "🟡 [USA] [반전 관찰] SOXX LH 상향 돌파 — SOXS 매도 미확정\n"
+                        "• 기초시장 방향: 🔴 BEARISH → 🟡 반전 확인 중\n"
+                        "• 보유 ETF: SOXS | 종목 방향: 🟢 BULLISH (기초시장 역방향)\n"
+                        f"• SOXX 현재가 ${_safe_float(soxx_watch.get('current_price'), 0.0):,.4f} "
+                        f"| LH ${lh_price:,.4f}\n"
+                        f"• 확인: {confirmation_line}\n"
+                        "• 확정 조건: 서로 다른 완료 1분봉 종가 2개 연속 LH 상단 유지\n"
+                        "• 현재는 관찰 알림이며 매도 신호나 주문이 아닙니다."
+                    )
+                    watcher = globals().get("send_telegram_message")
+                    sent_watch = False
+                    try:
+                        if callable(watcher):
+                            sent_watch = watcher(
+                                watch_message, apply_direction_light=False
+                            ) is not False
+                    except Exception as exc:
+                        observer = globals().get("log_event_keepalive")
+                        if callable(observer):
+                            observer(
+                                "USA_SOXS_LH_WATCH_TELEGRAM_ERROR",
+                                f"⚠️ [USA SOXS 반전 관찰] Telegram 전송 실패 | {type(exc).__name__}: {str(exc)[:100]}",
+                                interval_sec=60,
+                            )
+                    if sent_watch:
+                        market_state["swing_lh_watch_active"] = True
+                        market_state["swing_lh_watch_last_notice_key"] = notice_key
     if isinstance(position, dict):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
         exit_spec = exit_by_direction.get(held_direction)
@@ -3948,7 +4033,11 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 reason_code=exit_code,
                 reason=exit_detail,
                 signal_key=exit_event_key,
-                confirmation="완료 1분봉 구조 기반 보유 포지션 청산 조건",
+                confirmation=(
+                    "SOXX LH 상단을 서로 다른 완료 1분봉 종가 2회 연속 돌파 확인"
+                    if exit_code == "SOXX_LH_BREAK"
+                    else "완료 1분봉 구조 기반 보유 포지션 청산 조건"
+                ),
             )
             delivery = dispatch_trade_event(
                 event,
