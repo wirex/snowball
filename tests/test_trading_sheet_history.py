@@ -25,6 +25,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         helper_namespace = {"re": re}
         exec(compile(helper_source, "server.py::_is_trade_signal_sheet_row", "exec"), helper_namespace)
         cls.is_trade_signal_row = staticmethod(helper_namespace["_is_trade_signal_sheet_row"])
+        telegram_helper_start = cls.server.index("def _is_telegram_strategy_trade_signal(")
+        telegram_helper_end = cls.server.find("\\ndef ", telegram_helper_start + 1)
+        telegram_helper_source = cls.server[telegram_helper_start:telegram_helper_end if telegram_helper_end >= 0 else None]
+        telegram_namespace = {"re": re}
+        exec(compile(telegram_helper_source, "server.py::_is_telegram_strategy_trade_signal", "exec"), telegram_namespace)
+        cls.is_telegram_trade_signal = staticmethod(telegram_namespace["_is_telegram_strategy_trade_signal"])
 
         startup_helper_start = cls.server.index("def _is_startup_direction_sheet_row(")
         startup_helper_end = cls.server.find(chr(10) + "def ", startup_helper_start + 1)
@@ -44,6 +50,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         accepted = (
             "🟢 [USA] [매매] BUY SOXL",
             "🔴 [USA] [매매] SELL SOXS",
+            "🟢 [USA] [SOXX SIGNAL] BULLISH\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\\n• 이벤트: 신규 진입 신호 (BUY)",
+            "🔴 [USA] [SOXX SIGNAL] BEARISH\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
             "🟢 [KOR] [매매] BUY 069500",
             "🔴 [KOR] [매매] SELL 114800",
         )
@@ -61,6 +69,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "매수 전량체결 | 체결시각=12:00:00",
             "🟡 [USA] [매매] WAIT SOXL",
             "🟢 [USA] [매매] BUY",
+            "🟢 [USA] [SOXX SIGNAL] BULLISH",
+            "🟢 [USA] [SOXX SIGNAL] WAIT\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
         )
         for message in accepted:
             with self.subTest(message=message):
@@ -68,6 +78,45 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         for message in rejected:
             with self.subTest(message=message):
                 self.assertFalse(self.is_trade_signal_row(message))
+
+    def test_only_confirmed_usa_soxx_strategy_events_pass_telegram_filter(self):
+        accepted = (
+            "🟢 [USA] [SOXX SIGNAL] BULLISH\\n"
+            "• 알고리즘: SOXX_HH_HL_LH_LL_V1\\n"
+            "• SOXX 순방향: 🟢 매수 방향 (BULLISH)\\n"
+            "• 이벤트: 보유 BEARISH 포지션 청산 (SELL)\\n"
+            "• 전환 방향: BULLISH",
+            "🔴 [USA] [SOXX SIGNAL] BEARISH\\n"
+            "• 알고리즘: SOXX_HH_HL_LH_LL_V1\\n"
+            "• 이벤트: 신규 진입 신호 (BUY)",
+            "🟢 [USA] [매매] BUY SOXL\\n"
+            "• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+        )
+        rejected = (
+            "🟡 [USA] [SOXX SIGNAL] WAIT\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+            "🟢 [USA] [SOXX SIGNAL] BULLISH",
+            "🟢 [USA] [SOXX SIGNAL] NEUTRAL\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+            "🟢 [USA] [DIRECTION] BULLISH\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+        )
+        for message in accepted:
+            with self.subTest(message=message):
+                self.assertTrue(self.is_telegram_trade_signal(message))
+        for message in rejected:
+            with self.subTest(message=message):
+                self.assertFalse(self.is_telegram_trade_signal(message))
+
+    def test_usa_soxx_signal_is_a_sheet_trade_row_and_keeps_strategy_id(self):
+        message = (
+            "🟢 [USA] [SOXX SIGNAL] BULLISH\\n"
+            "• 알고리즘: SOXX_HH_HL_LH_LL_V1\\n"
+            "• SOXX 순방향: 🟢 매수 방향 (BULLISH)\\n"
+            "• 이벤트: 보유 BEARISH 포지션 청산 (SELL)\\n"
+            "• 전환 방향: BULLISH"
+        )
+        self.assertTrue(self.is_trade_signal_row(message))
+        self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
+        self.assertIn("sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)", self.sheet_logger)
+        self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
 
     def test_sheet_writer_allows_trade_signals_version_banner_and_one_startup_direction(self):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
@@ -155,7 +204,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.09.25")
+        self.assertEqual(version, "12.09.37")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
