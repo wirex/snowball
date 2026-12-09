@@ -1,0 +1,152 @@
+"""Persist and restore only USA directions confirmed by consecutive SOXX 5m samples."""
+import unittest
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from market_regime_runtime import install_market_regime_runtime
+
+
+def _safe_float(value, default=None):
+    try:
+        result = float(value)
+        return result if result == result and abs(result) != float("inf") else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 9, 17, 50, tzinfo=ZoneInfo("Asia/Seoul"))
+        self.state = {
+            "markets": {"KOR": {}, "USA": {}},
+            "notifications": {"KOR": None, "USA": None},
+            "state_load_error": False,
+        }
+        self.messages = []
+        self.logs = []
+        self.config = {"_STARTUP_DIRECTION_NOTICE_PENDING": {"USA"}}
+        self.namespace = {
+            "LIVE_CONFIG": self.config,
+            "_as_kst_datetime": lambda value=None: value or self.now,
+            "_safe_float": _safe_float,
+            "_market_regime_state_load": lambda: self.state,
+            "_market_regime_state_save": lambda: True,
+            "get_usa_session": lambda _now=None: "DAY",
+            "send_telegram_message": lambda message, **_kwargs: (
+                self.messages.append(message) or True
+            ),
+            "log_to_file": lambda message: self.logs.append(str(message)),
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
+        }
+        self.installed = install_market_regime_runtime(self.namespace)
+        self.record = self.installed["_market_regime_record_confirmed_direction"]
+        self.startup_notice = self.installed["_market_regime_startup_direction_notice"]
+
+    def _usa_result(self, bucket, direction="BEARISH", confidence=70.0):
+        score = -11.2 if direction == "BEARISH" else 18.5
+        return {
+            "evaluated": True,
+            "duplicate_bar": False,
+            "status": "READY",
+            "direction": direction,
+            "direction_source": "SOXX_STRUCTURE",
+            "composite_reference": {
+                "score": score,
+                "confidence": confidence,
+            },
+            "usa_timing_5m_bucket": bucket,
+            "bar_key": f"minute-{bucket}",
+        }
+
+    def test_low_consensus_beRish_is_not_saved_even_when_status_is_ready(self):
+        result = self._usa_result(100, confidence=51.0)
+        self.assertFalse(self.record("USA", result, self.now))
+        market = self.state["markets"]["USA"]
+        self.assertNotIn("last_confirmed_direction", market)
+        self.assertEqual(market["direction_candidate_count"], 0)
+        self.assertFalse(result["usa_direction_confirmed"])
+
+    def test_requires_two_distinct_consecutive_five_minute_buckets(self):
+        first = self._usa_result(100, confidence=72.0)
+        self.assertFalse(self.record("USA", first, self.now))
+        self.assertEqual(first["usa_direction_confirmation_count"], 1)
+        self.assertFalse(first["usa_direction_confirmed"])
+        self.assertNotIn("last_confirmed_direction", self.state["markets"]["USA"])
+
+        # Re-reading the same 5m bucket is not a second confirmation.
+        repeated = self._usa_result(100, confidence=72.0)
+        self.assertFalse(self.record("USA", repeated, self.now))
+        self.assertEqual(repeated["usa_direction_confirmation_count"], 1)
+        self.assertFalse(repeated["usa_direction_confirmed"])
+
+        second = self._usa_result(101, confidence=72.0)
+        self.assertTrue(self.record("USA", second, self.now))
+        self.assertEqual(second["usa_direction_confirmation_count"], 2)
+        self.assertTrue(second["usa_direction_confirmed"])
+        market = self.state["markets"]["USA"]
+        self.assertEqual(market["last_confirmed_direction"], "BEARISH")
+        self.assertEqual(market["last_confirmed_sample_count"], 2)
+        self.assertEqual(market["last_confirmed_sample_bucket"], 101)
+
+    def test_direction_change_needs_two_new_consecutive_buckets(self):
+        self.assertFalse(self.record("USA", self._usa_result(100, "BULLISH"), self.now))
+        self.assertTrue(self.record("USA", self._usa_result(101, "BULLISH"), self.now))
+        market = self.state["markets"]["USA"]
+        self.assertEqual(market["last_confirmed_direction"], "BULLISH")
+
+        # A one-bucket reversal candidate must not replace the saved direction.
+        self.assertFalse(self.record("USA", self._usa_result(102, "BEARISH"), self.now))
+        self.assertEqual(market["last_confirmed_direction"], "BULLISH")
+        self.assertEqual(market["direction_candidate_count"], 1)
+
+        self.assertTrue(self.record("USA", self._usa_result(103, "BEARISH"), self.now))
+        self.assertEqual(market["last_confirmed_direction"], "BEARISH")
+
+    def test_old_low_confidence_saved_bearish_is_rejected_on_restart(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_status": "READY",
+            "last_confirmed_score": -11.2,
+            "last_confirmed_confidence": 51.0,
+            "last_confirmed_at": "2026-12-09T17:12:00+09:00",
+            "last_confirmed_direction_source": "SOXX_STRUCTURE",
+            # No two-bucket confirmation metadata: this is an old, unqualified save.
+        }
+        result = {
+            "evaluated": False,
+            "duplicate_bar": True,
+            "status": "DATA_WAIT",
+            "direction": "NEUTRAL",
+        }
+        self.assertTrue(self.startup_notice("USA", result, self.now))
+        self.assertEqual(len(self.messages), 1)
+        self.assertIn("현재 방향 확인 대기", self.messages[0])
+        self.assertNotIn("BEARISH", self.messages[0])
+        self.assertNotIn("하락", self.messages[0])
+        self.assertTrue(any("저장 방향 복원 제외" in line for line in self.logs))
+
+    def test_valid_saved_direction_is_labelled_as_last_confirmed_not_current(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BULLISH",
+            "last_confirmed_status": "READY",
+            "last_confirmed_score": 18.5,
+            "last_confirmed_confidence": 72.0,
+            "last_confirmed_at": "2026-12-09T16:23:00+09:00",
+            "last_confirmed_direction_source": "SOXX_STRUCTURE",
+            "last_confirmed_sample_count": 2,
+            "last_confirmed_sample_bucket": 101,
+        }
+        result = {
+            "evaluated": False,
+            "duplicate_bar": True,
+            "status": "DATA_WAIT",
+            "direction": "NEUTRAL",
+        }
+        self.assertTrue(self.startup_notice("USA", result, self.now))
+        self.assertIn("마지막 확정 방향(저장 복원): BULLISH", self.messages[0])
+        self.assertIn("현재 방향은 새 완료봉 데이터로 재확인 중", self.messages[0])
+        self.assertNotIn("• 현재 방향: BULLISH", self.messages[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
