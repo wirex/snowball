@@ -639,15 +639,16 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(messages, [])
         self.assertEqual(namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"], {"KOR"})
 
-    def test_session_notices_are_persisted_to_trading_sheet(self):
+    def test_session_notices_are_file_logged_only(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
         source = path.read_text(encoding="utf-8")
         start = source.index("def notify_market_session_boundaries():")
         end = source.index("def is_usa_open_warmup_active", start)
         notice = source[start:end]
-        self.assertIn("log_to_sheet_col(", notice)
-        self.assertIn('for channel in ("SHEET",):', notice)
-        self.assertIn("channels=SHEET", notice)
+        self.assertIn("log_to_file(message)", notice)
+        self.assertNotIn("log_to_sheet_col(", notice)
+        self.assertNotIn('for channel in ("SHEET",):', notice)
+        self.assertIn("channels=FILE", notice)
         self.assertNotIn("send_telegram_message(", notice)
 
 
