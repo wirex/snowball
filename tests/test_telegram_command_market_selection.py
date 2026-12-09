@@ -115,7 +115,7 @@ class TelegramCommandMarketSelectionTests(unittest.TestCase):
         resolver_at = handler.index("resolve_telegram_command_market(")
         ticker_mapping_at = handler.index('target_lev = USA_LEV if mode == "USA" else KOR_LEV')
         self.assertLess(resolver_at, ticker_mapping_at)
-        self.assertIn('LIVE_CONFIG.get("SHEET_CURRENT_MODE")', source)
+        self.assertIn('config.get("SHEET_CURRENT_MODE")', source)
         self.assertNotIn('mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")', handler)
 
     def test_none_mode_blocks_market_scoped_commands(self):
