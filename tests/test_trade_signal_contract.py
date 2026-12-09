@@ -189,7 +189,7 @@ class TradeSignalContractTests(unittest.TestCase):
                 message = format_trade_event(event)
                 self.assertIn(expected, message)
                 self.assertIn("SOXX: HH_HL", message)
-                self.assertNotIn("SOXX 순방향", message)
+                self.assertIn("SOXX 순방향:", message)
                 self.assertIn("주문 종목:", message)
                 self.assertNotIn("VIXY", message)
                 self.assertNotIn("종목 방향", message)
