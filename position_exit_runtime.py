@@ -215,15 +215,40 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 
     try:
         if mode == "USA":
-            bid, ask = fetch_usa_bid_ask(ticker)
             if usa_flash_crash_limit_price is not None:
-                usa_sell_price = usa_flash_crash_limit_price
+                # Flash-crash exits intentionally require a live Bid1 so the
+                # one-tick-aggressive limit is grounded in a verified quote.
+                usa_sell_price = float(usa_flash_crash_limit_price)
+                sell_price_source = "FLASH_CRASH_BID1_MINUS_TICK"
             else:
-                if not bid or float(bid) <= 0:
-                    state["pending_orders"][mode] = None
-                    _decision_engine_trade_state_save()
-                    return False
-                usa_sell_price = float(bid)
+                # Ordinary strategy exits must not silently stop just because
+                # PREMARKET/DAY Bid1 is absent. Prefer Bid1, then fall back to
+                # the latest KIS Last price, matching the common order route.
+                try:
+                    best_bid, _best_ask = fetch_usa_bid_ask(ticker)
+                except Exception:
+                    best_bid = 0.0
+                if best_bid is not None and float(best_bid or 0.0) > 0.0:
+                    usa_sell_price = float(best_bid)
+                    sell_price_source = "BID1"
+                else:
+                    latest_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+                    if latest_price <= 0.0:
+                        state["pending_orders"][mode] = None
+                        _decision_engine_trade_state_save()
+                        log_event_keepalive(
+                            f"DECISION_EXIT_QUOTE_WAIT_{mode}_{ticker}",
+                            f"⏳ [추세 청산 보류] [{mode}] {ticker} Bid1 및 현재가 모두 확인 불가 "
+                            "— 유효한 매도 가격 확인 후 재시도",
+                            interval_sec=30,
+                        )
+                        return False
+                    usa_sell_price = latest_price
+                    sell_price_source = "LAST_FALLBACK"
+                log_to_file(
+                    f"📤 [DECISION EXIT PRICE] [{mode}] {ticker} "
+                    f"| source={sell_price_source} | limit=${usa_sell_price:.2f}"
+                )
             execute_order(
                 ticker, "SELL", qty, order_price=float(usa_sell_price),
                 mode="USA", is_manual=False, single_attempt=True,
@@ -287,10 +312,21 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 
     state["pending_orders"][mode] = None
     _decision_engine_trade_state_save()
+    order_reason = str(
+        order.get("reason") or order.get("error") or order.get("message") or "-"
+    ).strip()
+    order_status_text = status or "UNKNOWN"
+    log_to_file(
+        f"⚠️ [DECISION EXIT ORDER NOT CONFIRMED] [{mode}] {ticker} "
+        f"| status={order_status_text} | reason={order_reason[:180]} "
+        f"| order_no={str(order.get('order_no') or '-')}"
+        f" | remaining={remaining:,}"
+    )
     log_event_keepalive(
         f"DECISION_EXIT_RETRY_{mode}_{ticker}",
-        f"⚠️ [추세 매도 미확인] [{mode}] {ticker} 잔고 {remaining:,}주 — "
-        "다음 Decision Engine 주기에서 재확인",
+        f"⚠️ [추세 매도 미확인] [{mode}] {ticker} 잔고 {remaining:,}주 "
+        f"| 주문상태={order_status_text} | 사유={order_reason[:100]} "
+        "— 다음 Decision Engine 주기에서 재확인",
         interval_sec=20,
     )
     return False
