@@ -50,8 +50,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         accepted = (
             "🟢 [USA] [매매] BUY SOXL",
             "🔴 [USA] [매매] SELL SOXS",
-            "🟢 [USA] [SOXX SIGNAL] BULLISH\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\\n• 이벤트: 신규 진입 신호 (BUY)",
-            "🔴 [USA] [SOXX SIGNAL] BEARISH\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
+            "🟢 [USA] [SOXX SIGNAL] BULLISH\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\n• 이벤트: 신규 진입 신호 (BUY)",
+            "🔴 [USA] [SOXX SIGNAL] BEARISH\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
             "🟢 [KOR] [매매] BUY 069500",
             "🔴 [KOR] [매매] SELL 114800",
         )
@@ -70,7 +70,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🟡 [USA] [매매] WAIT SOXL",
             "🟢 [USA] [매매] BUY",
             "🟢 [USA] [SOXX SIGNAL] BULLISH",
-            "🟢 [USA] [SOXX SIGNAL] WAIT\\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+            "🟢 [USA] [SOXX SIGNAL] WAIT\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
         )
         for message in accepted:
             with self.subTest(message=message):
