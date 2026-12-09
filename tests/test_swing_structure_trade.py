@@ -5,7 +5,7 @@ from swing_structure_trade import (
     analyze_swing_structure,
     analyze_usa_swing_trade_structure,
 )
-from trade_signal_contract import is_strategy_signal
+from trade_signal_contract import format_strategy_snapshot, is_strategy_signal
 
 
 def _bars(closes, start=1_800_000_000.0):
@@ -148,6 +148,11 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertEqual(signal["market_direction"], "BEARISH")
         self.assertEqual(signal["market_direction_reason"], "SOXX LH/LL")
         self.assertEqual(signal["entry_direction"], "BEARISH")
+        self.assertIn("ORDER_BEAR=PASS", signal["soxx"]["diagnostic"])
+        self.assertIn("BOS_LL=TRIGGER", signal["soxx"]["diagnostic"])
+        formatted = format_strategy_snapshot(signal["trade_signal"])
+        self.assertIn("SOXX_PIVOT LH_LL", formatted)
+        self.assertIn("ORDER_BEAR=PASS", formatted)
 
     def test_long_position_exits_on_hl_support_break_before_ll_is_confirmed(self):
         signal = analyze_usa_swing_trade_structure(
@@ -159,6 +164,20 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertEqual(signal["soxx"]["structure_pattern"], "HH_HL")
         self.assertTrue(signal["soxx"]["break_below_hl"])
         self.assertTrue(signal["exit_bullish_position"])
+
+    def test_lh_ll_with_latest_ll_after_lh_reports_pivot_order_failure(self):
+        # H1(3) -> L1(6) -> H2(8) -> L2(14): latest LL follows latest LH.
+        bars = _bars([
+            100, 102, 106, 110, 107, 103, 99, 101, 105,
+            104, 100, 94, 96, 92, 88, 90, 87,
+        ])
+        result = analyze_swing_structure(bars, 89.0)
+
+        self.assertEqual(result["structure_pattern"], "LH_LL")
+        self.assertFalse(result["bearish_setup"])
+        self.assertFalse(result["ready"])
+        self.assertIn("ORDER_BEAR=FAIL(PH=3<LL=14<LH=8)", result["diagnostic"])
+        self.assertIn("BOS_LL=BLOCKED_BY_ORDER", result["diagnostic"])
 
     def _soxx_bearish_bars(self):
         return _bars(_mirror([
