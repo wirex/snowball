@@ -626,6 +626,211 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(len(messages), 4)
         self.assertEqual(len(sheet_rows), 2)  # No duplicate startup rows.
 
+    def test_startup_direction_restores_last_saved_direction_immediately(self):
+        messages = []
+        sheet_rows = []
+        pending = {"KOR", "USA"}
+        fixed_now = datetime(
+            2026, 12, 9, 20, 5, 0, tzinfo=timezone(timedelta(hours=9))
+        )
+        persisted = {
+            "state_load_error": False,
+            "markets": {
+                "KOR": {
+                    "last_confirmed_direction": "BEARISH",
+                    "last_confirmed_status": "READY",
+                    "last_confirmed_score": -42.76,
+                    "last_confirmed_confidence": 90.0,
+                    "last_confirmed_at": "2026-12-09T15:16:00+09:00",
+                    "last_confirmed_direction_source": "KOR_DECISION_ENGINE",
+                },
+                "USA": {
+                    "last_confirmed_direction": "BULLISH",
+                    "last_confirmed_status": "READY",
+                    "last_confirmed_score": 9.43,
+                    "last_confirmed_confidence": 77.0,
+                    "last_confirmed_at": "2026-12-09T19:35:00+09:00",
+                    "last_confirmed_direction_source": "SOXX_STRUCTURE",
+                },
+            },
+            "notifications": {"KOR": {}, "USA": {}},
+        }
+
+        def safe_float(value, default=0.0):
+            try:
+                return float(value) if value is not None else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "__builtins__": __builtins__,
+            "LIVE_CONFIG": {
+                "SHEET_CURRENT_MODE": "AUTO",
+                "RAW_CURRENT_MODE": "AUTO",
+                "CURRENT_MODE": "AUTO",
+                "DUAL_MARKET_MONITOR_ENABLED": True,
+                "_STARTUP_DIRECTION_NOTICE_PENDING": pending,
+                "_STARTUP_DIRECTION_WAIT_NOTICE_SENT": set(),
+            },
+            "CURRENT_MODE": "AUTO",
+            "MARKET_REGIME_REVERSAL_CONFIRM_MINUTES": 2,
+            "_as_kst_datetime": lambda value=None: value or fixed_now,
+            "_safe_float": safe_float,
+            "_market_regime_state_load": lambda: persisted,
+            "_market_regime_state_save": lambda: True,
+            "datetime": datetime,
+            "dtime": dtime,
+            "KOR_HOLIDAYS": set(),
+            "get_usa_session": lambda _now=None: "DAY",
+            "send_telegram_message": (
+                lambda message, **kwargs: messages.append(message) or True
+            ),
+            "COL_SUMM": 14,
+            "log_to_sheet_col": lambda column, message, dedup_sec=None, trend_direction=None: (
+                sheet_rows.append((column, message, dedup_sec, trend_direction)) or True
+            ),
+            "log_event_keepalive": lambda *args, **kwargs: None,
+            "log_to_file": lambda *args, **kwargs: None,
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        namespace["_market_regime_state_load"] = lambda: persisted
+        namespace["_market_regime_state_save"] = lambda: True
+        notice = installed["_market_regime_startup_direction_notice"]
+
+        self.assertTrue(notice("KOR", None, now_kst=fixed_now))
+        self.assertIn("BEARISH (하락)", messages[0])
+        self.assertIn("저장된 마지막 확정 방향", messages[0])
+        self.assertIn("2026-12-09 15:16:00+09:00", messages[0])
+        self.assertIn("-42.76/100", messages[0])
+        self.assertEqual(sheet_rows[0][3], "BEARISH")
+        self.assertEqual(pending, {"USA"})
+
+        self.assertTrue(notice("USA", None, now_kst=fixed_now))
+        self.assertIn("BULLISH (상승)", messages[1])
+        self.assertIn("6개 ETF 참고 점수: +9.43/100", messages[1])
+        self.assertIn("저장된 마지막 확정 방향", messages[1])
+        self.assertEqual(sheet_rows[1][3], "BULLISH")
+        self.assertEqual(pending, set())
+        self.assertFalse(notice("USA", None, now_kst=fixed_now))
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(len(sheet_rows), 2)
+
+    def test_confirmed_direction_snapshot_is_saved_and_survives_market_date_rollover(self):
+        fixed_now = datetime(
+            2026, 12, 9, 20, 6, 0, tzinfo=timezone(timedelta(hours=9))
+        )
+        persisted = {
+            "state_load_error": False,
+            "markets": {
+                "USA": {
+                    "session_date": "20261208",
+                    "last_direction": "WAIT",
+                    "last_confirmed_direction": "",
+                }
+            },
+            "notifications": {"USA": {}},
+        }
+
+        def safe_float(value, default=0.0):
+            try:
+                return float(value) if value is not None else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "__builtins__": __builtins__,
+            "LIVE_CONFIG": {},
+            "_as_kst_datetime": lambda value=None: value or fixed_now,
+            "_safe_float": safe_float,
+            "_market_regime_state_load": lambda: persisted,
+            "_market_regime_state_save": lambda: True,
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        namespace["_market_regime_state_load"] = lambda: persisted
+        namespace["_market_regime_state_save"] = lambda: True
+        record = installed["_market_regime_record_confirmed_direction"]
+        result = {
+            "evaluated": True,
+            "status": "READY",
+            "direction": "BEARISH",
+            "direction_source": "SOXX_STRUCTURE",
+            "bar_key": "soxx-20261209-2005",
+            "composite_reference": {"score": -9.43, "confidence": 77.0},
+        }
+
+        self.assertTrue(record("USA", result, now_kst=fixed_now))
+        saved = persisted["markets"]["USA"]
+        self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
+        self.assertEqual(saved["last_confirmed_score"], -9.43)
+        self.assertEqual(saved["last_confirmed_direction_source"], "SOXX_STRUCTURE")
+        self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
+
+        rolled = installed["_market_regime_market_state"]("USA", "20261209")
+        self.assertEqual(rolled["last_direction"], "WAIT")
+        self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
+        self.assertEqual(rolled["last_confirmed_score"], -9.43)
+        self.assertEqual(rolled["last_confirmed_direction_source"], "SOXX_STRUCTURE")
+
+    def test_startup_direction_is_attempted_before_duplicate_usa_status_return(self):
+        fixed_now = datetime(
+            2026, 12, 9, 20, 7, 0, tzinfo=timezone(timedelta(hours=9))
+        )
+        startup_calls = []
+        persisted = {
+            "state_load_error": False,
+            "markets": {"USA": {}},
+            "notifications": {"USA": {"usa_structure_status_key": "same-structure-key"}},
+        }
+        namespace = {
+            "__builtins__": __builtins__,
+            "LIVE_CONFIG": {"_STARTUP_DIRECTION_NOTICE_PENDING": {"USA"}},
+            "_as_kst_datetime": lambda value=None: value or fixed_now,
+            "_market_regime_state_load": lambda: persisted,
+            "_market_regime_state_save": lambda: True,
+            "_market_regime_record_confirmed_direction": (
+                lambda mode, result, now_kst=None: False
+            ),
+            "_market_regime_startup_direction_notice": (
+                lambda mode, result, now_kst=None: startup_calls.append(
+                    (mode, result.get("direction"))
+                ) or True
+            ),
+            "_market_regime_notify_structure_break": lambda *args, **kwargs: False,
+            "_market_regime_status_message": lambda *args, **kwargs: "status",
+            "log_to_all": lambda *args, **kwargs: True,
+            "log_to_file": lambda *args, **kwargs: None,
+            "get_usa_session": lambda _now=None: "DAY",
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        namespace["_market_regime_state_load"] = lambda: persisted
+        namespace["_market_regime_state_save"] = lambda: True
+        namespace["_market_regime_record_confirmed_direction"] = (
+            lambda mode, result, now_kst=None: False
+        )
+        namespace["_market_regime_startup_direction_notice"] = (
+            lambda mode, result, now_kst=None: startup_calls.append(
+                (mode, result.get("direction"))
+            ) or True
+        )
+        publish = installed["_market_regime_publish_status"]
+        result = {
+            "evaluated": True,
+            "status": "READY",
+            "direction": "BULLISH",
+            "direction_source": "SOXX_STRUCTURE",
+            "composite_reference": {"score": 12.5, "confidence": 82.0},
+            "swing_structure_trade": {
+                "source_key": "same-structure-key",
+                "session": "DAY",
+            },
+        }
+
+        self.assertFalse(publish("USA", result, now_kst=fixed_now))
+        self.assertEqual(startup_calls, [("USA", "BULLISH")])
+
     def test_startup_direction_notice_does_not_send_unselected_market(self):
         messages = []
         namespace = {
