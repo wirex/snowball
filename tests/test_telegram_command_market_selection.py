@@ -93,6 +93,31 @@ class TelegramCommandMarketSelectionTests(unittest.TestCase):
         self.assertEqual(parts, ["/se", "inv", "32.50"])
         self.assertEqual(error, "")
 
+    def test_auto_accepts_country_prefix_for_switch_and_range(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/sw", "usa", "inv"],
+            {"SHEET_CURRENT_MODE": "AUTO", "RAW_CURRENT_MODE": "AUTO"},
+        )
+        self.assertEqual((mode, parts, error), ("USA", ["/sw", "inv"], ""))
+
+        mode, parts, error = resolve_telegram_command_market(
+            ["/rg", "kor", "4000", "5000"],
+            {"SHEET_CURRENT_MODE": "AUTO", "RAW_CURRENT_MODE": "AUTO"},
+        )
+        self.assertEqual((mode, parts, error), ("KOR", ["/rg", "4000", "5000"], ""))
+
+    def test_handler_resolves_worksheet_market_before_ticker_mapping(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / "telegram_commands_runtime.py").read_text(encoding="utf-8")
+        handler_start = source.index("def handle_telegram_command(")
+        handler_end = source.index("def install_telegram_commands(", handler_start)
+        handler = source[handler_start:handler_end]
+        resolver_at = handler.index("resolve_telegram_command_market(")
+        ticker_mapping_at = handler.index('target_lev = USA_LEV if mode == "USA" else KOR_LEV')
+        self.assertLess(resolver_at, ticker_mapping_at)
+        self.assertIn('LIVE_CONFIG.get("SHEET_CURRENT_MODE")', source)
+        self.assertNotIn('mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")', handler)
+
     def test_none_mode_blocks_market_scoped_commands(self):
         mode, parts, error = resolve_telegram_command_market(
             ["/se"],
