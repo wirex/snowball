@@ -115,6 +115,13 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         trade_path = self.runtime[from_start:from_end]
         self.assertIn('trade_signal = signal.get("trade_signal")', trade_path)
         self.assertIn("is_strategy_signal(trade_signal)", trade_path)
+        self.assertIn('strategy_marker = str(trade_signal.get("strategy_id")', trade_path)
+        self.assertNotIn('strategy_marker = "SOXX_VIXY_HH_HL_LH_LL_V1"', trade_path)
+        self.assertIn("STRATEGY_ID as USA_SWING_STRATEGY_ID", self.runtime)
+        installer_start = self.runtime.index("def install_market_regime_runtime(")
+        installer = self.runtime[installer_start:]
+        self.assertIn('"USA_SWING_STRATEGY_ID": USA_SWING_STRATEGY_ID', installer)
+        self.assertIn('"analyze_usa_swing_trade_structure": analyze_usa_swing_trade_structure', installer)
         self.assertIn('trade_signal.get("exit_by_direction")', trade_path)
         self.assertIn("_market_regime_apply_direction(\"USA\", trade_result", trade_path)
         self.assertIn("SOXX/VIXY", trade_path)
