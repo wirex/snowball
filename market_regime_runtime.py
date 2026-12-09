@@ -3381,15 +3381,15 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             market_state["swing_entry_candidate_key"] = ""
             _market_regime_state_save()
         return False
-    if str(market_state.get("last_swing_structure_source_key") or "") == source_key:
+    if str(market_state.get("last_strategy_source_key") or "") == source_key:
         return False
-    market_state["last_swing_structure_source_key"] = source_key
+    market_state["last_strategy_source_key"] = source_key
 
     file_logger = globals().get("log_to_file")
     if callable(file_logger):
         file_logger(format_strategy_snapshot(trade_signal))
 
-    if not bool(signal.get("ready")):
+    if str(trade_signal.get("status") or "").upper() != "READY":
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         market_state["swing_entry_candidate_direction"] = ""
@@ -3416,6 +3416,16 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
     if entry_direction not in {"BULLISH", "BEARISH"}:
         entry_direction = ""
         entry_ticker = ""
+    else:
+        expected_ticker = _market_regime_direction_ticker("USA", entry_direction)
+        if not entry_ticker or entry_ticker != expected_ticker:
+            if callable(file_logger):
+                file_logger(
+                    f"⚠️ [USA TRADE ADAPTER] strategy ticker mismatch "
+                    f"| direction={entry_direction} | expected={expected_ticker} | received={entry_ticker}"
+                )
+            entry_direction = ""
+            entry_ticker = ""
 
     if not isinstance(position, dict) and entry_direction:
         adopter = globals().get("_daily_single_trade_adopt_opposite_account_holding")
@@ -3477,7 +3487,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             or entry.get("signal_key")
             or source_key
         )
-        reason = f"USA_SWING_STRUCTURE:{exit_code}:{exit_event_key}"
+        reason = f"{trade_signal['strategy_id']}:{exit_code}:{exit_event_key}"
         previous_reason = str(market_state.get("swing_exit_requested_reason") or "")
         if previous_reason != reason:
             ticker = str(position.get("ticker") or "").upper().strip()
