@@ -26,7 +26,7 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.logs = []
         self.config = {"_STARTUP_DIRECTION_NOTICE_PENDING": {"USA"}}
         self.namespace = {
-            "LIVE_CONFIG": self.config,
+            "LIVE_CONFIG": {**self.config, "SHEET_CURRENT_MODE": "USA", "DUAL_MARKET_MONITOR_ENABLED": True},
             "_as_kst_datetime": lambda value=None: value or self.now,
             "_safe_float": _safe_float,
             "_market_regime_state_load": lambda: self.state,
