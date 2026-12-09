@@ -1812,7 +1812,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             return False
 
         status_text = status if status else "INITIALIZING"
-        startup_label = "[DECISION ENGINE] [SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
+        startup_label = "[DECISION ENGINE]"
         score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "총점 참고"
         score_text = (
             f" | {score_label}: {score:+.2f}/100"
@@ -1854,8 +1854,13 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
         0.0,
     )
-    confirmation_progress = _market_regime_confirmation_progress(
-        mode, result, now_kst=now_kst
+    confirmation_progress = (
+        "• 진입 조건: SOXX/VIXY 방향 확정 후 BOS·역방향 구조 및 "
+        "완료 1분봉 2회 확인을 통과해야 진입"
+        if is_usa_structure_direction
+        else _market_regime_confirmation_progress(
+            mode, result, now_kst=now_kst
+        )
     )
     light = "🟢" if direction == "BULLISH" else "🔴"
     label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
@@ -1867,7 +1872,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if status == "READY" or confidence > 0 else ""
         )
     )
-    startup_label = "[DECISION ENGINE] [SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
+    startup_label = "[DECISION ENGINE]"
     score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "종합 점수"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     message = (
