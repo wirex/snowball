@@ -225,11 +225,7 @@ def make_trade_event(
 
 
 def format_trade_event(event):
-    """Render USA leveraged trade events with SOXL-facing labels and SOXX strategy identity.
-
-    The strategy remains based on SOXX structure, while user-facing signal labels and
-    displayed observation values are presented as SOXL.
-    """
+    """Render USA leveraged trade events with SOXX structure and explicit order ticker."""
     if not isinstance(event, dict) or event.get("schema_version") != TRADE_SIGNAL_SCHEMA_VERSION:
         raise ValueError("invalid trade event")
     market = _text(event.get("market"), limit=8).upper()
@@ -258,9 +254,10 @@ def format_trade_event(event):
         else:
             event_label = "보유 포지션 청산 (SELL)"
         lines = [
-            f"{direction_lights[direction]} [USA] [SOXL SIGNAL] {direction}",
+            f"{direction_lights[direction]} [USA] [SOXX STRUCTURE SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
-            f"• SOXL 순방향: {direction_lights[direction]} {signal_word} ({direction})",
+            f"• SOXX 순방향: {direction_lights[direction]} {signal_word} ({direction})",
+            f"• 주문 종목: {ticker} ({action})",
             f"• 이벤트: {event_label}",
         ]
         if next_direction in VALID_DIRECTIONS:
@@ -284,8 +281,6 @@ def format_trade_event(event):
     if code:
         lines.append(f"• 사유 코드: {code}")
     reason = _text(event.get("reason"), limit=400)
-    if is_usa_leveraged_event:
-        reason = reason.replace("SOXX", "SOXL")
     if reason:
         lines.append(f"• 근거: {reason}")
 
@@ -307,12 +302,10 @@ def format_trade_event(event):
             if level_number is not None:
                 level_parts.append(f"{_text(level_name, limit=8)} {currency}{level_number:,.4f}")
         level_text = " | " + ", ".join(level_parts) if level_parts else ""
-        display_symbol = "SOXL" if is_usa_leveraged_event and symbol == "SOXX" else symbol
+        display_symbol = symbol
         lines.append(f"• {display_symbol}: {structure} | 현재가 {price_text}{level_text}")
 
     confirmation = _text(event.get("confirmation"), limit=160)
-    if is_usa_leveraged_event:
-        confirmation = confirmation.replace("SOXX", "SOXL")
     if confirmation:
         lines.append(f"• 확인: {confirmation}")
     signal_key = _text(event.get("signal_key"), limit=240)
