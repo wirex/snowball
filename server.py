@@ -4309,23 +4309,23 @@ def _is_telegram_strategy_trade_signal(message):
     text = str(message or "")
     title_is_standard = bool(
         re.search(
-            r"(?m)^\\s*(?:🟢|🔴|🟠|🟡)?\\s*\\[(?:KOR|USA)\\]\\s+"
-            r"\\[매매\\]\\s+(?:BUY|SELL)\\b",
+            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[(?:KOR|USA)\]\s+"
+            r"\[매매\]\s+(?:BUY|SELL)\b",
             text,
             flags=re.IGNORECASE,
         )
     )
     title_is_usa_soxx = bool(
         re.search(
-            r"(?m)^\\s*(?:🟢|🔴|🟠|🟡)?\\s*\\[USA\\]\\s+"
-            r"\\[SOXX SIGNAL\\]\\s+(?:BULLISH|BEARISH)\\s*$",
+            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
+            r"\[SOXX SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
     )
     has_strategy_id = bool(
         re.search(
-            r"(?m)^\\s*•\\s*알고리즘\\s*:\\s*[A-Z0-9_.-]{3,80}\\s*$",
+            r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
             text,
             flags=re.IGNORECASE,
         )
@@ -4337,24 +4337,24 @@ def _is_trade_signal_sheet_row(message):
     """Accept only confirmed KOR legacy or USA SOXX strategy trade-event titles."""
     text = str(message or "")
     title_line = next((line for line in text.splitlines() if line.strip()), "")
-    title_line = re.sub(r"</?(?:b|strong)>|\\*\\*", "", title_line, flags=re.IGNORECASE).strip()
+    title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
     is_standard_trade_event = bool(
         re.search(
-            r"\\[(?:KOR|USA)\\]\\s+\\[매매\\]\\s+(?:BUY|SELL)\\s+[A-Z0-9][A-Z0-9._-]*\\s*$",
+            r"\[(?:KOR|USA)\]\s+\[매매\]\s+(?:BUY|SELL)\s+[A-Z0-9][A-Z0-9._-]*\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
     )
     is_usa_soxx_trade_event = bool(
         re.search(
-            r"\\[USA\\]\\s+\\[SOXX SIGNAL\\]\\s+(?:BULLISH|BEARISH)\\s*$",
+            r"\[USA\]\s+\[SOXX SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
     )
     has_strategy_id = bool(
         re.search(
-            r"(?m)^\\s*•\\s*알고리즘\\s*:\\s*[A-Z0-9_.-]{3,80}\\s*$",
+            r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
             text,
             flags=re.IGNORECASE,
         )
