@@ -484,6 +484,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
     def test_startup_direction_notices_wait_then_report_first_direction_per_market(self):
         messages = []
+        sheet_rows = []
         pending = {"KOR", "USA"}
         fixed_now = datetime(
             2026, 12, 4, 15, 31, 33, tzinfo=timezone(timedelta(hours=9))
@@ -540,6 +541,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "send_telegram_message": (
                 lambda message, **kwargs: messages.append(message) or True
             ),
+            "COL_SUMM": 14,
+            "log_to_sheet_col": lambda column, message, dedup_sec=None, trend_direction=None: (
+                sheet_rows.append((column, message, dedup_sec, trend_direction)) or True
+            ),
             "log_event_keepalive": lambda *args, **kwargs: None,
             "log_to_file": lambda *args, **kwargs: None,
         }
@@ -556,6 +561,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, {"KOR", "USA"})
+        self.assertEqual(sheet_rows, [])  # WAIT notice is never written.
 
         # Repeated non-directional samples do not spam or consume the pending direction.
         self.assertFalse(notice("KOR", {
@@ -578,6 +584,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("BEARISH 1/2", messages[1])
         self.assertNotIn("BEARISH 2/2", messages[1])
         self.assertNotIn("USA", messages[1])
+        self.assertEqual(len(sheet_rows), 1)
+        self.assertEqual(sheet_rows[0][0], 14)
+        self.assertIs(sheet_rows[0][1], messages[1])
+        self.assertEqual(sheet_rows[0][2], 5)
+        self.assertEqual(sheet_rows[0][3], "BEARISH")
         self.assertEqual(pending, {"USA"})
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
 
@@ -604,12 +615,16 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("판정 품질 미충족", messages[3])
         self.assertNotIn("KOR", messages[3])
         self.assertEqual(pending, set())
+        self.assertEqual(len(sheet_rows), 2)
+        self.assertIs(sheet_rows[1][1], messages[3])
+        self.assertEqual(sheet_rows[1][3], "BULLISH")
         self.assertEqual(persisted["notifications"], {"KOR": {}, "USA": {}})
 
         # Each market sends its wait and actual direction at most once per process.
         self.assertFalse(notice("USA", usa_first, now_kst=fixed_now))
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
         self.assertEqual(len(messages), 4)
+        self.assertEqual(len(sheet_rows), 2)  # No duplicate startup rows.
 
     def test_startup_direction_notice_does_not_send_unselected_market(self):
         messages = []
