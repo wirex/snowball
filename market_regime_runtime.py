@@ -5,6 +5,13 @@ from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 from swing_structure_trade import analyze_usa_swing_trade_structure
+from trade_signal_contract import (
+    dispatch_trade_event,
+    format_strategy_snapshot,
+    is_strategy_signal,
+    make_strategy_signal,
+    make_trade_event,
+)
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
@@ -3212,10 +3219,17 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
     session = get_usa_session(now_kst)
 
     def _wait(reason, **extra):
+        wait_reason = str(reason or "구조 데이터 대기")
         return {
             "ready": False, "entry_direction": "",
             "exit_bullish_position": False, "exit_bearish_position": False,
-            "reason": str(reason or "구조 데이터 대기"), "session": session,
+            "reason": wait_reason, "session": session,
+            "trade_signal": make_strategy_signal(
+                market="USA",
+                strategy_id="USA_SOXX_VIXY_SWING_V1",
+                status="WAIT",
+                reason=wait_reason,
+            ),
             **extra,
         }
 
@@ -3268,14 +3282,16 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
     if abs(stamps["SOXX"] - stamps["VIXY"]) > 180.0:
         return _wait("SOXX/VIXY 1분봉 시각 불일치")
 
+    source_key = f"SOXX:{int(stamps['SOXX'])}:VIXY:{int(stamps['VIXY'])}"
     signal = analyze_usa_swing_trade_structure(
         rows["SOXX"], rows["VIXY"],
         soxx_price=prices["SOXX"], vixy_price=prices["VIXY"],
+        source_key=source_key,
     )
     signal.update({
         "session": session,
         "cycle_key": str(cycle_key or ""),
-        "source_key": f"SOXX:{int(stamps['SOXX'])}:VIXY:{int(stamps['VIXY'])}",
+        "source_key": source_key,
         "soxx_age_sec": ages["SOXX"],
         "vixy_age_sec": ages["VIXY"],
     })
@@ -3342,10 +3358,22 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         market_state["swing_entry_candidate_key"] = ""
         _market_regime_state_save()
 
-    source_key = str(signal.get("source_key") or "").strip()
+    trade_signal = signal.get("trade_signal")
+    if not is_strategy_signal(trade_signal) or trade_signal.get("market") != "USA":
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["swing_entry_candidate_direction"] = ""
+        market_state["swing_entry_candidate_count"] = 0
+        market_state["swing_entry_candidate_key"] = ""
+        _market_regime_state_save()
+        if callable(globals().get("log_to_file")):
+            log_to_file("⚠️ [USA TRADE ADAPTER] invalid strategy signal contract — fail closed")
+        return False
+
+    source_key = str(trade_signal.get("source_key") or "").strip()
     if not source_key:
         # Missing/stale SOXX or VIXY data breaks consecutive confirmation.
-        if not bool(signal.get("ready")):
+        if str(trade_signal.get("status") or "").upper() != "READY":
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             market_state["swing_entry_candidate_direction"] = ""
@@ -3358,26 +3386,8 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
     market_state["last_swing_structure_source_key"] = source_key
 
     file_logger = globals().get("log_to_file")
-    soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
-    vixy = signal.get("vixy") if isinstance(signal.get("vixy"), dict) else {}
     if callable(file_logger):
-        soxx_hh = soxx.get("latest_hh") or soxx.get("latest_lh") or {}
-        soxx_hl = soxx.get("latest_hl") or soxx.get("latest_ll") or {}
-        vixy_hh = vixy.get("latest_hh") or vixy.get("latest_lh") or {}
-        vixy_hl = vixy.get("latest_hl") or vixy.get("latest_ll") or {}
-        file_logger(
-            "📐 [USA SWING STRUCTURE] "
-            f"SOXX={soxx.get('structure_pattern') or 'WAIT'} "
-            f"price=${_safe_float(soxx.get('current_price'), 0.0):,.2f} "
-            f"HH/LH=${_safe_float(soxx_hh.get('price'), 0.0):,.2f} "
-            f"HL/LL=${_safe_float(soxx_hl.get('price'), 0.0):,.2f} | "
-            f"VIXY={vixy.get('structure_pattern') or 'WAIT'} "
-            f"price=${_safe_float(vixy.get('current_price'), 0.0):,.2f} "
-            f"HH/LH=${_safe_float(vixy_hh.get('price'), 0.0):,.2f} "
-            f"HL/LL=${_safe_float(vixy_hl.get('price'), 0.0):,.2f} | "
-            f"entry={signal.get('entry_direction') or 'WAIT'} "
-            f"| {signal.get('reason') or '구조 대기'}"
-        )
+        file_logger(format_strategy_snapshot(trade_signal))
 
     if not bool(signal.get("ready")):
         market_state["candidate_direction"] = ""
@@ -3400,9 +3410,12 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         return False
 
     position = (fast_state.get("positions") or {}).get("USA")
-    entry_direction = str(signal.get("entry_direction") or "").upper().strip()
+    entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
+    entry_direction = str(entry.get("direction") or "").upper().strip()
+    entry_ticker = str(entry.get("ticker") or "").upper().strip()
     if entry_direction not in {"BULLISH", "BEARISH"}:
         entry_direction = ""
+        entry_ticker = ""
 
     if not isinstance(position, dict) and entry_direction:
         adopter = globals().get("_daily_single_trade_adopt_opposite_account_holding")
@@ -3433,9 +3446,11 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
 
     held_direction = _market_regime_position_direction(position)
     if isinstance(position, dict):
+        exit_by_direction = trade_signal.get("exit_by_direction") or {}
+        exit_spec = exit_by_direction.get(held_direction)
+        exit_spec = exit_spec if isinstance(exit_spec, dict) else {}
         should_exit = bool(
-            (held_direction == "BULLISH" and signal.get("exit_bullish_position"))
-            or (held_direction == "BEARISH" and signal.get("exit_bearish_position"))
+            exit_spec.get("triggered")
             or (
                 entry_direction
                 and held_direction in {"BULLISH", "BEARISH"}
@@ -3449,16 +3464,18 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             _market_regime_state_save()
             return False
 
-        exit_code, exit_detail = _market_regime_usa_swing_exit_details(signal, held_direction)
+        exit_code = str(exit_spec.get("reason_code") or "STRUCTURE_EXIT")
+        exit_detail = str(exit_spec.get("reason") or "전략이 보유 방향의 청산 조건을 확인")
         if entry_direction and entry_direction != held_direction:
-            exit_code = "OPPOSITE_ENTRY_STRUCTURE"
-            exit_detail = f"반대 방향 {entry_direction} SOXX 돌파 + VIXY 구조 확인"
-        exit_direction = "BEARISH" if held_direction == "BULLISH" else "BULLISH"
+            exit_code = "OPPOSITE_ENTRY_SIGNAL"
+            exit_detail = str(entry.get("reason") or f"반대 방향 {entry_direction} 진입 신호 확인")
+        exit_direction = entry_direction or (
+            "BEARISH" if held_direction == "BULLISH" else "BULLISH"
+        )
         exit_event_key = str(
-            signal.get(
-                "exit_bullish_key" if held_direction == "BULLISH"
-                else "exit_bearish_key"
-            ) or source_key
+            exit_spec.get("signal_key")
+            or entry.get("signal_key")
+            or source_key
         )
         reason = f"USA_SWING_STRUCTURE:{exit_code}:{exit_event_key}"
         previous_reason = str(market_state.get("swing_exit_requested_reason") or "")
@@ -3472,25 +3489,27 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 market_state["pending_flip_direction"] = ""
                 market_state["pending_flip_reason"] = ""
             _market_regime_state_save()
-            try:
-                send_telegram_message(
-                    f"🔴 [USA] [HH/HL·LH/LL 구조 매도 신호] {ticker or '보유 ETF'}\n"
-                    f"• 보유 방향: {held_direction} | 전환 감지: {exit_direction}\n"
-                    f"• 청산 근거: {exit_detail}\n"
-                    f"• SOXX: {soxx.get('structure_pattern') or 'N/A'} "
-                    f"${_safe_float(soxx.get('current_price'), 0.0):,.2f} "
-                    f"| VIXY: {vixy.get('structure_pattern') or 'N/A'} "
-                    f"${_safe_float(vixy.get('current_price'), 0.0):,.2f}\n"
-                    "• 판정: 신규 LL/HH 확정 전 구조 지지·저항 이탈 조기 청산\n"
-                    "• 실제 매도는 /auto, 정규장, 잔고·수동보호 및 주문 검증 절차를 통과해야 합니다.",
-                    apply_direction_light=False,
-                )
-            except Exception as exc:
+            event = make_trade_event(
+                trade_signal,
+                action="SELL",
+                ticker=ticker or "USA_POSITION",
+                direction=exit_direction,
+                held_direction=held_direction,
+                next_direction=entry_direction if entry_direction != held_direction else "",
+                reason_code=exit_code,
+                reason=exit_detail,
+                signal_key=exit_event_key,
+                confirmation="완료 1분봉 구조 기반 보유 포지션 청산 조건",
+            )
+            delivery = dispatch_trade_event(
+                event,
+                telegram_sender=globals().get("send_telegram_message"),
+                sheet_writer=globals().get("log_to_sheet_col"),
+                sheet_column=globals().get("COL_DECI"),
+            )
+            for delivery_error in delivery.get("errors") or []:
                 if callable(file_logger):
-                    file_logger(
-                        f"⚠️ [USA SWING STRUCTURE] 매도 신호 Telegram 실패 "
-                        f"| {type(exc).__name__}: {str(exc)[:120]}"
-                    )
+                    file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
         _decision_engine_process_exit(
             "USA", str(position.get("ticker") or "").upper().strip(),
             reason, now_kst,
@@ -3515,11 +3534,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": (
-            "SOXX HH/HL 돌파 + VIXY LH/LL 확인"
-            if entry_direction == "BULLISH"
-            else "SOXX LH/LL 이탈 + VIXY HH/HL 확인"
-        ),
+        "reason": str(entry.get("reason") or trade_signal.get("reason") or "전략 진입 신호"),
     }
     before_direction = str(market_state.get("candidate_direction") or "")
     before_count = _safe_float(market_state.get("candidate_count"), 0.0)
@@ -3532,35 +3547,30 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         or str(refreshed_state.get("pending_initial_direction") or "").upper() == entry_direction
         or str(refreshed_state.get("pending_flip_direction") or "").upper() == entry_direction
     )
-    setup_key = str(signal.get("setup_key") or source_key)
+    setup_key = str(entry.get("signal_key") or source_key)
     if confirmed and str(refreshed_state.get("last_swing_entry_alert_key") or "") != setup_key:
         refreshed_state["last_swing_entry_alert_key"] = setup_key
         _market_regime_state_save()
-        level = (
-            soxx.get("latest_hh") if entry_direction == "BULLISH"
-            else soxx.get("latest_ll")
-        ) or {}
-        ticker = "SOXL" if entry_direction == "BULLISH" else "SOXS"
-        try:
-            send_telegram_message(
-                f"{'🟢' if entry_direction == 'BULLISH' else '🔴'} "
-                f"[USA] [HH/HL·LH/LL 구조 매수 신호] {ticker}\n"
-                f"• SOXX 구조: {soxx.get('structure_pattern')} "
-                f"| 현재가 ${_safe_float(soxx.get('current_price'), 0.0):,.2f}\n"
-                f"• SOXX {'HH 돌파' if entry_direction == 'BULLISH' else 'LL 하향 이탈'} "
-                f"기준: ${_safe_float(level.get('price'), 0.0):,.2f}\n"
-                f"• VIXY 확인 구조: {vixy.get('structure_pattern')} "
-                f"| 현재가 ${_safe_float(vixy.get('current_price'), 0.0):,.2f}\n"
-                "• 확인: 서로 다른 완료 1분 표본 2개\n"
-                "• 실제 주문은 /auto, 거래시간, 위험관리 및 주문 검증 조건을 별도로 통과해야 합니다.",
-                apply_direction_light=False,
-            )
-        except Exception as exc:
+        ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
+        event = make_trade_event(
+            trade_signal,
+            action="BUY",
+            ticker=ticker,
+            direction=entry_direction,
+            reason_code=str(entry.get("reason_code") or "STRATEGY_ENTRY"),
+            reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
+            signal_key=setup_key,
+            confirmation="서로 다른 완료 1분 표본 2개",
+        )
+        delivery = dispatch_trade_event(
+            event,
+            telegram_sender=globals().get("send_telegram_message"),
+            sheet_writer=globals().get("log_to_sheet_col"),
+            sheet_column=globals().get("COL_DECI"),
+        )
+        for delivery_error in delivery.get("errors") or []:
             if callable(file_logger):
-                file_logger(
-                    f"⚠️ [USA SWING STRUCTURE] 매수 신호 Telegram 실패 "
-                    f"| {type(exc).__name__}: {str(exc)[:120]}"
-                )
+                file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
     return bool(confirmed)
 
 
@@ -3815,6 +3825,11 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
+        "dispatch_trade_event": dispatch_trade_event,
+        "format_strategy_snapshot": format_strategy_snapshot,
+        "is_strategy_signal": is_strategy_signal,
+        "make_strategy_signal": make_strategy_signal,
+        "make_trade_event": make_trade_event,
         **{
             name: bind_server_function(globals()[name], namespace)
             for name in names
