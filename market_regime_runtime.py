@@ -4250,6 +4250,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_direction_change",
         "_market_regime_notify_structure_break",
         "_market_regime_usa_swing_structure_snapshot",
+        "_market_regime_usa_swing_trade_basis_line",
         "_market_regime_usa_swing_exit_details",
         "_market_regime_apply_usa_swing_structure",
         "_market_regime_publish_status",
