@@ -599,38 +599,6 @@ def _market_regime_log_confirmed_timing_sheet(mode, direction, message):
 
 
 
-def _market_regime_log_startup_direction_sheet(mode, direction, message):
-    """Write one delivered post-restart BULLISH/BEARISH snapshot to TRADING."""
-    mode = str(mode or "").upper().strip()
-    direction = str(direction or "").upper().strip()
-    sheet_logger = globals().get("log_to_all")
-    if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
-        return False
-    if not callable(sheet_logger):
-        logger = globals().get("log_event_keepalive")
-        if callable(logger):
-            logger(
-                f"STARTUP_DIRECTION_SHEET_UNAVAILABLE_{mode}",
-                f"⚠️ [{mode}] 재시작 방향 워크시트 기록 함수 사용 불가",
-                interval_sec=60,
-            )
-        return False
-    try:
-        summary_column = globals().get("COL_SUMM", 14)
-        sheet_logger(summary_column, str(message or ""), trend_direction=direction)
-        return True
-    except Exception as exc:
-        logger = globals().get("log_event_keepalive")
-        if callable(logger):
-            logger(
-                f"STARTUP_DIRECTION_SHEET_ERROR_{mode}",
-                f"⚠️ [{mode}] 재시작 방향 워크시트 기록 실패 "
-                f"| {type(exc).__name__}: {str(exc)[:160]}",
-                interval_sec=60,
-            )
-        return False
-
-
 def _market_regime_signal_message(mode, direction, result, action_text):
     local_label = "KST" if mode == "KOR" else "New York"
     score_text = (
@@ -2273,9 +2241,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     if not sent:
         return False
 
-    # A successfully delivered directional startup snapshot is a one-time
-    # audit row in TRADING. WAIT/NEUTRAL and routine direction updates remain excluded.
-    _market_regime_log_startup_direction_sheet(mode, direction, message)
+    # Startup direction is a Telegram/file-log status notice only.
+    # It is not an /auto on trade event and must never create a worksheet row.
     pending.discard(mode)
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
     score_log = f"{score:+.2f}" if score is not None else "N/A"

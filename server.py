@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.01
-# 12.10.01: Allow confirmed USA SOXX trade events through Telegram and TRADING filters.
+# Version: 12.10.02
+# 12.10.02: Allow confirmed USA SOXX trade events through Telegram and TRADING filters.
 # 12.09.36: Publish confirmed USA SOXX structure direction changes to Telegram.
 # 12.09.22: Keep KOR/USA session notices file-log-only; never route them to TRADING.
 # 12.09.22: Write only the first confirmed restart direction snapshot per selected market.
@@ -148,7 +148,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.01"
+VERSION = "12.10.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4364,28 +4364,6 @@ def _is_trade_signal_sheet_row(message):
     return is_standard_trade_event or (is_usa_soxx_trade_event and has_strategy_id)
 
 
-def _is_startup_direction_sheet_row(message):
-    """Accept only one confirmed BULLISH/BEARISH direction snapshot after restart."""
-    text = str(message or "")
-    title_line = next((line for line in text.splitlines() if line.strip()), "").strip()
-    title_matches = bool(
-        re.fullmatch(
-            r"(?:🟢|🔴)\s+\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
-            r"\[DECISION ENGINE\]\s+\[STARTUP DIRECTION\]\s+재시작 후 현재 방향 확인",
-            title_line,
-            flags=re.IGNORECASE,
-        )
-    )
-    direction_matches = bool(
-        re.search(
-            r"(?m)^\s*•\s*현재 방향\s*:\s*(?:🟢|🔴)?\s*(?:BULLISH|BEARISH)\b",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
-    return title_matches and direction_matches
-
-
 def _is_system_version_sheet_row(message):
     """Accept only the existing startup banner carrying the running source version."""
     text = str(message or "")
@@ -4444,9 +4422,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
     )
-    # TRADING keeps confirmed BUY/SELL events, the one process-start version row,
-    # and one confirmed BULLISH/BEARISH restart snapshot per selected market.
-    # Recurring direction/status, WAIT/NEUTRAL, timing, and session notices stay out.
+    # TRADING keeps confirmed strategy BUY/SELL decisions and the one process-start version row.
+    # AUTO ON/OFF does not change decision auditing; restart/status-only notices stay out.
     # 11.14.18: Keep 5m CHoCH structure notices in Sheets as WATCH rows only.
     # This observer must never be interpreted as an actual SELL/BUY order event.
     is_choch_observation_row = bool(
@@ -4458,7 +4435,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     )
     is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)
     is_system_version_row = _is_system_version_sheet_row(log_msg)
-    is_startup_direction_row = _is_startup_direction_sheet_row(log_msg)
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
@@ -4530,9 +4506,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    # 12.09.22: Add only an actual post-restart BULLISH/BEARISH snapshot as a
-    # one-time per-market audit row; routine direction snapshots remain excluded.
-    if not (is_trade_signal_row or is_system_version_row or is_startup_direction_row):
+    # 12.10.02: Keep restart direction snapshots out of TRADING; only confirmed
+    # strategy trade decisions and the exact process-start version banner pass the row gate.
+    if not (is_trade_signal_row or is_system_version_row):
         return False
 
     # Resolve the event market before choosing B열. For trade lifecycle rows,
