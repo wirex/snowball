@@ -465,6 +465,37 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
     if isinstance(positions.get(mode), dict) or isinstance(pending_orders.get(mode), dict):
         return False
 
+    blocks = LIVE_CONFIG.setdefault("_ACCOUNT_ADOPTION_BLOCKS", {})
+    if not isinstance(blocks, dict):
+        blocks = {}
+        LIVE_CONFIG["_ACCOUNT_ADOPTION_BLOCKS"] = blocks
+
+    def _block(reason, tickers):
+        detail = {
+            "reason": str(reason),
+            "tickers": list(tickers),
+            "updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
+        }
+        previous = blocks.get(mode)
+        was_same = (
+            isinstance(previous, dict)
+            and previous.get("reason") == detail["reason"]
+            and previous.get("tickers") == detail["tickers"]
+        )
+        blocks[mode] = detail
+        if not was_same:
+            label = ", ".join(str(item) for item in tickers) or "UNKNOWN"
+            log_event_keepalive(
+                f"STARTUP_ACCOUNT_ADOPTION_BLOCK_{mode}",
+                f"🛡️ [STARTUP POSITION] [{mode}] {label} 인수 보류 | 사유={reason} | 신규 자동진입도 잔고 확인까지 차단",
+                interval_sec=300,
+            )
+            if reason == "LONG_AND_INVERSE_BOTH_HELD":
+                send_telegram_message(
+                    f"🛡️ [STARTUP POSITION] [{mode}] 레버리지·인버스 동시 보유 확인 "
+                    f"| {label} | 한 포지션으로 임의 통합하지 않고 신규 자동진입을 보류합니다."
+                )
+
     cache = (BALANCE_CACHE or {}).get(mode) or {}
     try:
         received_at = float(cache.get("timestamp", 0.0) or 0.0)
@@ -481,6 +512,7 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
         try:
             holdings = _decision_engine_market_holdings(mode)
         except Exception as exc:
+            _block("KIS_BALANCE_UNVERIFIED", [])
             log_event_keepalive(
                 f"STARTUP_ACCOUNT_ADOPTION_BALANCE_ERROR_{mode}",
                 f"⚠️ [STARTUP POSITION] [{mode}] KIS 잔고 확인 실패 — 보유분 인수 보류: {type(exc).__name__}: {exc}",
@@ -496,8 +528,10 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
             age_sec = float("inf")
 
     if not isinstance(holdings, dict):
+        _block("KIS_BALANCE_UNVERIFIED", [])
         return False
     if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
+        _block("KIS_BALANCE_UNVERIFIED", [])
         log_event_keepalive(
             f"STARTUP_ACCOUNT_ADOPTION_STALE_{mode}",
             f"⏳ [STARTUP POSITION] [{mode}] KIS 잔고 미확인/오래된 스냅샷 | age={age_sec:.1f}s | 기존 보유분 인수 대기",
@@ -524,32 +558,6 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
             qty = 0
         if qty > 0:
             present.append((ticker, qty, info))
-
-    blocks = LIVE_CONFIG.setdefault("_ACCOUNT_ADOPTION_BLOCKS", {})
-    if not isinstance(blocks, dict):
-        blocks = {}
-        LIVE_CONFIG["_ACCOUNT_ADOPTION_BLOCKS"] = blocks
-
-    def _block(reason, tickers):
-        detail = {
-            "reason": str(reason),
-            "tickers": list(tickers),
-            "updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
-        }
-        previous = blocks.get(mode)
-        was_same = (
-            isinstance(previous, dict)
-            and previous.get("reason") == detail["reason"]
-            and previous.get("tickers") == detail["tickers"]
-        )
-        blocks[mode] = detail
-        if not was_same:
-            label = ", ".join(str(item) for item in tickers) or "UNKNOWN"
-            log_event_keepalive(
-                f"STARTUP_ACCOUNT_ADOPTION_BLOCK_{mode}",
-                f"🛡️ [STARTUP POSITION] [{mode}] {label} 인수 보류 | 사유={reason} | 신규 자동진입도 잔고 확인까지 차단",
-                interval_sec=300,
-            )
 
     if len(present) > 1:
         _block("LONG_AND_INVERSE_BOTH_HELD", [item[0] for item in present])
