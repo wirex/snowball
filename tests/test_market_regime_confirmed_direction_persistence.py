@@ -58,7 +58,7 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
             "bar_key": f"minute-{bucket}",
         }
 
-    def test_low_consensus_beRish_is_not_saved_even_when_status_is_ready(self):
+    def test_low_consensus_bearish_is_not_saved_even_when_status_is_ready(self):
         result = self._usa_result(100, confidence=51.0)
         self.assertFalse(self.record("USA", result, self.now))
         market = self.state["markets"]["USA"]
