@@ -3489,7 +3489,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             or entry.get("signal_key")
             or source_key
         )
-        reason = f"{trade_signal['strategy_id']}:{exit_code}:{exit_event_key}"
+        reason = f"USA_SWING_STRUCTURE:{exit_code}:{exit_event_key}"
         previous_reason = str(market_state.get("swing_exit_requested_reason") or "")
         if previous_reason != reason:
             ticker = str(position.get("ticker") or "").upper().strip()
