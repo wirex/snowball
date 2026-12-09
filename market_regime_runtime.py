@@ -535,6 +535,153 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
         return "• 진입 확인: 상태 조회 대기"
 
 
+def _market_regime_usa_swing_trade_basis_line(signal):
+    """Explain the USA trade-only SOXX/VIXY structure in one status-log line."""
+    prefix = "• 매매 판단 근거: 미장 스윙구조 전략(방향 점수와 별도) | "
+    if not isinstance(signal, dict):
+        return prefix + "구조 분석 대기"
+
+    soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
+    vixy = signal.get("vixy") if isinstance(signal.get("vixy"), dict) else {}
+    trade_signal = (
+        signal.get("trade_signal")
+        if isinstance(signal.get("trade_signal"), dict) else {}
+    )
+    entry = (
+        trade_signal.get("entry")
+        if isinstance(trade_signal.get("entry"), dict) else {}
+    )
+    entry_direction = str(
+        signal.get("entry_direction") or entry.get("direction") or ""
+    ).upper().strip()
+    if entry_direction not in {"BULLISH", "BEARISH"}:
+        entry_direction = ""
+
+    def _pattern(item):
+        value = str(item.get("structure_pattern") or "UNCONFIRMED").upper()
+        return {
+            "HH_HL": "HH/HL",
+            "LH_LL": "LH/LL",
+            "MIXED": "MIXED",
+            "UNCONFIRMED": "미확정",
+        }.get(value, value.replace("_", "/"))
+
+    def _level_price(item, key):
+        level = item.get(key)
+        if not isinstance(level, dict):
+            return ""
+        try:
+            price = float(level.get("price"))
+        except (TypeError, ValueError, OverflowError):
+            return ""
+        if not (0.0 < price < float("inf")):
+            return ""
+        return f"${price:,.2f}"
+
+    if not soxx:
+        reason = str(
+            signal.get("reason") or "SOXX/VIXY 완료 1분봉 데이터 대기"
+        ).strip()
+        return prefix + f"구조 분석 대기 — {reason[:110]}"
+
+    # Use the SOXX structure to describe the candidate setup, but do not
+    # mistake that setup for a confirmed entry. entry_direction is populated
+    # only by the strategy when BOS and inverse VIXY confirmation both agree.
+    analysis_direction = entry_direction
+    if not analysis_direction:
+        if bool(soxx.get("bullish_setup")):
+            analysis_direction = "BULLISH"
+        elif bool(soxx.get("bearish_setup")):
+            analysis_direction = "BEARISH"
+
+    soxx_pattern = _pattern(soxx)
+    if analysis_direction == "BULLISH" and bool(soxx.get("bullish_setup")):
+        level = _level_price(soxx, "latest_hh")
+        level_text = f"HH {level} " if level else "HH "
+        bos_state = (
+            "상향 BOS 확인" if bool(soxx.get("bullish_breakout"))
+            else "상향 BOS 대기"
+        )
+        soxx_text = f"SOXX=HH/HL({level_text}{bos_state})"
+        expected_vixy = "LH_LL"
+        vixy_confirmed = bool(vixy.get("bearish_setup"))
+    elif analysis_direction == "BEARISH" and bool(soxx.get("bearish_setup")):
+        level = _level_price(soxx, "latest_ll")
+        level_text = f"LL {level} " if level else "LL "
+        bos_state = (
+            "하향 BOS 확인" if bool(soxx.get("bearish_breakdown"))
+            else "하향 BOS 대기"
+        )
+        soxx_text = f"SOXX=LH/LL({level_text}{bos_state})"
+        expected_vixy = "HH_HL"
+        vixy_confirmed = bool(vixy.get("bullish_setup"))
+    else:
+        soxx_text = f"SOXX={soxx_pattern}(진입 스윙구조 미확정)"
+        expected_vixy = ""
+        vixy_confirmed = False
+
+    vixy_pattern = _pattern(vixy)
+    if expected_vixy == "LH_LL":
+        vixy_state = (
+            "변동성 하락 확인" if vixy_confirmed
+            else "역방향 확인 대기(필요 LH/LL)"
+        )
+    elif expected_vixy == "HH_HL":
+        vixy_state = (
+            "변동성 상승 확인" if vixy_confirmed
+            else "역방향 확인 대기(필요 HH/HL)"
+        )
+    elif bool(vixy.get("bullish_setup")):
+        vixy_state = "변동성 상승 구조"
+    elif bool(vixy.get("bearish_setup")):
+        vixy_state = "변동성 하락 구조"
+    else:
+        vixy_state = "역방향 확인 대기"
+    vixy_text = f"VIXY={vixy_pattern}({vixy_state})"
+
+    if entry_direction:
+        ticker = str(
+            entry.get("ticker")
+            or ("SOXL" if entry_direction == "BULLISH" else "SOXS")
+        ).upper()
+        decision_text = (
+            f"구조 신호={ticker} 방향(완료 1분봉 2회 확인 적용)"
+        )
+    elif expected_vixy and not bool(
+        soxx.get("bullish_breakout")
+        if analysis_direction == "BULLISH"
+        else soxx.get("bearish_breakdown")
+    ):
+        decision_text = "신규 진입 대기(BOS 미확인)"
+    elif expected_vixy and not vixy_confirmed:
+        decision_text = "신규 진입 대기(VIXY 역방향 확인 미충족)"
+    else:
+        decision_text = "신규 진입 대기(SOXX 구조 미확정)"
+
+    exit_details = (
+        trade_signal.get("exit_by_direction")
+        if isinstance(trade_signal.get("exit_by_direction"), dict) else {}
+    )
+    exit_items = []
+    for direction, ticker, flag in (
+        ("BULLISH", "SOXL", "exit_bullish_position"),
+        ("BEARISH", "SOXS", "exit_bearish_position"),
+    ):
+        if not bool(signal.get(flag)):
+            continue
+        spec = (
+            exit_details.get(direction)
+            if isinstance(exit_details.get(direction), dict) else {}
+        )
+        reason = str(spec.get("reason") or "보유 방향 구조 무효화").strip()
+        exit_items.append(f"{ticker} 청산조건={reason[:75]}")
+
+    line = prefix + f"{soxx_text} + {vixy_text} → {decision_text}"
+    if exit_items:
+        line += " | " + " / ".join(exit_items)
+    return line
+
+
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
 ):
@@ -974,6 +1121,12 @@ def _market_regime_status_message(
     if isinstance(missing, list) and missing:
         lines.append("• 미수신 입력: " + ", ".join(str(item) for item in missing))
     lines.append("• 판단 근거: " + str(result.get("reason") or "없음"))
+    if mode == "USA":
+        lines.append(
+            _market_regime_usa_swing_trade_basis_line(
+                result.get("swing_structure_trade")
+            )
+        )
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
 def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst):

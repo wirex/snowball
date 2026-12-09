@@ -200,5 +200,102 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
 
+    def test_usa_status_log_shows_soxx_vixy_bos_trade_basis(self):
+        from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
+
+        signal = {
+            "ready": True,
+            "entry_direction": "BEARISH",
+            "exit_bullish_position": False,
+            "exit_bearish_position": False,
+            "soxx": {
+                "ready": True,
+                "structure_pattern": "LH_LL",
+                "bearish_setup": True,
+                "bearish_breakdown": True,
+                "latest_ll": {"price": 129.25},
+            },
+            "vixy": {
+                "ready": True,
+                "structure_pattern": "HH_HL",
+                "bullish_setup": True,
+            },
+            "trade_signal": {
+                "entry": {"direction": "BEARISH", "ticker": "SOXS"},
+                "exit_by_direction": {},
+            },
+        }
+        line = _market_regime_usa_swing_trade_basis_line(signal)
+
+        self.assertIn("SOXX=LH/LL(LL $129.25 하향 BOS 확인)", line)
+        self.assertIn("VIXY=HH/HL(변동성 상승 확인)", line)
+        self.assertIn("구조 신호=SOXS 방향", line)
+        self.assertIn("완료 1분봉 2회 확인 적용", line)
+        self.assertEqual(len(line.splitlines()), 1)
+        self.assertIn(
+            '_market_regime_usa_swing_trade_basis_line(',
+            self.runtime,
+        )
+        self.assertIn('if mode == "USA":', self.runtime)
+
+    def test_usa_status_log_explains_waiting_for_bos_and_inverse_vixy(self):
+        from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
+
+        signal = {
+            "ready": True,
+            "entry_direction": "",
+            "exit_bullish_position": False,
+            "exit_bearish_position": False,
+            "soxx": {
+                "ready": True,
+                "structure_pattern": "LH_LL",
+                "bearish_setup": True,
+                "bearish_breakdown": False,
+                "latest_ll": {"price": 129.25},
+            },
+            "vixy": {
+                "ready": True,
+                "structure_pattern": "LH_LL",
+                "bearish_setup": True,
+            },
+            "trade_signal": {"entry": {}, "exit_by_direction": {}},
+        }
+        line = _market_regime_usa_swing_trade_basis_line(signal)
+
+        self.assertIn("LL $129.25 하향 BOS 대기", line)
+        self.assertIn("역방향 확인 대기(필요 HH/HL)", line)
+        self.assertIn("신규 진입 대기(BOS 미확인)", line)
+
+    def test_usa_status_log_includes_triggered_structure_exit_reason(self):
+        from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
+
+        signal = {
+            "ready": True,
+            "entry_direction": "",
+            "exit_bullish_position": False,
+            "exit_bearish_position": True,
+            "soxx": {
+                "ready": True,
+                "structure_pattern": "LH_LL",
+                "bearish_setup": True,
+                "bearish_breakdown": False,
+                "latest_ll": {"price": 129.25},
+            },
+            "vixy": {"ready": True, "structure_pattern": "HH_HL", "bullish_setup": True},
+            "trade_signal": {
+                "entry": {},
+                "exit_by_direction": {
+                    "BEARISH": {
+                        "triggered": True,
+                        "reason": "SOXX 최근 LH 저항선 상향 돌파 $131.20",
+                    }
+                },
+            },
+        }
+        line = _market_regime_usa_swing_trade_basis_line(signal)
+
+        self.assertIn("SOXS 청산조건=SOXX 최근 LH 저항선 상향 돌파 $131.20", line)
+
+
 if __name__ == "__main__":
     unittest.main()
