@@ -52,7 +52,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            f"🤖 WaveEngine 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
+            f"🤖 SnowBall 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -646,7 +646,7 @@ def handle_telegram_command(text, chat_id):
             buy_status_str = "🟢 정상 작동"
 
         msg = (
-            f"📊 WaveEngine 시스템 상태 보고\n\n"
+            f"📊 SnowBall 시스템 상태 보고\n\n"
             f"• 시장 모드: {CURRENT_MODE}\n"
             f"• 자동매매: {'🟢 ON' if not is_observation_mode() else '🔴 OFF (관망모드)'}\n"
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
