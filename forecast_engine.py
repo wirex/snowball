@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.09.19"
+VERSION = "12.09.20"
 
 # USA swing-structure trading is evaluated separately; this six-ETF score remains diagnostic context.
 
