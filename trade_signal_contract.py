@@ -95,7 +95,7 @@ def make_strategy_signal(
         ][:12]
     evidence_value["summary"] = _text(evidence_value.get("summary"), limit=400)
     evidence_value["confirmation"] = _text(
-        evidence_value.get("confirmation"), limit=160
+        evidence_value.get("confirmation"), limit=420
     )
 
     return {
@@ -153,12 +153,15 @@ def format_strategy_snapshot(strategy_signal):
         if isinstance(item, dict) and item.get("triggered")
     ) or "-"
     detail = " ".join(observations) or _text(evidence.get("summary"), limit=160) or "-"
+    diagnostic = _text(evidence.get("confirmation"), limit=420)
+    diagnostic_text = f" | diagnostic={diagnostic}" if diagnostic else ""
     return (
         f"📐 [TRADE STRATEGY] {strategy_signal['market']} "
         f"| id={strategy_signal['strategy_id']} "
         f"| status={strategy_signal['status']} "
         f"| entry={direction}:{ticker} | exit={exit_summary} "
         f"| evidence={detail} | {strategy_signal.get('reason') or '-'}"
+        f"{diagnostic_text}"
     )
 
 

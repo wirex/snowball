@@ -1,3 +1,5 @@
+**SOXX pivot-order diagnostics — 12.09.26:** Print the latest confirmed high/low pivots with candle index, KST time and price, plus HH/HL or LH/LL sequence PASS/FAIL and BOS eligibility. The existing direction and order rules are unchanged.
+
 **One-shot restart direction notification — 12.09.25:** After a successful restart-time WAIT notice, consume the pending startup notification immediately. Later READY/BEARISH or READY/BULLISH samples must not be sent with the `[STARTUP DIRECTION]` label; normal SOXX structure/timing notifications remain independent. Failed Telegram delivery keeps the latch eligible for retry.
 
 **Restart direction helper export fix — 12.09.24:** Export \`_market_regime_record_confirmed_direction\` through \`install_market_regime_runtime()\`. The publisher and startup functions are rebound into the shared \`server.py\` namespace, so this helper must be installed there too. Add a runtime-installer regression test that checks the helper is present and bound to the server namespace. No change to direction scoring, order, or risk behavior.
