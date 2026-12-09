@@ -50,6 +50,8 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertEqual(signal["soxx"]["structure_pattern"], "HH_HL")
         self.assertEqual(signal["vixy"]["structure_pattern"], "LH_LL")
         self.assertTrue(signal["soxx"]["bullish_setup"])
+        self.assertEqual(signal["market_direction"], "BULLISH")
+        self.assertEqual(signal["market_direction_reason"], "SOXX HH/HL + VIXY LH/LL")
         self.assertEqual(signal["entry_direction"], "BULLISH")
         self.assertEqual(signal["vixy_market_direction"], "BULLISH")
 
@@ -101,6 +103,17 @@ class SwingStructureTradeTests(unittest.TestCase):
         )
         self.assertEqual(signal["soxx"]["structure_pattern"], "HH_HL")
         self.assertFalse(signal["soxx"]["bullish_breakout"])
+        self.assertEqual(signal["market_direction"], "BULLISH")
+        self.assertEqual(signal["entry_direction"], "")
+
+    def test_direction_waits_when_soxx_and_vixy_structures_disagree(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish,
+            self.soxx_bullish,
+            soxx_price=104.90,
+            vixy_price=104.90,
+        )
+        self.assertEqual(signal["market_direction"], "WAIT")
         self.assertEqual(signal["entry_direction"], "")
 
     def test_vixy_structure_must_confirm_soxx_breakout(self):
@@ -130,6 +143,8 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertEqual(signal["soxx"]["structure_pattern"], "LH_LL")
         self.assertEqual(signal["vixy"]["structure_pattern"], "HH_HL")
         self.assertTrue(signal["soxx"]["bearish_setup"])
+        self.assertEqual(signal["market_direction"], "BEARISH")
+        self.assertEqual(signal["market_direction_reason"], "SOXX LH/LL + VIXY HH/HL")
         self.assertEqual(signal["entry_direction"], "BEARISH")
 
     def test_long_position_exits_on_hl_support_break_before_ll_is_confirmed(self):
