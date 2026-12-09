@@ -158,20 +158,81 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertTrue(signal["soxx"]["break_below_hl"])
         self.assertTrue(signal["exit_bullish_position"])
 
-    def test_short_position_exits_when_soxx_reclaims_confirmed_lh(self):
-        soxx_bearish = _bars(_mirror([100, 101, 103, 101, 100, 101, 102, 105, 102, 101, 102, 101, 100]))
-        vixy_bearish = _bars(_mirror([
-            30, 32, 33, 31, 30, 29, 30, 31, 32, 30, 29, 28, 27,
-            28, 29, 28.5, 28, 27.5, 27, 26, 25,
+    def _soxx_bearish_bars(self):
+        return _bars(_mirror([
+            100, 101, 103, 101, 100, 101, 102, 105, 102, 101, 102, 101, 100,
         ]))
+
+    def test_soxx_intrabar_lh_reclaim_is_observation_only(self):
+        soxx_bearish = self._soxx_bearish_bars()[:-1]
         signal = analyze_usa_swing_trade_structure(
             soxx_bearish,
-            vixy_bearish,
+            [],
             soxx_price=99.20,
-            vixy_price=174.50,
+            vixy_price=None,
+            vixy_price_is_fresh=False,
         )
+        self.assertEqual(signal["soxx"]["structure_pattern"], "LH_LL")
+        self.assertTrue(signal["soxx"]["break_above_lh_intrabar"])
+        self.assertEqual(signal["soxx"]["break_above_lh_close_count"], 0)
+        self.assertTrue(signal["soxx"]["break_above_lh_observation"])
+        self.assertFalse(signal["soxx"]["break_above_lh"])
+        self.assertFalse(signal["exit_bearish_position"])
+
+    def test_one_completed_close_above_lh_is_only_first_confirmation(self):
+        soxx_bearish = self._soxx_bearish_bars()
+        signal = analyze_usa_swing_trade_structure(
+            soxx_bearish,
+            [],
+            soxx_price=99.20,
+            vixy_price=None,
+            vixy_price_is_fresh=False,
+        )
+        self.assertTrue(signal["soxx"]["break_above_lh_intrabar"])
+        self.assertEqual(signal["soxx"]["break_above_lh_close_count"], 1)
+        self.assertTrue(signal["soxx"]["break_above_lh_candidate"])
+        self.assertFalse(signal["soxx"]["break_above_lh"])
+        self.assertFalse(signal["exit_bearish_position"])
+
+    def test_two_consecutive_completed_closes_above_lh_confirm_soxs_exit(self):
+        soxx_bearish = self._soxx_bearish_bars()
+        last = soxx_bearish[-1]
+        soxx_bearish.append({
+            "timestamp": last["timestamp"] + 60.0,
+            "open": 100.1,
+            "high": 100.3,
+            "low": 100.1,
+            "close": 100.2,
+            "volume": 1000.0,
+        })
+        signal = analyze_usa_swing_trade_structure(
+            soxx_bearish,
+            [],
+            soxx_price=100.2,
+            vixy_price=None,
+            vixy_price_is_fresh=False,
+        )
+        self.assertEqual(signal["soxx"]["break_above_lh_close_count"], 2)
         self.assertTrue(signal["soxx"]["break_above_lh"])
         self.assertTrue(signal["exit_bearish_position"])
+        self.assertEqual(
+            signal["trade_signal"]["exit_by_direction"]["BEARISH"]["reason_code"],
+            "SOXX_LH_BREAK",
+        )
+
+    def test_return_below_lh_cancels_live_reclaim_observation(self):
+        signal = analyze_usa_swing_trade_structure(
+            self._soxx_bearish_bars(),
+            [],
+            soxx_price=99.00,
+            vixy_price=None,
+            vixy_price_is_fresh=False,
+        )
+        self.assertEqual(signal["soxx"]["break_above_lh_close_count"], 1)
+        self.assertFalse(signal["soxx"]["break_above_lh_intrabar"])
+        self.assertFalse(signal["soxx"]["break_above_lh_candidate"])
+        self.assertFalse(signal["soxx"]["break_above_lh_observation"])
+        self.assertFalse(signal["exit_bearish_position"])
 
     def test_soxx_hl_exit_does_not_wait_for_a_complete_vixy_pivot_pattern(self):
         mixed_vixy = _bars([

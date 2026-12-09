@@ -224,15 +224,34 @@ def format_trade_event(event):
     strategy_id = _text(event.get("strategy_id"), limit=80).upper()
     ticker = _text(event.get("ticker"), limit=24).upper()
     direction = _text(event.get("direction"), limit=16).upper()
-    icon = "🟢" if action == "BUY" and direction == "BULLISH" else (
-        "🔴" if action == "BUY" else "🟠"
-    )
-    direction_label = "매수 방향" if action == "BUY" else "매도 대상 방향"
+    # The title light represents the trade action, not the underlying bias.
+    icon = "🟢" if action == "BUY" else "🔴"
+    direction_lights = {
+        "BULLISH": "🟢",
+        "BEARISH": "🔴",
+        "NEUTRAL": "🟡",
+    }
     lines = [
         f"{icon} [{market}] [매매] {action} {ticker}",
         f"• 알고리즘: {strategy_id}",
-        f"• {direction_label}: {direction}",
     ]
+    if market == "USA" and ticker in {"SOXL", "SOXS"}:
+        ticker_direction = (
+            direction if ticker == "SOXL"
+            else ("BEARISH" if direction == "BULLISH" else "BULLISH")
+        )
+        lines.append(
+            f"• 기초시장 방향: {direction_lights.get(direction, '⚪')} {direction}"
+        )
+        inverse_note = " (기초시장 역방향)" if ticker == "SOXS" else ""
+        lines.append(
+            f"• {ticker} 종목 방향: "
+            f"{direction_lights.get(ticker_direction, '⚪')} {ticker_direction}{inverse_note}"
+        )
+    else:
+        lines.append(
+            f"• 기초시장 방향: {direction_lights.get(direction, '⚪')} {direction}"
+        )
     held = _text(event.get("held_direction"), limit=16).upper()
     next_direction = _text(event.get("next_direction"), limit=16).upper()
     if held and action != "SELL":
