@@ -26,6 +26,13 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         exec(compile(helper_source, "server.py::_is_trade_signal_sheet_row", "exec"), helper_namespace)
         cls.is_trade_signal_row = staticmethod(helper_namespace["_is_trade_signal_sheet_row"])
 
+        startup_helper_start = cls.server.index("def _is_startup_direction_sheet_row(")
+        startup_helper_end = cls.server.find(chr(10) + "def ", startup_helper_start + 1)
+        startup_helper_source = cls.server[startup_helper_start:startup_helper_end if startup_helper_end >= 0 else None]
+        startup_namespace = {"re": re}
+        exec(compile(startup_helper_source, "server.py::_is_startup_direction_sheet_row", "exec"), startup_namespace)
+        cls.is_startup_direction_row = staticmethod(startup_namespace["_is_startup_direction_sheet_row"])
+
         system_helper_start = cls.server.index("def _is_system_version_sheet_row(")
         system_helper_end = cls.server.find(chr(10) + "def ", system_helper_start + 1)
         system_helper_source = cls.server[system_helper_start:system_helper_end if system_helper_end >= 0 else None]
@@ -62,24 +69,52 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertFalse(self.is_trade_signal_row(message))
 
-    def test_sheet_writer_allows_trade_signals_plus_only_the_startup_version_row(self):
+    def test_sheet_writer_allows_trade_signals_version_banner_and_one_startup_direction(self):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
-        expected_gate = "if not (is_trade_signal_row or is_system_version_row):\n        return False"
+        self.assertIn("is_startup_direction_row = _is_startup_direction_sheet_row(log_msg)", self.sheet_logger)
+        expected_gate = "if not (is_trade_signal_row or is_system_version_row or is_startup_direction_row):\n        return False"
         self.assertIn(expected_gate, self.sheet_logger)
 
-        gate_start = self.sheet_logger.index("if not (is_trade_signal_row or is_system_version_row):")
+        gate_start = self.sheet_logger.index("if not (is_trade_signal_row or is_system_version_row or is_startup_direction_row):")
         gate_end = self.sheet_logger.index("# Resolve the event market before choosing B열.", gate_start)
         gate_region = self.sheet_logger[gate_start:gate_end].strip()
         self.assertEqual(gate_region, expected_gate)
 
+    def test_only_confirmed_restart_direction_is_allowed_as_a_direction_exception(self):
+        accepted = (
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\\n"
+            "• 현재 방향: 🔴 BEARISH (하락)\\n"
+            "• 6개 ETF 참고 점수: -9.43/100 | 구조 판정: READY",
+            "🟢 [KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\\n"
+            "• 현재 방향: 🟢 BULLISH (상승)\\n"
+            "• 종합 점수: +22.10/100 | 구조 판정: READY",
+        )
+        rejected = (
+            "🟡 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인 대기\\n"
+            "• 현재 방향: 최신 완료봉 데이터 확인 중",
+            "🟡 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\\n"
+            "• 현재 방향: 🟡 NEUTRAL",
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -9.43/100",
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\\n"
+            "• 현재 방향: 🔴 BEARISH (하락)",
+        )
+        for message in accepted:
+            with self.subTest(message=message):
+                self.assertTrue(self.is_startup_direction_row(message))
+        for message in rejected:
+            with self.subTest(message=message):
+                self.assertFalse(self.is_startup_direction_row(message))
+        self.assertIn("trend_direction=direction", self.runtime)
+        self.assertIn("log_to_sheet_col(", self.runtime)
+
     def test_only_exact_startup_banner_is_allowed_as_a_system_row(self):
-        accepted = "🚀 [SYSTEM] Starting WaveEngine Control System (12.09.20)..."
+        accepted = "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.22)..."
         self.assertTrue(self.is_system_version_row(accepted))
         rejected = (
             "[SYSTEM] SnowBall Engine 시작 | VERSION=12.09.20",
-            "🚀 [SYSTEM] Starting WaveEngine Control System...",
-            "🚀 [SYSTEM] Starting WaveEngine Control System (12.09.19)",
+            "🚀 [SYSTEM] Starting SnowBall Engine Control System...",
+            "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.21)",
             "[SESSION] USA ACTIVE",
             "[SYSTEM] unrelated operational status",
         )
@@ -88,7 +123,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
                 self.assertFalse(self.is_system_version_row(message))
 
         self.assertIn(
-            '_system_start_sheet_row = f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})..."',
+            '_system_start_sheet_row = f"🚀 [SYSTEM] Starting SnowBall Engine Control System ({VERSION})..."',
             self.server,
         )
         self.assertIn(
@@ -120,7 +155,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.09.20")
+        self.assertEqual(version, "12.09.22")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
