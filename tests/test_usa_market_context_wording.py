@@ -153,8 +153,12 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         publish_start = self.runtime.index("def _market_regime_publish_status(")
         publish_end = self.runtime.index("def _market_regime_try_buy(", publish_start)
         publish = self.runtime[publish_start:publish_end]
-        self.assertIn('if mode != "USA":', publish)
-        self.assertIn("_market_regime_notify_direction_change", publish)
+        self.assertIn(
+            '_market_regime_notify_direction_change(mode, result, now_kst=now_kst)',
+            publish,
+        )
+        self.assertIn('if mode in ("KOR", "USA"):', publish)
+        self.assertNotIn('if mode != "USA":', publish)
 
         bos_start = self.runtime.index("def _market_regime_notify_structure_break(")
         bos_end = self.runtime.index("def _market_regime_publish_status(", bos_start)
