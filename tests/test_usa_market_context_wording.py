@@ -262,6 +262,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('if not vixy_price_is_fresh:', strategy)
         self.assertIn('vixy["break_above_hh"] = False', strategy)
         self.assertIn('vixy["break_below_ll"] = False', strategy)
+
     def test_usa_status_log_shows_soxx_vixy_bos_trade_basis(self):
         from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
 
