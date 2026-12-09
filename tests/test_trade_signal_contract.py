@@ -119,6 +119,7 @@ class TradeSignalContractTests(unittest.TestCase):
 
         def telegram_sender(message, **kwargs):
             telegram_rows.append((message, kwargs))
+            return True
 
         def sheet_writer(column, message, **kwargs):
             sheet_rows.append((column, message, kwargs))
@@ -140,6 +141,34 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
         self.assertIn("• 매도 대상 방향: BULLISH", result["message"])
         self.assertIn("• 다음 진입 후보: BEARISH", result["message"])
+
+    def test_telegram_false_result_is_reported_but_sheet_still_receives_event(self):
+        signal = self.make_signal()
+        event = make_trade_event(
+            signal,
+            action="BUY",
+            ticker="SOXL",
+            direction="BULLISH",
+        )
+        sheet_calls = []
+
+        def telegram_not_sent(_message, **_kwargs):
+            return False
+
+        def sheet_writer(column, message, **kwargs):
+            sheet_calls.append((column, message, kwargs))
+            return True
+
+        result = dispatch_trade_event(
+            event,
+            telegram_sender=telegram_not_sent,
+            sheet_writer=sheet_writer,
+            sheet_column="P",
+        )
+        self.assertFalse(result["telegram_sent"])
+        self.assertTrue(result["sheet_written"])
+        self.assertTrue(any(item == "telegram:not_sent" for item in result["errors"]))
+        self.assertEqual(len(sheet_calls), 1)
 
     def test_telegram_failure_does_not_prevent_sheet_delivery(self):
         signal = self.make_signal()
