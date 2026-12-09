@@ -130,6 +130,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('"USA_SWING_STRATEGY_ID": USA_SWING_STRATEGY_ID', installer)
         self.assertIn('"analyze_usa_swing_trade_structure": analyze_usa_swing_trade_structure', installer)
         self.assertIn('trade_signal.get("exit_by_direction")', trade_path)
+        self.assertIn('exit_spec.get("signal_direction")', trade_path)
+        self.assertIn("direction=event_direction,", trade_path)
         self.assertIn("_market_regime_apply_direction(\"USA\", trade_result", trade_path)
         self.assertNotIn("VIXY", trade_path)
         self.assertIn("dispatch_trade_event(", trade_path)
