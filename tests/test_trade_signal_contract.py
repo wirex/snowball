@@ -93,9 +93,8 @@ class TradeSignalContractTests(unittest.TestCase):
             signal_key=signal["entry"]["signal_key"],
             confirmation="서로 다른 완료 1분 표본 2개",
         )
-        message = format_trade_event(event, app_version="12.09.19")
+        message = format_trade_event(event)
         self.assertIn("[USA] [매매] BUY SOXL", message)
-        self.assertTrue(message.endswith("• SnowBall 버전: 12.09.19"))
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", message)
         self.assertIn("🟢 [USA] [매매] BUY SOXL", message)
         self.assertIn("• SOXX 순방향 신호: 🟢 매수 (BULLISH)", message)
@@ -104,6 +103,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertIn("SOXX: HH_HL", message)
         self.assertIn("VIXY: LH_LL", message)
         self.assertIn("서로 다른 완료 1분 표본 2개", message)
+        self.assertNotIn("SnowBall 버전:", message)
 
     def test_same_confirmed_event_is_sent_to_telegram_and_sheet(self):
         signal = self.make_signal()
@@ -135,7 +135,6 @@ class TradeSignalContractTests(unittest.TestCase):
             telegram_sender=telegram_sender,
             sheet_writer=sheet_writer,
             sheet_column="P",
-            app_version="12.09.19",
         )
         self.assertTrue(result["telegram_sent"])
         self.assertTrue(result["sheet_written"])
@@ -151,9 +150,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertNotIn("종목 방향", result["message"])
         self.assertNotIn("다음 진입 후보", result["message"])
         self.assertIn("2회 연속 돌파 확인", result["message"])
-        self.assertTrue(result["message"].endswith("• SnowBall 버전: 12.09.19"))
-        self.assertTrue(telegram_rows[0][0].endswith("• SnowBall 버전: 12.09.19"))
-        self.assertTrue(sheet_rows[0][1].endswith("• SnowBall 버전: 12.09.19"))
+        self.assertNotIn("SnowBall 버전:", result["message"])
 
 
     def test_inverse_ticker_orders_are_always_described_in_soxx_direction(self):
@@ -231,23 +228,6 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertTrue(result["sheet_written"])
         self.assertEqual(len(sheet_calls), 1)
         self.assertTrue(any(item.startswith("telegram:RuntimeError") for item in result["errors"]))
-
-    def test_dispatch_omits_version_only_when_caller_does_not_supply_it(self):
-        signal = self.make_signal()
-        event = make_trade_event(
-            signal,
-            action="BUY",
-            ticker="SOXL",
-            direction="BULLISH",
-        )
-        message = format_trade_event(event)
-        self.assertNotIn("SnowBall 버전:", message)
-
-    def test_runtime_passes_the_source_version_into_both_trade_signal_paths(self):
-        from pathlib import Path
-
-        runtime = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
-        self.assertEqual(runtime.count('app_version=globals().get("VERSION")'), 2)
 
 
 if __name__ == "__main__":
