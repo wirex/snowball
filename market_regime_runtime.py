@@ -29,6 +29,13 @@ USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
 
+# SOXX remains a strict live anchor. VIXY may reuse its last successful
+# completed 1m bars from the same USA trade cycle for up to five minutes.
+USA_SWING_SOXX_MAX_BAR_AGE_SEC = 180.0
+USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC = 180.0
+USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC = 300.0
+USA_SWING_PAIR_MAX_BAR_GAP_SEC = 300.0
+
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
     """Build a 5m sample bucket only when SOXX and VIXY bars align."""
@@ -637,6 +644,15 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         vixy_state = "변동성 하락 구조"
     else:
         vixy_state = "역방향 확인 대기"
+    vixy_data_mode = str(signal.get("vixy_data_mode") or "LIVE").upper()
+    if vixy_data_mode == "CACHED":
+        try:
+            cache_age = max(0.0, float(signal.get("vixy_cache_age_sec") or 0.0))
+        except (TypeError, ValueError, OverflowError):
+            cache_age = 0.0
+        vixy_state += f" · 마지막 정상봉 캐시 {cache_age:.0f}s"
+    elif vixy_data_mode == "MISSING":
+        vixy_state += " · 미수신(신규 진입 차단·SOXX 청산 감시)"
     vixy_text = f"VIXY={vixy_pattern}({vixy_state})"
 
     if entry_direction:
@@ -3528,7 +3544,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
-    """Read SOXX/VIXY completed 1m bars and calculate trade-only swing structure."""
+    """Read current SOXX and same-cycle fresh/cached VIXY completed 1m bars."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     session = get_usa_session(now_kst)
@@ -3559,9 +3575,15 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
         cycle_key = usa_market_cycle_key(now_ts) or None
     except Exception:
         cycle_key = None
+    # A missing cycle key must never broaden the query to previous-day bars.
+    if not cycle_key:
+        return _wait("미국 거래 사이클 키 확인 불가 — 이전 거래일 데이터 재사용 차단")
 
     rows, prices, stamps, ages = {}, {}, {}, {}
     snapshot = snapshot if isinstance(snapshot, dict) else {}
+    vixy_data_mode = "MISSING"
+    vixy_data_reason = "VIXY 현재 거래일 완료 1분봉 없음"
+
     for ticker in ("SOXX", "VIXY"):
         try:
             bars = bar_reader(
@@ -3569,47 +3591,150 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
                 cycle_key=cycle_key,
             )
         except Exception as exc:
-            return _wait(
-                f"{ticker} 완료 1분봉 조회 오류({type(exc).__name__})",
-                symbol=ticker,
+            if ticker == "SOXX":
+                return _wait(
+                    f"SOXX 완료 1분봉 조회 오류({type(exc).__name__})",
+                    symbol=ticker,
+                )
+            bars = []
+            vixy_data_reason = (
+                f"VIXY 완료 1분봉 조회 오류({type(exc).__name__})"
             )
+
+        if ticker == "SOXX":
+            if not isinstance(bars, list) or len(bars) < 12:
+                count = len(bars) if isinstance(bars, list) else 0
+                return _wait(
+                    f"SOXX 완료 1분봉 부족({count}/12)", symbol=ticker
+                )
+            latest = bars[-1] if isinstance(bars[-1], dict) else {}
+            stamp = _safe_float(latest.get("timestamp"), 0.0)
+            age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
+            if stamp <= 0.0 or age > USA_SWING_SOXX_MAX_BAR_AGE_SEC:
+                return _wait(
+                    f"SOXX 완료 1분봉 지연({age:.0f}s)",
+                    symbol=ticker, age_sec=age,
+                )
+            item = snapshot.get(ticker)
+            item = item if isinstance(item, dict) else {}
+            price = _safe_float(item.get("last"), 0.0)
+            if price <= 0.0:
+                price = _safe_float(latest.get("close"), 0.0)
+            if price <= 0.0:
+                return _wait(f"SOXX 현재가 조회 불가", symbol=ticker)
+            rows[ticker], prices[ticker] = bars, price
+            stamps[ticker], ages[ticker] = stamp, age
+            continue
+
+        # Failed/empty fetches preserve previously successful rows in the
+        # symbol database. The cycle_key filter above limits reuse to today's
+        # DAY→PREMARKET→REGULAR→AFTER cycle, never the prior US trading day.
         if not isinstance(bars, list) or len(bars) < 12:
             count = len(bars) if isinstance(bars, list) else 0
-            return _wait(f"{ticker} 완료 1분봉 부족({count}/12)", symbol=ticker)
+            vixy_data_reason = f"VIXY 현재 거래일 완료 1분봉 부족({count}/12)"
+            continue
+
         latest = bars[-1] if isinstance(bars[-1], dict) else {}
         stamp = _safe_float(latest.get("timestamp"), 0.0)
         age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
-        if stamp <= 0.0 or age > 180.0:
-            return _wait(
-                f"{ticker} 완료 1분봉 지연({age:.0f}s)",
-                symbol=ticker, age_sec=age,
-            )
-        item = snapshot.get(ticker)
-        item = item if isinstance(item, dict) else {}
-        price = _safe_float(item.get("last"), 0.0)
-        if price <= 0.0:
+        if stamp <= 0.0 or age > USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC:
+            vixy_data_reason = f"VIXY 마지막 정상 완료 1분봉 만료({age:.0f}s)"
+            continue
+
+        if age > USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC:
+            # Do not use a potentially stale snapshot quote. The last completed
+            # close is evidence for structure only, not a live price trigger.
             price = _safe_float(latest.get("close"), 0.0)
+            vixy_data_mode = "CACHED"
+            vixy_data_reason = (
+                f"마지막 정상 VIXY 완료 1분봉 캐시 사용({age:.0f}s)"
+            )
+        else:
+            item = snapshot.get(ticker)
+            item = item if isinstance(item, dict) else {}
+            price = _safe_float(item.get("last"), 0.0)
+            if price <= 0.0:
+                price = _safe_float(latest.get("close"), 0.0)
+            vixy_data_mode = "LIVE"
+            vixy_data_reason = "VIXY 정상 수신"
+
         if price <= 0.0:
-            return _wait(f"{ticker} 현재가 조회 불가", symbol=ticker)
+            vixy_data_mode = "MISSING"
+            vixy_data_reason = "VIXY 마지막 정상 완료봉 현재가 없음"
+            continue
         rows[ticker], prices[ticker] = bars, price
         stamps[ticker], ages[ticker] = stamp, age
 
-    if abs(stamps["SOXX"] - stamps["VIXY"]) > 180.0:
-        return _wait("SOXX/VIXY 1분봉 시각 불일치")
+    # Keep VIXY's clock within the same five-minute allowance of live SOXX.
+    if rows.get("VIXY") and abs(stamps["SOXX"] - stamps["VIXY"]) > USA_SWING_PAIR_MAX_BAR_GAP_SEC:
+        rows.pop("VIXY", None)
+        prices.pop("VIXY", None)
+        stamps.pop("VIXY", None)
+        ages.pop("VIXY", None)
+        vixy_data_mode = "MISSING"
+        vixy_data_reason = "SOXX/VIXY 완료 1분봉 시각 차이 5분 초과"
 
-    source_key = f"SOXX:{int(stamps['SOXX'])}:VIXY:{int(stamps['VIXY'])}"
+    vixy_available = bool(rows.get("VIXY"))
+    vixy_stamp_key = (
+        str(int(stamps["VIXY"])) if vixy_available else "MISSING"
+    )
+    source_key = (
+        f"SOXX:{int(stamps['SOXX'])}:VIXY:{vixy_stamp_key}"
+    )
+    vixy_price_is_fresh = vixy_data_mode == "LIVE"
     signal = analyze_usa_swing_trade_structure(
-        rows["SOXX"], rows["VIXY"],
-        soxx_price=prices["SOXX"], vixy_price=prices["VIXY"],
+        rows["SOXX"], rows.get("VIXY", []),
+        soxx_price=prices["SOXX"],
+        vixy_price=prices.get("VIXY"),
         source_key=source_key,
+        vixy_price_is_fresh=vixy_price_is_fresh,
     )
     signal.update({
         "session": session,
-        "cycle_key": str(cycle_key or ""),
+        "cycle_key": str(cycle_key),
         "source_key": source_key,
         "soxx_age_sec": ages["SOXX"],
-        "vixy_age_sec": ages["VIXY"],
+        "vixy_age_sec": ages.get("VIXY"),
+        "vixy_data_mode": vixy_data_mode,
+        "vixy_data_reason": vixy_data_reason,
+        "vixy_cache_age_sec": (
+            ages.get("VIXY") if vixy_data_mode == "CACHED" else None
+        ),
+        "vixy_price_is_fresh": vixy_price_is_fresh,
     })
+
+    # Preserve SOXX-only protective exits when VIXY is unavailable. The
+    # paired direction and every new entry still fail closed without VIXY.
+    strategy_signal = signal.get("trade_signal")
+    if isinstance(strategy_signal, dict):
+        evidence = strategy_signal.get("evidence")
+        if not isinstance(evidence, dict):
+            evidence = {}
+            strategy_signal["evidence"] = evidence
+        if vixy_data_mode == "CACHED":
+            status_note = (
+                f"VIXY 캐시 {ages['VIXY']:.0f}s; 구조 확인에만 사용하고 "
+                "VIXY 실시간 가격 청산 신호는 비활성"
+            )
+        elif vixy_data_mode == "MISSING":
+            status_note = (
+                f"{vixy_data_reason}; 신규 진입 차단, SOXX 구조 청산 감시는 유지"
+            )
+        else:
+            status_note = "VIXY 정상 실시간 데이터"
+        evidence["summary"] = (
+            f"{str(evidence.get('summary') or signal.get('reason') or '').strip()} "
+            f"| {status_note}"
+        ).strip()[:400]
+        strategy_signal["reason"] = evidence["summary"]
+        observations = evidence.get("observations")
+        if isinstance(observations, list):
+            for observation in observations:
+                if isinstance(observation, dict) and observation.get("symbol") == "VIXY":
+                    observation["data_mode"] = vixy_data_mode
+                    observation["age_sec"] = ages.get("VIXY")
+                    observation["price_exit_enabled"] = vixy_price_is_fresh
+                    break
     return signal
 
 
@@ -4151,6 +4276,10 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
+        "USA_SWING_SOXX_MAX_BAR_AGE_SEC": USA_SWING_SOXX_MAX_BAR_AGE_SEC,
+        "USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC": USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC,
+        "USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC": USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC,
+        "USA_SWING_PAIR_MAX_BAR_GAP_SEC": USA_SWING_PAIR_MAX_BAR_GAP_SEC,
         "USA_SWING_STRATEGY_ID": USA_SWING_STRATEGY_ID,
         "analyze_usa_swing_trade_structure": analyze_usa_swing_trade_structure,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
