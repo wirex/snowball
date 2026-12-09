@@ -2273,12 +2273,11 @@ def _market_regime_swing_level_crossings(previous_price, current_price, levels):
 
 
 def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
-    """Observe live SOXX crossings and separately confirm them on completed 1m closes.
+    """Observe live SOXX crossings and confirm each attempt on the next completed 1m close.
 
-    This function is deliberately observation-only: it never calls the order
-    engine, changes the official direction, or writes a TRADING worksheet row.
-    Live prices are read from USA_LIVE_QUOTE, which is already refreshed by the
-    market-data worker; no additional KIS quote request is issued here.
+    This is observation-only: it never calls the order engine, changes the
+    official direction, or writes a TRADING worksheet row. Live prices come
+    from the already-refreshed USA quote cache; no extra KIS quote request.
     """
     mode = str(mode or "").upper().strip()
     if mode != "USA":
@@ -2304,7 +2303,10 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
         return False
 
     level_names = ("HH", "HL") if pattern == "HH_HL" else ("LH", "LL")
-    key_by_name = {"HH": "latest_hh", "HL": "latest_hl", "LH": "latest_lh", "LL": "latest_ll"}
+    key_by_name = {
+        "HH": "latest_hh", "HL": "latest_hl",
+        "LH": "latest_lh", "LL": "latest_ll",
+    }
     levels = {}
     signature_parts = [pattern]
     for name in level_names:
@@ -2352,52 +2354,122 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
         globals()["LIVE_CONFIG"] = config
     monitor = config.get("_USA_LIVE_SWING_MONITOR")
     if not isinstance(monitor, dict) or monitor.get("level_signature") != level_signature:
-        # Seed without emitting: the first observed quote after startup or a
-        # newly confirmed pivot is a baseline, not a price-cross event.
+        # Seed silently after startup or a confirmed pivot change.
         config["_USA_LIVE_SWING_MONITOR"] = {
             "level_signature": level_signature,
             "previous_price": quote_price,
             "last_quote_ts": quote_ts,
             "previous_close": completed_close,
             "last_completed_bar_ts": completed_bar_ts,
+            "pending_close_confirmations": [],
         }
         return False
 
     pending = []
-    previous_quote_ts = _safe_float(monitor.get("last_quote_ts"), 0.0)
-    previous_price = _safe_float(monitor.get("previous_price"), None)
-    if quote_ts > previous_quote_ts and previous_price is not None:
-        for event in _market_regime_swing_level_crossings(
-            previous_price, quote_price, levels
-        ):
-            event.update({
-                "confirmation": "LIVE",
-                "event_timestamp": quote_ts,
-                "current_price": quote_price,
-            })
-            pending.append(event)
-        monitor["previous_price"] = quote_price
-        monitor["last_quote_ts"] = quote_ts
-
+    pending_close = monitor.get("pending_close_confirmations")
+    if not isinstance(pending_close, list):
+        pending_close = []
     previous_bar_ts = _safe_float(monitor.get("last_completed_bar_ts"), 0.0)
     previous_close = _safe_float(monitor.get("previous_close"), None)
+
+    # Resolve live crossings first on the next newly completed 1-minute candle.
+    # A close on the expected side confirms the break; a close back through the
+    # level explicitly confirms that the intrabar attempt failed.
     if (
         completed_bar_ts is not None
         and completed_close is not None
         and completed_bar_ts > previous_bar_ts
     ):
+        resolved_crosses = set()
+        remaining_pending = []
+        for item in pending_close:
+            if not isinstance(item, dict):
+                continue
+            base_bar_ts = _safe_float(item.get("base_bar_ts"), previous_bar_ts)
+            if completed_bar_ts <= base_bar_ts:
+                remaining_pending.append(item)
+                continue
+            level_price = _safe_float(item.get("level_price"), None)
+            cross = str(item.get("cross") or "").upper().strip()
+            if level_price is None or cross not in {"UP", "DOWN"}:
+                continue
+            held_beyond = (
+                completed_close > level_price
+                if cross == "UP"
+                else completed_close < level_price
+            )
+            event = dict(item)
+            event.update({
+                "confirmation": "CONFIRMED" if held_beyond else "FAILED",
+                "event_timestamp": completed_bar_ts + 60.0,
+                "current_price": completed_close,
+            })
+            event["description"] = (
+                f"{str(event.get('description') or '').strip()} — "
+                + (
+                    "완료 1분봉 종가가 기준선 통과 방향을 유지"
+                    if held_beyond
+                    else "완료 1분봉 종가가 기준선 반대편으로 복귀"
+                )
+            )
+            pending.append(event)
+            resolved_crosses.add((
+                str(event.get("level_name") or ""),
+                cross,
+            ))
+        monitor["pending_close_confirmations"] = remaining_pending
+
+        # Also catch a close-only crossing when the live quote sampler missed it.
         if previous_close is not None:
             for event in _market_regime_swing_level_crossings(
                 previous_close, completed_close, levels
             ):
+                event_key = (event["level_name"], event["cross"])
+                if event_key in resolved_crosses:
+                    continue
                 event.update({
                     "confirmation": "CLOSE",
                     "event_timestamp": completed_bar_ts + 60.0,
                     "current_price": completed_close,
                 })
+                event["description"] = (
+                    f"{event['description']} — 완료 1분봉 종가 기준 통과"
+                )
                 pending.append(event)
+
         monitor["previous_close"] = completed_close
         monitor["last_completed_bar_ts"] = completed_bar_ts
+
+    # Process the latest cached quote after resolving the previous candle.
+    # A quote gap over 8 seconds only re-seeds the price baseline; it cannot
+    # fabricate a late "live" crossing across a period we did not observe.
+    previous_quote_ts = _safe_float(monitor.get("last_quote_ts"), 0.0)
+    previous_price = _safe_float(monitor.get("previous_price"), None)
+    if quote_ts > previous_quote_ts and previous_price is not None:
+        if quote_ts - previous_quote_ts <= 8.0:
+            live_crossings = _market_regime_swing_level_crossings(
+                previous_price, quote_price, levels
+            )
+            for event in live_crossings:
+                event.update({
+                    "confirmation": "LIVE",
+                    "event_timestamp": quote_ts,
+                    "current_price": quote_price,
+                })
+                pending.append(event)
+                monitor["pending_close_confirmations"].append({
+                    "level_name": event["level_name"],
+                    "level_price": event["level_price"],
+                    "level_timestamp": event["level_timestamp"],
+                    "cross": event["cross"],
+                    "direction": event["direction"],
+                    "description": event["description"],
+                    "base_bar_ts": _safe_float(
+                        monitor.get("last_completed_bar_ts"), 0.0
+                    ),
+                })
+        monitor["previous_price"] = quote_price
+        monitor["last_quote_ts"] = quote_ts
 
     if not pending:
         return False
@@ -2407,16 +2479,27 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
     delivered_any = False
     pattern_label = "HH/HL" if pattern == "HH_HL" else "LH/LL"
     for event in pending:
-        light = "🟢" if event["direction"] == "BULLISH" else "🔴"
-        level_name = event["level_name"]
-        message_price = f"USD {event['current_price']:,.4f}"
-        level_price = f"USD {event['level_price']:,.4f}"
-        if event["confirmation"] == "LIVE":
+        confirmation = str(event.get("confirmation") or "")
+        if confirmation == "FAILED":
+            light = "🟡"
+            title = "⚠️ [USA] [SOXX STRUCTURE FAILED] 1분봉 돌파 실패 확정"
+            status_line = "• 판정: 완료 1분봉 종가가 기준선 반대편으로 복귀 — 돌파 시도 실패"
+        elif confirmation == "CONFIRMED":
+            light = "🟢" if event["cross"] == "UP" else "🔴"
+            title = "🧾 [USA] [SOXX STRUCTURE CONFIRMED] 1분봉 돌파 유지 확정"
+            status_line = "• 판정: 완료 1분봉 종가가 기준선 통과 방향을 유지"
+        elif confirmation == "LIVE":
+            light = "🟢" if event["direction"] == "BULLISH" else "🔴"
             title = "📡 [USA] [SOXX LIVE STRUCTURE] 실시간 기준선 통과"
             status_line = "• 상태: 실시간 통과 감지 — 완료 1분봉 종가 미확정"
         else:
-            title = "🧾 [USA] [SOXX STRUCTURE CONFIRMED] 완료 1분봉 확정"
-            status_line = "• 상태: 완료 1분봉 종가 기준 통과 확정"
+            light = "🟢" if event["direction"] == "BULLISH" else "🔴"
+            title = "🧾 [USA] [SOXX STRUCTURE CONFIRMED] 완료 1분봉 종가 통과"
+            status_line = "• 상태: 실시간 관측 없이 완료 1분봉 종가에서 기준선 통과 감지"
+
+        level_name = event["level_name"]
+        message_price = f"USD {event['current_price']:,.4f}"
+        level_price = f"USD {event['level_price']:,.4f}"
         message = "\n".join([
             f"{light} {title}",
             f"• 구조: {pattern_label} | 기준선: {level_name} {level_price}",
@@ -2443,7 +2526,6 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
             )
         delivered_any = delivered_any or sent
     return delivered_any
-
 
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Log the market status to runtime files and send one fresh startup direction summary."""
