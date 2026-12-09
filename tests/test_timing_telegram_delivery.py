@@ -563,39 +563,24 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(pending, {"KOR", "USA"})
         self.assertEqual(sheet_rows, [])  # WAIT notice is never written.
 
-        # Repeated non-directional samples do not spam or consume the pending direction.
+        # KOR preserves its one-shot startup WAIT behavior.
         self.assertFalse(notice("KOR", {
             "evaluated": True, "status": "PARTIAL", "direction": "NEUTRAL",
             "score": -23.64, "confidence": 45.0,
         }, now_kst=fixed_now))
-        self.assertEqual(len(messages), 1)
-        self.assertEqual(pending, {"KOR", "USA"})
-
         kor_first = {
             "evaluated": True, "status": "READY", "direction": "BEARISH",
             "score": -42.76, "confidence": 90.0, "data_key": "kor-bar-1",
         }
-        self.assertTrue(notice("KOR", kor_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 2)
-        self.assertIn("[KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[1])
-        self.assertIn("BEARISH (하락)", messages[1])
-        self.assertIn("-42.76/100", messages[1])
-        self.assertIn("판정: READY", messages[1])
-        self.assertIn("BEARISH 1/2", messages[1])
-        self.assertNotIn("BEARISH 2/2", messages[1])
-        self.assertNotIn("USA", messages[1])
-        self.assertEqual(len(sheet_rows), 1)
-        self.assertEqual(sheet_rows[0][0], 14)
-        self.assertIs(sheet_rows[0][1], messages[1])
-        self.assertEqual(sheet_rows[0][2], 5)
-        self.assertEqual(sheet_rows[0][3], "BEARISH")
-        self.assertEqual(pending, {"USA"})
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(pending, {"USA"})
+        self.assertEqual(sheet_rows, [])
 
         # The initial USA WAIT notice must not consume the startup latch.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[2])
-        self.assertNotIn("BEARISH", messages[2])
+        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[1])
+        self.assertNotIn("BEARISH", messages[1])
         self.assertEqual(pending, {"USA"})
 
         # USA's current direction must come from SOXX structure. The
@@ -610,8 +595,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "data_key": "usa-soxx-structure-1",
         }
         self.assertTrue(notice("USA", usa_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 4)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[3])
+        self.assertEqual(len(messages), 3)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[2])
         self.assertIn("BULLISH (상승)", messages[3])
         self.assertIn("6개 ETF 참고 점수: +29.98/100", messages[3])
         self.assertIn("판정: READY", messages[3])
@@ -621,15 +606,15 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("판정 품질 미충족", messages[3])
         self.assertNotIn("KOR", messages[3])
         self.assertEqual(pending, set())
-        self.assertEqual(len(sheet_rows), 2)
-        self.assertIs(sheet_rows[1][1], messages[3])
-        self.assertEqual(sheet_rows[1][3], "BULLISH")
+        self.assertEqual(len(sheet_rows), 1)
+        self.assertIs(sheet_rows[0][1], messages[3])
+        self.assertEqual(sheet_rows[0][3], "BULLISH")
         self.assertEqual(persisted["notifications"], {"KOR": {}, "USA": {}})
         # Each market sends its wait and actual direction at most once per process.
         self.assertFalse(notice("USA", usa_first, now_kst=fixed_now))
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 4)
-        self.assertEqual(len(sheet_rows), 2)  # No duplicate startup rows.
+        self.assertEqual(len(messages), 3)
+        self.assertEqual(len(sheet_rows), 1)  # No duplicate startup rows.
 
     def test_startup_direction_uses_live_soxx_direction_not_saved_direction(self):
         messages = []
