@@ -4,7 +4,10 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
-from swing_structure_trade import analyze_usa_swing_trade_structure
+from swing_structure_trade import (
+    STRATEGY_ID as USA_SWING_STRATEGY_ID,
+    analyze_usa_swing_trade_structure,
+)
 from trade_signal_contract import (
     dispatch_trade_event,
     format_strategy_snapshot,
@@ -3226,7 +3229,7 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
             "reason": wait_reason, "session": session,
             "trade_signal": make_strategy_signal(
                 market="USA",
-                strategy_id="SOXX_VIXY_HH_HL_LH_LL_V1",
+                strategy_id=USA_SWING_STRATEGY_ID,
                 status="WAIT",
                 reason=wait_reason,
             ),
@@ -3345,19 +3348,6 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
     if not isinstance(market_state, dict):
         return False
 
-    # Upgrade from the former six-ETF score-driven trade path exactly once.
-    # Old score samples must never count as the first HH/HL structure sample.
-    strategy_marker = "SOXX_VIXY_HH_HL_LH_LL_V1"
-    if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
-        market_state["usa_trade_signal_strategy"] = strategy_marker
-        market_state["candidate_direction"] = ""
-        market_state["candidate_count"] = 0
-        market_state["last_source_key"] = ""
-        market_state["swing_entry_candidate_direction"] = ""
-        market_state["swing_entry_candidate_count"] = 0
-        market_state["swing_entry_candidate_key"] = ""
-        _market_regime_state_save()
-
     trade_signal = signal.get("trade_signal")
     if not is_strategy_signal(trade_signal) or trade_signal.get("market") != "USA":
         market_state["candidate_direction"] = ""
@@ -3369,6 +3359,21 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         if callable(globals().get("log_to_file")):
             log_to_file("⚠️ [USA TRADE ADAPTER] invalid strategy signal contract — fail closed")
         return False
+
+    # A strategy-ID change resets only candidate/dedup state. Platform holdings,
+    # pending orders, and risk state remain owned by the execution layer.
+    strategy_marker = str(trade_signal.get("strategy_id") or "").upper().strip()
+    if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
+        market_state["usa_trade_signal_strategy"] = strategy_marker
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["last_source_key"] = ""
+        market_state["last_strategy_source_key"] = ""
+        market_state["last_swing_entry_alert_key"] = ""
+        market_state["swing_entry_candidate_direction"] = ""
+        market_state["swing_entry_candidate_count"] = 0
+        market_state["swing_entry_candidate_key"] = ""
+        _market_regime_state_save()
 
     source_key = str(trade_signal.get("source_key") or "").strip()
     if not source_key:
