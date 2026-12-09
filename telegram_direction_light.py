@@ -315,7 +315,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # the original saturated green/red lights.
     title_line = next((line.strip() for line in text.splitlines() if line.strip()), "")
     is_trade_header = bool(re.search(
-        r"\\[(?:매매|SOXL SIGNAL|BUY SIGNAL|TRADE|ORDER|FILL)\\]",
+        r"\[(?:매매|SOXL SIGNAL|BUY SIGNAL|TRADE|ORDER|FILL)\]",
         title_line,
         flags=re.IGNORECASE,
     ))
