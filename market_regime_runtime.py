@@ -646,7 +646,10 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         vixy_state = "역방향 확인 대기"
     vixy_data_mode = str(signal.get("vixy_data_mode") or "LIVE").upper()
     if vixy_data_mode == "CACHED":
-        cache_age = _safe_float(signal.get("vixy_cache_age_sec"), 0.0)
+        try:
+            cache_age = max(0.0, float(signal.get("vixy_cache_age_sec") or 0.0))
+        except (TypeError, ValueError, OverflowError):
+            cache_age = 0.0
         vixy_state += f" · 마지막 정상봉 캐시 {cache_age:.0f}s"
     elif vixy_data_mode == "MISSING":
         vixy_state += " · 미수신(신규 진입 차단·SOXX 청산 감시)"
