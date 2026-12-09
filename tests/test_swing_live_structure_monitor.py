@@ -108,6 +108,51 @@ class SwingLevelCrossingTests(unittest.TestCase):
         self.assertIn("종가 기준 통과 확정", messages[1])
         self.assertEqual(len(logs), 2)
 
+    def test_live_breakout_failure_is_confirmed_on_the_next_minute_close(self):
+        now = datetime(2026, 12, 9, 23, 30, tzinfo=ZoneInfo("Asia/Seoul"))
+        clock = {"now": now}
+        quote = {"SOXX": {"price": 99.0, "ts": now.timestamp()}}
+        messages = []
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or clock["now"],
+            "_safe_float": _safe_float,
+            "USA_LIVE_QUOTE": quote,
+            "LIVE_CONFIG": {},
+            "get_usa_session": lambda _now=None: "REGULAR",
+            "send_telegram_message": lambda message, **_kwargs: messages.append(message) or True,
+            "log_to_file": lambda *_args, **_kwargs: None,
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
+        }
+        namespace.update(install_market_regime_runtime(namespace))
+        notify = namespace["_market_regime_notify_live_swing_levels"]
+        signal = {
+            "session": "REGULAR",
+            "soxx_source_timestamp": now.timestamp() - 60.0,
+            "soxx_age_sec": 0.0,
+            "soxx_completed_bar_timestamp": now.timestamp() - 60.0,
+            "soxx_completed_bar_close": 98.0,
+            "soxx": {
+                "ready": True,
+                "structure_pattern": "HH_HL",
+                "latest_hh": {"price": 100.0, "timestamp": now.timestamp() - 900.0},
+                "latest_hl": {"price": 90.0, "timestamp": now.timestamp() - 600.0},
+            },
+        }
+        self.assertFalse(notify("USA", signal, now_kst=now))
+        clock["now"] = now + timedelta(seconds=2)
+        quote["SOXX"] = {"price": 100.2, "ts": clock["now"].timestamp()}
+        self.assertTrue(notify("USA", signal, now_kst=clock["now"]))
+        self.assertIn("실시간 기준선 통과", messages[0])
+
+        # The next completed bar returns under HH, so the prior attempt fails.
+        clock["now"] = now + timedelta(seconds=65)
+        quote["SOXX"] = {"price": 99.8, "ts": clock["now"].timestamp()}
+        signal["soxx_source_timestamp"] = now.timestamp()
+        signal["soxx_completed_bar_timestamp"] = now.timestamp()
+        signal["soxx_completed_bar_close"] = 99.7
+        self.assertTrue(notify("USA", signal, now_kst=clock["now"]))
+        self.assertTrue(any("돌파 실패 확정" in message for message in messages))
+
     def test_stale_quote_is_ignored(self):
         now = datetime(2026, 12, 9, 23, 30, tzinfo=ZoneInfo("Asia/Seoul"))
         messages = []
