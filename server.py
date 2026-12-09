@@ -4506,8 +4506,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    # 12.09.22: Add only an actual post-restart BULLISH/BEARISH snapshot as a
-    # one-time per-market audit row; routine direction snapshots remain excluded.
+    # 12.10.02: Keep restart direction snapshots out of TRADING; only confirmed
+    # strategy trade decisions and the exact process-start version banner pass the row gate.
     if not (is_trade_signal_row or is_system_version_row):
         return False
 
