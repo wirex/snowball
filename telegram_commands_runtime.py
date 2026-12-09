@@ -838,17 +838,24 @@ def handle_telegram_command(text, chat_id):
             )
             return
 
+        ticker = target_lev if manual_side == "lev" else target_inv
+        label = "레버리지" if manual_side == "lev" else "인버스"
         allowed, session = _manual_position_session(mode)
         if not allowed:
+            mode_hint = (
+                f"• 미국 종목(SOXL/SOXS) 매수는 /mode usa 후 /bu {manual_side} 를 입력하세요."
+                if mode == "KOR"
+                else f"• 한국 종목(069500/114800) 매수는 /mode kor 후 /bu {manual_side} 를 입력하세요."
+            )
             send_telegram_message(
                 f"⏸️ [MANUAL BUY] 현재 세션에서는 매수할 수 없습니다: {session}\n"
+                f"• 현재 선택 모드: {mode} | 대상 종목: {ticker}\n"
                 "• USA: DAY/PREMARKET/REGULAR/AFTER\n"
-                "• KOR: 정규장 09:00~15:20"
+                "• KOR: 정규장 09:00~15:20\n"
+                f"{mode_hint}"
             )
             return
 
-        ticker = target_lev if manual_side == "lev" else target_inv
-        label = "레버리지" if manual_side == "lev" else "인버스"
         manual_state = _manual_position_get_state()
         positions = manual_state.setdefault("positions", {})
         if isinstance(positions.get(ticker), dict):
