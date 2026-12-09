@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.05
+# Version: 12.10.06
 # 12.10.04: Use nearby green/orange shades for non-trade direction status lights.
 # 12.10.03: Display USA SOXX-structure trade events with SOXL-facing signal labels.
 # 12.09.36: Publish confirmed USA SOXX structure direction changes to Telegram.
@@ -149,7 +149,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.05"
+VERSION = "12.10.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12791,9 +12791,11 @@ if __name__ == "__main__":
     # After restart, independently arm one fresh direction notice for every
     # market enabled by the current KOR/USA selection. In AUTO + dual-monitor
     # mode this includes both markets; explicit KOR/USA remains single-market.
+    # USA restart status is intentionally silent: the SOXL SIGNAL path is
+    # the sole user-facing USA direction authority. Keep KOR startup notices.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
-        if _market_regime_mode_selected(mode)
+        if mode == "KOR" and _market_regime_mode_selected(mode)
     }
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = set(
         _startup_direction_markets
