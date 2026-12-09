@@ -96,7 +96,9 @@ class TradeSignalContractTests(unittest.TestCase):
         message = format_trade_event(event)
         self.assertIn("[USA] [매매] BUY SOXL", message)
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", message)
-        self.assertIn("• 매수 방향: BULLISH", message)
+        self.assertIn("🟢 [USA] [매매] BUY SOXL", message)
+        self.assertIn("• 기초시장 방향: 🟢 BULLISH", message)
+        self.assertIn("• SOXL 종목 방향: 🟢 BULLISH", message)
         self.assertIn("SOXX: HH_HL", message)
         self.assertIn("VIXY: LH_LL", message)
         self.assertIn("서로 다른 완료 1분 표본 2개", message)
@@ -106,13 +108,14 @@ class TradeSignalContractTests(unittest.TestCase):
         event = make_trade_event(
             signal,
             action="SELL",
-            ticker="SOXL",
-            direction="BULLISH",
-            held_direction="BULLISH",
-            next_direction="BEARISH",
-            reason_code="SOXX_HL_BREAK",
-            reason="SOXX HL 지지선 이탈",
+            ticker="SOXS",
+            direction="BEARISH",
+            held_direction="BEARISH",
+            next_direction="BULLISH",
+            reason_code="SOXX_LH_BREAK",
+            reason="SOXX LH 저항선을 2개 연속 완료 1분봉 종가로 돌파",
             signal_key="EXIT:SOXX:1800000000",
+            confirmation="SOXX LH 상단을 서로 다른 완료 1분봉 종가 2회 연속 돌파 확인",
         )
         telegram_rows = []
         sheet_rows = []
@@ -139,8 +142,11 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(sheet_rows[0][2]["dedup_sec"], 0)
         self.assertEqual(sheet_rows[0][2]["trend_direction"], "BULLISH")
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
-        self.assertIn("• 매도 대상 방향: BULLISH", result["message"])
-        self.assertIn("• 다음 진입 후보: BEARISH", result["message"])
+        self.assertIn("🔴 [USA] [매매] SELL SOXS", result["message"])
+        self.assertIn("• 기초시장 방향: 🔴 BEARISH", result["message"])
+        self.assertIn("• SOXS 종목 방향: 🟢 BULLISH (기초시장 역방향)", result["message"])
+        self.assertIn("• 다음 진입 후보: BULLISH", result["message"])
+        self.assertIn("2회 연속 돌파 확인", result["message"])
 
     def test_telegram_false_result_is_reported_but_sheet_still_receives_event(self):
         signal = self.make_signal()
