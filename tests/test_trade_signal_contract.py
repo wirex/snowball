@@ -37,7 +37,7 @@ class TradeSignalContractTests(unittest.TestCase):
                     "signal_direction": "BULLISH",
                     "signal_key": "BULLISH:HH_HL:1800000000:105.20000000",
                     "reason_code": "SOXX_OPPOSITE_STRUCTURE",
-                    "reason": "SOXL HH/HL 상승 구조 전환",
+                    "reason": "SOXX HH/HL 상승 구조 전환",
                 },
             },
             evidence={
@@ -123,9 +123,9 @@ class TradeSignalContractTests(unittest.TestCase):
             held_direction="BEARISH",
             next_direction="BULLISH",
             reason_code="SOXX_OPPOSITE_STRUCTURE",
-            reason="SOXL HH/HL 상승 구조 전환",
+            reason="SOXX HH/HL 상승 구조 전환",
             signal_key="BULLISH:HH_HL:1800000000:105.20000000",
-            confirmation="SOXL HH/HL 상승 구조 전환 확인",
+            confirmation="SOXX HH/HL 상승 구조 전환 확인",
         )
         telegram_rows = []
         sheet_rows = []
@@ -163,6 +163,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertNotIn("종목 방향", result["message"])
         self.assertNotIn("다음 진입 후보", result["message"])
         self.assertIn("SOXL HH/HL 상승 구조 전환", result["message"])
+        self.assertNotIn("SOXX HH/HL", result["message"])
         self.assertIn("• 신호 ID: BULLISH:HH_HL:1800000000:105.20000000", result["message"])
         self.assertNotIn("VIXY", result["message"])
         self.assertNotIn("SnowBall 버전:", result["message"])
@@ -188,7 +189,7 @@ class TradeSignalContractTests(unittest.TestCase):
                 message = format_trade_event(event)
                 self.assertIn(expected, message)
                 self.assertNotIn("SOXX:", message)
-        self.assertNotIn("SOXX 순방향", message)
+                self.assertNotIn("SOXX 순방향", message)
                 self.assertNotIn("SOXS", message)
                 self.assertNotIn("VIXY", message)
                 self.assertNotIn("종목 방향", message)
