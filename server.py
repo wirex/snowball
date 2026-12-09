@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.20
+# Version: 12.09.21
+# 12.09.21: Bump the application build after SnowBall branding and version-isolation fixes.
 # 12.09.20: Record only the existing startup version banner as the worksheet SYSTEM row.
 # 12.09.16: Use SOXX HH/HL and LH/LL as the sole official USA direction basis.
 # 12.09.16: Use SOXX-only HH/HL and LH/LL for USA official direction and trade qualification.
@@ -143,7 +144,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.20"
+VERSION = "12.09.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
