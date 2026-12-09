@@ -226,13 +226,19 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
                 # the latest KIS Last price, matching the common order route.
                 try:
                     best_bid, _best_ask = fetch_usa_bid_ask(ticker)
-                except Exception:
-                    best_bid = 0.0
-                if best_bid is not None and float(best_bid or 0.0) > 0.0:
-                    usa_sell_price = float(best_bid)
+                    best_bid_value = float(best_bid or 0.0)
+                except (Exception, TypeError, ValueError, OverflowError):
+                    best_bid_value = 0.0
+                if best_bid_value > 0.0:
+                    usa_sell_price = best_bid_value
                     sell_price_source = "BID1"
                 else:
-                    latest_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+                    try:
+                        latest_price = float(
+                            fetch_current_price(ticker, mode="USA") or 0.0
+                        )
+                    except (TypeError, ValueError, OverflowError):
+                        latest_price = 0.0
                     if latest_price <= 0.0:
                         state["pending_orders"][mode] = None
                         _decision_engine_trade_state_save()
