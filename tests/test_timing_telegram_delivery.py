@@ -651,6 +651,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     "last_confirmed_confidence": 77.0,
                     "last_confirmed_at": "2026-12-09T19:35:00+09:00",
                     "last_confirmed_direction_source": "SOXX_STRUCTURE",
+                    "last_confirmed_sample_count": 2,
+                    "last_confirmed_sample_bucket": 401,
                 },
             },
             "notifications": {"KOR": {}, "USA": {}},
@@ -757,21 +759,29 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "direction": "BEARISH",
             "direction_source": "SOXX_STRUCTURE",
             "bar_key": "soxx-20261209-2005",
+            "usa_timing_5m_bucket": 400,
             "composite_reference": {"score": -9.43, "confidence": 77.0},
         }
 
+        self.assertFalse(record("USA", result, now_kst=fixed_now))
+        self.assertEqual(result["usa_direction_confirmation_count"], 1)
+        result["usa_timing_5m_bucket"] = 401
         self.assertTrue(record("USA", result, now_kst=fixed_now))
         saved = persisted["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
         self.assertEqual(saved["last_confirmed_score"], -9.43)
         self.assertEqual(saved["last_confirmed_direction_source"], "SOXX_STRUCTURE")
         self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
+        self.assertEqual(saved["last_confirmed_sample_count"], 2)
+        self.assertEqual(saved["last_confirmed_sample_bucket"], 401)
 
         rolled = installed["_market_regime_market_state"]("USA", "20261209")
         self.assertEqual(rolled["last_direction"], "WAIT")
         self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
         self.assertEqual(rolled["last_confirmed_score"], -9.43)
         self.assertEqual(rolled["last_confirmed_direction_source"], "SOXX_STRUCTURE")
+        self.assertEqual(rolled["last_confirmed_sample_count"], 2)
+        self.assertEqual(rolled["last_confirmed_sample_bucket"], 401)
 
     def test_startup_direction_is_attempted_before_duplicate_usa_status_return(self):
         fixed_now = datetime(
