@@ -584,14 +584,18 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         ).strip()
         return prefix + f"구조 분석 대기 — {reason[:110]}"
 
-    if not entry_direction:
+    # Use the SOXX structure to describe the candidate setup, but do not
+    # mistake that setup for a confirmed entry. entry_direction is populated
+    # only by the strategy when BOS and inverse VIXY confirmation both agree.
+    analysis_direction = entry_direction
+    if not analysis_direction:
         if bool(soxx.get("bullish_setup")):
-            entry_direction = "BULLISH"
+            analysis_direction = "BULLISH"
         elif bool(soxx.get("bearish_setup")):
-            entry_direction = "BEARISH"
+            analysis_direction = "BEARISH"
 
     soxx_pattern = _pattern(soxx)
-    if entry_direction == "BULLISH" and bool(soxx.get("bullish_setup")):
+    if analysis_direction == "BULLISH" and bool(soxx.get("bullish_setup")):
         level = _level_price(soxx, "latest_hh")
         level_text = f"HH {level} " if level else "HH "
         bos_state = (
@@ -601,7 +605,7 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         soxx_text = f"SOXX=HH/HL({level_text}{bos_state})"
         expected_vixy = "LH_LL"
         vixy_confirmed = bool(vixy.get("bearish_setup"))
-    elif entry_direction == "BEARISH" and bool(soxx.get("bearish_setup")):
+    elif analysis_direction == "BEARISH" and bool(soxx.get("bearish_setup")):
         level = _level_price(soxx, "latest_ll")
         level_text = f"LL {level} " if level else "LL "
         bos_state = (
@@ -645,7 +649,7 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         )
     elif expected_vixy and not bool(
         soxx.get("bullish_breakout")
-        if expected_vixy == "LH_LL"
+        if analysis_direction == "BULLISH"
         else soxx.get("bearish_breakdown")
     ):
         decision_text = "신규 진입 대기(BOS 미확인)"
