@@ -34,12 +34,14 @@ class TradeSignalContractTests(unittest.TestCase):
                 },
                 "BEARISH": {
                     "triggered": True,
-                    "reason_code": "SOXX_LH_BREAK",
-                    "reason": "SOXX LH 저항선 회복",
+                    "signal_direction": "BULLISH",
+                    "signal_key": "BULLISH:HH_HL:1800000000:105.20000000",
+                    "reason_code": "SOXX_OPPOSITE_STRUCTURE",
+                    "reason": "SOXX HH/HL 상승 구조 전환",
                 },
             },
             evidence={
-                "summary": "SOXX HH_HL (VIXY diagnostic only)",
+                "summary": "SOXX HH_HL",
                 "observations": [
                     {
                         "symbol": "SOXX",
@@ -47,13 +49,6 @@ class TradeSignalContractTests(unittest.TestCase):
                         "price": 105.2,
                         "currency": "$",
                         "levels": {"HH": 105.0, "HL": 101.0},
-                    },
-                    {
-                        "symbol": "VIXY",
-                        "structure": "LH_LL",
-                        "price": 25.5,
-                        "currency": "$",
-                        "levels": {"LH": 29.0, "LL": 25.0},
                     },
                 ],
             },
@@ -67,6 +62,8 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(signal["strategy_id"], STRATEGY_ID)
         self.assertEqual(signal["entry"]["ticker"], "SOXL")
         self.assertTrue(signal["exit_by_direction"]["BEARISH"]["triggered"])
+        self.assertEqual(signal["exit_by_direction"]["BEARISH"]["signal_direction"], "BULLISH")
+        self.assertTrue(signal["exit_by_direction"]["BEARISH"]["signal_key"].startswith("BULLISH:HH_HL:"))
 
     def test_invalid_market_strategy_or_direction_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -101,7 +98,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertNotIn("기초시장 방향", message)
         self.assertNotIn("종목 방향", message)
         self.assertIn("SOXX: HH_HL", message)
-        self.assertIn("VIXY: LH_LL", message)
+        self.assertNotIn("VIXY", message)
         self.assertIn("서로 다른 완료 1분 표본 2개", message)
         self.assertNotIn("SnowBall 버전:", message)
 
@@ -111,12 +108,11 @@ class TradeSignalContractTests(unittest.TestCase):
             signal,
             action="SELL",
             ticker="SOXS",
-            direction="BEARISH",
+            direction="BULLISH",
             held_direction="BEARISH",
-            next_direction="BULLISH",
-            reason_code="SOXX_LH_BREAK",
-            reason="SOXX LH 저항선을 2개 연속 완료 1분봉 종가로 돌파",
-            signal_key="EXIT:SOXX:1800000000",
+            reason_code="SOXX_OPPOSITE_STRUCTURE",
+            reason="SOXX HH/HL 상승 구조 전환",
+            signal_key="BULLISH:HH_HL:1800000000:105.20000000",
             confirmation="SOXX LH 상단을 서로 다른 완료 1분봉 종가 2회 연속 돌파 확인",
         )
         telegram_rows = []
@@ -142,14 +138,16 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(telegram_rows[0][0], result["message"])
         self.assertEqual(sheet_rows[0][0], "P")
         self.assertEqual(sheet_rows[0][2]["dedup_sec"], 0)
-        self.assertEqual(sheet_rows[0][2]["trend_direction"], "BEARISH")
+        self.assertEqual(sheet_rows[0][2]["trend_direction"], "BULLISH")
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
         self.assertIn("🔴 [USA] [매매] SELL SOXS", result["message"])
         self.assertIn("• SOXX 순방향 신호: 🟢 매수 (BULLISH)", result["message"])
         self.assertNotIn("기초시장 방향", result["message"])
         self.assertNotIn("종목 방향", result["message"])
         self.assertNotIn("다음 진입 후보", result["message"])
-        self.assertIn("2회 연속 돌파 확인", result["message"])
+        self.assertIn("SOXX HH/HL 상승 구조 전환", result["message"])
+        self.assertIn("• 신호 ID: BULLISH:HH_HL:1800000000:105.20000000", result["message"])
+        self.assertNotIn("VIXY", result["message"])
         self.assertNotIn("SnowBall 버전:", result["message"])
 
 
