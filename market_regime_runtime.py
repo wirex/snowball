@@ -203,7 +203,7 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist the latest confirmed public direction for restart-only display."""
+    """Persist KOR READY directions and only fully-confirmed USA SOXX directions."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return False
@@ -214,20 +214,30 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
 
     status = str(result.get("status") or "").upper().strip()
     direction = str(result.get("direction") or "").upper().strip()
-    if direction not in ("BULLISH", "BEARISH"):
-        return False
-
     reference = (
         result.get("composite_reference")
         if isinstance(result.get("composite_reference"), dict) else {}
     )
+
     if mode == "USA":
-        if status != "READY" or str(result.get("direction_source") or "") != "SOXX_STRUCTURE":
-            return False
-        score = _safe_float(reference.get("score"), None)
         confidence = _safe_float(reference.get("confidence"), 0.0)
-        direction_source = "SOXX_STRUCTURE"
+        score = _safe_float(reference.get("score"), None)
+        direction_source = str(result.get("direction_source") or "").upper().strip()
+        sample_bucket_value = _safe_float(result.get("usa_timing_5m_bucket"), None)
+        result["usa_direction_confirmation_count"] = 0
+        result["usa_direction_confirmed"] = False
+        if sample_bucket_value is None:
+            return False
+        sample_bucket = int(sample_bucket_value)
+        eligible = bool(
+            status == "READY"
+            and direction in ("BULLISH", "BEARISH")
+            and direction_source == "SOXX_STRUCTURE"
+            and confidence >= 60.0
+        )
     else:
+        if direction not in ("BULLISH", "BEARISH"):
+            return False
         if status not in ("READY", "PARTIAL"):
             return False
         score = _safe_float(result.get("score"), None)
@@ -247,10 +257,77 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         market = {}
         markets[mode] = market
 
+    if mode == "USA":
+        previous_bucket_value = _safe_float(
+            market.get("direction_candidate_last_5m_bucket"), None
+        )
+        previous_bucket = (
+            int(previous_bucket_value)
+            if previous_bucket_value is not None else None
+        )
+        previous_candidate = str(
+            market.get("direction_candidate") or ""
+        ).upper().strip()
+        try:
+            previous_count = max(
+                0, int(market.get("direction_candidate_count") or 0)
+            )
+        except (TypeError, ValueError, OverflowError):
+            previous_count = 0
+
+        if previous_bucket is not None and sample_bucket <= previous_bucket:
+            # Repeated 1m refreshes inside the same completed 5m bucket are
+            # not additional confirmation samples.
+            already_confirmed = bool(
+                eligible
+                and direction == str(market.get("last_confirmed_direction") or "").upper()
+                and int(_safe_float(market.get("last_confirmed_sample_count"), 0) or 0)
+                    >= int(USA_TIMING_CONFIRM_BARS)
+                and _safe_float(market.get("last_confirmed_sample_bucket"), None)
+                    == float(sample_bucket)
+                and _safe_float(market.get("last_confirmed_confidence"), 0.0)
+                    >= 60.0
+            )
+            result["usa_direction_confirmation_count"] = (
+                int(USA_TIMING_CONFIRM_BARS) if already_confirmed
+                else min(previous_count, int(USA_TIMING_CONFIRM_BARS))
+            )
+            result["usa_direction_confirmed"] = already_confirmed
+            return False
+
+        consecutive = (
+            previous_bucket is not None
+            and sample_bucket == previous_bucket + 1
+        )
+        if eligible:
+            candidate_count = (
+                previous_count + 1
+                if previous_candidate == direction and consecutive
+                else 1
+            )
+            candidate_count = min(int(USA_TIMING_CONFIRM_BARS), candidate_count)
+            candidate_direction = direction
+        else:
+            candidate_count = 0
+            candidate_direction = ""
+
+        market.update({
+            "direction_candidate": candidate_direction,
+            "direction_candidate_count": candidate_count,
+            "direction_candidate_last_5m_bucket": sample_bucket,
+        })
+        result["usa_direction_confirmation_count"] = candidate_count
+        result["usa_direction_confirmed"] = bool(
+            eligible and candidate_count >= int(USA_TIMING_CONFIRM_BARS)
+        )
+        if not result["usa_direction_confirmed"]:
+            _market_regime_state_save()
+            return False
+
     now_kst = _as_kst_datetime(now_kst)
     swing = result.get("swing_structure_trade")
     swing = swing if isinstance(swing, dict) else {}
-    market.update({
+    update = {
         "last_confirmed_direction": direction,
         "last_confirmed_status": status,
         "last_confirmed_score": score,
@@ -260,9 +337,14 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         "last_confirmed_source_key": str(
             result.get("data_key") or result.get("bar_key") or swing.get("source_key") or ""
         ),
-    })
+    }
+    if mode == "USA":
+        update.update({
+            "last_confirmed_sample_count": int(USA_TIMING_CONFIRM_BARS),
+            "last_confirmed_sample_bucket": int(sample_bucket),
+        })
+    market.update(update)
     return bool(_market_regime_state_save())
-
 
 def _market_regime_market_state(mode, session_date):
     state = _market_regime_state_load()
@@ -317,6 +399,12 @@ def _market_regime_market_state(mode, session_date):
                 "last_confirmed_source_key": str(
                     market.get("last_confirmed_source_key") or ""
                 ),
+                "last_confirmed_sample_count": int(
+                    _safe_float(market.get("last_confirmed_sample_count"), 0) or 0
+                ),
+                "last_confirmed_sample_bucket": _safe_float(
+                    market.get("last_confirmed_sample_bucket"), None
+                ),
             }
         else:
             # Migrate a direction saved by releases before restart snapshots existed.
@@ -334,6 +422,8 @@ def _market_regime_market_state(mode, session_date):
                         "SOXX_STRUCTURE" if mode == "USA" else "KOR_DECISION_ENGINE"
                     ),
                     "last_confirmed_source_key": "",
+                    "last_confirmed_sample_count": 0,
+                    "last_confirmed_sample_bucket": None,
                 }
 
         market = {
@@ -1868,11 +1958,22 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         and status in ({"READY"} if is_usa_structure_direction else {"READY", "PARTIAL"})
         and direction in {"BULLISH", "BEARISH"}
         and (score is not None or is_usa_structure_direction)
+        and (
+            (
+                mode == "USA"
+                and is_usa_structure_direction
+                and bool(result.get("usa_direction_confirmed"))
+                and _safe_float(reference.get("confidence"), 0.0) >= 60.0
+            )
+            or (mode != "USA" and score is not None)
+        )
     )
 
     restored_direction = False
     restored_at = ""
     restored_last_status = ""
+    restored_sample_count = 0
+    restored_sample_bucket = None
     confidence = 0.0
     if not has_current_direction:
         try:
@@ -1893,6 +1994,38 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 or saved_market.get("last_direction")
                 or ""
             ).upper().strip()
+            saved_source = str(
+                saved_market.get("last_confirmed_direction_source") or ""
+            ).upper().strip()
+            saved_confidence = _safe_float(
+                saved_market.get("last_confirmed_confidence"), 0.0
+            )
+            try:
+                saved_sample_count = max(
+                    0, int(saved_market.get("last_confirmed_sample_count") or 0)
+                )
+            except (TypeError, ValueError, OverflowError):
+                saved_sample_count = 0
+            saved_sample_bucket = _safe_float(
+                saved_market.get("last_confirmed_sample_bucket"), None
+            )
+            if mode == "USA" and saved_direction in ("BULLISH", "BEARISH"):
+                saved_usa_direction_is_confirmed = bool(
+                    saved_source == "SOXX_STRUCTURE"
+                    and saved_confidence >= 60.0
+                    and saved_sample_count >= int(USA_TIMING_CONFIRM_BARS)
+                    and saved_sample_bucket is not None
+                )
+                if not saved_usa_direction_is_confirmed:
+                    log_to_file(
+                        f"⚠️ [USA] 저장 방향 복원 제외 "
+                        f"| direction={saved_direction} "
+                        f"| confidence={saved_confidence:.1f}% "
+                        f"| confirmation={saved_sample_count}/{USA_TIMING_CONFIRM_BARS} "
+                        f"| source={saved_source or 'UNKNOWN'} "
+                        "| reason=CONFIRMATION_REQUIREMENTS_NOT_MET"
+                    )
+                    saved_direction = ""
             if saved_direction in ("BULLISH", "BEARISH"):
                 direction = saved_direction
                 restored_direction = True
@@ -1900,18 +2033,15 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 restored_last_status = str(
                     saved_market.get("last_confirmed_status") or "LEGACY"
                 ).upper().strip()
-                saved_source = str(
-                    saved_market.get("last_confirmed_direction_source") or ""
-                ).upper().strip()
                 is_usa_structure_direction = (
-                    mode == "USA" and saved_source in ("", "SOXX_STRUCTURE")
+                    mode == "USA" and saved_source == "SOXX_STRUCTURE"
                 )
                 score = _safe_float(
                     saved_market.get("last_confirmed_score"), None
                 )
-                confidence = _safe_float(
-                    saved_market.get("last_confirmed_confidence"), 0.0
-                )
+                confidence = saved_confidence
+                restored_sample_count = saved_sample_count
+                restored_sample_bucket = saved_sample_bucket
                 status = "RESTORED"
         except Exception as restore_error:
             log_to_file(
@@ -1939,6 +2069,25 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             return False
 
         status_text = status if status else "INITIALIZING"
+        if (
+            mode == "USA"
+            and is_usa_structure_direction
+            and status == "READY"
+            and direction in ("BULLISH", "BEARISH")
+        ):
+            current_confidence = _safe_float(reference.get("confidence"), 0.0)
+            confirmation_count = max(
+                0, int(_safe_float(result.get("usa_direction_confirmation_count"), 0) or 0)
+            )
+            status_text = (
+                f"SOXX 구조 신호 미확정 (합의도 {current_confidence:.0f}%/60% "
+                f"| 연속 완료 5분봉 {confirmation_count}/{USA_TIMING_CONFIRM_BARS})"
+            )
+        startup_wait_guidance = (
+            "• 공식 방향 확정 기준: SOXX 구조 + 합의도 60% 이상 + 서로 다른 연속 완료 5분봉 2개\n"
+            if mode == "USA"
+            else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
+        )
         startup_label = "[DECISION ENGINE]"
         score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "총점 참고"
         score_text = (
@@ -1950,7 +2099,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             "재시작 후 현재 방향 확인 대기\n"
             "• 현재 방향: 최신 완료봉 데이터 확인 중\n"
             f"• 판정 상태: 방향 산출 대기 ({status_text}){score_text}\n"
-            "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
+            f"{startup_wait_guidance}"
             f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
             "• 상태 안내 전용이며 신규 매수·매도 주문 지시가 아닙니다."
         )
@@ -2024,12 +2173,21 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         restored_note = (
             "\n• 방향 기준: 저장된 마지막 확정 방향"
             + (f" | 저장 시각: {restored_at.replace('T', ' ', 1)}" if restored_at else "")
-            + "\n• 새 완료봉 확인 시 최신 방향으로 다시 평가합니다."
+            + f"\n• 확정 근거: 연속 완료 5분봉 {restored_sample_count}/{USA_TIMING_CONFIRM_BARS}"
+            + "\n• 현재 방향은 새 완료봉 데이터로 재확인 중입니다."
         )
+    direction_line = (
+        f"• 마지막 확정 방향(저장 복원): {label}"
+        if restored_direction else f"• 현재 방향: {label}"
+    )
+    startup_title = (
+        "재시작 후 마지막 확정 방향 복원"
+        if restored_direction else "재시작 후 현재 방향 확인"
+    )
     message = (
         f"{light} [{mode}] [DIRECTION] {startup_label} [STARTUP DIRECTION] "
-        "재시작 후 현재 방향 확인\n"
-        f"• 현재 방향: {label}\n"
+        f"{startup_title}\n"
+        f"{direction_line}\n"
         f"• {score_label}: {score_text} | 구조 판정: {status_text}"
         f"{confidence_text}\n"
         f"{confirmation_progress}\n"
