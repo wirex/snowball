@@ -109,6 +109,18 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         self.assertIn("else _sheet_event_ticker_market", self.sheet_logger)
         self.assertIn('or str(LIVE_CONFIG.get("CURRENT_MODE")', self.sheet_logger)
 
+    def test_confirmed_strategy_events_share_delivery_and_sheet_algorithm_id(self):
+        self.assertIn("from trade_signal_contract import (", self.runtime)
+        self.assertIn("dispatch_trade_event", self.runtime)
+        self.assertIn("telegram_sender=globals().get(\"send_telegram_message\")", self.runtime)
+        self.assertIn("sheet_writer=globals().get(\"log_to_sheet_col\")", self.runtime)
+        self.assertIn('r"(?m)^\\s*•\\s*알고리즘\\s*:\\s*([A-Z0-9_.-]{3,80})\\s*$"', self.sheet_logger)
+        self.assertIn("if is_trade_signal_row:", self.sheet_logger)
+        self.assertIn('return strategy_match.group(1).upper()', self.sheet_logger)
+        self.assertIn('return "ORDER_EXECUTION"', self.sheet_logger)
+        self.assertIn('• 알고리즘: {strategy_id}', (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8"))
+        self.assertIn('f"{icon} [{market}] [매매] {action} {ticker}"', (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8"))
+
     def test_source_version_matches_release_header(self):
         version_line = next(
             line for line in self.server.splitlines()

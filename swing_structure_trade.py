@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import math
 
+from trade_signal_contract import make_strategy_signal
+
 
 LEFT_BARS = 2
 RIGHT_BARS = 1
@@ -14,6 +16,7 @@ MIN_PIVOT_CHANGE_PCT = 0.05
 ENTRY_BREAK_BUFFER_PCT = 0.03
 EXIT_BREAK_BUFFER_PCT = 0.03
 MIN_BARS = 12
+STRATEGY_ID = "SOXX_VIXY_HH_HL_LH_LL_V1"
 
 
 def _finite(value, default=None):
@@ -241,6 +244,7 @@ def analyze_usa_swing_trade_structure(
     right_bars=RIGHT_BARS,
     entry_buffer_pct=ENTRY_BREAK_BUFFER_PCT,
     exit_buffer_pct=EXIT_BREAK_BUFFER_PCT,
+    source_key="",
 ):
     """Use only SOXX and VIXY to produce USA BUY/SELL structure signals.
 
@@ -327,6 +331,102 @@ def analyze_usa_swing_trade_structure(
             f"{_finite(level.get('price'), 0.0) or 0.0:.8f}"
         )
 
+    strategy_reason = (
+        f"SOXX {soxx.get('reason')} / VIXY {vixy.get('structure_pattern')}"
+        if soxx.get("ready") and vixy.get("ready")
+        else f"구조 데이터 대기: SOXX={soxx.get('reason')} VIXY={vixy.get('reason')}"
+    )
+
+    def _exit_spec(direction):
+        triggered = exit_bullish if direction == "BULLISH" else exit_bearish
+        code = ""
+        detail = ""
+        if direction == "BULLISH":
+            if soxx.get("break_below_hl"):
+                level = soxx.get("latest_hl") or {}
+                code = "SOXX_HL_BREAK"
+                detail = f"SOXX 최근 HL 지지선 하향 이탈 ${_finite(level.get('price'), 0.0):,.2f}"
+            elif vixy.get("break_above_hh"):
+                level = vixy.get("latest_hh") or {}
+                code = "VIXY_HH_BREAK"
+                detail = f"VIXY 최근 HH 상향 돌파 ${_finite(level.get('price'), 0.0):,.2f} — 변동성 상승"
+            elif triggered:
+                code = "PAIR_STRUCTURE_REVERSAL"
+                detail = "SOXX LH/LL + VIXY HH/HL 하락 방향 구조 동시 확인"
+        else:
+            if soxx.get("break_above_lh"):
+                level = soxx.get("latest_lh") or {}
+                code = "SOXX_LH_BREAK"
+                detail = f"SOXX 최근 LH 저항선 상향 돌파 ${_finite(level.get('price'), 0.0):,.2f}"
+            elif vixy.get("break_below_ll"):
+                level = vixy.get("latest_ll") or {}
+                code = "VIXY_LL_BREAK"
+                detail = f"VIXY 최근 LL 하향 이탈 ${_finite(level.get('price'), 0.0):,.2f} — 변동성 하락"
+            elif triggered:
+                code = "PAIR_STRUCTURE_REVERSAL"
+                detail = "SOXX HH/HL + VIXY LH/LL 상승 방향 구조 동시 확인"
+        return {
+            "triggered": bool(triggered),
+            "signal_key": _exit_key(direction),
+            "reason_code": code,
+            "reason": detail,
+        }
+
+    def _observation(symbol, result):
+        levels = {}
+        for key in ("latest_hh", "latest_hl", "latest_lh", "latest_ll"):
+            value = result.get(key)
+            if isinstance(value, dict) and _finite(value.get("price")) is not None:
+                levels[key.replace("latest_", "").upper()] = _finite(value.get("price"))
+        return {
+            "symbol": symbol,
+            "structure": result.get("structure_pattern") or "UNCONFIRMED",
+            "price": _finite(result.get("current_price")),
+            "currency": "$",
+            "levels": levels,
+        }
+
+    entry_reason = (
+        "SOXX HH/HL 돌파 + VIXY LH/LL 확인"
+        if entry_direction == "BULLISH"
+        else "SOXX LH/LL 이탈 + VIXY HH/HL 확인"
+        if entry_direction == "BEARISH"
+        else ""
+    )
+    entry_code = (
+        "SOXX_HH_BREAK_VIXY_LH_LL"
+        if entry_direction == "BULLISH"
+        else "SOXX_LL_BREAK_VIXY_HH_HL"
+        if entry_direction == "BEARISH"
+        else ""
+    )
+    trade_signal = make_strategy_signal(
+        market="USA",
+        strategy_id=STRATEGY_ID,
+        source_key=source_key,
+        status="READY" if soxx.get("ready") else "WAIT",
+        entry={
+            "direction": entry_direction,
+            "ticker": "SOXL" if entry_direction == "BULLISH" else "SOXS",
+            "signal_key": setup_key,
+            "reason_code": entry_code,
+            "reason": entry_reason,
+        },
+        exit_by_direction={
+            "BULLISH": _exit_spec("BULLISH"),
+            "BEARISH": _exit_spec("BEARISH"),
+        },
+        evidence={
+            "summary": strategy_reason,
+            "observations": [
+                _observation("SOXX", soxx),
+                _observation("VIXY", vixy),
+            ],
+            "confirmation": "",
+        },
+        reason=strategy_reason,
+    )
+
     return {
         "ready": bool(soxx.get("ready")),
         "entry_direction": entry_direction,
@@ -338,9 +438,6 @@ def analyze_usa_swing_trade_structure(
         "vixy_market_direction": vixy_market_direction,
         "soxx": soxx,
         "vixy": vixy,
-        "reason": (
-            f"SOXX {soxx.get('reason')} / VIXY {vixy.get('structure_pattern')}"
-            if soxx.get("ready") and vixy.get("ready")
-            else f"구조 데이터 대기: SOXX={soxx.get('reason')} VIXY={vixy.get('reason')}"
-        ),
+        "reason": strategy_reason,
+        "trade_signal": trade_signal,
     }

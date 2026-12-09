@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.08
+# Version: 12.09.09
+# 12.09.09: Standardize strategy signals and publish confirmed trade events to Telegram and TRADING sheet.
 # 12.09.08: Add KOR crash-risk early warning; alert-only, isolated from orders.
 # 12.09.06: Use SOXX/VIXY HH-HL and LH-LL structure for USA trade timing.
 # 12.09.05: Fix midnight/DST clock rollover and align regression coverage.
@@ -135,7 +136,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.08"
+VERSION = "12.09.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1846,20 +1847,39 @@ def send_telegram_message(
     _telegram_kor_crash_warning = (
         "[KOR] [CRASH EARLY WARNING]" in str(msg)
     )
-    # Market-state chatter remains silent except for one fresh startup direction
-    # summary per selected market, after the Decision Engine returns a valid sample.
+    # Standard confirmed strategy events are the one platform-owned trade message
+    # format shared by every algorithm and are distinct from generic market chatter.
+    _telegram_strategy_trade_signal = bool(
+        re.search(
+            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[(?:KOR|USA)\]\s+\[매매\]\s+(?:BUY|SELL)\b",
+            str(msg),
+            flags=re.IGNORECASE,
+        )
+        and re.search(
+            r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
+            str(msg),
+            flags=re.IGNORECASE,
+        )
+    )
+    # Market-state chatter remains silent except for confirmed timing, execution,
+    # startup, risk, or a standard strategy event delivered by the platform adapter.
     if not (
         _manual_command_output
         or _verified_trade_fill
         or _telegram_market_timing
         or _telegram_startup_direction
         or _telegram_kor_crash_warning
+        or _telegram_strategy_trade_signal
     ):
         return False
 
     # 11.30.02: Automatic Telegram alerts exclude SOXS and KODEX Inverse.
     # Manual command responses remain untouched; trade execution and data logic are unchanged.
-    if not _manual_command_output and not _verified_trade_fill:
+    if (
+        not _manual_command_output
+        and not _verified_trade_fill
+        and not _telegram_strategy_trade_signal
+    ):
         _filtered_telegram_msg, _inverse_telegram_message = (
             _filter_inverse_etf_telegram_message(msg)
         )
@@ -4572,9 +4592,23 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             return "QUANT_FALLBACK"
         if is_telegram_trade_command_row:
             return "TELEGRAM_COMMAND"
+
+        # Verified broker requests, fills, and lifecycle rows always retain
+        # their execution classification, even if their message contains a trade label.
         if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
             return "ORDER_EXECUTION"
         if is_buy_signal_row:
+            return "DECISION_ENGINE"
+
+        # Confirmed strategy trade signals carry the active strategy identifier.
+        if is_trade_signal_row:
+            strategy_match = re.search(
+                r"(?m)^\s*•\s*알고리즘\s*:\s*([A-Z0-9_.-]{3,80})\s*$",
+                text,
+                flags=re.IGNORECASE,
+            )
+            if strategy_match:
+                return strategy_match.group(1).upper()
             return "DECISION_ENGINE"
 
         # KOR/USA 방향·시작·최종 방향 및 매매 신호는 단일 Decision Engine으로 기록한다.
@@ -4583,7 +4617,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             is_direction_row
             or is_start_direction_row
             or is_final_direction_row
-            or is_trade_signal_row
             or is_market_timing_row
         ):
             return "DECISION_ENGINE"

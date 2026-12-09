@@ -201,8 +201,8 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         warning_runtime = (root / "kor_crash_warning_runtime.py").read_text(encoding="utf-8")
 
         for source in (server, decision, forecast, warning_runtime):
-            self.assertIn('VERSION = "12.09.08"', source)
-        self.assertIn("# Version: 12.09.08", server.splitlines()[:10])
+            self.assertIn('VERSION = "12.09.09"', source)
+        self.assertIn("# Version: 12.09.09", server.splitlines()[:10])
 
         warning_install = server.index(
             "from kor_crash_warning_runtime import install_kor_crash_warning_runtime"
