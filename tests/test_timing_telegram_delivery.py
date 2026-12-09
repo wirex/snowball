@@ -448,7 +448,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / "server.py"
         source = path.read_text(encoding="utf-8")
         start = source.index("def send_telegram_message(")
-        end = source.index("\\ndef ", start + 10)
+        end = source.index("def kis_request(", start)
         sender = source[start:end]
         self.assertIn("_telegram_strategy_trade_signal = bool(", sender)
         self.assertIn("or _telegram_strategy_trade_signal", sender)
