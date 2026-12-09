@@ -1,3 +1,5 @@
+**USA SOXX-first display — 12.09.27:** Show SOXX first in the USA factor rows, trend-quality diagnostics, data-source list, and collector-error list. Move the VIXY inverse-adjustment note directly below SOXX. Calculation-input order and all scoring/trading behavior are unchanged.
+
 **SOXX pivot-order diagnostics — 12.09.26:** Print the latest confirmed high/low pivots with candle index, KST time and price, plus HH/HL or LH/LL sequence PASS/FAIL and BOS eligibility. The existing direction and order rules are unchanged.
 
 **One-shot restart direction notification — 12.09.25:** After a successful restart-time WAIT notice, consume the pending startup notification immediately. Later READY/BEARISH or READY/BULLISH samples must not be sent with the `[STARTUP DIRECTION]` label; normal SOXX structure/timing notifications remain independent. Failed Telegram delivery keeps the latch eligible for retry.
