@@ -245,12 +245,26 @@ def format_trade_event(event):
     if is_usa_leveraged_event:
         if direction not in {"BULLISH", "BEARISH"}:
             raise ValueError("USA SOXX signal event requires BULLISH or BEARISH direction")
+        action = _text(event.get("action"), limit=8).upper()
+        if action not in {"BUY", "SELL"}:
+            raise ValueError("USA SOXX signal event requires BUY or SELL action")
+        held = _text(event.get("held_direction"), limit=16).upper()
+        next_direction = _text(event.get("next_direction"), limit=16).upper()
         signal_word = "매수 방향" if direction == "BULLISH" else "매도 방향"
+        if action == "BUY":
+            event_label = "신규 진입 신호 (BUY)"
+        elif held in VALID_DIRECTIONS:
+            event_label = f"보유 {held} 포지션 청산 (SELL)"
+        else:
+            event_label = "보유 포지션 청산 (SELL)"
         lines = [
             f"{direction_lights[direction]} [USA] [SOXX SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
             f"• SOXX 순방향: {direction_lights[direction]} {signal_word} ({direction})",
+            f"• 이벤트: {event_label}",
         ]
+        if next_direction in VALID_DIRECTIONS:
+            lines.append(f"• 전환 방향: {next_direction}")
     else:
         action = _text(event.get("action"), limit=8).upper()
         icon = "🟢" if action == "BUY" else "🔴"

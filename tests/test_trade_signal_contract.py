@@ -120,6 +120,7 @@ class TradeSignalContractTests(unittest.TestCase):
             ticker="SOXS",
             direction="BULLISH",
             held_direction="BEARISH",
+            next_direction="BULLISH",
             reason_code="SOXX_OPPOSITE_STRUCTURE",
             reason="SOXX HH/HL 상승 구조 전환",
             signal_key="BULLISH:HH_HL:1800000000:105.20000000",
@@ -151,6 +152,8 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(sheet_rows[0][2]["trend_direction"], "BULLISH")
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
         self.assertIn("🟢 [USA] [SOXX SIGNAL] BULLISH", result["message"])
+        self.assertIn("• 이벤트: 보유 BEARISH 포지션 청산 (SELL)", result["message"])
+        self.assertIn("• 전환 방향: BULLISH", result["message"])
         self.assertNotIn("SOXS", result["message"])
         self.assertNotIn("SOXL", result["message"])
         self.assertIn("• SOXX 순방향: 🟢 매수 방향 (BULLISH)", result["message"])
