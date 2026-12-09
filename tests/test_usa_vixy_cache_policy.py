@@ -79,6 +79,11 @@ class UsaVixyCachePolicyTests(unittest.TestCase):
         self.assertEqual(calls["VIXY"]["cycle_key"], expected_cycle)
         self.assertEqual(calls["SOXX"]["cycle_key"], expected_cycle)
 
+    def test_vixy_cache_accepts_exact_five_minute_boundary(self):
+        signal, _calls = self._evaluate(vixy_end_age=300.0)
+        self.assertEqual(signal["vixy_data_mode"], "CACHED")
+        self.assertEqual(signal["vixy_cache_age_sec"], 300.0)
+        self.assertIn("VIXY=", signal["source_key"])
     def test_vixy_older_than_five_minutes_blocks_entries_but_keeps_soxx_exit(self):
         signal, _calls = self._evaluate(
             vixy_end_age=301.0, soxx_price=100.70
