@@ -2222,33 +2222,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     if not sent:
         return False
 
-    sheet_writer = globals().get("log_to_sheet_col")
-    sheet_column = globals().get("COL_SUMM")
-    if callable(sheet_writer) and sheet_column is not None:
-        try:
-            sheet_queued = bool(sheet_writer(
-                sheet_column,
-                message,
-                dedup_sec=5,
-                trend_direction=direction,
-            ))
-        except Exception as sheet_error:
-            sheet_queued = False
-            log_to_file(
-                f"⚠️ [{mode}] 재시작 현재 방향 워크시트 기록 요청 예외 "
-                f"| {type(sheet_error).__name__}: {sheet_error}"
-            )
-        if sheet_queued:
-            log_to_file(
-                f"✅ [{mode}] 재시작 현재 방향 워크시트 기록 요청 완료 "
-                f"| direction={direction} | algorithm=DECISION_ENGINE"
-            )
-        else:
-            log_to_file(
-                f"⚠️ [{mode}] 재시작 현재 방향 워크시트 기록 요청 실패 "
-                f"| direction={direction}"
-            )
-
+    # Startup direction is a Telegram/file-log status notice only.
+    # It must never create a worksheet row; trade-event logging is separate.
     pending.discard(mode)
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
     score_log = f"{score:+.2f}" if score is not None else "N/A"
