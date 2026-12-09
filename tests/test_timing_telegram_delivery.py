@@ -175,7 +175,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "confidence": 70.0,
                 "score": 25.0,
                 "usa_timing_5m_bucket": 100 + index,
-                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
+                "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
@@ -190,7 +190,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "direction": "BEARISH",
             "confidence": 82.0,
             "score": -35.52,
-            "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
+            "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
         }
         self.assertFalse(notify("USA", {
             **base, "data_key": "bearish-5m-100", "usa_timing_5m_bucket": 100,
@@ -219,7 +219,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "confidence": 75.0,
                 "score": 18.68,
                 "usa_timing_5m_bucket": 200 + index,
-                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
+                "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
             }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertEqual(state["sheet_rows"], [])
@@ -255,7 +255,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     if mode == "USA":
                         payload.update({
                             "usa_timing_5m_bucket": 300 + index,
-                            "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
+                            "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
                         })
                     sent = notify(mode, payload, now_kst=now)
                     self.assertEqual(sent, index == 2)
@@ -413,7 +413,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "confidence": 85.0,
                 "score": 24.0,
                 "usa_timing_5m_bucket": 400 + index,
-                "usa_timing_5m_diagnostic": "ALIGNED_QQQ_SOXX_VIXY_LAG_0",
+                "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
 
