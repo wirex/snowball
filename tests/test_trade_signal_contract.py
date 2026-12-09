@@ -97,8 +97,9 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertIn("[USA] [매매] BUY SOXL", message)
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", message)
         self.assertIn("🟢 [USA] [매매] BUY SOXL", message)
-        self.assertIn("• 기초시장 방향: 🟢 BULLISH", message)
-        self.assertIn("• SOXL 종목 방향: 🟢 BULLISH", message)
+        self.assertIn("• SOXX 순방향 신호: 🟢 매수 (BULLISH)", message)
+        self.assertNotIn("기초시장 방향", message)
+        self.assertNotIn("종목 방향", message)
         self.assertIn("SOXX: HH_HL", message)
         self.assertIn("VIXY: LH_LL", message)
         self.assertIn("서로 다른 완료 1분 표본 2개", message)
@@ -143,10 +144,32 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(sheet_rows[0][2]["trend_direction"], "BEARISH")
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
         self.assertIn("🔴 [USA] [매매] SELL SOXS", result["message"])
-        self.assertIn("• 기초시장 방향: 🔴 BEARISH", result["message"])
-        self.assertIn("• SOXS 종목 방향: 🟢 BULLISH (기초시장 역방향)", result["message"])
-        self.assertIn("• 다음 진입 후보: BULLISH", result["message"])
+        self.assertIn("• SOXX 순방향 신호: 🟢 매수 (BULLISH)", result["message"])
+        self.assertNotIn("기초시장 방향", result["message"])
+        self.assertNotIn("종목 방향", result["message"])
+        self.assertNotIn("다음 진입 후보", result["message"])
         self.assertIn("2회 연속 돌파 확인", result["message"])
+
+
+    def test_inverse_ticker_orders_are_always_described_in_soxx_direction(self):
+        signal = self.make_signal()
+        cases = (
+            ("BUY", "SOXS", "BEARISH", "🔴 매도 (BEARISH)"),
+            ("SELL", "SOXL", "BULLISH", "🔴 매도 (BEARISH)"),
+        )
+        for action, ticker, direction, expected in cases:
+            with self.subTest(action=action, ticker=ticker):
+                event = make_trade_event(
+                    signal,
+                    action=action,
+                    ticker=ticker,
+                    direction=direction,
+                    reason_code="TEST_MAPPING",
+                )
+                message = format_trade_event(event)
+                self.assertIn(f"• SOXX 순방향 신호: {expected}", message)
+                self.assertNotIn("종목 방향", message)
+                self.assertNotIn("기초시장 방향", message)
 
     def test_telegram_false_result_is_reported_but_sheet_still_receives_event(self):
         signal = self.make_signal()
