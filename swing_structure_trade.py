@@ -16,6 +16,7 @@ MIN_PIVOT_CHANGE_PCT = 0.05
 ENTRY_BREAK_BUFFER_PCT = 0.03
 EXIT_BREAK_BUFFER_PCT = 0.03
 MIN_BARS = 12
+STRATEGY_ID = "SOXX_VIXY_HH_HL_LH_LL_V1"
 
 
 def _finite(value, default=None):
@@ -401,7 +402,7 @@ def analyze_usa_swing_trade_structure(
     )
     trade_signal = make_strategy_signal(
         market="USA",
-        strategy_id="SOXX_VIXY_HH_HL_LH_LL_V1",
+        strategy_id=STRATEGY_ID,
         source_key=source_key,
         status="READY" if soxx.get("ready") else "WAIT",
         entry={
