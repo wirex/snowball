@@ -794,7 +794,8 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         bos_state = "하향 BOS 확인" if bool(soxx.get("bearish_breakdown")) else "하향 BOS 대기"
         soxx_text = f"SOXX=LH/LL({level_text}{bos_state})"
     else:
-        soxx_text = f"SOXX={soxx_pattern}(공식 방향 구조 미확정)"
+        soxx_reason = str(soxx.get("reason") or "구조 확정 조건 미충족").strip()
+        soxx_text = f"SOXX={soxx_pattern}(공식 방향 구조 미확정: {soxx_reason})"
     vixy_pattern = _pattern(vixy)
     vixy_mode = str(signal.get("vixy_data_mode") or "LIVE").upper()
     if vixy_mode == "MISSING":
@@ -835,6 +836,9 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         reason = str(spec.get("reason") or "SOXX 구조 무효화").strip()
         exit_items.append(f"{ticker} 청산조건={reason[:75]}")
     line = prefix + f"{soxx_text} | {vixy_text} → {decision_text}"
+    soxx_diagnostic = str(soxx.get("diagnostic") or "").strip()
+    if soxx_diagnostic and not entry_direction:
+        line += f" | 피벗 상세: {soxx_diagnostic}"
     if exit_items:
         line += " | " + " / ".join(exit_items)
     return line
@@ -956,7 +960,17 @@ def _market_regime_status_message(
                 else "• 진입 단계: BEARISH 구조 확인 — SOXX LL 하향 BOS 대기"
             )
         else:
-            structure_progress = "• 진입 단계: SOXX 구조 불일치·미확정 대기"
+            soxx_detail = (
+                result.get("swing_structure_trade", {}).get("soxx", {}).get("reason")
+                if isinstance(result.get("swing_structure_trade"), dict)
+                and isinstance(result.get("swing_structure_trade", {}).get("soxx"), dict)
+                else ""
+            )
+            structure_progress = (
+                f"• 진입 단계: SOXX 구조 대기 — {soxx_detail}"
+                if soxx_detail
+                else "• 진입 단계: SOXX 구조 불일치·미확정 대기"
+            )
         lines = [
             f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
             f"• 구조 판정: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
