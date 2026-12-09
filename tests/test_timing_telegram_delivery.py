@@ -454,7 +454,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("or _telegram_strategy_trade_signal", sender)
         self.assertIn("and not _telegram_strategy_trade_signal", sender)
         self.assertIn("[매매]", sender)
-        self.assertIn("• 알고리즘", sender)
+        self.assertIn(r"•\s*알고리즘", sender)
         self.assertIn("_filter_inverse_etf_telegram_message(msg)", sender)
 
     def test_timing_bypasses_regular_open_warmup_and_usa_gap_quiet(self):
