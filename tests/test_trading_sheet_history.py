@@ -116,7 +116,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
         self.assertNotIn("startup_direction", self.sheet_logger.lower())
-        expected_gate = "if not (is_trade_signal_row or is_system_version_row):\\n        return False"
+        expected_gate = "if not (is_trade_signal_row or is_system_version_row):\n        return False"
         self.assertIn(expected_gate, self.sheet_logger)
         gate_start = self.sheet_logger.index(expected_gate)
         gate_end = self.sheet_logger.index("# Resolve the event market before choosing B열.", gate_start)
@@ -125,10 +125,10 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_startup_direction_notice_is_not_a_trade_sheet_row(self):
         messages = (
-            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\\n"
-            "• 현재 방향: 🔴 BEARISH (하락)\\n• 구조 판정: READY",
-            "🟢 [KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\\n"
-            "• 현재 방향: 🟢 BULLISH (상승)\\n• 구조 판정: READY",
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
+            "• 현재 방향: 🔴 BEARISH (하락)\n• 구조 판정: READY",
+            "🟢 [KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
+            "• 현재 방향: 🟢 BULLISH (상승)\n• 구조 판정: READY",
         )
         for message in messages:
             with self.subTest(message=message):
@@ -138,20 +138,20 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_observation_mode_keeps_confirmed_trade_decisions_in_the_sheet(self):
         dispatch_start = self.trade_contract.index("def dispatch_trade_event(")
-        dispatch_end = self.trade_contract.find("\\ndef ", dispatch_start + 1)
+        dispatch_end = self.trade_contract.find("\ndef ", dispatch_start + 1)
         dispatch = self.trade_contract[dispatch_start:dispatch_end]
         self.assertIn("if callable(sheet_writer) and sheet_column is not None:", dispatch)
         self.assertNotIn("is_observation_mode", dispatch)
         self.assertIn('sheet_writer=globals().get("log_to_sheet_col")', self.runtime)
 
         apply_start = self.runtime.index("def _market_regime_apply_usa_swing_structure(")
-        apply_end = self.runtime.find("\\ndef _market_regime_usa_tick(", apply_start + 1)
+        apply_end = self.runtime.find("\ndef _market_regime_usa_tick(", apply_start + 1)
         apply_source = self.runtime[apply_start:apply_end]
         self.assertIn("pending_initial_direction", apply_source)
         self.assertIn("dispatch_trade_event(", apply_source)
 
         buy_start = self.runtime.index("def _market_regime_try_buy(")
-        buy_end = self.runtime.find("\\ndef ", buy_start + 1)
+        buy_end = self.runtime.find("\ndef ", buy_start + 1)
         buy_source = self.runtime[buy_start:buy_end]
         self.assertIn("if is_observation_mode():", buy_source)
         self.assertIn('market_state["pending_initial_direction"] = direction', buy_source)
