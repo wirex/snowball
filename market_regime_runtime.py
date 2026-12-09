@@ -1965,22 +1965,25 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         reference.get("score") if is_usa_structure_direction else result.get("score"),
         None,
     )
-    has_current_direction = bool(
-        result.get("evaluated")
-        and not result.get("duplicate_bar")
-        and status in ({"READY"} if is_usa_structure_direction else {"READY", "PARTIAL"})
-        and direction in {"BULLISH", "BEARISH"}
-        and (score is not None or is_usa_structure_direction)
-        and (
-            (
-                mode == "USA"
-                and is_usa_structure_direction
-                and bool(result.get("usa_direction_confirmed"))
-                and _safe_float(reference.get("confidence"), 0.0) >= 60.0
-            )
-            or (mode != "USA" and score is not None)
+    if mode == "USA":
+        # SOXX structure alone defines the current direction. Reference-model
+        # consensus and 5m persistence confirmation must not suppress a valid
+        # HH/HL or LH/LL direction notice; entry confirmation remains separate.
+        has_current_direction = bool(
+            result.get("evaluated")
+            and not result.get("duplicate_bar")
+            and is_usa_structure_direction
+            and status == "READY"
+            and direction in {"BULLISH", "BEARISH"}
         )
-    )
+    else:
+        has_current_direction = bool(
+            result.get("evaluated")
+            and not result.get("duplicate_bar")
+            and status in {"READY", "PARTIAL"}
+            and direction in {"BULLISH", "BEARISH"}
+            and score is not None
+        )
 
     restored_direction = False
     restored_at = ""
@@ -1988,7 +1991,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     restored_sample_count = 0
     restored_sample_bucket = None
     confidence = 0.0
-    if not has_current_direction:
+    # USA never promotes a persisted direction to the current direction.
+    # Wait for the live SOXX structure result instead of replaying stale state.
+    if not has_current_direction and mode != "USA":
         try:
             saved_state = _market_regime_state_load()
             saved_markets = (
@@ -2097,7 +2102,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 f"| 연속 완료 5분봉 {confirmation_count}/{USA_TIMING_CONFIRM_BARS})"
             )
         startup_wait_guidance = (
-            "• 공식 방향 확정 기준: SOXX 구조 + 합의도 60% 이상 + 서로 다른 연속 완료 5분봉 2개\n"
+            "• 공식 방향: SOXX HH/HL=BULLISH, LH/LL=BEARISH, 혼합·미확정=WAIT\n"
+            "• 신규 진입: BOS 및 완료 1분봉 2회 확인 후 진행\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
@@ -2132,13 +2138,16 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         wait_sent.add(mode)
         LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
 
-        # The restart notice is a one-shot startup event. Once the WAIT notice
-        # is delivered, a later READY sample must not be mislabeled as startup.
-        pending.discard(mode)
-        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        # KOR keeps its one-shot WAIT behavior. USA keeps the startup latch
+        # until a live SOXX HH/HL or LH/LL direction is available, so a WAIT
+        # notice cannot consume the later BULLISH/BEARISH startup signal.
+        if mode != "USA":
+            pending.discard(mode)
+            LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
         log_to_file(
             f"✅ [{mode}] 재시작 방향 확인 대기 텔레그램 전송 완료 "
-            f"| startup_notice_pending=NO | reason=WAIT_NOTICE_SENT"
+            f"| startup_notice_pending={'YES' if mode == 'USA' else 'NO'} "
+            f"| reason={'WAITING_FOR_LIVE_SOXX_DIRECTION' if mode == 'USA' else 'WAIT_NOTICE_SENT'}"
         )
         return True
 
@@ -2206,7 +2215,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
         f"{restored_note}"
-        "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정하며, VIXY는 참고 데이터입니다."
+        "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정하며, 신규 진입은 BOS 및 완료 1분봉 2회 확인 후 진행합니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
