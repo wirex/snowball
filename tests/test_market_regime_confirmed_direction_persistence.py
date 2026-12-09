@@ -121,6 +121,8 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
         self.assertIn("현재 방향 확인 대기", self.messages[0])
+        self.assertIn("연속 완료 5분봉 2개", self.messages[0])
+        self.assertIn("합의도 60% 이상", self.messages[0])
         self.assertNotIn("BEARISH", self.messages[0])
         self.assertNotIn("하락", self.messages[0])
         self.assertTrue(any("저장 방향 복원 제외" in line for line in self.logs))
