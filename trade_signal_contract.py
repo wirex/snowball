@@ -235,18 +235,19 @@ def format_trade_event(event):
         f"{icon} [{market}] [매매] {action} {ticker}",
         f"• 알고리즘: {strategy_id}",
     ]
-    if market == "USA" and ticker in {"SOXL", "SOXS"}:
-        ticker_direction = (
-            direction if ticker == "SOXL"
-            else ("BEARISH" if direction == "BULLISH" else "BULLISH")
+    is_usa_leveraged_event = market == "USA" and ticker in {"SOXL", "SOXS"}
+    if is_usa_leveraged_event:
+        # Express direction only in SOXX terms; the title retains the actual ETF order.
+        soxx_direction = (
+            "BULLISH"
+            if (ticker == "SOXL" and action == "BUY")
+            or (ticker == "SOXS" and action == "SELL")
+            else "BEARISH"
         )
+        soxx_signal = "매수" if soxx_direction == "BULLISH" else "매도"
         lines.append(
-            f"• 기초시장 방향: {direction_lights.get(direction, '⚪')} {direction}"
-        )
-        inverse_note = " (기초시장 역방향)" if ticker == "SOXS" else ""
-        lines.append(
-            f"• {ticker} 종목 방향: "
-            f"{direction_lights.get(ticker_direction, '⚪')} {ticker_direction}{inverse_note}"
+            f"• SOXX 순방향 신호: "
+            f"{direction_lights[soxx_direction]} {soxx_signal} ({soxx_direction})"
         )
     else:
         lines.append(
@@ -254,10 +255,17 @@ def format_trade_event(event):
         )
     held = _text(event.get("held_direction"), limit=16).upper()
     next_direction = _text(event.get("next_direction"), limit=16).upper()
-    if held and action != "SELL":
-        lines.append(f"• 보유 방향: {held}")
-    if next_direction:
-        lines.append(f"• 다음 진입 후보: {next_direction}")
+    if not is_usa_leveraged_event:
+        if held and action != "SELL":
+            lines.append(f"• 보유 방향: {held}")
+        if next_direction:
+            lines.append(f"• 다음 진입 후보: {next_direction}")
+    elif next_direction in {"BULLISH", "BEARISH"} and next_direction != soxx_direction:
+        next_signal = "매수" if next_direction == "BULLISH" else "매도"
+        lines.append(
+            f"• 다음 SOXX 신호: "
+            f"{direction_lights[next_direction]} {next_signal} ({next_direction})"
+        )
     code = _text(event.get("reason_code"), limit=80)
     if code:
         lines.append(f"• 사유 코드: {code}")
