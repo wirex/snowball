@@ -1928,8 +1928,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
 
     if not has_direction:
-        # Without a saved direction, keep the pending flag until the first
-        # fresh directional sample is available.
+        # No saved direction is available: send one immediate WAIT notice.
+        # A successful delivery below consumes this process's startup latch.
         wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
         if not isinstance(wait_sent, set):
             wait_sent = set()
