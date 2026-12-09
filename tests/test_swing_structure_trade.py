@@ -153,6 +153,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         formatted = format_strategy_snapshot(signal["trade_signal"])
         self.assertIn("SOXX_PIVOT LH_LL", formatted)
         self.assertIn("ORDER_BEAR=PASS", formatted)
+        self.assertIn("BOS_LL=TRIGGER", formatted)
 
     def test_long_position_exits_on_hl_support_break_before_ll_is_confirmed(self):
         signal = analyze_usa_swing_trade_structure(
