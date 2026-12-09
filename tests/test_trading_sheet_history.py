@@ -32,12 +32,6 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         exec(compile(telegram_helper_source, "server.py::_is_telegram_strategy_trade_signal", "exec"), telegram_namespace)
         cls.is_telegram_trade_signal = staticmethod(telegram_namespace["_is_telegram_strategy_trade_signal"])
 
-        startup_helper_start = cls.server.index("def _is_startup_direction_sheet_row(")
-        startup_helper_end = cls.server.find(chr(10) + "def ", startup_helper_start + 1)
-        startup_helper_source = cls.server[startup_helper_start:startup_helper_end if startup_helper_end >= 0 else None]
-        startup_namespace = {"re": re}
-        exec(compile(startup_helper_source, "server.py::_is_startup_direction_sheet_row", "exec"), startup_namespace)
-        cls.is_startup_direction_row = staticmethod(startup_namespace["_is_startup_direction_sheet_row"])
 
         system_helper_start = cls.server.index("def _is_system_version_sheet_row(")
         system_helper_end = cls.server.find(chr(10) + "def ", system_helper_start + 1)
@@ -118,44 +112,50 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)", self.sheet_logger)
         self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
 
-    def test_sheet_writer_allows_trade_signals_version_banner_and_one_startup_direction(self):
+    def test_sheet_writer_allows_trade_signals_and_version_banner_only(self):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
-        self.assertIn("is_startup_direction_row = _is_startup_direction_sheet_row(log_msg)", self.sheet_logger)
-        expected_gate = "if not (is_trade_signal_row or is_system_version_row or is_startup_direction_row):\n        return False"
+        self.assertNotIn("startup_direction", self.sheet_logger.lower())
+        expected_gate = "if not (is_trade_signal_row or is_system_version_row):\n        return False"
         self.assertIn(expected_gate, self.sheet_logger)
-
-        gate_start = self.sheet_logger.index("if not (is_trade_signal_row or is_system_version_row or is_startup_direction_row):")
+        gate_start = self.sheet_logger.index(expected_gate)
         gate_end = self.sheet_logger.index("# Resolve the event market before choosing B열.", gate_start)
-        gate_region = self.sheet_logger[gate_start:gate_end].strip()
-        self.assertEqual(gate_region, expected_gate)
+        self.assertEqual(self.sheet_logger[gate_start:gate_end].strip(), expected_gate)
+        self.assertNotIn("_is_startup_direction_sheet_row", self.server)
 
-    def test_only_confirmed_restart_direction_is_allowed_as_a_direction_exception(self):
-        accepted = (
+    def test_startup_direction_notice_is_not_a_trade_sheet_row(self):
+        messages = (
             "🔴 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
-            "• 현재 방향: 🔴 BEARISH (하락)\n"
-            "• 6개 ETF 참고 점수: -9.43/100 | 구조 판정: READY",
+            "• 현재 방향: 🔴 BEARISH (하락)\n• 구조 판정: READY",
             "🟢 [KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
-            "• 현재 방향: 🟢 BULLISH (상승)\n"
-            "• 종합 점수: +22.10/100 | 구조 판정: READY",
+            "• 현재 방향: 🟢 BULLISH (상승)\n• 구조 판정: READY",
         )
-        rejected = (
-            "🟡 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인 대기\n"
-            "• 현재 방향: 최신 완료봉 데이터 확인 중",
-            "🟡 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
-            "• 현재 방향: 🟡 NEUTRAL",
-            "🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -9.43/100",
-            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
-            "• 현재 방향: 🔴 BEARISH (하락)",
-        )
-        for message in accepted:
+        for message in messages:
             with self.subTest(message=message):
-                self.assertTrue(self.is_startup_direction_row(message))
-        for message in rejected:
-            with self.subTest(message=message):
-                self.assertFalse(self.is_startup_direction_row(message))
-        self.assertIn("trend_direction=direction", self.runtime)
-        self.assertIn("log_to_sheet_col(", self.runtime)
+                self.assertFalse(self.is_trade_signal_row(message))
+        self.assertNotIn("_is_startup_direction_sheet_row", self.server)
+        self.assertNotIn("is_startup_direction_row", self.sheet_logger)
+
+    def test_observation_mode_keeps_confirmed_trade_decisions_in_the_sheet(self):
+        dispatch_start = self.trade_contract.index("def dispatch_trade_event(")
+        dispatch_end = self.trade_contract.find("\ndef ", dispatch_start + 1)
+        dispatch = self.trade_contract[dispatch_start:dispatch_end]
+        self.assertIn("if callable(sheet_writer) and sheet_column is not None:", dispatch)
+        self.assertNotIn("is_observation_mode", dispatch)
+        self.assertIn('sheet_writer=globals().get("log_to_sheet_col")', self.runtime)
+
+        apply_start = self.runtime.index("def _market_regime_apply_usa_swing_structure(")
+        apply_end = self.runtime.find("\ndef _market_regime_usa_tick(", apply_start + 1)
+        apply_source = self.runtime[apply_start:apply_end]
+        self.assertIn("pending_initial_direction", apply_source)
+        self.assertIn("dispatch_trade_event(", apply_source)
+
+        buy_start = self.runtime.index("def _market_regime_try_buy(")
+        buy_end = self.runtime.find("\ndef ", buy_start + 1)
+        buy_source = self.runtime[buy_start:buy_end]
+        self.assertIn("if is_observation_mode():", buy_source)
+        self.assertIn('market_state["pending_initial_direction"] = direction', buy_source)
+        self.assertIn("return False", buy_source)
 
     def test_only_exact_startup_banner_is_allowed_as_a_system_row(self):
         accepted = "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.25)..."
@@ -204,7 +204,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.09.37")
+        self.assertEqual(version, "12.10.02")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
