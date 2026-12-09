@@ -5,6 +5,7 @@ from swing_structure_trade import (
     analyze_swing_structure,
     analyze_usa_swing_trade_structure,
 )
+from trade_signal_contract import is_strategy_signal
 
 
 def _bars(closes, start=1_800_000_000.0):
@@ -51,6 +52,45 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertTrue(signal["soxx"]["bullish_setup"])
         self.assertEqual(signal["entry_direction"], "BULLISH")
         self.assertEqual(signal["vixy_market_direction"], "BULLISH")
+
+    def test_completed_swing_analysis_returns_the_common_strategy_contract(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish,
+            self.vixy_bullish,
+            soxx_price=105.20,
+            vixy_price=25.50,
+            source_key="SOXX:1800000000:VIXY:1800000000",
+        )
+        strategy_signal = signal["trade_signal"]
+        self.assertTrue(is_strategy_signal(strategy_signal))
+        self.assertEqual(
+            strategy_signal["strategy_id"],
+            "SOXX_VIXY_HH_HL_LH_LL_V1",
+        )
+        self.assertEqual(strategy_signal["source_key"], "SOXX:1800000000:VIXY:1800000000")
+        self.assertEqual(strategy_signal["entry"]["direction"], "BULLISH")
+        self.assertEqual(strategy_signal["entry"]["ticker"], "SOXL")
+        self.assertEqual(
+            strategy_signal["exit_by_direction"]["BULLISH"]["reason_code"],
+            "SOXX_HL_BREAK" if signal["exit_bullish_position"] else "",
+        )
+        self.assertEqual(
+            [item["symbol"] for item in strategy_signal["evidence"]["observations"]],
+            ["SOXX", "VIXY"],
+        )
+
+    def test_wait_signal_keeps_the_same_strategy_identifier(self):
+        signal = analyze_usa_swing_trade_structure(
+            self.soxx_bullish[:8],
+            self.vixy_bullish,
+            soxx_price=105.20,
+            vixy_price=25.50,
+            source_key="",
+        )
+        strategy_signal = signal["trade_signal"]
+        self.assertTrue(is_strategy_signal(strategy_signal))
+        self.assertEqual(strategy_signal["strategy_id"], "SOXX_VIXY_HH_HL_LH_LL_V1")
+        self.assertEqual(strategy_signal["status"], "WAIT")
 
     def test_bullish_entry_waits_until_soxx_breaks_the_confirmed_hh(self):
         signal = analyze_usa_swing_trade_structure(
