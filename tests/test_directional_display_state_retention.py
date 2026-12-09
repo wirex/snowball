@@ -102,6 +102,14 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         label = namespace["_sheet_direction_algorithm_for_message"](message)
         self.assertEqual(label, "SOXX_VIXY_HH_HL_LH_LL_V1")
 
+        # Broker lifecycle rows keep ORDER_EXECUTION even if text also carries
+        # a strategy-style trade heading.
+        namespace["is_order_request_row"] = True
+        self.assertEqual(
+            namespace["_sheet_direction_algorithm_for_message"](message),
+            "ORDER_EXECUTION",
+        )
+
     def test_resolved_engine_display_uses_decision_engine_for_both_markets(self):
         helper = self.functions["sync_resolved_engine_display"]
         module = ast.Module(body=[helper], type_ignores=[])
