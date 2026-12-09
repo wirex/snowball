@@ -465,18 +465,6 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
     if isinstance(positions.get(mode), dict) or isinstance(pending_orders.get(mode), dict):
         return False
 
-    try:
-        holdings = _decision_engine_market_holdings(mode)
-    except Exception as exc:
-        log_event_keepalive(
-            f"STARTUP_ACCOUNT_ADOPTION_BALANCE_ERROR_{mode}",
-            f"⚠️ [STARTUP POSITION] [{mode}] KIS 잔고 확인 실패 — 보유분 인수 보류: {type(exc).__name__}: {exc}",
-            interval_sec=60,
-        )
-        return False
-    if not isinstance(holdings, dict):
-        return False
-
     cache = (BALANCE_CACHE or {}).get(mode) or {}
     try:
         received_at = float(cache.get("timestamp", 0.0) or 0.0)
@@ -484,6 +472,31 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
     except (TypeError, ValueError, OverflowError):
         received_at = 0.0
         age_sec = float("inf")
+
+    # The position monitor ticks every two seconds. Reuse a recent successful
+    # broker snapshot instead of forcing a KIS account-ledger request each tick.
+    if received_at > 0.0 and 0.0 <= age_sec <= 45.0:
+        holdings = cache.get("holdings")
+    else:
+        try:
+            holdings = _decision_engine_market_holdings(mode)
+        except Exception as exc:
+            log_event_keepalive(
+                f"STARTUP_ACCOUNT_ADOPTION_BALANCE_ERROR_{mode}",
+                f"⚠️ [STARTUP POSITION] [{mode}] KIS 잔고 확인 실패 — 보유분 인수 보류: {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            return False
+        cache = (BALANCE_CACHE or {}).get(mode) or {}
+        try:
+            received_at = float(cache.get("timestamp", 0.0) or 0.0)
+            age_sec = time.time() - received_at
+        except (TypeError, ValueError, OverflowError):
+            received_at = 0.0
+            age_sec = float("inf")
+
+    if not isinstance(holdings, dict):
+        return False
     if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
         log_event_keepalive(
             f"STARTUP_ACCOUNT_ADOPTION_STALE_{mode}",
@@ -523,7 +536,12 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
             "tickers": list(tickers),
             "updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
         }
-        was_same = blocks.get(mode) == detail
+        previous = blocks.get(mode)
+        was_same = (
+            isinstance(previous, dict)
+            and previous.get("reason") == detail["reason"]
+            and previous.get("tickers") == detail["tickers"]
+        )
         blocks[mode] = detail
         if not was_same:
             label = ", ".join(str(item) for item in tickers) or "UNKNOWN"
