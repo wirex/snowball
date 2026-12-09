@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.02
-# 12.10.02: Allow confirmed USA SOXX trade events through Telegram and TRADING filters.
+# Version: 12.10.03
+# 12.10.03: Display USA SOXX-structure trade events with SOXL-facing signal labels.
 # 12.09.36: Publish confirmed USA SOXX structure direction changes to Telegram.
 # 12.09.22: Keep KOR/USA session notices file-log-only; never route them to TRADING.
 # 12.09.22: Write only the first confirmed restart direction snapshot per selected market.
