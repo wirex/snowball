@@ -1941,7 +1941,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     return True
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Send one restart direction snapshot, restoring the last saved direction when data is not ready."""
+    """Send a live restart direction; only KOR may use a saved direction snapshot."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
@@ -2090,17 +2090,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         if (
             mode == "USA"
             and is_usa_structure_direction
-            and status == "READY"
             and direction in ("BULLISH", "BEARISH")
         ):
-            current_confidence = _safe_float(reference.get("confidence"), 0.0)
-            confirmation_count = max(
-                0, int(_safe_float(result.get("usa_direction_confirmation_count"), 0) or 0)
-            )
-            status_text = (
-                f"SOXX 구조 신호 미확정 (합의도 {current_confidence:.0f}%/60% "
-                f"| 연속 완료 5분봉 {confirmation_count}/{USA_TIMING_CONFIRM_BARS})"
-            )
+            status_text = "최신 SOXX 완료봉 재평가 대기"
         startup_wait_guidance = (
             "• 공식 방향: SOXX HH/HL=BULLISH, LH/LL=BEARISH, 혼합·미확정=WAIT\n"
             "• 신규 진입: BOS 및 완료 1분봉 2회 확인 후 진행\n"
@@ -2215,7 +2207,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
         f"{restored_note}"
-        "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정하며, 신규 진입은 BOS 및 완료 1분봉 2회 확인 후 진행합니다."
+        "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정합니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
