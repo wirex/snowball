@@ -383,7 +383,7 @@ sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
 
 print("\n\n\n\n\n")
-print(f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})...\n")
+print(f"🚀 [SYSTEM] Starting SnowBall Engine Control System ({VERSION})...\n")
 print(f"🧪 [TEST] FORCE_TEST_MARKET={FORCE_TEST_MARKET} (기본 OFF)")
 
 
@@ -4404,7 +4404,7 @@ def _is_system_version_sheet_row(message):
     title_line = next((line for line in text.splitlines() if line.strip()), "").strip()
     return bool(
         re.fullmatch(
-            r"🚀 \[SYSTEM\] Starting WaveEngine Control System \(\d{1,2}\.\d{2}\.\d{2}\)\.\.\.",
+            r"🚀 \[SYSTEM\] Starting SnowBall Engine Control System \(\d{1,2}\.\d{2}\.\d{2}\)\.\.\.",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -12892,7 +12892,7 @@ if __name__ == "__main__":
         "| KOR 10:30~15:20 | 시장 분석·모니터링은 24시간 유지"
     )
     log_to_file(_system_start_msg)
-    _system_start_sheet_row = f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})..."
+    _system_start_sheet_row = f"🚀 [SYSTEM] Starting SnowBall Engine Control System ({VERSION})..."
     log_to_sheet_col(COL_SUMM, _system_start_sheet_row, dedup_sec=5)
     send_telegram_message(_system_start_msg, apply_direction_light=False)
     # Send one ACTIVE notice per currently open exchange immediately at boot.
