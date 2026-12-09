@@ -1847,20 +1847,39 @@ def send_telegram_message(
     _telegram_kor_crash_warning = (
         "[KOR] [CRASH EARLY WARNING]" in str(msg)
     )
-    # Market-state chatter remains silent except for one fresh startup direction
-    # summary per selected market, after the Decision Engine returns a valid sample.
+    # Standard confirmed strategy events are the one platform-owned trade message
+    # format shared by every algorithm and are distinct from generic market chatter.
+    _telegram_strategy_trade_signal = bool(
+        re.search(
+            r"(?m)^\\s*(?:🟢|🔴|🟠|🟡)?\\s*\\[(?:KOR|USA)\\]\\s+\\[매매\\]\\s+(?:BUY|SELL)\\b",
+            str(msg),
+            flags=re.IGNORECASE,
+        )
+        and re.search(
+            r"(?m)^\\s*•\\s*알고리즘\\s*:\\s*[A-Z0-9_.-]{3,80}\\s*$",
+            str(msg),
+            flags=re.IGNORECASE,
+        )
+    )
+    # Market-state chatter remains silent except for confirmed timing, execution,
+    # startup, risk, or a standard strategy event delivered by the platform adapter.
     if not (
         _manual_command_output
         or _verified_trade_fill
         or _telegram_market_timing
         or _telegram_startup_direction
         or _telegram_kor_crash_warning
+        or _telegram_strategy_trade_signal
     ):
         return False
 
     # 11.30.02: Automatic Telegram alerts exclude SOXS and KODEX Inverse.
     # Manual command responses remain untouched; trade execution and data logic are unchanged.
-    if not _manual_command_output and not _verified_trade_fill:
+    if (
+        not _manual_command_output
+        and not _verified_trade_fill
+        and not _telegram_strategy_trade_signal
+    ):
         _filtered_telegram_msg, _inverse_telegram_message = (
             _filter_inverse_etf_telegram_message(msg)
         )
