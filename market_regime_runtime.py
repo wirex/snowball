@@ -3980,7 +3980,6 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 telegram_sender=globals().get("send_telegram_message"),
                 sheet_writer=globals().get("log_to_sheet_col"),
                 sheet_column=globals().get("COL_DECI"),
-                app_version=globals().get("VERSION"),
             )
             for delivery_error in delivery.get("errors") or []:
                 if callable(file_logger):
@@ -4042,7 +4041,6 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             telegram_sender=globals().get("send_telegram_message"),
             sheet_writer=globals().get("log_to_sheet_col"),
             sheet_column=globals().get("COL_DECI"),
-            app_version=globals().get("VERSION"),
         )
         for delivery_error in delivery.get("errors") or []:
             if callable(file_logger):
