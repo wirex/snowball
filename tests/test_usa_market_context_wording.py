@@ -76,8 +76,14 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("_fetch_intraday_snapshot_with_fallbacks", simple_fetcher)
         self.assertIn("if count >= 49:", self.forecast)
 
-    def test_live_usa_direction_uses_all_six_etfs_without_structure_score_gate(self):
+    def test_live_usa_public_direction_uses_soxx_vixy_and_keeps_six_etf_reference(self):
         self.assertIn("return score_usa_decision(snapshot, now_ts=now_ts)", self.forecast)
+        self.assertIn("def _market_regime_usa_structure_direction_result(", self.runtime)
+        self.assertIn('output["direction_source"] = "SOXX_VIXY_STRUCTURE"', self.runtime)
+        swing_source = (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8")
+        self.assertIn('market_direction = "BULLISH"', swing_source)
+        self.assertIn('market_direction = "BEARISH"', swing_source)
+        self.assertIn("[SOXX/VIXY STRUCTURE] 최종 방향", self.runtime)
         self.assertNotIn("require_hh_hl_lh_ll=True", self.forecast)
         self.assertNotIn("weights_override=USA_DIRECTION_WEIGHTS", self.forecast)
         self.assertIn("def _confirmed_swing_structure(", self.forecast)
@@ -92,7 +98,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             'USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")',
             self.runtime,
         )
-        self.assertIn('USA_TIMING_CORE_KEYS = ("QQQ", "SOXX", "VIXY")', self.runtime)
+        self.assertIn('USA_TIMING_CORE_KEYS = ("SOXX", "VIXY")', self.runtime)
+        self.assertIn('USA_TIMING_PRIMARY_KEYS = ("SOXX", "VIXY")', self.runtime)
         self.assertIn(
             'KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")',
             self.runtime,
@@ -193,11 +200,54 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, self.server)
 
+    def test_usa_structure_direction_overrides_conflicting_composite_direction(self):
+        from market_regime_runtime import _market_regime_usa_structure_direction_result
+
+        result = _market_regime_usa_structure_direction_result({
+            "direction": "BEARISH",
+            "status": "PARTIAL",
+            "score": -28.5,
+            "confidence": 75.0,
+            "swing_structure_trade": {
+                "market_direction": "BULLISH",
+                "market_direction_reason": "SOXX HH/HL + VIXY LH/LL",
+                "source_key": "SOXX:100:VIXY:101",
+            },
+        })
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction_source"], "SOXX_VIXY_STRUCTURE")
+        self.assertEqual(result["data_key"], "SOXX:100:VIXY:101")
+        self.assertEqual(result["composite_reference"]["direction"], "BEARISH")
+        self.assertEqual(result["composite_reference"]["score"], -28.5)
+
+    def test_usa_structure_direction_waits_when_pair_is_not_aligned(self):
+        from market_regime_runtime import _market_regime_usa_structure_direction_result
+
+        result = _market_regime_usa_structure_direction_result({
+            "direction": "BEARISH",
+            "status": "READY",
+            "score": -30.0,
+            "confidence": 80.0,
+            "swing_structure_trade": {
+                "market_direction": "WAIT",
+                "reason": "SOXX/VIXY 구조 불일치",
+            },
+        })
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["status"], "WAIT")
+        self.assertEqual(result["composite_reference"]["direction"], "BEARISH")
+
     def test_version_matches_the_source_declaration(self):
         version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
+        for source in (
+            (ROOT / "decision_engine.py").read_text(encoding="utf-8"),
+            (ROOT / "forecast_engine.py").read_text(encoding="utf-8"),
+        ):
+            self.assertIn(f'VERSION = "{version}"', source)
 
 
     def test_usa_status_log_shows_soxx_vixy_bos_trade_basis(self):
