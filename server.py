@@ -4578,7 +4578,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         # Actual broker requests, fills, and lifecycle updates remain ORDER_EXECUTION.
         if is_trade_signal_row:
             strategy_match = re.search(
-                r"(?m)^\\s*•\\s*알고리즘\\s*:\\s*([A-Z0-9_.-]{3,80})\\s*$",
+                r"(?m)^\s*•\s*알고리즘\s*:\s*([A-Z0-9_.-]{3,80})\s*$",
                 text,
                 flags=re.IGNORECASE,
             )
