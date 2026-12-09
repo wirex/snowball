@@ -126,6 +126,8 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         self.assertIn("_ACCOUNT_ADOPTION_BLOCKS", apply_block)
         self.assertIn("다른 시장 [{other_mode}] 보유", telegram)
         self.assertIn("보유 없음으로 단정하지 않고 재조회", telegram)
+        self.assertIn("현재 선택 모드: {mode} | 대상 종목: {ticker}", telegram)
+        self.assertIn("/mode usa 후 /bu", telegram)
 
 
 if __name__ == "__main__":
