@@ -26,6 +26,30 @@ def _mirror(closes, base=200.0):
     return [base - value for value in closes]
 
 
+def _pivot_bars(previous_high, latest_high, previous_low=128.20, latest_low=128.04):
+    rows = []
+    for index in range(13):
+        high = 128.30
+        low = 128.25
+        if index == 3:
+            high = previous_high
+        elif index == 9:
+            high = latest_high
+        if index == 5:
+            low = previous_low
+        elif index == 11:
+            low = latest_low
+        rows.append({
+            "timestamp": 1_800_000_000.0 + index * 60.0,
+            "open": 128.275,
+            "high": high,
+            "low": low,
+            "close": 128.275,
+            "volume": 1000.0,
+        })
+    return rows
+
+
 class SwingStructureTradeTests(unittest.TestCase):
     def setUp(self):
         # A confirmed HH is followed by a higher low. Price above 105 is the
@@ -348,6 +372,42 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertNotEqual(result["structure_pattern"], "LH_LL")
         self.assertFalse(result["bullish_breakout"])
         self.assertFalse(result["bearish_breakdown"])
+        self.assertIsNotNone(result["high_change_pct"])
+        self.assertIsNotNone(result["low_change_pct"])
+        self.assertEqual(result["minimum_pivot_change_pct"], 0.05)
+        self.assertIn("ΔH=", result["diagnostic"])
+        self.assertIn("ΔL=", result["diagnostic"])
+        self.assertIn("HH≥+0.0500%", result["diagnostic"])
+        self.assertIn("LL≤-0.0500%", result["diagnostic"])
+        self.assertNotEqual(result["reason"], "스윙 방향 불일치 또는 피벗 순서 미완성")
+
+    def test_exact_one_sided_ll_structure_explains_missing_lh(self):
+        result = analyze_swing_structure(
+            _pivot_bars(128.3800, 128.3551),
+            128.5200,
+        )
+        self.assertEqual(result["structure_pattern"], "MIXED")
+        self.assertEqual(result["high_structure"], "UNCONFIRMED")
+        self.assertEqual(result["low_structure"], "LL")
+        self.assertAlmostEqual(result["high_change_pct"], -0.0194, places=4)
+        self.assertAlmostEqual(result["low_change_pct"], -0.1248, places=4)
+        self.assertIn("고점 LH 미확정", result["reason"])
+        self.assertIn("저점 LL만 확정", result["reason"])
+        self.assertIn("ΔH=-0.0194%", result["diagnostic"])
+        self.assertIn("ΔL=-0.1248%", result["diagnostic"])
+        self.assertFalse(result["bearish_setup"])
+
+    def test_exact_hh_ll_mismatch_names_both_opposing_swings(self):
+        result = analyze_swing_structure(
+            _pivot_bars(128.3551, 128.6100),
+            128.6400,
+        )
+        self.assertEqual(result["structure_pattern"], "MIXED")
+        self.assertEqual(result["high_structure"], "HH")
+        self.assertEqual(result["low_structure"], "LL")
+        self.assertIn("고점 HH·저점 LL 방향 불일치", result["reason"])
+        self.assertIn("ΔH=+0.1986%", result["diagnostic"])
+        self.assertIn("ΔL=-0.1248%", result["diagnostic"])
 
 
 if __name__ == "__main__":
