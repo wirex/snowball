@@ -4359,7 +4359,9 @@ def _is_trade_signal_sheet_row(message):
             flags=re.IGNORECASE,
         )
     )
-    return has_strategy_id and (is_standard_trade_event or is_usa_soxx_trade_event)
+    # Preserve the established KOR/legacy BUY-SELL rule. The new USA SOXX
+    # title must also carry a strategy ID so generic direction chatter cannot pass.
+    return is_standard_trade_event or (is_usa_soxx_trade_event and has_strategy_id)
 
 
 def _is_startup_direction_sheet_row(message):
