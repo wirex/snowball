@@ -99,10 +99,12 @@ class TradeSignalContractTests(unittest.TestCase):
             confirmation="서로 다른 완료 1분 표본 2개",
         )
         message = format_trade_event(event)
-        self.assertIn("[USA] [매매] BUY SOXL", message)
+        self.assertIn("[USA] [SOXX SIGNAL] BULLISH", message)
+        self.assertNotIn("SOXL", message)
+        self.assertNotIn("SOXS", message)
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", message)
-        self.assertIn("🟢 [USA] [매매] BUY SOXL", message)
-        self.assertIn("• SOXX 순방향 신호: 🟢 매수 (BULLISH)", message)
+        self.assertIn("🟢 [USA] [SOXX SIGNAL] BULLISH", message)
+        self.assertIn("• SOXX 순방향: 🟢 매수 방향 (BULLISH)", message)
         self.assertNotIn("기초시장 방향", message)
         self.assertNotIn("종목 방향", message)
         self.assertIn("SOXX: HH_HL", message)
@@ -148,8 +150,10 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(sheet_rows[0][2]["dedup_sec"], 0)
         self.assertEqual(sheet_rows[0][2]["trend_direction"], "BULLISH")
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
-        self.assertIn("🔴 [USA] [매매] SELL SOXS", result["message"])
-        self.assertIn("• SOXX 순방향 신호: 🟢 매수 (BULLISH)", result["message"])
+        self.assertIn("🟢 [USA] [SOXX SIGNAL] BULLISH", result["message"])
+        self.assertNotIn("SOXS", result["message"])
+        self.assertNotIn("SOXL", result["message"])
+        self.assertIn("• SOXX 순방향: 🟢 매수 방향 (BULLISH)", result["message"])
         self.assertNotIn("기초시장 방향", result["message"])
         self.assertNotIn("종목 방향", result["message"])
         self.assertNotIn("다음 진입 후보", result["message"])
@@ -162,8 +166,10 @@ class TradeSignalContractTests(unittest.TestCase):
     def test_inverse_ticker_orders_are_always_described_in_soxx_direction(self):
         signal = self.make_signal()
         cases = (
-            ("BUY", "SOXS", "BEARISH", "🔴 매도 (BEARISH)"),
-            ("SELL", "SOXL", "BULLISH", "🔴 매도 (BEARISH)"),
+            ("BUY", "SOXL", "BULLISH", "🟢 [USA] [SOXX SIGNAL] BULLISH"),
+            ("SELL", "SOXS", "BULLISH", "🟢 [USA] [SOXX SIGNAL] BULLISH"),
+            ("BUY", "SOXS", "BEARISH", "🔴 [USA] [SOXX SIGNAL] BEARISH"),
+            ("SELL", "SOXL", "BEARISH", "🔴 [USA] [SOXX SIGNAL] BEARISH"),
         )
         for action, ticker, direction, expected in cases:
             with self.subTest(action=action, ticker=ticker):
@@ -175,7 +181,10 @@ class TradeSignalContractTests(unittest.TestCase):
                     reason_code="TEST_MAPPING",
                 )
                 message = format_trade_event(event)
-                self.assertIn(f"• SOXX 순방향 신호: {expected}", message)
+                self.assertIn(expected, message)
+                self.assertNotIn("SOXL", message)
+                self.assertNotIn("SOXS", message)
+                self.assertNotIn("VIXY", message)
                 self.assertNotIn("종목 방향", message)
                 self.assertNotIn("기초시장 방향", message)
 
