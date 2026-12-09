@@ -781,11 +781,27 @@ def _market_regime_status_message(
             f"{reference_confidence:.0f}%"
             if reference.get("status") in {"READY", "PARTIAL"} else "산출 보류"
         )
-        structure_progress = (
-            _market_regime_confirmation_progress("USA", result, now_kst=now_kst)
-            if direction in {"BULLISH", "BEARISH"}
-            else "• 진입 확인: SOXX/VIXY 방향 구조 일치 대기"
+        swing = (
+            result.get("swing_structure_trade")
+            if isinstance(result.get("swing_structure_trade"), dict) else {}
         )
+        entry_direction = str(swing.get("entry_direction") or "").upper()
+        if direction == "BULLISH":
+            structure_progress = (
+                "• 진입 단계: SOXX 상향 BOS + VIXY LH/LL 확인 완료 — "
+                "서로 다른 완료 1분봉 2회 확인 후 SOXL 진입"
+                if entry_direction == "BULLISH"
+                else "• 진입 단계: BULLISH 구조 확인 — SOXX HH 상향 BOS 대기"
+            )
+        elif direction == "BEARISH":
+            structure_progress = (
+                "• 진입 단계: SOXX 하향 BOS + VIXY HH/HL 확인 완료 — "
+                "서로 다른 완료 1분봉 2회 확인 후 SOXS 진입"
+                if entry_direction == "BEARISH"
+                else "• 진입 단계: BEARISH 구조 확인 — SOXX LL 하향 BOS 대기"
+            )
+        else:
+            structure_progress = "• 진입 단계: SOXX/VIXY 방향 구조 일치 대기"
         lines = [
             f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [SOXX/VIXY STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
             f"• 구조 판정: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
