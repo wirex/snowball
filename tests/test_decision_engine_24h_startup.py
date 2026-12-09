@@ -171,7 +171,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         armed = {mode for mode in ("KOR", "USA") if is_selected(mode)}
         self.assertEqual(armed, {"USA"})
 
-    def test_confirmed_startup_direction_is_written_once_to_trading_sheet(self):
+    def test_startup_direction_notice_never_writes_to_trading_sheet(self):
         sent_messages = []
         sheet_rows = []
         now_kst = datetime(
@@ -211,19 +211,15 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertTrue(notice("USA", result, now_kst=now_kst))
         self.assertEqual(pending, set())
         self.assertEqual(len(sent_messages), 1)
-        self.assertEqual(len(sheet_rows), 1)
-        column, summary, trend_direction = sheet_rows[0]
-        self.assertEqual(column, 14)
-        self.assertEqual(trend_direction, "BEARISH")
-        self.assertIn("[STARTUP DIRECTION] 재시작 후 현재 방향 확인", summary)
-        self.assertIn("현재 방향: BEARISH", summary)
-        self.assertIn("6개 ETF 참고 점수: +16.13/100", summary)
-        self.assertIn("6개 ETF 참고 합의도: 62%", summary)
-        self.assertIn("SOXX HH/HL·LH/LL 구조", summary)
+        self.assertIn("[STARTUP DIRECTION] 재시작 후 현재 방향 확인", sent_messages[0])
+        self.assertIn("현재 방향: BEARISH", sent_messages[0])
+        # A status-only restart notice is never a trade event, even when READY.
+        self.assertEqual(sheet_rows, [])
 
-        # A consumed startup latch cannot write the same market snapshot again.
+        # A consumed startup latch cannot replay or create a worksheet row.
         self.assertFalse(notice("USA", result, now_kst=now_kst))
-        self.assertEqual(len(sheet_rows), 1)
+        self.assertEqual(len(sent_messages), 1)
+        self.assertEqual(sheet_rows, [])
 
     def test_startup_wait_notice_consumes_pending_and_never_replays_as_late_startup(self):
         sent_messages = []
