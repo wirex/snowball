@@ -227,14 +227,15 @@ def format_trade_event(event):
     icon = "🟢" if action == "BUY" and direction == "BULLISH" else (
         "🔴" if action == "BUY" else "🟠"
     )
+    direction_label = "매수 방향" if action == "BUY" else "매도 대상 방향"
     lines = [
         f"{icon} [{market}] [매매] {action} {ticker}",
         f"• 알고리즘: {strategy_id}",
-        f"• 최종 방향: {direction}",
+        f"• {direction_label}: {direction}",
     ]
     held = _text(event.get("held_direction"), limit=16).upper()
     next_direction = _text(event.get("next_direction"), limit=16).upper()
-    if held:
+    if held and action != "SELL":
         lines.append(f"• 보유 방향: {held}")
     if next_direction:
         lines.append(f"• 다음 진입 후보: {next_direction}")
