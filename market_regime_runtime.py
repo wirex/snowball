@@ -1614,7 +1614,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             if is_usa_soxx_structure_direction
             else (
                 "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
-                "QQQ/SOXX/VIXY 동일 완료 5분봉"
+                "SOXX 완료 5분봉"
             )
         )
     else:
@@ -1816,7 +1816,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"{confidence_text}\n"
         f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
-        "\n• 방향은 SOXX/VIXY 구조로 판정하며, 진입·청산은 BOS·구조 무효화 및 주문 안전조건을 별도로 확인합니다."
+        "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정하며, VIXY는 참고 데이터입니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -1982,11 +1982,11 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
-    # USA composite scores remain diagnostic; SOXX/VIXY structure owns trade timing.
+    # USA composite scores and VIXY remain diagnostic; SOXX structure owns official direction and trade timing.
     if mode != "USA":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # USA status publication follows the SOXX/VIXY structure source key,
+    # USA status publication follows the SOXX-only structure source key,
     # not the six-ETF composite bar key. It also publishes WAIT when structure
     # data is missing or stale, while suppressing repeated identical status lines.
     if mode == "USA":
@@ -4171,7 +4171,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXX/VIXY HH/HL·LH/LL 구조 "
+        "| 공식 방향=SOXX HH/HL·LH/LL 구조 
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
