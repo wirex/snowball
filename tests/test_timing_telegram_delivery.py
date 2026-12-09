@@ -606,15 +606,13 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("판정 품질 미충족", messages[2])
         self.assertNotIn("KOR", messages[2])
         self.assertEqual(pending, set())
-        self.assertEqual(len(sheet_rows), 1)
-        self.assertIs(sheet_rows[0][1], messages[2])
-        self.assertEqual(sheet_rows[0][3], "BULLISH")
+        self.assertEqual(sheet_rows, [])  # Startup direction notices never enter worksheets.
         self.assertEqual(persisted["notifications"], {"KOR": {}, "USA": {}})
         # Each market sends its wait and actual direction at most once per process.
         self.assertFalse(notice("USA", usa_first, now_kst=fixed_now))
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
         self.assertEqual(len(messages), 3)
-        self.assertEqual(len(sheet_rows), 1)  # No duplicate startup rows.
+        self.assertEqual(sheet_rows, [])  # No startup direction rows at all.
 
     def test_startup_direction_uses_live_soxx_direction_not_saved_direction(self):
         messages = []
@@ -696,7 +694,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("저장된 마지막 확정 방향", messages[0])
         self.assertIn("2026-12-09 15:16:00+09:00", messages[0])
         self.assertIn("-42.76/100", messages[0])
-        self.assertEqual(sheet_rows[0][3], "BEARISH")
+        self.assertEqual(sheet_rows, [])  # KOR startup notices are also excluded.
         self.assertEqual(pending, {"USA"})
 
         # USA must not present a saved BEARISH snapshot as the current direction.
@@ -705,7 +703,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("BEARISH", messages[1])
         self.assertNotIn("저장된 마지막 확정 방향", messages[1])
         self.assertEqual(pending, {"USA"})
-        self.assertEqual(len(sheet_rows), 1)
+        self.assertEqual(sheet_rows, [])
 
         # A live SOXX BULLISH structure overrides the persisted BEARISH snapshot,
         # even while reference consensus is weak and 5m persistence is 1/2.
@@ -726,11 +724,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("BEARISH", messages[2])
         self.assertNotIn("저장된 마지막 확정 방향", messages[2])
         self.assertIn("6개 ETF 참고 점수: -13.95/100", messages[2])
-        self.assertEqual(sheet_rows[1][3], "BULLISH")
+        self.assertEqual(sheet_rows, [])  # Live USA startup direction is Telegram-only.
         self.assertEqual(pending, set())
         self.assertFalse(notice("USA", live_bullish, now_kst=fixed_now))
         self.assertEqual(len(messages), 3)
-        self.assertEqual(len(sheet_rows), 2)
+        self.assertEqual(sheet_rows, [])
 
     def test_confirmed_direction_snapshot_is_saved_and_survives_market_date_rollover(self):
         fixed_now = datetime(
