@@ -103,7 +103,8 @@ def analyze_swing_structure(
     Bullish entry: HH is followed by HL, then price breaks above that HH.
     Bearish entry: LL is followed by LH, then price breaks below that LL.
     Bullish-position exit: first break below its confirmed HL support.
-    Bearish-position exit: first break above its confirmed LH resistance.
+    Bearish-position exit: two consecutive completed 1m closes above its LH resistance.
+    A live-quote-only LH reclaim is observation-only and never triggers an exit.
     """
     rows = _clean_bars(candles)
     price = _finite(current_price)
@@ -129,6 +130,10 @@ def analyze_swing_structure(
         "bearish_breakdown": False,
         "break_below_hl": False,
         "break_above_lh": False,
+        "break_above_lh_intrabar": False,
+        "break_above_lh_candidate": False,
+        "break_above_lh_observation": False,
+        "break_above_lh_close_count": 0,
         "break_above_hh": False,
         "break_below_ll": False,
         "reason": "",
@@ -209,8 +214,26 @@ def analyze_swing_structure(
         result["bearish_breakdown"] = (
             price < latest_low["price"] * (1.0 - entry_buffer)
         )
-        result["break_above_lh"] = (
-            price > latest_high["price"] * (1.0 + exit_buffer)
+        lh_exit_level = latest_high["price"] * (1.0 + exit_buffer)
+        consecutive_close_count = 0
+        for completed_bar in reversed(rows):
+            if completed_bar["close"] > lh_exit_level:
+                consecutive_close_count += 1
+                if consecutive_close_count >= 2:
+                    break
+            else:
+                break
+        intrabar_reclaim = price > lh_exit_level
+        result["break_above_lh_intrabar"] = bool(intrabar_reclaim)
+        result["break_above_lh_close_count"] = min(2, consecutive_close_count)
+        result["break_above_lh_candidate"] = bool(
+            intrabar_reclaim and consecutive_close_count == 1
+        )
+        result["break_above_lh"] = bool(
+            intrabar_reclaim and consecutive_close_count >= 2
+        )
+        result["break_above_lh_observation"] = bool(
+            intrabar_reclaim and consecutive_close_count < 2
         )
 
     # These inverse-side breakouts are used only as the opposite ETF's
@@ -385,7 +408,10 @@ def analyze_usa_swing_trade_structure(
             if soxx.get("break_above_lh"):
                 level = soxx.get("latest_lh") or {}
                 code = "SOXX_LH_BREAK"
-                detail = f"SOXX 최근 LH 저항선 상향 돌파 ${_finite(level.get('price'), 0.0):,.2f}"
+                detail = (
+                    f"SOXX 최근 LH 저항선 2개 연속 완료 1분봉 종가 상향 돌파 "
+                    f"${_finite(level.get('price'), 0.0):,.2f}"
+                )
             elif vixy.get("break_below_ll"):
                 level = vixy.get("latest_ll") or {}
                 code = "VIXY_LL_BREAK"
