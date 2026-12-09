@@ -36,8 +36,12 @@ class StartupAccountAdoptionTests(unittest.TestCase):
             "USA_LEV": "SOXL", "USA_INV": "SOXS",
             "MANUAL_PROTECTED_TICKERS": set(), "_safe_float": _safe_float,
             "_as_kst_datetime": lambda value=None: value or self.now,
-            "_decision_engine_market_holdings": lambda mode: self.holdings.get(mode),
-            "_decision_engine_holding_qty": lambda mode, holdings, ticker: int(
+            "_kor_decision_engine_holdings": lambda force=False: self.holdings["KOR"],
+            "_usa_soxx_orb_holdings": lambda force=False: self.holdings["USA"],
+            "_kor_decision_engine_holding_qty": lambda holdings, ticker: int(
+                ((holdings or {}).get(ticker) or {}).get("qty", 0) or 0
+            ),
+            "_usa_soxx_orb_qty": lambda holdings, ticker: int(
                 ((holdings or {}).get(ticker) or {}).get("qty", 0) or 0
             ),
             "_manual_position_get_state": lambda: self.manual_state,
