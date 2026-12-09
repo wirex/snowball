@@ -250,6 +250,18 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             self.assertIn(f'VERSION = "{version}"', source)
 
 
+    def test_vixy_cache_policy_is_bounded_to_same_cycle_and_five_minutes(self):
+        self.assertIn("USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC = 300.0", self.runtime)
+        self.assertIn("USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC = 180.0", self.runtime)
+        self.assertIn("cycle_key=cycle_key", self.runtime)
+        self.assertIn("이전 거래일 데이터 재사용 차단", self.runtime)
+        self.assertIn("vixy_price_is_fresh=vixy_price_is_fresh", self.runtime)
+        self.assertIn("신규 진입 차단, SOXX 구조 청산 감시는 유지", self.runtime)
+        self.assertIn("마지막 정상봉 캐시", self.runtime)
+        strategy = (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8")
+        self.assertIn('if not vixy_price_is_fresh:', strategy)
+        self.assertIn('vixy["break_above_hh"] = False', strategy)
+        self.assertIn('vixy["break_below_ll"] = False', strategy)
     def test_usa_status_log_shows_soxx_vixy_bos_trade_basis(self):
         from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
 
