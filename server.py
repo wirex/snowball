@@ -4330,7 +4330,7 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    return (title_is_standard or title_is_usa_soxx) and has_strategy_id
+    return (title_is_standard or title_is_usa_soxl) and has_strategy_id
 
 
 def _is_trade_signal_sheet_row(message):
