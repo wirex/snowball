@@ -17,7 +17,7 @@ from trade_signal_contract import (
 )
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
-USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
+USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 # USA direction and KOR's embedded U.S. context share the six-factor model.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
@@ -1015,7 +1015,6 @@ def _market_regime_status_message(
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
 
-        lines.append("  - VIXY는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
@@ -1159,11 +1158,13 @@ def _market_regime_status_message(
             lines.append(
                 f"  - {contribution_light} {names[key]}: {suffix}{price_suffix}"
             )
+            if key == "SOXX":
+                lines.append("  - VIXY는 역방향 보정")
 
     # Show trend readiness, sparse-fit quality, and per-route fetch diagnostics.
     if mode == "USA" and include_quality_diagnostics:
         quality_items = []
-        for key in USA_ETF_INPUT_KEYS:
+        for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             bars = int(_safe_float(row.get("trend_bars"), 0) or 0)
@@ -1248,7 +1249,7 @@ def _market_regime_status_message(
             "UUP": "달러 ETF",
         }
         source_input_keys = (
-            KOR_US_CONTEXT_KEYS if mode == "KOR" else USA_ETF_INPUT_KEYS
+            KOR_US_CONTEXT_KEYS if mode == "KOR" else USA_ETF_DISPLAY_ORDER
         )
         for key in source_input_keys:
             row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
@@ -1265,7 +1266,7 @@ def _market_regime_status_message(
         diagnostic_items = []
         diagnostic_keys = (
             (*KOR_US_CONTEXT_KEYS, "KIS")
-            if mode == "KOR" else (*USA_ETF_INPUT_KEYS, "KIS")
+            if mode == "KOR" else (*USA_ETF_DISPLAY_ORDER, "KIS")
         )
         for key in diagnostic_keys:
             # ETF collector errors are keyed as ETF:<symbol>; support both
