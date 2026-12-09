@@ -83,27 +83,29 @@ class UsaVixyCachePolicyTests(unittest.TestCase):
         signal, _calls = self._evaluate(vixy_end_age=300.0)
         self.assertEqual(signal["vixy_data_mode"], "CACHED")
         self.assertEqual(signal["vixy_cache_age_sec"], 300.0)
-        self.assertIn("VIXY=", signal["source_key"])
-    def test_vixy_older_than_five_minutes_blocks_entries_but_keeps_soxx_exit(self):
+        self.assertTrue(signal["source_key"].startswith("SOXX:"))
+        self.assertNotIn("VIXY", signal["source_key"])
+    def test_vixy_older_than_five_minutes_does_not_affect_soxx_direction(self):
         signal, _calls = self._evaluate(
             vixy_end_age=301.0, soxx_price=100.70
         )
         self.assertEqual(signal["vixy_data_mode"], "MISSING")
-        self.assertEqual(signal["market_direction"], "WAIT")
+        self.assertEqual(signal["market_direction"], "BULLISH")
         self.assertEqual(signal["entry_direction"], "")
         self.assertTrue(signal["exit_bullish_position"])
         self.assertTrue(
             signal["trade_signal"]["exit_by_direction"]["BULLISH"]["triggered"]
         )
         self.assertEqual(signal["trade_signal"]["status"], "READY")
-        self.assertIn("VIXY:MISSING", signal["source_key"])
+        self.assertTrue(signal["source_key"].startswith("SOXX:"))
+        self.assertNotIn("VIXY", signal["source_key"])
 
     def test_missing_vixy_does_not_suppress_soxx_only_protective_exit(self):
         signal, _calls = self._evaluate(
             vixy_end_age=None, soxx_price=100.70
         )
         self.assertEqual(signal["vixy_data_mode"], "MISSING")
-        self.assertEqual(signal["market_direction"], "WAIT")
+        self.assertEqual(signal["market_direction"], "BULLISH")
         self.assertEqual(signal["entry_direction"], "")
         self.assertTrue(signal["exit_bullish_position"])
         self.assertEqual(signal["trade_signal"]["status"], "READY")
@@ -121,7 +123,7 @@ class UsaVixyCachePolicyTests(unittest.TestCase):
             "vixy": {"structure_pattern": "LH_LL", "bearish_setup": True},
             "trade_signal": {"entry": {}, "exit_by_direction": {}},
         })
-        self.assertIn("마지막 정상봉 캐시 240s", line)
+        self.assertIn("참고 데이터 캐시 240s", line)
 
 
 if __name__ == "__main__":
