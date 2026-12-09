@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.30
+# Version: 12.09.31
 # 12.09.22: Keep KOR/USA session notices file-log-only; never route them to TRADING.
 # 12.09.22: Write only the first confirmed restart direction snapshot per selected market.
 # 12.09.21: Bump the application build after SnowBall branding and version-isolation fixes.
@@ -146,7 +146,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.30"
+VERSION = "12.09.31"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11702,6 +11702,7 @@ def _decision_engine_poll_positions(mode, now_kst):
     if _decision_engine_reconcile_pending(mode, state) == "WAIT":
         return
     _daily_single_trade_adopt_legacy_position(mode, state, now_kst)
+    _account_adopt_startup_strategy_holding(mode, state, now_kst)
     position = (state.get("positions") or {}).get(mode)
     if not isinstance(position, dict):
         return
