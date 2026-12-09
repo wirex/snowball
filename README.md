@@ -449,6 +449,8 @@ Every market-aware Telegram title starts with the market tag before any light or
 - The trade-decision row is an audit of the strategy's direction/entry judgment, not evidence of an order or fill. Actual order requests, order status, and verified fills remain separate event rows.
 - The title classifier recognizes both legacy `📌 [매매] USA` headings and market-first headings such as `[USA] 🔴 📌 [매매]`.
 
+
+**AUTO ON/OFF decision audit and startup exclusion — 12.10.02:** Confirmed strategy trade-decision events are written to the TRADING worksheet regardless of whether `/auto on` or `/auto off` is active. In observation mode, these rows record the strategy's intended BUY/SELL decision only; they do not authorize or imply a broker order. Startup direction snapshots, routine market-direction/status updates, timing-only notices, and BOS/CHoCH observations are not trade-decision rows and are excluded. Broker order requests, lifecycle updates, and verified fills remain separate records.
 ## Telegram purpose and category headers — 11.27.21
 
 Every market-aware Telegram alert now receives one consistent purpose tag and one detailed category tag immediately after the market label. The three purpose groups and six detailed categories are:
