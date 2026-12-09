@@ -263,6 +263,27 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('vixy["break_above_hh"] = False', strategy)
         self.assertIn('vixy["break_below_ll"] = False', strategy)
 
+    def test_usa_swing_trade_basis_helper_is_exported_to_server_namespace(self):
+        from market_regime_runtime import install_market_regime_runtime
+
+        namespace = {}
+        namespace.update(install_market_regime_runtime(namespace))
+        helper = namespace.get("_market_regime_usa_swing_trade_basis_line")
+        self.assertTrue(callable(helper))
+        line = helper({
+            "market_direction": "BULLISH",
+            "soxx": {
+                "structure_pattern": "HH_HL",
+                "bullish_setup": True,
+                "bullish_breakout": False,
+                "latest_hh": {"price": 100.0},
+            },
+            "vixy": {"structure_pattern": "LH_LL", "bearish_setup": True},
+            "trade_signal": {"entry": {}, "exit_by_direction": {}},
+        })
+        self.assertIn("BULLISH", line)
+        self.assertIn("SOXX=HH/HL", line)
+
     def test_usa_status_log_shows_soxx_vixy_bos_trade_basis(self):
         from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
 
