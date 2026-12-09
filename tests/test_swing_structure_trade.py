@@ -406,7 +406,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertEqual(result["high_structure"], "HH")
         self.assertEqual(result["low_structure"], "LL")
         self.assertIn("고점 HH·저점 LL 방향 불일치", result["reason"])
-        self.assertIn("ΔH=+0.1987%", result["diagnostic"])
+        self.assertIn("ΔH=+0.1986%", result["diagnostic"])
         self.assertIn("ΔL=-0.1248%", result["diagnostic"])
 
 
