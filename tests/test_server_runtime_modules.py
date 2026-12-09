@@ -95,7 +95,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_telegram_module_installs_command_handler(self):
         installed = install_telegram_commands({})
-        self.assertEqual(set(installed), {"handle_telegram_command"})
+        self.assertEqual(set(installed), {"handle_telegram_command", "resolve_telegram_command_market"})
         self.assertEqual(installed["handle_telegram_command"].__name__, "handle_telegram_command")
 
     def test_server_retires_legacy_multi_strategy_data_loop(self):
