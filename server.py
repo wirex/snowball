@@ -140,7 +140,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.14"
+VERSION = "12.09.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

@@ -660,8 +660,10 @@ def _market_regime_usa_swing_trade_basis_line(signal):
             entry.get("ticker")
             or ("SOXL" if entry_direction == "BULLISH" else "SOXS")
         ).upper()
+        soxx_signal = "매수" if entry_direction == "BULLISH" else "매도"
         decision_text = (
-            f"구조 신호={ticker} 방향(완료 1분봉 2회 확인 적용)"
+            f"SOXX 순방향 신호={soxx_signal} ({entry_direction}) "
+            f"| 주문 ETF={ticker} (완료 1분봉 2회 확인 적용)"
         )
     elif expected_vixy and not bool(
         soxx.get("bullish_breakout")
@@ -3922,10 +3924,10 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             if not quote_above_lh:
                 if watch_active:
                     cancel_message = (
-                        "🟡 [USA] [반전 관찰 해제] SOXX가 LH 저항선 아래로 복귀\n"
+                        "🟡 [USA] [SOXX 반전 관찰 해제] LH 저항선 아래로 복귀\n"
                         f"• SOXX 현재가 ${_safe_float(soxx_watch.get('current_price'), 0.0):,.4f} "
                         f"| LH ${lh_price:,.4f}\n"
-                        "• SOXS 매도 확정 아님 — 다음 완료 1분봉 구조를 다시 관찰합니다."
+                        "• SOXX 순방향 매수 전환 미확정 — 관찰을 해제하고 다음 완료봉을 기다립니다."
                     )
                     watcher = globals().get("send_telegram_message")
                     try:
@@ -3955,14 +3957,14 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 )
                 if not already_notified and (close_count >= 1 or not watch_active):
                     watch_message = (
-                        "🟡 [USA] [반전 관찰] SOXX LH 상향 돌파 — SOXS 매도 미확정\n"
-                        "• 기초시장 방향: 🔴 BEARISH → 🟡 반전 확인 중\n"
-                        "• 보유 ETF: SOXS | 종목 방향: 🟢 BULLISH (기초시장 역방향)\n"
+                        "🟡 [USA] [SOXX 반전 관찰] LH 상향 돌파 — 순방향 매수 전환 미확정\n"
+                        "• SOXX 구조: 🔴 하락 구조 → 🟡 상승 전환 확인 중\n"
+                        "• 매매 대기: SOXS 보유분 매도 후 SOXL 매수 — 아직 신호/주문 미확정\n"
                         f"• SOXX 현재가 ${_safe_float(soxx_watch.get('current_price'), 0.0):,.4f} "
                         f"| LH ${lh_price:,.4f}\n"
                         f"• 확인: {confirmation_line}\n"
                         "• 확정 조건: 서로 다른 완료 1분봉 종가 2개 연속 LH 상단 유지\n"
-                        "• 현재는 관찰 알림이며 매도 신호나 주문이 아닙니다."
+                        "• 현재는 관찰 알림이며 매매 신호나 주문이 아닙니다."
                     )
                     watcher = globals().get("send_telegram_message")
                     sent_watch = False
