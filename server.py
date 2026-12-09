@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.12
+# Version: 12.09.13
+# 12.09.13: Export USA swing basis logger into the shared server namespace.
 # 12.09.12: Reuse same-cycle last-good VIXY bars for up to five minutes.
 # 12.09.11: Make SOXX/VIXY structure the single public USA direction authority.
 # 12.09.10: Show SOXX/VIXY swing-structure trade evidence in USA direction logs.
@@ -139,7 +140,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.12"
+VERSION = "12.09.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
