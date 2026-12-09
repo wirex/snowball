@@ -12,7 +12,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-VERSION = "12.09.15"
+VERSION = "12.09.16"
 
 # USA swing-structure trading is evaluated separately; this six-ETF score remains diagnostic context.
 
@@ -65,7 +65,7 @@ SIMPLE_US_WEIGHTS = {
 }
 
 # The six-ETF USA composite is retained as a diagnostic reference only.
-# Live USA direction and trade routing are owned by the SOXX/VIXY structure path.
+# Live USA direction and trade routing are owned by the SOXX-only structure path.
 # Inverse price factors are normalized by _factor_signal before reference scoring.
 USA_DIRECTION_WEIGHTS = dict(SIMPLE_US_WEIGHTS)
 
