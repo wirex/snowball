@@ -563,70 +563,60 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(pending, {"KOR", "USA"})
         self.assertEqual(sheet_rows, [])  # WAIT notice is never written.
 
-        # Repeated non-directional samples do not spam or consume the pending direction.
+        # KOR preserves its one-shot startup WAIT behavior.
         self.assertFalse(notice("KOR", {
             "evaluated": True, "status": "PARTIAL", "direction": "NEUTRAL",
             "score": -23.64, "confidence": 45.0,
         }, now_kst=fixed_now))
-        self.assertEqual(len(messages), 1)
-        self.assertEqual(pending, {"KOR", "USA"})
-
         kor_first = {
             "evaluated": True, "status": "READY", "direction": "BEARISH",
             "score": -42.76, "confidence": 90.0, "data_key": "kor-bar-1",
         }
-        self.assertTrue(notice("KOR", kor_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 2)
-        self.assertIn("[KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[1])
-        self.assertIn("BEARISH (하락)", messages[1])
-        self.assertIn("-42.76/100", messages[1])
-        self.assertIn("판정: READY", messages[1])
-        self.assertIn("BEARISH 1/2", messages[1])
-        self.assertNotIn("BEARISH 2/2", messages[1])
-        self.assertNotIn("USA", messages[1])
-        self.assertEqual(len(sheet_rows), 1)
-        self.assertEqual(sheet_rows[0][0], 14)
-        self.assertIs(sheet_rows[0][1], messages[1])
-        self.assertEqual(sheet_rows[0][2], 5)
-        self.assertEqual(sheet_rows[0][3], "BEARISH")
-        self.assertEqual(pending, {"USA"})
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(pending, {"USA"})
+        self.assertEqual(sheet_rows, [])
 
-        # USA can report its first directional PARTIAL sample even below 60% confidence.
-        self.assertTrue(notice("USA", {
-            "evaluated": True, "status": "PARTIAL", "direction": "NEUTRAL",
-            "score": 2.5, "confidence": 40.0,
-        }, now_kst=fixed_now))
-        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[2])
-        self.assertNotIn("NEUTRAL", messages[2])
+        # The initial USA WAIT notice must not consume the startup latch.
+        self.assertTrue(notice("USA", None, now_kst=fixed_now))
+        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[1])
+        self.assertNotIn("BEARISH", messages[1])
+        self.assertEqual(pending, {"USA"})
+
+        # USA's current direction must come from SOXX structure. The
+        # reference-model confidence and the 5m persistence counter do not
+        # suppress the structure direction; entry checks remain independent.
         usa_first = {
-            "evaluated": True, "status": "PARTIAL", "direction": "BULLISH",
-            "score": 29.98, "confidence": 45.0, "data_key": "usa-bar-1",
+            "evaluated": True, "duplicate_bar": False, "status": "READY",
+            "direction": "BULLISH", "direction_source": "SOXX_STRUCTURE",
+            "composite_reference": {"score": 29.98, "confidence": 45.0},
+            "usa_direction_confirmation_count": 1,
+            "usa_direction_confirmed": False,
+            "data_key": "usa-soxx-structure-1",
         }
-        self.assertNotIn("usa_timing_5m_bucket", usa_first)
         self.assertTrue(notice("USA", usa_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 4)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[3])
-        self.assertIn("BULLISH (상승)", messages[3])
-        self.assertIn("+29.98/100", messages[3])
-        self.assertIn("판정: PARTIAL", messages[3])
-        self.assertIn("방향 합의도: 45%", messages[3])
-        self.assertIn("세션: DAY", messages[3])
-        self.assertIn("판정 품질 미충족", messages[3])
-        self.assertNotIn("KOR", messages[3])
+        self.assertEqual(len(messages), 3)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[2])
+        self.assertIn("BULLISH (상승)", messages[2])
+        self.assertIn("6개 ETF 참고 점수: +29.98/100", messages[2])
+        self.assertIn("판정: READY", messages[2])
+        self.assertIn("6개 ETF 참고 합의도: 45%", messages[2])
+        self.assertIn("BOS", messages[2])
+        self.assertIn("완료 1분봉 2회", messages[2])
+        self.assertNotIn("판정 품질 미충족", messages[2])
+        self.assertNotIn("KOR", messages[2])
         self.assertEqual(pending, set())
-        self.assertEqual(len(sheet_rows), 2)
-        self.assertIs(sheet_rows[1][1], messages[3])
-        self.assertEqual(sheet_rows[1][3], "BULLISH")
+        self.assertEqual(len(sheet_rows), 1)
+        self.assertIs(sheet_rows[0][1], messages[2])
+        self.assertEqual(sheet_rows[0][3], "BULLISH")
         self.assertEqual(persisted["notifications"], {"KOR": {}, "USA": {}})
-
         # Each market sends its wait and actual direction at most once per process.
         self.assertFalse(notice("USA", usa_first, now_kst=fixed_now))
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 4)
-        self.assertEqual(len(sheet_rows), 2)  # No duplicate startup rows.
+        self.assertEqual(len(messages), 3)
+        self.assertEqual(len(sheet_rows), 1)  # No duplicate startup rows.
 
-    def test_startup_direction_restores_last_saved_direction_immediately(self):
+    def test_startup_direction_uses_live_soxx_direction_not_saved_direction(self):
         messages = []
         sheet_rows = []
         pending = {"KOR", "USA"}
@@ -645,9 +635,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     "last_confirmed_direction_source": "KOR_DECISION_ENGINE",
                 },
                 "USA": {
-                    "last_confirmed_direction": "BULLISH",
+                    "last_confirmed_direction": "BEARISH",
                     "last_confirmed_status": "READY",
-                    "last_confirmed_score": 9.43,
+                    "last_confirmed_score": -13.95,
                     "last_confirmed_confidence": 77.0,
                     "last_confirmed_at": "2026-12-09T19:35:00+09:00",
                     "last_confirmed_direction_source": "SOXX_STRUCTURE",
@@ -700,6 +690,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         namespace["_market_regime_state_save"] = lambda: True
         notice = installed["_market_regime_startup_direction_notice"]
 
+        # KOR retains its existing persisted restart snapshot behavior.
         self.assertTrue(notice("KOR", None, now_kst=fixed_now))
         self.assertIn("BEARISH (하락)", messages[0])
         self.assertIn("저장된 마지막 확정 방향", messages[0])
@@ -708,14 +699,37 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(sheet_rows[0][3], "BEARISH")
         self.assertEqual(pending, {"USA"})
 
+        # USA must not present a saved BEARISH snapshot as the current direction.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("BULLISH (상승)", messages[1])
-        self.assertIn("6개 ETF 참고 점수: +9.43/100", messages[1])
-        self.assertIn("저장된 마지막 확정 방향", messages[1])
+        self.assertIn("현재 방향 확인 대기", messages[1])
+        self.assertNotIn("BEARISH", messages[1])
+        self.assertNotIn("저장된 마지막 확정 방향", messages[1])
+        self.assertEqual(pending, {"USA"})
+        self.assertEqual(len(sheet_rows), 1)
+
+        # A live SOXX BULLISH structure overrides the persisted BEARISH snapshot,
+        # even while reference consensus is weak and 5m persistence is 1/2.
+        live_bullish = {
+            "evaluated": True,
+            "duplicate_bar": False,
+            "status": "READY",
+            "direction": "BULLISH",
+            "direction_source": "SOXX_STRUCTURE",
+            "composite_reference": {"score": -13.95, "confidence": 45.0},
+            "usa_direction_confirmation_count": 1,
+            "usa_direction_confirmed": False,
+            "data_key": "soxx-live-bullish-1",
+        }
+        self.assertTrue(notice("USA", live_bullish, now_kst=fixed_now))
+        self.assertIn("BULLISH (상승)", messages[2])
+        self.assertIn("현재 방향: BULLISH (상승)", messages[2])
+        self.assertNotIn("BEARISH", messages[2])
+        self.assertNotIn("저장된 마지막 확정 방향", messages[2])
+        self.assertIn("6개 ETF 참고 점수: -13.95/100", messages[2])
         self.assertEqual(sheet_rows[1][3], "BULLISH")
         self.assertEqual(pending, set())
-        self.assertFalse(notice("USA", None, now_kst=fixed_now))
-        self.assertEqual(len(messages), 2)
+        self.assertFalse(notice("USA", live_bullish, now_kst=fixed_now))
+        self.assertEqual(len(messages), 3)
         self.assertEqual(len(sheet_rows), 2)
 
     def test_confirmed_direction_snapshot_is_saved_and_survives_market_date_rollover(self):

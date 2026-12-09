@@ -1,4 +1,4 @@
-"""Persist and restore only USA directions confirmed by consecutive SOXX 5m samples."""
+"""Persist USA directions only after consecutive SOXX 5m samples."""
 import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -118,7 +118,7 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(market["last_confirmed_confidence"], 68.0)
         self.assertEqual(market["direction_candidate_count"], 0)
 
-    def test_old_low_confidence_saved_bearish_is_rejected_on_restart(self):
+    def test_old_low_confidence_saved_bearish_is_not_replayed_on_restart(self):
         self.state["markets"]["USA"] = {
             "last_confirmed_direction": "BEARISH",
             "last_confirmed_status": "READY",
@@ -126,24 +126,23 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
             "last_confirmed_confidence": 51.0,
             "last_confirmed_at": "2026-12-09T17:12:00+09:00",
             "last_confirmed_direction_source": "SOXX_STRUCTURE",
-            # No two-bucket confirmation metadata: this is an old, unqualified save.
         }
         result = {
             "evaluated": False,
             "duplicate_bar": True,
             "status": "DATA_WAIT",
-            "direction": "NEUTRAL",
+            "direction": "WAIT",
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
         self.assertIn("현재 방향 확인 대기", self.messages[0])
-        self.assertIn("연속 완료 5분봉 2개", self.messages[0])
-        self.assertIn("합의도 60% 이상", self.messages[0])
         self.assertNotIn("BEARISH", self.messages[0])
         self.assertNotIn("하락", self.messages[0])
-        self.assertTrue(any("저장 방향 복원 제외" in line for line in self.logs))
+        self.assertEqual(
+            self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], {"USA"}
+        )
 
-    def test_valid_saved_direction_is_labelled_as_last_confirmed_not_current(self):
+    def test_valid_saved_direction_is_not_reported_as_current_without_live_soxx_data(self):
         self.state["markets"]["USA"] = {
             "last_confirmed_direction": "BULLISH",
             "last_confirmed_status": "READY",
@@ -158,12 +157,48 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
             "evaluated": False,
             "duplicate_bar": True,
             "status": "DATA_WAIT",
-            "direction": "NEUTRAL",
+            "direction": "WAIT",
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
-        self.assertIn("마지막 확정 방향(저장 복원): BULLISH", self.messages[0])
-        self.assertIn("현재 방향은 새 완료봉 데이터로 재확인 중", self.messages[0])
-        self.assertNotIn("• 현재 방향: BULLISH", self.messages[0])
+        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", self.messages[0])
+        self.assertNotIn("BULLISH", self.messages[0])
+        self.assertNotIn("저장된 마지막 확정 방향", self.messages[0])
+        self.assertEqual(
+            self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], {"USA"}
+        )
+
+    def test_live_soxx_bullish_is_sent_even_if_saved_and_reference_are_bearish(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_status": "READY",
+            "last_confirmed_score": -13.95,
+            "last_confirmed_confidence": 77.0,
+            "last_confirmed_at": "2026-12-09T17:12:00+09:00",
+            "last_confirmed_direction_source": "SOXX_STRUCTURE",
+            "last_confirmed_sample_count": 2,
+            "last_confirmed_sample_bucket": 101,
+        }
+        result = {
+            "evaluated": True,
+            "duplicate_bar": False,
+            "status": "READY",
+            "direction": "BULLISH",
+            "direction_source": "SOXX_STRUCTURE",
+            "composite_reference": {"score": -13.95, "confidence": 45.0},
+            "usa_direction_confirmation_count": 1,
+            "usa_direction_confirmed": False,
+            "data_key": "SOXX-live-BULLISH-1",
+        }
+
+        self.assertTrue(self.startup_notice("USA", result, self.now))
+        self.assertEqual(len(self.messages), 1)
+        self.assertIn("BULLISH (상승)", self.messages[0])
+        self.assertIn("현재 방향: BULLISH (상승)", self.messages[0])
+        self.assertNotIn("BEARISH", self.messages[0])
+        self.assertNotIn("저장된 마지막 확정 방향", self.messages[0])
+        self.assertIn("6개 ETF 참고 점수: -13.95/100", self.messages[0])
+        self.assertIn("BOS", self.messages[0])
+        self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
 
 
 if __name__ == "__main__":
