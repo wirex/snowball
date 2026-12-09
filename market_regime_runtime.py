@@ -1959,11 +1959,13 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         and direction in {"BULLISH", "BEARISH"}
         and (score is not None or is_usa_structure_direction)
         and (
-            not is_usa_structure_direction
-            or (
-                bool(result.get("usa_direction_confirmed"))
+            (
+                mode == "USA"
+                and is_usa_structure_direction
+                and bool(result.get("usa_direction_confirmed"))
                 and _safe_float(reference.get("confidence"), 0.0) >= 60.0
             )
+            or (mode != "USA" and score is not None)
         )
     )
 
