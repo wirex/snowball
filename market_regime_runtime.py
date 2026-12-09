@@ -714,6 +714,11 @@ def _market_regime_usa_structure_direction_result(result):
     if source_key:
         output["data_key"] = source_key
         output["bar_key"] = source_key
+        output["evaluated"] = True
+        output["duplicate_bar"] = False
+    else:
+        output["evaluated"] = False
+        output["duplicate_bar"] = False
     output["reason"] = str(
         swing.get("market_direction_reason")
         or swing.get("reason")
@@ -1750,13 +1755,24 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     result = result if isinstance(result, dict) else {}
     status = str(result.get("status") or "").upper().strip()
     direction = str(result.get("direction") or "").upper().strip()
-    score = _safe_float(result.get("score"), None)
+    is_usa_structure_direction = (
+        mode == "USA"
+        and str(result.get("direction_source") or "") == "SOXX_VIXY_STRUCTURE"
+    )
+    reference = (
+        result.get("composite_reference")
+        if isinstance(result.get("composite_reference"), dict) else {}
+    )
+    score = _safe_float(
+        reference.get("score") if is_usa_structure_direction else result.get("score"),
+        None,
+    )
     has_current_direction = bool(
         result.get("evaluated")
         and not result.get("duplicate_bar")
-        and status in {"READY", "PARTIAL"}
+        and status in ({"READY"} if is_usa_structure_direction else {"READY", "PARTIAL"})
         and direction in {"BULLISH", "BEARISH"}
-        and score is not None
+        and (score is not None or is_usa_structure_direction)
     )
 
     session = get_usa_session(now_kst) if mode == "USA" else (
@@ -1779,7 +1795,11 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             return False
 
         status_text = status if status else "INITIALIZING"
-        score_text = f" | 총점 참고: {score:+.2f}/100" if score is not None else ""
+        score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "총점 참고"
+        score_text = (
+            f" | {score_label}: {score:+.2f}/100"
+            if score is not None else ""
+        )
         message = (
             f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
             "재시작 후 현재 방향 확인 대기\n"
@@ -1812,26 +1832,34 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
 
     # Startup output is informational only. A PARTIAL directional result is
     # still useful to show; confidence and execution gates remain untouched.
-    confidence = _safe_float(result.get("confidence"), 0.0)
+    confidence = _safe_float(
+        reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
+        0.0,
+    )
     confirmation_progress = _market_regime_confirmation_progress(
         mode, result, now_kst=now_kst
     )
     light = "🟢" if direction == "BULLISH" else "🔴"
     label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
     confidence_text = (
-        f" | 방향 합의도: {confidence:.0f}%"
-        if status == "READY" or confidence > 0
-        else ""
+        f" | 6개 ETF 참고 합의도: {confidence:.0f}%"
+        if is_usa_structure_direction and confidence > 0
+        else (
+            f" | 방향 합의도: {confidence:.0f}%"
+            if status == "READY" or confidence > 0 else ""
+        )
     )
+    score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "종합 점수"
+    score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     message = (
-        f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
+        f"{light} [{mode}] [DIRECTION] [SOXX/VIXY STRUCTURE] [STARTUP DIRECTION] "
         "재시작 후 현재 방향 확인\n"
         f"• 현재 방향: {label}\n"
-        f"• 종합 점수: {score:+.2f}/100 | 판정: {status}"
+        f"• {score_label}: {score_text} | 구조 판정: {status}"
         f"{confidence_text}\n"
         f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
-        "\n• 해당 시장의 새 완료봉 데이터 기준 상태 보고이며, 신규 매수·매도 주문 지시가 아닙니다."
+        "\n• 방향은 SOXX/VIXY 구조로 판정하며, 진입·청산은 BOS·구조 무효화 및 주문 안전조건을 별도로 확인합니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -2001,9 +2029,37 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     if mode != "USA":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # Market status and BOS/CHoCH structure observations belong in runtime logs.
-    # USA trade alerts come from the separate SOXX/VIXY HH/HL and LH/LL engine.
-    if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
+    # USA status publication follows the SOXX/VIXY structure source key,
+    # not the six-ETF composite bar key. It also publishes WAIT when structure
+    # data is missing or stale, while suppressing repeated identical status lines.
+    if mode == "USA":
+        swing = (
+            result.get("swing_structure_trade")
+            if isinstance(result.get("swing_structure_trade"), dict) else {}
+        )
+        swing_source_key = str(swing.get("source_key") or "").strip()
+        session = str(swing.get("session") or get_usa_session(now_kst))
+        wait_reason = str(swing.get("reason") or "구조 데이터 대기")
+        status_key = (
+            swing_source_key
+            if swing_source_key
+            else f"WAIT:{session}:{wait_reason.split('(')[0]}"
+        )
+        state = _market_regime_state_load()
+        if not isinstance(state, dict) or bool(state.get("state_load_error")):
+            return False
+        notifications = state.get("notifications")
+        if not isinstance(notifications, dict):
+            notifications = {}
+            state["notifications"] = notifications
+        previous = notifications.get("USA")
+        previous = previous if isinstance(previous, dict) else {}
+        if str(previous.get("usa_structure_status_key") or "") == status_key:
+            return False
+        previous["usa_structure_status_key"] = status_key
+        notifications["USA"] = previous
+        _market_regime_state_save()
+    elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
     _market_regime_notify_structure_break(mode, result, now_kst=now_kst)
@@ -3930,6 +3986,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
+    result = _market_regime_usa_structure_direction_result(result)
     publish_started = time.perf_counter()
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
@@ -3977,7 +4034,8 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 방향입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF "
+        "| 공식 방향=SOXX/VIXY HH/HL·LH/LL 구조 "
+        "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
@@ -4029,6 +4087,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
+        "_market_regime_usa_structure_direction_result",
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
