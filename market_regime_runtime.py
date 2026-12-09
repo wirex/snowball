@@ -22,21 +22,16 @@ USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA Telegram timing is intentionally stricter than the minute-level scorer.
-USA_TIMING_CORE_KEYS = ("QQQ", "SOXX", "VIXY")
-USA_TIMING_PRIMARY_KEYS = ("QQQ", "SOXX")
-USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 1
+# USA direction and timing use the same two structure anchors.
+USA_TIMING_CORE_KEYS = ("SOXX", "VIXY")
+USA_TIMING_PRIMARY_KEYS = ("SOXX", "VIXY")
+USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
 
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
-    """Build the USA timing sample bucket from aligned QQQ/SOXX bars.
-
-    VIXY remains part of the direction score and must have valid 5m context,
-    but a single delayed VIXY bar must not suppress the whole timing stream.
-    It may lag the aligned QQQ/SOXX bucket by at most one completed 5m bucket.
-    """
+    """Build a 5m sample bucket only when SOXX and VIXY bars align."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     details = {}
     buckets = {}
@@ -113,7 +108,7 @@ def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
 
     return {
         "bucket": primary_bucket,
-        "reason": f"ALIGNED_QQQ_SOXX_VIXY_LAG_{vixy_lag}",
+        "reason": f"ALIGNED_SOXX_VIXY",
         "details": details,
         "buckets": buckets,
     }
@@ -537,10 +532,15 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
 
 def _market_regime_usa_swing_trade_basis_line(signal):
     """Explain the USA trade-only SOXX/VIXY structure in one status-log line."""
-    prefix = "• 매매 판단 근거: 미장 스윙구조 전략(방향 점수와 별도) | "
     if not isinstance(signal, dict):
-        return prefix + "구조 분석 대기"
+        return "• 최종 방향: 🟡 WAIT (SOXX/VIXY 구조 데이터 대기) | 구조 분석 대기"
 
+    market_direction = str(signal.get("market_direction") or "WAIT").upper()
+    direction_label = {
+        "BULLISH": "🟢 BULLISH (SOXX HH/HL + VIXY LH/LL)",
+        "BEARISH": "🔴 BEARISH (SOXX LH/LL + VIXY HH/HL)",
+    }.get(market_direction, "🟡 WAIT (SOXX/VIXY 구조 불일치 또는 미확정)")
+    prefix = f"• 최종 방향: {direction_label} | 매매 근거: "
     soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
     vixy = signal.get("vixy") if isinstance(signal.get("vixy"), dict) else {}
     trade_signal = (
@@ -682,6 +682,46 @@ def _market_regime_usa_swing_trade_basis_line(signal):
     return line
 
 
+def _market_regime_usa_structure_direction_result(result):
+    """Make SOXX/VIXY structure the single public USA direction authority.
+
+    The six-ETF composite remains attached as a diagnostic reference. Entry
+    still requires SOXX BOS, inverse VIXY confirmation and two distinct
+    completed one-minute samples in the existing trade adapter.
+    """
+    source = result if isinstance(result, dict) else {}
+    output = dict(source)
+    swing = (
+        output.get("swing_structure_trade")
+        if isinstance(output.get("swing_structure_trade"), dict) else {}
+    )
+    reference = {
+        "direction": str(output.get("direction") or "NEUTRAL").upper(),
+        "status": str(output.get("status") or "DATA_WAIT").upper(),
+        "score": _safe_float(output.get("score"), None),
+        "confidence": _safe_float(output.get("confidence"), 0.0),
+    }
+    direction = str(swing.get("market_direction") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = "WAIT"
+
+    output["composite_reference"] = reference
+    output["direction_source"] = "SOXX_VIXY_STRUCTURE"
+    output["direction"] = direction
+    output["status"] = "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT"
+    output["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
+    source_key = str(swing.get("source_key") or "").strip()
+    if source_key:
+        output["data_key"] = source_key
+        output["bar_key"] = source_key
+    output["reason"] = str(
+        swing.get("market_direction_reason")
+        or swing.get("reason")
+        or "SOXX/VIXY 구조 방향 확인 대기"
+    )
+    return output
+
+
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
 ):
@@ -691,7 +731,18 @@ def _market_regime_status_message(
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("direction") or "NEUTRAL").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
-    score = _safe_float(result.get("score"), None)
+    is_usa_structure_direction = (
+        mode == "USA"
+        and str(result.get("direction_source") or "") == "SOXX_VIXY_STRUCTURE"
+    )
+    reference = (
+        result.get("composite_reference")
+        if isinstance(result.get("composite_reference"), dict) else {}
+    )
+    score = _safe_float(
+        reference.get("score") if is_usa_structure_direction else result.get("score"),
+        None,
+    )
     now_kst = _as_kst_datetime(now_kst)
     if mode == "KOR":
         local_clock = now_kst.time().replace(tzinfo=None)
@@ -702,26 +753,51 @@ def _market_regime_status_message(
 
     labels = {
         "BULLISH": "BULLISH 🟢", "BEARISH": "BEARISH 🔴",
-        "NEUTRAL": "NEUTRAL 🟡",
+        "NEUTRAL": "NEUTRAL 🟡", "WAIT": "WAIT ⏳",
     }
     direction_light = {
         "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡",
     }.get(direction, "⚪")
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
-    confidence = _safe_float(result.get("confidence"), None)
+    confidence = _safe_float(
+        reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
+        None,
+    )
     confidence_text = (
         f"{confidence:.0f}%"
         if status in {"READY", "PARTIAL"} and confidence is not None
         else "산출 보류"
     )
-    lines = [
-        f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
-        f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-        _market_regime_confirmation_progress(mode, result, now_kst=now_kst),
-        f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
-        "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
-        "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
-    ]
+    if is_usa_structure_direction:
+        reference_direction = str(reference.get("direction") or "NEUTRAL").upper()
+        reference_confidence = _safe_float(reference.get("confidence"), 0.0)
+        reference_confidence_text = (
+            f"{reference_confidence:.0f}%"
+            if reference.get("status") in {"READY", "PARTIAL"} else "산출 보류"
+        )
+        structure_progress = (
+            _market_regime_confirmation_progress("USA", result, now_kst=now_kst)
+            if direction in {"BULLISH", "BEARISH"}
+            else "• 진입 확인: SOXX/VIXY 방향 구조 일치 대기"
+        )
+        lines = [
+            f"{direction_light} [USA] [DIRECTION] [SOXX/VIXY STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
+            f"• 구조 판정: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            structure_progress,
+            f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 실제 방향·주문 판정에는 미반영",
+            "• 공식 방향 기준: SOXX HH/HL + VIXY LH/LL = BULLISH | SOXX LH/LL + VIXY HH/HL = BEARISH | 불일치·미확정 = WAIT",
+            "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
+            "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
+        ]
+    else:
+        lines = [
+            f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
+            f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            _market_regime_confirmation_progress(mode, result, now_kst=now_kst),
+            f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
+            "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
+            "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
+        ]
 
     factors = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
     weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
