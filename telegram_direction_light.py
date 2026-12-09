@@ -21,7 +21,7 @@ def normalize_telegram_direction(value: Any) -> str:
 
 _DIRECTION_LABEL_PATTERN = re.compile(
     r"(?<![\w])(?P<spacing>[ \t]*)"
-    r"(?:(?P<existing_light>🟢|🔴|🟡|⚪)[ \t]*)?"
+    r"(?:(?P<existing_light>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]*)?"
     r"(?P<direction>BULLISH|BEARISH|NEUTRAL)\b",
     re.IGNORECASE,
 )
@@ -127,7 +127,7 @@ def normalize_telegram_market_title(message: Any) -> str:
     # Legacy Decision Engine title:
     # signal light -> market -> message category -> engine label.
     decision_header = re.match(
-        r"^(?P<light>🟢|🔴|🟡|⚪)[ \t]+(?:🧭[ \t]+)?"
+        r"^(?P<light>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+(?:🧭[ \t]+)?"
         r"\[DIRECTION\][ \t]+\[DECISION ENGINE\][ \t]+"
         r"\[(?P<market>USA|KOR)\](?P<tail>.*)$",
         first_plain,
@@ -143,7 +143,7 @@ def normalize_telegram_market_title(message: Any) -> str:
 
     # Legacy session title: move the fixed blue marker behind the market tag.
     legacy_session = re.match(
-        r"^(?P<direction>🟢|🔴|🟡|⚪)?[ \t]*🔵[ \t]*"
+        r"^(?P<direction>🟢|🔴|🟩|🟠|🟡|⚪)?[ \t]*🔵[ \t]*"
         r"(?P<market>\[(?:USA|KOR)\])[ \t]+"
         r"(?P<category>\[SESSION\][ \t]+(?:ACTIVE|START|END)\b.*)$",
         first_plain,
@@ -159,7 +159,7 @@ def normalize_telegram_market_title(message: Any) -> str:
         return "\n".join(lines)
 
     canonical_session = re.match(
-        r"^(?P<lights>(?:(?:🟢|🔴|🟡|⚪|🔵)[ \t]+)*)"
+        r"^(?P<lights>(?:(?:🟢|🔴|🟩|🟠|🟡|⚪|🔵)[ \t]+)*)"
         r"(?P<market>\[(?:USA|KOR)\])[ \t]+"
         r"(?:(?P<event>🔵)[ \t]+)?"
         r"(?P<category>\[SESSION\][ \t]+(?:ACTIVE|START|END)\b.*)$",
@@ -167,7 +167,7 @@ def normalize_telegram_market_title(message: Any) -> str:
         flags=re.IGNORECASE,
     )
     if canonical_session:
-        lights = re.findall(r"🟢|🔴|🟡|⚪|🔵", canonical_session.group("lights"))
+        lights = re.findall(r"🟢|🔴|🟩|🟠|🟡|⚪|🔵", canonical_session.group("lights"))
         market = canonical_session.group("market").upper()
         category = canonical_session.group("category")
         primary = lights[0] if lights else "🔵"
@@ -310,7 +310,26 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
         return text
 
     normalized = normalize_telegram_direction(direction)
-    icon = _DIRECTION_LIGHTS[normalized]
+    # Non-trade status notices use nearby shades so they cannot be mistaken
+    # for executable trade signals. Actual trade/order/signal headers retain
+    # the original saturated green/red lights.
+    title_line = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    is_trade_header = bool(re.search(
+        r"\[(?:매매|SOXL SIGNAL|BUY SIGNAL|TRADE|ORDER|FILL)\]",
+        title_line,
+        flags=re.IGNORECASE,
+    ))
+    _status_direction_lights = {
+        "BULLISH": "🔵",
+        "BEARISH": "🟠",
+        "NEUTRAL": "🟡",
+        "UNKNOWN": "⚪",
+    }
+    icon = (
+        _DIRECTION_LIGHTS[normalized]
+        if is_trade_header
+        else _status_direction_lights[normalized]
+    )
     # Operational reports still show market context when known. Blue is reserved
     # for the case where this message's market direction cannot be resolved.
     operational_icon = icon if normalized != "UNKNOWN" else "🔵"
@@ -321,7 +340,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # Session title order: signal light -> market -> blue event marker -> category.
     # If direction is unknown, blue alone is the leading signal light.
     session_header_pattern = re.compile(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]*){0,3}"
+        r"^(?:(?:🔵|🟢|🔴|🟩|🟠|🟡|⚪)[ \t]*){0,3}"
         r"(?P<body>\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
         r"(?:ACTIVE|START|END)\b.*)$",
         re.IGNORECASE,
@@ -346,7 +365,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # Their first marker follows the market direction when known; preserve the
     # chart/report emoji immediately after it.
     report_header_pattern = re.compile(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+)*"
+        r"^(?:(?:🔵|🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+)*"
         r"(?P<decoration>(?:📊|📈|📉|🧮|✅|⚠️)[ \t]+)?"
         r"(?P<body>\[(?:USA[ \t]+정규장[ \t]+통계|"
         r"당일[ \t]+누적[ \t]+실현수익률|당일[ \t]+가상매매[ \t]+집계)\].*)$",
@@ -367,7 +386,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # A recovered rapid-move guard is a neutralized event:
     # first light = current market direction; second light = yellow recovery state.
     rapid_recovery = re.match(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,3}"
+        r"^(?:(?:🔵|🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+){0,3}"
         r"(?P<body>✅[ \t]+\[RAPID MOVE GUARD\].*정상화.*)$",
         first_line,
         flags=re.IGNORECASE,
@@ -387,7 +406,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
         return "\n".join(lines)
 
     rapid_guard_header_two = re.match(
-        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?P<rapid>🟢|🔴)[ \t]+"
+        r"^(?P<current>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+(?P<rapid>🟢|🔴)[ \t]+"
         r"(?P<body>\[RAPID MOVE GUARD\][ \t]*(?:USA|KOR)\b.*)$",
         first_line,
     )
@@ -398,14 +417,14 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # EMA candidate lifecycle: active candidates keep their green/red candidate light.
     # Invalidated, expired, cancelled, closed, or withdrawn candidates are yellow.
     candidate_header = re.match(
-        r"^(?P<lights>(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){1,4})"
+        r"^(?P<lights>(?:(?:🔵|🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+){1,4})"
         r"(?P<body>\[(?:USA|KOR)[ \t]+"
         r"(?:EMA5/EMA20\b|(?:상승|하락)[ \t]+후보\b).*)$",
         first_line,
         flags=re.IGNORECASE,
     )
     if candidate_header:
-        lights = re.findall(r"🔵|🟢|🔴|🟡|⚪", candidate_header.group("lights"))
+        lights = re.findall(r"🔵|🟢|🔴|🟩|🟠|🟡|⚪", candidate_header.group("lights"))
         body = candidate_header.group("body")
         terminal_candidate = re.search(
             r"(?:후보[ \t]*(?:무효화|만료|취소|종료|철회|해제|중단)|"
@@ -420,7 +439,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # CHoCH / structure observations are observations, not direction changes.
     # They always use a yellow second light.
     observation_header = re.match(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,4}"
+        r"^(?:(?:🔵|🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+){0,4}"
         r"(?P<body>(?:📌[ \t]+)?\[[^\]]+\].*)$",
         first_line,
     )
@@ -434,8 +453,8 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
 
     # Trade alerts carry a separate destination/trade-direction light.
     trade_header_two = re.match(
-        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+"
-        r"(?P<target>🟢|🔴|🟡|⚪)[ \t]+"
+        r"^(?P<current>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+"
+        r"(?P<target>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+"
         r"\[매매\][ \t]*(?:USA|KOR)\b",
         first_line,
     )
@@ -447,7 +466,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
         return "\n".join(lines)
 
     trade_header_one = re.match(
-        r"^(?P<target>🟢|🔴|🟡|⚪)[ \t]+"
+        r"^(?P<target>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+"
         r"\[매매\][ \t]*(?:USA|KOR)\b",
         first_line,
     )
@@ -458,11 +477,11 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # Repair any other two-light title consistently: first is current market,
     # second is the event/candidate state. This also prevents duplicate prefixes.
     two_light_header = re.match(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){2,4}(?P<body>.+)$",
+        r"^(?:(?:🔵|🟢|🔴|🟩|🟠|🟡|⚪)[ \t]+){2,4}(?P<body>.+)$",
         first_line,
     )
     if two_light_header:
-        lights = re.findall(r"🔵|🟢|🔴|🟡|⚪", first_line[:two_light_header.start("body")])
+        lights = re.findall(r"🔵|🟢|🔴|🟩|🟠|🟡|⚪", first_line[:two_light_header.start("body")])
         lines[0] = f"{icon} {lights[-1]} {two_light_header.group('body')}"
         return "\n".join(lines)
 
@@ -476,7 +495,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     return "\n".join(lines)
 
 
-_TITLE_LIGHT_PATTERN = re.compile(r"🔵|🟢|🔴|🟡|⚪")
+_TITLE_LIGHT_PATTERN = re.compile(r"🔵|🟢|🔴|🟩|🟠|🟡|⚪")
 _TITLE_SEPARATOR_PATTERN = re.compile(r"[ \t]+[—–|][ \t]+")
 
 
