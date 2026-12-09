@@ -1851,12 +1851,12 @@ def send_telegram_message(
     # format shared by every algorithm and are distinct from generic market chatter.
     _telegram_strategy_trade_signal = bool(
         re.search(
-            r"(?m)^\\s*(?:🟢|🔴|🟠|🟡)?\\s*\\[(?:KOR|USA)\\]\\s+\\[매매\\]\\s+(?:BUY|SELL)\\b",
+            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[(?:KOR|USA)\]\s+\[매매\]\s+(?:BUY|SELL)\b",
             str(msg),
             flags=re.IGNORECASE,
         )
         and re.search(
-            r"(?m)^\\s*•\\s*알고리즘\\s*:\\s*[A-Z0-9_.-]{3,80}\\s*$",
+            r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
             str(msg),
             flags=re.IGNORECASE,
         )
