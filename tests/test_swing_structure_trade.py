@@ -348,6 +348,14 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertNotEqual(result["structure_pattern"], "LH_LL")
         self.assertFalse(result["bullish_breakout"])
         self.assertFalse(result["bearish_breakdown"])
+        self.assertIsNotNone(result["high_change_pct"])
+        self.assertIsNotNone(result["low_change_pct"])
+        self.assertEqual(result["minimum_pivot_change_pct"], 0.05)
+        self.assertIn("ΔH=", result["diagnostic"])
+        self.assertIn("ΔL=", result["diagnostic"])
+        self.assertIn("HH≥+0.0500%", result["diagnostic"])
+        self.assertIn("LL≤-0.0500%", result["diagnostic"])
+        self.assertNotEqual(result["reason"], "스윙 방향 불일치 또는 피벗 순서 미완성")
 
 
 if __name__ == "__main__":
