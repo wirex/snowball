@@ -215,8 +215,8 @@ def make_trade_event(
     }
 
 
-def format_trade_event(event):
-    """Format one stable trade event for both Telegram and the TRADING worksheet."""
+def format_trade_event(event, *, app_version=None):
+    """Format one stable trade event for Telegram and the TRADING worksheet."""
     if not isinstance(event, dict) or event.get("schema_version") != TRADE_SIGNAL_SCHEMA_VERSION:
         raise ValueError("invalid trade event")
     action = _text(event.get("action"), limit=8).upper()
@@ -298,6 +298,9 @@ def format_trade_event(event):
     lines.append(
         "• 실제 주문은 /auto, 거래시간, 위험관리, 잔고 및 주문 검증 조건을 별도로 통과해야 합니다."
     )
+    version_text = _text(app_version, limit=32)
+    if version_text:
+        lines.append(f"• SnowBall 버전: {version_text}")
     return "\n".join(lines)
 
 
@@ -307,12 +310,13 @@ def dispatch_trade_event(
     telegram_sender=None,
     sheet_writer=None,
     sheet_column=None,
+    app_version=None,
 ):
     """Send the same confirmed event to enabled channels without coupling strategy code.
 
     A failure in one channel does not suppress delivery to the other channel.
     """
-    message = format_trade_event(event)
+    message = format_trade_event(event, app_version=app_version)
     result = {
         "message": message,
         "telegram_sent": False,
