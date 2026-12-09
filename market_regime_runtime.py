@@ -3836,6 +3836,8 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
+        "USA_SWING_STRATEGY_ID": USA_SWING_STRATEGY_ID,
+        "analyze_usa_swing_trade_structure": analyze_usa_swing_trade_structure,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         "dispatch_trade_event": dispatch_trade_event,
         "format_strategy_snapshot": format_strategy_snapshot,
