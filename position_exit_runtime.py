@@ -227,7 +227,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
                 try:
                     best_bid, _best_ask = fetch_usa_bid_ask(ticker)
                     best_bid_value = float(best_bid or 0.0)
-                except (Exception, TypeError, ValueError, OverflowError):
+                except Exception:
                     best_bid_value = 0.0
                 if best_bid_value > 0.0:
                     usa_sell_price = best_bid_value
