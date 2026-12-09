@@ -399,14 +399,9 @@ def analyze_usa_swing_trade_structure(
         if entry_direction == "BEARISH"
         else ""
     )
-    entry_level = (
-        soxx.get("latest_hh") if entry_direction == "BULLISH"
-        else soxx.get("latest_ll") if entry_direction == "BEARISH"
-        else None
-    ) or {}
     trade_signal = make_strategy_signal(
         market="USA",
-        strategy_id="USA_SOXX_VIXY_SWING_V1",
+        strategy_id="SOXX_VIXY_HH_HL_LH_LL_V1",
         source_key=source_key,
         status="READY" if soxx.get("ready") else "WAIT",
         entry={
