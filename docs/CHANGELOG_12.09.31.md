@@ -9,6 +9,7 @@
 - Reuse a recent 45-second account snapshot so the two-second position monitor does not force an account-ledger request on every loop.
 - A bare /se command remains scoped to the selected market. When it is empty, the response checks the other market and reports any positions there without selling them.
 - Manual BUY session-block messages now identify the selected market and exact target ticker, including the /mode command to switch markets.
+- Telegram market commands resolve the manual override first, then an explicit KOR/USA value in the SETTING worksheet. A fixed KOR/USA selection needs no country argument; AUTO requires a country prefix (for example, `/bu usa inv` or `/se usa`) and never guesses from the temporary runtime `CURRENT_MODE`.
 
 ## Safety
 - Never overwrite a saved Decision Engine position or a pending order.
