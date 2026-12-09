@@ -172,6 +172,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "data_key": f"bull-{index}",
                 "status": "READY",
                 "direction": "BULLISH",
+                "direction_source": "SOXX_STRUCTURE",
                 "confidence": 70.0,
                 "score": 25.0,
                 "usa_timing_5m_bucket": 100 + index,
@@ -179,11 +180,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
-        self.assertIn("알림 동작: BUY", messages[0])
-        self.assertEqual(len(state["sheet_rows"]), 1)
-        self.assertEqual(state["sheet_rows"][0][0], 14)
-        self.assertEqual(state["sheet_rows"][0][2], "BULLISH")
-        self.assertEqual(state["sheet_rows"][0][1], messages[0])
+        self.assertIn("[SOXX STRUCTURE] BULLISH 방향 확정", messages[0])
+        self.assertIn("SOXX HH/HL·LH/LL 구조만 공식 방향", messages[0])
+        self.assertIn("BULLISH 2/2 완료", messages[0])
+        self.assertIn("SOXX BOS 및 서로 다른 완료 1분봉 2회 확인", messages[0])
+        self.assertEqual(state["sheet_rows"], [])
 
     def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
         notify, messages, state, now = self._timing_notifier_harness()
@@ -191,6 +192,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
+            "direction_source": "SOXX_STRUCTURE",
             "confidence": 82.0,
             "score": -35.52,
             "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
@@ -207,9 +209,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("BEARISH 2/2 완료", messages[0])
-        self.assertEqual(len(state["sheet_rows"]), 1)
-        self.assertEqual(state["sheet_rows"][0][2], "BEARISH")
-        self.assertEqual(state["sheet_rows"][0][1], messages[0])
+        self.assertIn("[SOXX STRUCTURE] BEARISH 방향 확정", messages[0])
+        self.assertEqual(state["sheet_rows"], [])
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
         notify, messages, state, now = self._timing_notifier_harness(
