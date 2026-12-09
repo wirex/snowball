@@ -294,8 +294,11 @@ def dispatch_trade_event(
     }
     if callable(telegram_sender):
         try:
-            telegram_sender(message, apply_direction_light=False)
-            result["telegram_sent"] = True
+            telegram_result = telegram_sender(message, apply_direction_light=False)
+            if telegram_result is False:
+                result["errors"].append("telegram:not_sent")
+            else:
+                result["telegram_sent"] = True
         except Exception as exc:
             result["errors"].append(
                 f"telegram:{type(exc).__name__}:{str(exc)[:160]}"
@@ -309,6 +312,8 @@ def dispatch_trade_event(
                 trend_direction=event.get("direction"),
             )
             result["sheet_written"] = bool(sheet_result)
+            if not result["sheet_written"]:
+                result["errors"].append("sheet:not_queued")
         except Exception as exc:
             result["errors"].append(
                 f"sheet:{type(exc).__name__}:{str(exc)[:160]}"
