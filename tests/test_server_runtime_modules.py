@@ -133,6 +133,20 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         )
         self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
 
+    def test_market_regime_runtime_exports_confirmed_direction_helper(self):
+        namespace = {}
+        installed = install_market_regime_runtime(namespace)
+        self.assertIn("_market_regime_record_confirmed_direction", installed)
+        namespace.update(installed)
+        self.assertIs(
+            namespace["_market_regime_record_confirmed_direction"].__globals__,
+            namespace,
+        )
+        self.assertIs(
+            installed["_market_regime_record_confirmed_direction"].__globals__,
+            namespace,
+        )
+
     def test_kor_market_regime_tick_runs_guard_before_publish_and_direction(self):
         now = datetime(2026, 12, 6, 9, 5, 0)
         result = {"direction": "BULLISH", "status": "READY"}
