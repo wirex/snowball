@@ -1867,6 +1867,35 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     if not sent:
         return False
 
+    # Save only this one confirmed restart direction snapshot per market.
+    # WAIT/NEUTRAL boot notices and recurring direction updates never enter TRADING.
+    sheet_writer = globals().get("log_to_sheet_col")
+    sheet_column = globals().get("COL_SUMM")
+    if callable(sheet_writer) and sheet_column is not None:
+        try:
+            sheet_queued = bool(sheet_writer(
+                sheet_column,
+                message,
+                dedup_sec=5,
+                trend_direction=direction,
+            ))
+        except Exception as sheet_error:
+            sheet_queued = False
+            log_to_file(
+                f"⚠️ [{mode}] 재시작 현재 방향 워크시트 기록 요청 예외 "
+                f"| {type(sheet_error).__name__}: {sheet_error}"
+            )
+        if sheet_queued:
+            log_to_file(
+                f"✅ [{mode}] 재시작 현재 방향 워크시트 기록 요청 완료 "
+                f"| direction={direction} | algorithm=DECISION_ENGINE"
+            )
+        else:
+            log_to_file(
+                f"⚠️ [{mode}] 재시작 현재 방향 워크시트 기록 요청 실패 "
+                f"| direction={direction}"
+            )
+
     # Each market owns its own pending flag. One market's message must not
     # consume the other market's restart notice.
     pending.discard(mode)
