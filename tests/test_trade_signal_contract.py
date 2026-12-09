@@ -77,6 +77,14 @@ class TradeSignalContractTests(unittest.TestCase):
                 status="READY",
                 entry={"direction": "SIDEWAYS", "ticker": "SOXL"},
             )
+        with self.assertRaises(ValueError):
+            make_strategy_signal(
+                market="USA",
+                strategy_id=STRATEGY_ID,
+                exit_by_direction={
+                    "BEARISH": {"signal_direction": "NEUTRAL"}
+                },
+            )
 
     def test_trade_event_formatter_carries_strategy_and_entry_evidence(self):
         signal = self.make_signal()
@@ -113,7 +121,7 @@ class TradeSignalContractTests(unittest.TestCase):
             reason_code="SOXX_OPPOSITE_STRUCTURE",
             reason="SOXX HH/HL 상승 구조 전환",
             signal_key="BULLISH:HH_HL:1800000000:105.20000000",
-            confirmation="SOXX LH 상단을 서로 다른 완료 1분봉 종가 2회 연속 돌파 확인",
+            confirmation="SOXX HH/HL 상승 구조 전환 확인",
         )
         telegram_rows = []
         sheet_rows = []
