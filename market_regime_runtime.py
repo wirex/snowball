@@ -3128,7 +3128,26 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
+    # Reconcile pre-existing KIS strategy ETF holdings before considering another entry.
+    _startup_adopter = globals().get("_account_adopt_startup_strategy_holding")
+    if callable(_startup_adopter):
+        _startup_adopter(mode, fast_state, now_kst)
     position = (fast_state.get("positions") or {}).get(mode)
+    _startup_blocks = LIVE_CONFIG.get("_ACCOUNT_ADOPTION_BLOCKS") or {}
+    _startup_block = (
+        _startup_blocks.get(mode) if isinstance(_startup_blocks, dict) else None
+    )
+    if _startup_block and not isinstance(position, dict):
+        _block_reason = str(_startup_block.get("reason") or "ACCOUNT_RECONCILIATION")
+        _block_tickers = ", ".join(_startup_block.get("tickers") or [])
+        log_event_keepalive(
+            f"MARKET_REGIME_STARTUP_HOLDING_BLOCK_{mode}",
+            f"🛡️ [{mode}] 기존 계좌 보유분 상태 미확정 | {_block_tickers or '종목 확인 중'} "
+            f"| {_block_reason} | 신규 자동진입 보류",
+            interval_sec=120,
+        )
+        _market_regime_state_save()
+        return False
     if isinstance((fast_state.get("pending_orders") or {}).get(mode), dict):
         _market_regime_state_save()
         return False
