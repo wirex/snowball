@@ -113,9 +113,16 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         from_start = self.runtime.index("def _market_regime_apply_usa_swing_structure(")
         from_end = self.runtime.index("def _market_regime_usa_tick(", from_start)
         trade_path = self.runtime[from_start:from_end]
+        self.assertIn('trade_signal = signal.get("trade_signal")', trade_path)
+        self.assertIn("is_strategy_signal(trade_signal)", trade_path)
+        self.assertIn('trade_signal.get("exit_by_direction")', trade_path)
         self.assertIn("_market_regime_apply_direction(\"USA\", trade_result", trade_path)
         self.assertIn("SOXX/VIXY", trade_path)
-        self.assertIn("USA_SWING_STRUCTURE", trade_path)
+        self.assertIn("dispatch_trade_event(", trade_path)
+        self.assertNotIn("send_telegram_message(", trade_path)
+        self.assertNotIn('signal.get("entry_direction")', trade_path)
+        self.assertNotIn('signal.get("exit_bullish_position")', trade_path)
+        self.assertNotIn('signal.get("exit_bearish_position")', trade_path)
 
         tick_start = self.runtime.index("def _market_regime_usa_tick(")
         tick_end = self.runtime.index("def usa_market_regime_thread(", tick_start)
