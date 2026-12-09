@@ -26,6 +26,13 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         exec(compile(helper_source, "server.py::_is_trade_signal_sheet_row", "exec"), helper_namespace)
         cls.is_trade_signal_row = staticmethod(helper_namespace["_is_trade_signal_sheet_row"])
 
+        system_helper_start = cls.server.index("def _is_system_version_sheet_row(")
+        system_helper_end = cls.server.find(chr(10) + "def ", system_helper_start + 1)
+        system_helper_source = cls.server[system_helper_start:system_helper_end if system_helper_end >= 0 else None]
+        system_namespace = {"re": re}
+        exec(compile(system_helper_source, "server.py::_is_system_version_sheet_row", "exec"), system_namespace)
+        cls.is_system_version_row = staticmethod(system_namespace["_is_system_version_sheet_row"])
+
     def test_only_confirmed_buy_sell_trade_event_titles_are_accepted(self):
         accepted = (
             "🟢 [USA] [매매] BUY SOXL",
@@ -55,14 +62,39 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertFalse(self.is_trade_signal_row(message))
 
-    def test_sheet_writer_has_a_single_trade_signal_allow_condition(self):
+    def test_sheet_writer_allows_trade_signals_plus_only_the_startup_version_row(self):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
-        self.assertIn("if not is_trade_signal_row:\n        return False", self.sheet_logger)
+        self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
+        expected_gate = "if not (is_trade_signal_row or is_system_version_row):\n        return False"
+        self.assertIn(expected_gate, self.sheet_logger)
 
-        gate_start = self.sheet_logger.index("if not is_trade_signal_row:")
+        gate_start = self.sheet_logger.index("if not (is_trade_signal_row or is_system_version_row):")
         gate_end = self.sheet_logger.index("# Resolve the event market before choosing B열.", gate_start)
         gate_region = self.sheet_logger[gate_start:gate_end].strip()
-        self.assertEqual(gate_region, "if not is_trade_signal_row:\n        return False")
+        self.assertEqual(gate_region, expected_gate)
+
+    def test_only_exact_startup_banner_is_allowed_as_a_system_row(self):
+        accepted = "🚀 [SYSTEM] Starting WaveEngine Control System (12.09.20)..."
+        self.assertTrue(self.is_system_version_row(accepted))
+        rejected = (
+            "[SYSTEM] SnowBall Engine 시작 | VERSION=12.09.20",
+            "🚀 [SYSTEM] Starting WaveEngine Control System...",
+            "🚀 [SYSTEM] Starting WaveEngine Control System (12.09.19)",
+            "[SESSION] USA ACTIVE",
+            "[SYSTEM] unrelated operational status",
+        )
+        for message in rejected:
+            with self.subTest(message=message):
+                self.assertFalse(self.is_system_version_row(message))
+
+        self.assertIn(
+            '_system_start_sheet_row = f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})..."',
+            self.server,
+        )
+        self.assertIn(
+            "log_to_sheet_col(COL_SUMM, _system_start_sheet_row, dedup_sec=5)",
+            self.server,
+        )
 
     def test_standard_trade_event_is_the_confirmed_sheet_signal_format(self):
         self.assertIn('f"{icon} [{market}] [매매] {action} {ticker}"', self.trade_contract)
@@ -88,7 +120,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.09.18")
+        self.assertEqual(version, "12.09.20")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 

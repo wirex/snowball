@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.19
-# 12.09.19: Include the running SnowBall VERSION in every confirmed trade signal.
+# Version: 12.09.20
+# 12.09.20: Record only the existing startup version banner as the worksheet SYSTEM row.
 # 12.09.16: Use SOXX HH/HL and LH/LL as the sole official USA direction basis.
 # 12.09.16: Use SOXX-only HH/HL and LH/LL for USA official direction and trade qualification.
 # 12.09.14: Confirm SOXX LH reclaim with two completed 1m closes; clarify SOXS direction.
@@ -143,7 +143,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.19"
+VERSION = "12.09.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4398,6 +4398,19 @@ def _is_trade_signal_sheet_row(message):
     )
 
 
+def _is_system_version_sheet_row(message):
+    """Accept only the existing startup banner carrying the running source version."""
+    text = str(message or "")
+    title_line = next((line for line in text.splitlines() if line.strip()), "").strip()
+    return bool(
+        re.fullmatch(
+            r"🚀 \[SYSTEM\] Starting WaveEngine Control System \(\d{1,2}\.\d{2}\.\d{2}\)\.\.\.",
+            title_line,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
 def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     """
     구글 시트 TRADING 탭 비동기 로그 기록.
@@ -4455,6 +4468,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         )
     )
     is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)
+    is_system_version_row = _is_system_version_sheet_row(log_msg)
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
@@ -4526,9 +4540,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    # 12.09.18: TRADING is a confirmed trade-signal journal, not a status/audit feed.
-    # Only the standardized [KOR/USA] [매매] BUY/SELL <SYMBOL> title is retained.
-    if not is_trade_signal_row:
+    # 12.09.20: Keep confirmed trade events plus the single process-start version banner.
+    if not (is_trade_signal_row or is_system_version_row):
         return False
 
     # Resolve the event market before choosing B열. For trade lifecycle rows,
@@ -12879,7 +12892,8 @@ if __name__ == "__main__":
         "| KOR 10:30~15:20 | 시장 분석·모니터링은 24시간 유지"
     )
     log_to_file(_system_start_msg)
-    log_to_sheet_col(COL_SUMM, _system_start_msg, dedup_sec=5)
+    _system_start_sheet_row = f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})..."
+    log_to_sheet_col(COL_SUMM, _system_start_sheet_row, dedup_sec=5)
     send_telegram_message(_system_start_msg, apply_direction_light=False)
     # Send one ACTIVE notice per currently open exchange immediately at boot.
     notify_market_session_boundaries()
