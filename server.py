@@ -4574,8 +4574,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         if is_telegram_trade_command_row:
             return "TELEGRAM_COMMAND"
 
+        # Verified broker requests, fills, and lifecycle rows always retain
+        # their execution classification, even if their message contains a trade label.
+        if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
+            return "ORDER_EXECUTION"
+        if is_buy_signal_row:
+            return "DECISION_ENGINE"
+
         # Confirmed strategy trade signals carry the active strategy identifier.
-        # Actual broker requests, fills, and lifecycle updates remain ORDER_EXECUTION.
         if is_trade_signal_row:
             strategy_match = re.search(
                 r"(?m)^\s*•\s*알고리즘\s*:\s*([A-Z0-9_.-]{3,80})\s*$",
@@ -4584,11 +4590,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             )
             if strategy_match:
                 return strategy_match.group(1).upper()
-            return "DECISION_ENGINE"
-
-        if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
-            return "ORDER_EXECUTION"
-        if is_buy_signal_row:
             return "DECISION_ENGINE"
 
         # KOR/USA 방향·시작·최종 방향 및 매매 신호는 단일 Decision Engine으로 기록한다.
