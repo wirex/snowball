@@ -2369,6 +2369,7 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
     pending_close = monitor.get("pending_close_confirmations")
     if not isinstance(pending_close, list):
         pending_close = []
+    monitor["pending_close_confirmations"] = pending_close
     previous_bar_ts = _safe_float(monitor.get("last_completed_bar_ts"), 0.0)
     previous_close = _safe_float(monitor.get("previous_close"), None)
 
