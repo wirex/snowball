@@ -1,0 +1,106 @@
+"""Telegram command market selection follows worksheet mode, not AUTO routing state."""
+import unittest
+
+from telegram_commands_runtime import resolve_telegram_command_market
+
+
+class TelegramCommandMarketSelectionTests(unittest.TestCase):
+    def test_explicit_usa_worksheet_mode_needs_no_country_argument(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/bu", "inv"],
+            {
+                "SHEET_CURRENT_MODE": "USA",
+                "RAW_CURRENT_MODE": "USA",
+                "CURRENT_MODE": "KOR",
+            },
+        )
+        self.assertEqual(mode, "USA")
+        self.assertEqual(parts, ["/bu", "inv"])
+        self.assertEqual(error, "")
+
+    def test_explicit_kor_worksheet_mode_overrides_stale_usa_runtime_route(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/se"],
+            {
+                "SHEET_CURRENT_MODE": "KOR",
+                "RAW_CURRENT_MODE": "KOR",
+                "CURRENT_MODE": "USA",
+            },
+        )
+        self.assertEqual(mode, "KOR")
+        self.assertEqual(parts, ["/se"])
+        self.assertEqual(error, "")
+
+    def test_manual_mode_override_takes_precedence_over_worksheet(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/bu", "inv"],
+            {
+                "MANUAL_MODE_OVERRIDE": "USA",
+                "SHEET_CURRENT_MODE": "KOR",
+                "RAW_CURRENT_MODE": "KOR",
+                "CURRENT_MODE": "KOR",
+            },
+        )
+        self.assertEqual(mode, "USA")
+        self.assertEqual(parts, ["/bu", "inv"])
+        self.assertEqual(error, "")
+
+    def test_auto_requires_country_even_when_runtime_is_temporarily_usa(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/bu", "inv"],
+            {
+                "SHEET_CURRENT_MODE": "AUTO",
+                "RAW_CURRENT_MODE": "AUTO",
+                "CURRENT_MODE": "USA",
+            },
+        )
+        self.assertEqual(mode, "AUTO")
+        self.assertEqual(parts, ["/bu", "inv"])
+        self.assertIn("국가를 명시", error)
+
+    def test_auto_accepts_country_prefix_for_manual_buy(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/bu", "usa", "inv"],
+            {
+                "SHEET_CURRENT_MODE": "AUTO",
+                "RAW_CURRENT_MODE": "AUTO",
+                "CURRENT_MODE": "KOR",
+            },
+        )
+        self.assertEqual(mode, "USA")
+        self.assertEqual(parts, ["/bu", "inv"])
+        self.assertEqual(error, "")
+
+    def test_auto_accepts_country_prefix_for_full_market_sell(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/se", "kor"],
+            {
+                "SHEET_CURRENT_MODE": "AUTO",
+                "RAW_CURRENT_MODE": "AUTO",
+                "CURRENT_MODE": "USA",
+            },
+        )
+        self.assertEqual(mode, "KOR")
+        self.assertEqual(parts, ["/se"])
+        self.assertEqual(error, "")
+
+    def test_auto_accepts_country_prefix_for_limit_sell(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/se", "usa", "inv", "32.50"],
+            {"SHEET_CURRENT_MODE": "AUTO", "RAW_CURRENT_MODE": "AUTO"},
+        )
+        self.assertEqual(mode, "USA")
+        self.assertEqual(parts, ["/se", "inv", "32.50"])
+        self.assertEqual(error, "")
+
+    def test_none_mode_blocks_market_scoped_commands(self):
+        mode, parts, error = resolve_telegram_command_market(
+            ["/se"],
+            {"SHEET_CURRENT_MODE": "NONE", "RAW_CURRENT_MODE": "NONE"},
+        )
+        self.assertEqual(mode, "NONE")
+        self.assertIn("NONE", error)
+
+
+if __name__ == "__main__":
+    unittest.main()
