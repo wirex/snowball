@@ -180,7 +180,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: BUY", messages[0])
-        self.assertEqual(state["sheet_rows"], [])
+        self.assertEqual(len(state["sheet_rows"]), 1)
+        self.assertEqual(state["sheet_rows"][0][0], 14)
+        self.assertEqual(state["sheet_rows"][0][2], "BULLISH")
+        self.assertEqual(state["sheet_rows"][0][1], messages[0])
 
     def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
         notify, messages, state, now = self._timing_notifier_harness()
@@ -204,7 +207,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("BEARISH 2/2 완료", messages[0])
-        self.assertEqual(state["sheet_rows"], [])
+        self.assertEqual(len(state["sheet_rows"]), 1)
+        self.assertEqual(state["sheet_rows"][0][2], "BEARISH")
+        self.assertEqual(state["sheet_rows"][0][1], messages[0])
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
         notify, messages, state, now = self._timing_notifier_harness(
@@ -289,7 +294,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             notify("USA", {**result, "data_key": "fast-bar-2"}, now_kst=now)
         )
         self.assertEqual(len(messages), 1)
-        self.assertEqual(state["sheet_rows"], [])
+        self.assertEqual(len(state["sheet_rows"]), 1)
+        self.assertEqual(state["sheet_rows"][0][2], "BEARISH")
+        self.assertEqual(state["sheet_rows"][0][1], messages[0])
         self.assertIn("조기 매도 신호 확정", messages[0])
         self.assertIn("단기 방향: 🔴 BEARISH", messages[0])
         self.assertIn("종합 Decision Engine: 🟢 BULLISH", messages[0])
@@ -427,6 +434,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         end = source.index("def _market_regime_try_buy(", start)
         publisher = source[start:end]
         self.assertIn("_market_regime_notify_direction_change(", publisher)
+        self.assertIn("log_to_all(", publisher)
         self.assertNotIn("send_telegram_message(", publisher)
 
     def test_telegram_gate_does_not_allow_session_or_full_status_messages(self):
@@ -631,17 +639,16 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(messages, [])
         self.assertEqual(namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"], {"KOR"})
 
-    def test_session_notices_are_file_only_and_never_write_trading_sheet(self):
+    def test_session_notices_are_persisted_to_trading_sheet(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
         source = path.read_text(encoding="utf-8")
         start = source.index("def notify_market_session_boundaries():")
         end = source.index("def is_usa_open_warmup_active", start)
         notice = source[start:end]
+        self.assertIn("log_to_sheet_col(", notice)
+        self.assertIn('for channel in ("SHEET",):', notice)
+        self.assertIn("channels=SHEET", notice)
         self.assertNotIn("send_telegram_message(", notice)
-        self.assertIn("log_to_file(message)", notice)
-        self.assertNotIn("log_to_sheet_col(", notice)
-        self.assertNotIn('("SHEET",)', notice)
-        self.assertIn("channels=FILE", notice)
 
 
 if __name__ == "__main__":

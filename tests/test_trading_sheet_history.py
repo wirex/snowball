@@ -17,21 +17,19 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         end = cls.server.find("\ndef ", start + 1)
         cls.sheet_logger = cls.server[start:end if end >= 0 else None]
 
-    def test_colored_decision_engine_status_headings_are_excluded(self):
-        self.assertIn("is_direction_row = False", self.sheet_logger)
-        self.assertIn("is_start_direction_row = False", self.sheet_logger)
-        self.assertIn("is_final_direction_row = False", self.sheet_logger)
-        self.assertNotIn("(?:(?:🟢|🔴|🟡|⚪|🧭)", self.sheet_logger)
+    def test_colored_decision_engine_status_headings_are_allowed_in_trading_sheet(self):
+        pattern_text = r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)"
+        self.assertIn(pattern_text, self.sheet_logger)
+        pattern = re.compile(pattern_text, flags=re.IGNORECASE)
         for heading in (
             "🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -15.60/100",
             "🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +0.00/100",
             "🟢 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]",
         ):
-            self.assertTrue(
-                "[DIRECTION]" in heading and "[매매]" not in heading
-            )
+            with self.subTest(heading=heading):
+                self.assertIsNotNone(pattern.search(heading))
 
-    def test_only_trade_and_order_lifecycle_rows_are_allowed(self):
+    def test_trade_and_operational_audit_rows_are_allowed(self):
         gate_start = self.sheet_logger.index("    if not (")
         gate_end = self.sheet_logger.index("    ):\n        return False", gate_start)
         gate = self.sheet_logger[gate_start:gate_end]
@@ -43,36 +41,34 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
             "is_buy_attempt_row",
             "is_order_request_row",
             "is_telegram_trade_command_row",
-        ):
-            self.assertIn(marker, gate)
-        for marker in (
+            "is_choch_observation_row",
+            "is_operational_state_row",
+            "is_ai_api_error_row",
+            "is_quant_fallback_row",
             "is_direction_row",
             "is_start_direction_row",
             "is_final_direction_row",
             "is_market_timing_row",
-            "is_operational_state_row",
-            "is_choch_observation_row",
-            "is_ai_api_error_row",
-            "is_quant_fallback_row",
         ):
-            self.assertNotIn(marker, gate)
+            self.assertIn(marker, gate)
 
-    def test_confirmed_timing_alerts_are_not_written_to_trading_sheet(self):
-        self.assertIn("is_market_timing_row = False", self.sheet_logger)
-        gate_start = self.sheet_logger.index("    if not (")
-        gate_end = self.sheet_logger.index("    ):\n        return False", gate_start)
-        gate = self.sheet_logger[gate_start:gate_end]
-        self.assertNotIn("is_market_timing_row", gate)
-        self.assertNotIn("_market_regime_log_confirmed_timing_sheet", self.runtime)
+    def test_confirmed_timing_alerts_are_written_to_trading_sheet(self):
+        self.assertIn("_market_regime_log_confirmed_timing_sheet", self.runtime)
+        self.assertIn("or is_market_timing_row", self.sheet_logger)
+        self.assertIn('sheet_logger(summary_column, str(message or ""), trend_direction=direction)', self.runtime)
 
-    def test_decision_engine_status_is_logged_but_not_written_to_trading_sheet(self):
+    def test_decision_engine_status_is_written_to_trading_sheet(self):
         start = self.runtime.index("def _market_regime_publish_status(")
         end = self.runtime.index("\ndef _market_regime_try_buy(", start)
         publisher = self.runtime[start:end]
-        self.assertIn("log_to_file(message)", publisher)
-        self.assertNotIn("log_to_all(", publisher)
-        self.assertIn("_market_regime_notify_direction_change(", publisher)
+        self.assertIn("log_to_all(", publisher)
+        self.assertNotIn("log_to_file(message)", publisher)
         self.assertIn("_market_regime_startup_direction_notice(", publisher)
+
+    def test_session_and_system_rows_are_accepted(self):
+        self.assertIn(r'r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]"', self.sheet_logger)
+        self.assertIn('for channel in ("SHEET",):', self.server)
+        self.assertIn("log_to_sheet_col(", self.server)
 
     def test_direction_status_has_market_session_and_evaluation_time(self):
         self.assertIn('f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE]', self.runtime)
