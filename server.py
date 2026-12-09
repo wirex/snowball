@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.04
+# Version: 12.10.05
 # 12.10.04: Use nearby green/orange shades for non-trade direction status lights.
 # 12.10.03: Display USA SOXX-structure trade events with SOXL-facing signal labels.
 # 12.09.36: Publish confirmed USA SOXX structure direction changes to Telegram.
@@ -149,7 +149,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.03"
+VERSION = "12.10.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1520,7 +1520,7 @@ def log_to_file(msg):
     today_key = now.strftime("%Y%m%d")
     ts = now.strftime("%Y-%m-%d %H:%M:%S")
     # 11.11.01: Every direction token in server.log gets its own correct light.
-    msg = format_direction_labels(msg)
+    msg = str(format_direction_labels(msg)).rstrip("\r\n")
     formatted_msg = f"[{ts}] {msg}"
 
     def _discover_active_date(path):
