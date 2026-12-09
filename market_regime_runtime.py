@@ -762,7 +762,8 @@ def _market_regime_status_message(
     }
     direction_light = {
         "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡",
-    }.get(direction, "⚪")
+        "WAIT": "🟡",
+    }.get(direction, "🟡")
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     confidence = _safe_float(
         reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
@@ -786,7 +787,7 @@ def _market_regime_status_message(
             else "• 진입 확인: SOXX/VIXY 방향 구조 일치 대기"
         )
         lines = [
-            f"{direction_light} [USA] [DIRECTION] [SOXX/VIXY STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
+            f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [SOXX/VIXY STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
             f"• 구조 판정: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
             structure_progress,
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 실제 방향·주문 판정에는 미반영",
@@ -1795,7 +1796,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             return False
 
         status_text = status if status else "INITIALIZING"
-        startup_label = "[SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
+        startup_label = "[DECISION ENGINE] [SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
         score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "총점 참고"
         score_text = (
             f" | {score_label}: {score:+.2f}/100"
@@ -1850,7 +1851,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if status == "READY" or confidence > 0 else ""
         )
     )
-    startup_label = "[SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
+    startup_label = "[DECISION ENGINE] [SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
     score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "종합 점수"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     message = (
