@@ -140,6 +140,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             'mode for mode in ("KOR", "USA")',
             startup,
         )
+        # USA restart summaries are suppressed; only the SOXL SIGNAL path
+        # publishes user-facing USA direction events.
+        self.assertIn('if mode == "KOR" and _market_regime_mode_selected(mode)', startup)
         self.assertIn("_market_regime_mode_selected(mode)", startup)
         self.assertNotIn("_daily_risk_start_mode\n        or LIVE_CONFIG.get(\"CURRENT_MODE\")", startup)
 
