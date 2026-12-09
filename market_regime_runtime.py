@@ -1795,13 +1795,14 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             return False
 
         status_text = status if status else "INITIALIZING"
+        startup_label = "[SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
         score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "총점 참고"
         score_text = (
             f" | {score_label}: {score:+.2f}/100"
             if score is not None else ""
         )
         message = (
-            f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
+            f"🧭 [{mode}] [DIRECTION] {startup_label} [STARTUP DIRECTION] "
             "재시작 후 현재 방향 확인 대기\n"
             "• 현재 방향: 최신 완료봉 데이터 확인 중\n"
             f"• 판정 상태: 방향 산출 대기 ({status_text}){score_text}\n"
@@ -1849,10 +1850,11 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if status == "READY" or confidence > 0 else ""
         )
     )
+    startup_label = "[SOXX/VIXY STRUCTURE]" if is_usa_structure_direction else "[DECISION ENGINE]"
     score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "종합 점수"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     message = (
-        f"{light} [{mode}] [DIRECTION] [SOXX/VIXY STRUCTURE] [STARTUP DIRECTION] "
+        f"{light} [{mode}] [DIRECTION] {startup_label} [STARTUP DIRECTION] "
         "재시작 후 현재 방향 확인\n"
         f"• 현재 방향: {label}\n"
         f"• {score_label}: {score_text} | 구조 판정: {status}"
@@ -3449,12 +3451,15 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
         official_direction = str(
             result.get("direction") or "NEUTRAL"
         ).upper().strip()
-        official_score = _safe_float(result.get("score"), None)
+        composite_reference = (
+            result.get("composite_reference")
+            if isinstance(result.get("composite_reference"), dict) else {}
+        )
+        official_score = _safe_float(composite_reference.get("score"), None)
         official_score_text = (
             f"{official_score:+.2f}/100"
             if official_score is not None else "산출 불가"
         )
-        official_confidence = _safe_float(result.get("confidence"), 0.0)
         direction_light = {
             "BULLISH": "🟢",
             "BEARISH": "🔴",
@@ -3470,8 +3475,8 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
             f"• 단기 변화: 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
             f"| 3분 {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
             f"| 5분 {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%",
-            f"• 공식 Decision Engine: {direction_light} {official_direction} "
-            f"| 총점 {official_score_text} | 합의도 {official_confidence:.0f}%",
+            f"• 공식 방향(SOXX/VIXY 구조): {direction_light} {official_direction}",
+            f"• 6개 ETF 참고 점수: {official_score_text} (방향·주문 판정에 미반영)",
             f"• 감지 근거: {reason}",
             "• 처리: 급변 경고 전용 — 공식 방향과 2회 확인 카운터를 변경하지 않습니다.",
             "• 주문: Flash 신호로 SOXL/SOXS 자동 전환·청산·매수를 실행하지 않습니다.",
