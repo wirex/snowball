@@ -78,8 +78,14 @@ def make_strategy_signal(
     for direction_key in ("BULLISH", "BEARISH"):
         raw_exit = raw_exits.get(direction_key)
         raw_exit = raw_exit if isinstance(raw_exit, dict) else {}
+        signal_direction = _text(
+            raw_exit.get("signal_direction"), limit=16
+        ).upper()
+        if signal_direction and signal_direction not in VALID_DIRECTIONS:
+            raise ValueError("exit signal_direction must be BULLISH, BEARISH, or empty")
         exits[direction_key] = {
             "triggered": bool(raw_exit.get("triggered", False)),
+            "signal_direction": signal_direction,
             "signal_key": _text(raw_exit.get("signal_key"), limit=240),
             "reason_code": _text(raw_exit.get("reason_code"), limit=80),
             "reason": _text(raw_exit.get("reason"), limit=400),
