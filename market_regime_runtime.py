@@ -2225,6 +2225,226 @@ def _market_regime_notify_structure_break(mode, result, now_kst=None):
     return True
 
 
+
+
+
+def _market_regime_swing_level_crossings(previous_price, current_price, levels):
+    """Return strict price-cross events for the active HH/HL/LH/LL levels."""
+    previous = _safe_float(previous_price, None)
+    current = _safe_float(current_price, None)
+    if previous is None or current is None or previous <= 0.0 or current <= 0.0:
+        return []
+
+    labels = {
+        ("HH", "UP"): ("BULLISH", "HH 상향 통과 — 상승 돌파 시도"),
+        ("HH", "DOWN"): ("BEARISH", "HH 아래 재진입 — 상향 돌파 유지 실패"),
+        ("HL", "DOWN"): ("BEARISH", "HL 하향 통과 — 상승 지지 이탈 시도"),
+        ("HL", "UP"): ("BULLISH", "HL 상향 회복 — 지지선 재탈환"),
+        ("LH", "UP"): ("BULLISH", "LH 상향 통과 — 하락 저항 돌파 시도"),
+        ("LH", "DOWN"): ("BEARISH", "LH 아래 복귀 — 하락 저항 유지"),
+        ("LL", "DOWN"): ("BEARISH", "LL 하향 통과 — 하락 지속 시도"),
+        ("LL", "UP"): ("BULLISH", "LL 상향 회복 — 하락 이탈 실패 가능성"),
+    }
+    events = []
+    for name in ("HH", "HL", "LH", "LL"):
+        level_item = levels.get(name) if isinstance(levels, dict) else None
+        if not isinstance(level_item, dict):
+            continue
+        level_price = _safe_float(level_item.get("price"), None)
+        if level_price is None or level_price <= 0.0:
+            continue
+        cross = ""
+        if previous <= level_price < current:
+            cross = "UP"
+        elif previous >= level_price > current:
+            cross = "DOWN"
+        if not cross:
+            continue
+        direction, description = labels[(name, cross)]
+        events.append({
+            "level_name": name,
+            "level_price": level_price,
+            "level_timestamp": _safe_float(level_item.get("timestamp"), 0.0),
+            "cross": cross,
+            "direction": direction,
+            "description": description,
+        })
+    return events
+
+
+def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
+    """Observe live SOXX crossings and separately confirm them on completed 1m closes.
+
+    This function is deliberately observation-only: it never calls the order
+    engine, changes the official direction, or writes a TRADING worksheet row.
+    Live prices are read from USA_LIVE_QUOTE, which is already refreshed by the
+    market-data worker; no additional KIS quote request is issued here.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode != "USA":
+        return False
+    signal = signal if isinstance(signal, dict) else {}
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+
+    session = str(signal.get("session") or "").upper().strip()
+    session_reader = globals().get("get_usa_session")
+    if callable(session_reader):
+        try:
+            session = str(session_reader(now_kst) or "").upper().strip()
+        except Exception:
+            return False
+    if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
+        return False
+
+    soxx = signal.get("soxx")
+    soxx = soxx if isinstance(soxx, dict) else {}
+    pattern = str(soxx.get("structure_pattern") or "").upper().strip()
+    if pattern not in {"HH_HL", "LH_LL"} or not bool(soxx.get("ready")):
+        return False
+
+    level_names = ("HH", "HL") if pattern == "HH_HL" else ("LH", "LL")
+    key_by_name = {"HH": "latest_hh", "HL": "latest_hl", "LH": "latest_lh", "LL": "latest_ll"}
+    levels = {}
+    signature_parts = [pattern]
+    for name in level_names:
+        item = soxx.get(key_by_name[name])
+        if not isinstance(item, dict):
+            return False
+        level_price = _safe_float(item.get("price"), None)
+        if level_price is None or level_price <= 0.0:
+            return False
+        levels[name] = item
+        signature_parts.append(
+            f"{name}:{_safe_float(item.get('timestamp'), 0.0):.3f}:{level_price:.8f}"
+        )
+    level_signature = "|".join(signature_parts)
+
+    source_bar_ts = _safe_float(signal.get("soxx_source_timestamp"), None)
+    if source_bar_ts is None or source_bar_ts <= 0.0:
+        return False
+    source_bar_age = max(0.0, now_ts - (source_bar_ts + 60.0))
+    if source_bar_age > float(USA_SWING_SOXX_MAX_BAR_AGE_SEC):
+        return False
+
+    quote_store = globals().get("USA_LIVE_QUOTE")
+    quote = quote_store.get("SOXX") if isinstance(quote_store, dict) else None
+    if not isinstance(quote, dict):
+        return False
+    quote_price = _safe_float(quote.get("price"), None)
+    quote_ts = _safe_float(quote.get("ts"), None)
+    if quote_price is None or quote_price <= 0.0 or quote_ts is None or quote_ts <= 0.0:
+        return False
+    quote_age = now_ts - quote_ts
+    if quote_age < -2.0 or quote_age > 8.0:
+        return False
+
+    completed_close = _safe_float(signal.get("soxx_completed_bar_close"), None)
+    completed_bar_ts = _safe_float(signal.get("soxx_completed_bar_timestamp"), None)
+    if completed_close is not None and completed_close <= 0.0:
+        completed_close = None
+    if completed_bar_ts is not None and completed_bar_ts <= 0.0:
+        completed_bar_ts = None
+
+    config = globals().get("LIVE_CONFIG")
+    if not isinstance(config, dict):
+        config = {}
+        globals()["LIVE_CONFIG"] = config
+    monitor = config.get("_USA_LIVE_SWING_MONITOR")
+    if not isinstance(monitor, dict) or monitor.get("level_signature") != level_signature:
+        # Seed without emitting: the first observed quote after startup or a
+        # newly confirmed pivot is a baseline, not a price-cross event.
+        config["_USA_LIVE_SWING_MONITOR"] = {
+            "level_signature": level_signature,
+            "previous_price": quote_price,
+            "last_quote_ts": quote_ts,
+            "previous_close": completed_close,
+            "last_completed_bar_ts": completed_bar_ts,
+        }
+        return False
+
+    pending = []
+    previous_quote_ts = _safe_float(monitor.get("last_quote_ts"), 0.0)
+    previous_price = _safe_float(monitor.get("previous_price"), None)
+    if quote_ts > previous_quote_ts and previous_price is not None:
+        for event in _market_regime_swing_level_crossings(
+            previous_price, quote_price, levels
+        ):
+            event.update({
+                "confirmation": "LIVE",
+                "event_timestamp": quote_ts,
+                "current_price": quote_price,
+            })
+            pending.append(event)
+        monitor["previous_price"] = quote_price
+        monitor["last_quote_ts"] = quote_ts
+
+    previous_bar_ts = _safe_float(monitor.get("last_completed_bar_ts"), 0.0)
+    previous_close = _safe_float(monitor.get("previous_close"), None)
+    if (
+        completed_bar_ts is not None
+        and completed_close is not None
+        and completed_bar_ts > previous_bar_ts
+    ):
+        if previous_close is not None:
+            for event in _market_regime_swing_level_crossings(
+                previous_close, completed_close, levels
+            ):
+                event.update({
+                    "confirmation": "CLOSE",
+                    "event_timestamp": completed_bar_ts + 60.0,
+                    "current_price": completed_close,
+                })
+                pending.append(event)
+        monitor["previous_close"] = completed_close
+        monitor["last_completed_bar_ts"] = completed_bar_ts
+
+    if not pending:
+        return False
+
+    sender = globals().get("send_telegram_message")
+    file_logger = globals().get("log_to_file")
+    delivered_any = False
+    pattern_label = "HH/HL" if pattern == "HH_HL" else "LH/LL"
+    for event in pending:
+        light = "🟢" if event["direction"] == "BULLISH" else "🔴"
+        level_name = event["level_name"]
+        message_price = f"USD {event['current_price']:,.4f}"
+        level_price = f"USD {event['level_price']:,.4f}"
+        if event["confirmation"] == "LIVE":
+            title = "📡 [USA] [SOXX LIVE STRUCTURE] 실시간 기준선 통과"
+            status_line = "• 상태: 실시간 통과 감지 — 완료 1분봉 종가 미확정"
+        else:
+            title = "🧾 [USA] [SOXX STRUCTURE CONFIRMED] 완료 1분봉 확정"
+            status_line = "• 상태: 완료 1분봉 종가 기준 통과 확정"
+        message = "\n".join([
+            f"{light} {title}",
+            f"• 구조: {pattern_label} | 기준선: {level_name} {level_price}",
+            f"• SOXX 가격: {message_price}",
+            f"• 감지: {event['description']}",
+            status_line,
+            f"• 세션: {session} | 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            "• 처리: 구조 관찰 전용 — 공식 방향·Decision Engine·SOXL/SOXS 주문에는 직접 영향 없음",
+        ])
+        try:
+            sent = bool(sender(message, apply_direction_light=False)) if callable(sender) else False
+        except Exception as exc:
+            sent = False
+            event_logger = globals().get("log_event_keepalive")
+            if callable(event_logger):
+                event_logger(
+                    "USA_LIVE_SWING_TELEGRAM_ERROR",
+                    f"⚠️ [SOXX LIVE STRUCTURE] Telegram 전송 실패: {type(exc).__name__}: {str(exc)[:120]}",
+                    interval_sec=60,
+                )
+        if callable(file_logger):
+            file_logger(
+                f"{message}\n• Telegram 전송: {'성공' if sent else '실패/미설정'}"
+            )
+        delivered_any = delivered_any or sent
+    return delivered_any
+
+
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Log the market status to runtime files and send one fresh startup direction summary."""
     mode = str(mode or "").upper().strip()
@@ -3859,6 +4079,13 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
             ages.get("VIXY") if vixy_data_mode == "CACHED" else None
         ),
         "vixy_price_is_fresh": vixy_price_is_fresh,
+        "soxx_source_timestamp": stamps["SOXX"],
+        "soxx_completed_bar_timestamp": _safe_float(
+            rows["SOXX"][-1].get("timestamp"), 0.0
+        ),
+        "soxx_completed_bar_close": _safe_float(
+            rows["SOXX"][-1].get("close"), 0.0
+        ),
     })
 
     # VIXY is optional diagnostic context and never gates official direction,
@@ -4432,6 +4659,7 @@ def usa_market_regime_thread():
     )
     last_minute_key = ""
     last_window_active = None
+    last_structure_signal = None
     while True:
         try:
             now_kst = _as_kst_datetime()
@@ -4447,12 +4675,31 @@ def usa_market_regime_thread():
             now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
             minute_key = now_ny.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
-                _market_regime_usa_tick(
+                tick_result = _market_regime_usa_tick(
                     now_kst=now_kst,
                     force_fetch=False,
                     allow_fetch=True,
                 )
+                if isinstance(tick_result, dict):
+                    candidate_signal = tick_result.get("swing_structure_trade")
+                    if isinstance(candidate_signal, dict):
+                        last_structure_signal = candidate_signal
                 last_minute_key = minute_key
+
+            # The quote cache is refreshed by the existing USA data worker.
+            # Read it every loop; unchanged quote timestamps are ignored by the observer.
+            if isinstance(last_structure_signal, dict):
+                try:
+                    _market_regime_notify_live_swing_levels(
+                        "USA", last_structure_signal, now_kst=now_kst
+                    )
+                except Exception as monitor_exc:
+                    log_event_keepalive(
+                        "USA_LIVE_SWING_MONITOR_ERROR",
+                        f"⚠️ [SOXX LIVE STRUCTURE] 감시 오류 — 다음 가격 표본에서 재시도: "
+                        f"{type(monitor_exc).__name__}: {str(monitor_exc)[:120]}",
+                        interval_sec=60,
+                    )
             time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
@@ -4490,6 +4737,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
         "_market_regime_notify_structure_break",
+        "_market_regime_swing_level_crossings",
+        "_market_regime_notify_live_swing_levels",
         "_market_regime_usa_swing_structure_snapshot",
         "_market_regime_usa_swing_trade_basis_line",
         "_market_regime_usa_swing_exit_details",
