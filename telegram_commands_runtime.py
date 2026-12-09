@@ -3,6 +3,74 @@ from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 
+MARKET_SCOPED_TELEGRAM_COMMANDS = frozenset({
+    "/b", "/bu", "/buy", "/se", "/sell", "/sw", "/switch", "/swich",
+    "/range", "/rg",
+})
+
+
+def resolve_telegram_command_market(parts, live_config):
+    """Resolve command market from an explicit override or worksheet selection.
+
+    Never infer a market from CURRENT_MODE when the worksheet says AUTO: the
+    runtime CURRENT_MODE is only AUTO's current routing result, not a fixed
+    account/command selection.
+    """
+    normalized_parts = list(parts or [])
+    if not normalized_parts:
+        return "NONE", normalized_parts, ""
+
+    config = live_config if isinstance(live_config, dict) else {}
+    override = str(config.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
+    sheet_mode = str(config.get("SHEET_CURRENT_MODE") or "").strip().upper()
+    raw_mode = str(
+        config.get("RAW_CURRENT_MODE")
+        or config.get("MarketType")
+        or ""
+    ).strip().upper()
+
+    if override in ("KOR", "USA", "NONE"):
+        mode = override
+    elif sheet_mode in ("KOR", "USA", "NONE"):
+        mode = sheet_mode
+    elif sheet_mode == "WAIT" or raw_mode == "WAIT":
+        mode = "NONE"
+    elif sheet_mode == "AUTO":
+        # The worksheet's AUTO is authoritative; CURRENT_MODE may only be
+        # AUTO's temporary runtime route and must never silently select a country.
+        mode = "AUTO"
+    elif raw_mode in ("KOR", "USA", "NONE"):
+        mode = raw_mode
+    else:
+        mode = "AUTO"
+
+    command = str(normalized_parts[0] or "").lower()
+    if command not in MARKET_SCOPED_TELEGRAM_COMMANDS:
+        return mode, normalized_parts, ""
+
+    # In AUTO, accept an explicit country as the first argument:
+    # /bu usa inv, /se kor, /sw usa lev, /rg usa <low> <high>.
+    if mode == "AUTO":
+        if len(normalized_parts) > 1:
+            requested_market = str(normalized_parts[1] or "").strip().upper()
+            if requested_market in ("KOR", "USA"):
+                return requested_market, [normalized_parts[0], *normalized_parts[2:]], ""
+        return (
+            "AUTO",
+            normalized_parts,
+            "현재 워크시트 모드가 AUTO입니다. 국가를 명시해 주세요. 예: /bu usa inv, /bu kor inv, /se usa, /se kor",
+        )
+
+    if mode == "NONE":
+        return (
+            "NONE",
+            normalized_parts,
+            "현재 시장 모드가 NONE입니다. 워크시트에서 KOR/USA를 지정하거나 AUTO 명령에 국가를 명시해 주세요.",
+        )
+
+    return mode, normalized_parts, ""
+
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -22,9 +90,13 @@ def handle_telegram_command(text, chat_id):
     except Exception as e:
         log_to_file(f"⚠️ [TELEGRAM] 구글 싱크 중 오류: {e}")
 
-    mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-    if mode not in ("KOR", "USA"):
-        mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+    # Telegram trading commands follow the explicit manual override or the
+    # worksheet market selection. CURRENT_MODE is only AUTO's resolved runtime
+    # market and must not override a fixed worksheet selection or silently pick
+    # a country while the worksheet is set to AUTO.
+    mode, parts, _market_selection_error = resolve_telegram_command_market(
+        parts, LIVE_CONFIG
+    )
 
     # 11.12.19: Persist manual trading/control commands even when validation,
     # position checks, or execution gates prevent an actual broker order.
@@ -46,6 +118,10 @@ def handle_telegram_command(text, chat_id):
         log_to_file(
             f"📝 [TRADE COMMAND SHEET] {mode} {cmd} 시트 기록 요청"
         )
+
+    if _market_selection_error:
+        send_telegram_message(f"🛑 [MARKET SELECTION] {_market_selection_error}")
+        return
 
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
@@ -72,7 +148,8 @@ def handle_telegram_command(text, chat_id):
             "• /exit : EXIT 현재 ON/OFF 상태 조회 (상태 변경 없음)\n"
             "• /exit on : 신규 자동매수 차단 + 등록된 USA 가격 범위 청산 감시 시작\n"
             "• /exit off : 사용자 범위 감시 종료, 범위 초기화 및 신규 자동매수 허용\n"
-            "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산 (실행 중에만 유지)\n\n"
+            "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산 (실행 중에만 유지)\n"
+            "• AUTO에서는 /rg usa 하한 상한 또는 /rg kor 하한 상한으로 국가를 지정하세요.\n\n"
             "🌐 시장 모드\n"
             "• /mode 또는 /mo : 현재 모드/실제 적용 시장 조회\n"
             "• /mode kor 또는 /mo kor : KOR 모드 수동 지정\n"
@@ -85,21 +162,24 @@ def handle_telegram_command(text, chat_id):
             "• /bearish, /bear, /be : BEARISH 기준 설정\n"
             "※ /bu 는 매수 별칭입니다. 방향 기준 설정에는 /bull 또는 /bear 를 사용하세요.\n\n"
             "🧭 사용자 직접 주문 (AUTO/MANUAL 스위치와 독립)\n"
-            "• /b lev, /b inv, /buy lev, /buy inv : 직접 지정 매수 (별도 /manual on 불필요)\n"
-            "• /b, /buy : 확정 방향에 맞춰 레버리지/인버스 자동 선택\n"
+            "• KOR/USA 고정 모드: /bu inv, /bu lev, /se (국가를 생략하고 현재 시장 사용)\n"
+            "• AUTO 모드: /bu usa inv, /bu kor lev, /se usa, /se kor (국가 필수)\n"
+            "• /b, /buy : 고정 모드에서는 현재 방향으로 종목 선택; AUTO에서는 /b usa 또는 /b kor로 지정\n"
             "• 직접 주문은 /auto ON/OFF 및 구형 /manual 설정과 무관하게 처리\n"
             "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 그대로 적용\n"
             "• /b 등록 포지션은 설정된 손절/익절 기준으로 별도 감시\n"
             "• /manual 또는 /man은 구버전 호환 상태 조회/설정이며 직접 주문 권한에 영향 없음\n\n"
             "💰 기존 수동 매도\n"
-            "• /sell 또는 /se : 현재 모드 보유 전략 종목 전량 시장가 청산\n"
+            "• /sell 또는 /se : 고정 KOR/USA 모드의 보유 종목 전량 시장가 청산\n"
             "• /sell lev 가격 또는 /se lev 가격 : 보유 레버리지 종목 지정가 전량 매도\n"
             "• /sell inv 가격 또는 /se inv 가격 : 보유 인버스 종목 지정가 전량 매도\n"
+            "• AUTO에서는 /se usa 또는 /se kor, 지정가는 /se usa inv 가격처럼 국가를 먼저 입력하세요.\n"
             "• 지정가 매도 동일 종목의 대기주문 재입력 시 기존 대기주문 교체 처리\n\n"
             "🔄 포지션 전환\n"
-            "• /sw, /switch, /swich : 단일 보유 포지션을 반대 방향으로 전환\n"
+            "• /sw, /switch, /swich : 고정 모드에서 단일 보유 포지션을 반대 방향으로 전환\n"
             "• /sw lev 또는 /switch lev : 전량 정리 후 레버리지 방향으로 전환/진입\n"
             "• /sw inv 또는 /switch inv : 전량 정리 후 인버스 방향으로 전환/진입\n"
+            "• AUTO에서는 /sw usa inv 또는 /sw kor lev처럼 국가를 먼저 입력하세요.\n"
             "※ 레버리지와 인버스를 모두 보유한 경우 /sw lev 또는 /sw inv 로 대상을 지정하세요.\n\n"
             "📈 DAY / AFTER 연구\n"
             "• /daybt 또는 /afterbt : 애프터마켓 방향에 따른 다음 DAY SOXL/SOXS 매매 성과 비교\n"
@@ -838,17 +918,24 @@ def handle_telegram_command(text, chat_id):
             )
             return
 
+        ticker = target_lev if manual_side == "lev" else target_inv
+        label = "레버리지" if manual_side == "lev" else "인버스"
         allowed, session = _manual_position_session(mode)
         if not allowed:
+            mode_hint = (
+                f"• 미국 종목(SOXL/SOXS) 매수는 /mode usa 후 /bu {manual_side} 를 입력하세요."
+                if mode == "KOR"
+                else f"• 한국 종목(069500/114800) 매수는 /mode kor 후 /bu {manual_side} 를 입력하세요."
+            )
             send_telegram_message(
                 f"⏸️ [MANUAL BUY] 현재 세션에서는 매수할 수 없습니다: {session}\n"
+                f"• 현재 선택 모드: {mode} | 대상 종목: {ticker}\n"
                 "• USA: DAY/PREMARKET/REGULAR/AFTER\n"
-                "• KOR: 정규장 09:00~15:20"
+                "• KOR: 정규장 09:00~15:20\n"
+                f"{mode_hint}"
             )
             return
 
-        ticker = target_lev if manual_side == "lev" else target_inv
-        label = "레버리지" if manual_side == "lev" else "인버스"
         manual_state = _manual_position_get_state()
         positions = manual_state.setdefault("positions", {})
         if isinstance(positions.get(ticker), dict):
@@ -1248,7 +1335,53 @@ def handle_telegram_command(text, chat_id):
         # /se 또는 /sell → 현재 시장모드의 보유 종목 전량 시장가 청산
         if len(parts) == 1:
             if not holdings:
-                send_telegram_message(f"⚠️ [{mode}] 보유 중인 종목이 없습니다.")
+                # /se stays scoped to the selected market. Read the other account
+                # only to explain where an existing position is; never sell it here.
+                other_mode = "USA" if mode == "KOR" else "KOR"
+                other_holdings = {}
+                other_verified = False
+                current_cache = (BALANCE_CACHE or {}).get(mode) or {}
+                try:
+                    current_age = time.time() - float(current_cache.get("timestamp", 0) or 0)
+                except (TypeError, ValueError, OverflowError):
+                    current_age = float("inf")
+                current_verified = bool(0.0 <= current_age <= 90.0)
+                try:
+                    _, _, fetched_other = account_balance(mode=other_mode, force=True)
+                    other_holdings = fetched_other if isinstance(fetched_other, dict) else {}
+                    other_cache = (BALANCE_CACHE or {}).get(other_mode) or {}
+                    other_age = time.time() - float(other_cache.get("timestamp", 0) or 0)
+                    other_verified = bool(0.0 <= other_age <= 90.0)
+                except Exception:
+                    other_holdings = {}
+                    other_verified = False
+
+                if not current_verified:
+                    send_telegram_message(
+                        f"⏳ [{mode}] KIS 잔고 조회가 확인되지 않았습니다.\n"
+                        "• 보유 종목 없음으로 단정하지 않고 재조회합니다."
+                    )
+                elif other_holdings and other_verified:
+                    other_summary = ", ".join(
+                        f"{ticker} {float(data.get('qty', 0) or 0):g}주"
+                        for ticker, data in other_holdings.items()
+                        if isinstance(data, dict) and float(data.get("qty", 0) or 0) > 0
+                    ) or "보유 내역 확인 중"
+                    send_telegram_message(
+                        f"⚪ [{mode}] 현재 시장에는 보유 종목이 없습니다.\n"
+                        f"• 다른 시장 [{other_mode}] 보유: {other_summary}\n"
+                        f"• {other_mode} 보유분을 매도하려면 /mode {other_mode.lower()} 후 /se 를 실행하세요.\n"
+                        "• 이번 /se 명령은 현재 선택 시장만 대상으로 합니다."
+                    )
+                elif other_verified:
+                    send_telegram_message(
+                        f"⚪ [{mode}/{other_mode}] KIS 잔고 확인 결과 보유 종목이 없습니다."
+                    )
+                else:
+                    send_telegram_message(
+                        f"⚠️ [{mode}] 현재 시장 보유 종목은 없지만, "
+                        f"다른 시장 [{other_mode}] 잔고는 아직 확인되지 않았습니다."
+                    )
                 return
 
             send_telegram_message(f"🚨 [{mode}] 보유 종목 전체 매도(전량 청산)를 시작합니다.")
@@ -1459,4 +1592,7 @@ def handle_telegram_command(text, chat_id):
 
 
 def install_telegram_commands(namespace):
-    return {"handle_telegram_command": bind_server_function(handle_telegram_command, namespace)}
+    return {
+        "handle_telegram_command": bind_server_function(handle_telegram_command, namespace),
+        "resolve_telegram_command_market": resolve_telegram_command_market,
+    }

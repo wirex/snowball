@@ -445,6 +445,230 @@ def _decision_engine_holding_qty(mode, holdings, ticker):
     return int(_usa_soxx_orb_qty(holdings, ticker) or 0)
 
 
+def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
+    """Import one verified pre-existing strategy ETF into the live position ledger.
+
+    This is reconciliation only: it never submits a BUY or SELL. It preserves the
+    broker's actual quantity and average cost, while failing closed for ambiguous,
+    stale, manual-protected, or conflicting account positions.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA") or not isinstance(state, dict):
+        return False
+    if bool(state.get("state_load_error")):
+        return False
+
+    positions = state.setdefault("positions", {"KOR": None, "USA": None})
+    pending_orders = state.setdefault("pending_orders", {"KOR": None, "USA": None})
+    positions.setdefault(mode, None)
+    pending_orders.setdefault(mode, None)
+    if positions.get(mode) is not None or pending_orders.get(mode) is not None:
+        return False
+
+    blocks = LIVE_CONFIG.setdefault("_ACCOUNT_ADOPTION_BLOCKS", {})
+    if not isinstance(blocks, dict):
+        blocks = {}
+        LIVE_CONFIG["_ACCOUNT_ADOPTION_BLOCKS"] = blocks
+
+    def _block(reason, tickers):
+        detail = {
+            "reason": str(reason),
+            "tickers": list(tickers),
+            "updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
+        }
+        previous = blocks.get(mode)
+        was_same = (
+            isinstance(previous, dict)
+            and previous.get("reason") == detail["reason"]
+            and previous.get("tickers") == detail["tickers"]
+        )
+        blocks[mode] = detail
+        if not was_same:
+            label = ", ".join(str(item) for item in tickers) or "UNKNOWN"
+            log_event_keepalive(
+                f"STARTUP_ACCOUNT_ADOPTION_BLOCK_{mode}",
+                f"🛡️ [STARTUP POSITION] [{mode}] {label} 인수 보류 | 사유={reason} | 신규 자동진입도 잔고 확인까지 차단",
+                interval_sec=300,
+            )
+            if reason == "LONG_AND_INVERSE_BOTH_HELD":
+                send_telegram_message(
+                    f"🛡️ [STARTUP POSITION] [{mode}] 레버리지·인버스 동시 보유 확인 "
+                    f"| {label} | 한 포지션으로 임의 통합하지 않고 신규 자동진입을 보류합니다."
+                )
+
+    cache = (BALANCE_CACHE or {}).get(mode) or {}
+    try:
+        received_at = float(cache.get("timestamp", 0.0) or 0.0)
+        age_sec = time.time() - received_at
+    except (TypeError, ValueError, OverflowError):
+        received_at = 0.0
+        age_sec = float("inf")
+
+    # The position monitor ticks every two seconds. Reuse a recent successful
+    # broker snapshot instead of forcing a KIS account-ledger request each tick.
+    if received_at > 0.0 and 0.0 <= age_sec <= 45.0:
+        holdings = cache.get("holdings")
+    else:
+        try:
+            holdings = _decision_engine_market_holdings(mode)
+        except Exception as exc:
+            _block("KIS_BALANCE_UNVERIFIED", [])
+            log_event_keepalive(
+                f"STARTUP_ACCOUNT_ADOPTION_BALANCE_ERROR_{mode}",
+                f"⚠️ [STARTUP POSITION] [{mode}] KIS 잔고 확인 실패 — 보유분 인수 보류: {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            return False
+        cache = (BALANCE_CACHE or {}).get(mode) or {}
+        try:
+            received_at = float(cache.get("timestamp", 0.0) or 0.0)
+            age_sec = time.time() - received_at
+        except (TypeError, ValueError, OverflowError):
+            received_at = 0.0
+            age_sec = float("inf")
+
+    if not isinstance(holdings, dict):
+        _block("KIS_BALANCE_UNVERIFIED", [])
+        return False
+    if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
+        _block("KIS_BALANCE_UNVERIFIED", [])
+        log_event_keepalive(
+            f"STARTUP_ACCOUNT_ADOPTION_STALE_{mode}",
+            f"⏳ [STARTUP POSITION] [{mode}] KIS 잔고 미확인/오래된 스냅샷 | age={age_sec:.1f}s | 기존 보유분 인수 대기",
+            interval_sec=60,
+        )
+        return False
+
+    pair = (
+        (str(KOR_LEV).upper(), str(KOR_INV).upper())
+        if mode == "KOR"
+        else (str(USA_LEV).upper(), str(USA_INV).upper())
+    )
+    normalized = {
+        str(key).upper().strip(): value
+        for key, value in holdings.items()
+        if isinstance(value, dict)
+    }
+    present = []
+    for ticker in pair:
+        info = normalized.get(ticker) or {}
+        try:
+            qty = max(0, int(_decision_engine_holding_qty(mode, normalized, ticker) or 0))
+        except (TypeError, ValueError, OverflowError):
+            qty = 0
+        if qty > 0:
+            present.append((ticker, qty, info))
+
+    if len(present) > 1:
+        _block("LONG_AND_INVERSE_BOTH_HELD", [item[0] for item in present])
+        return False
+    if not present:
+        blocks.pop(mode, None)
+        return False
+
+    ticker, actual_qty, info = present[0]
+    try:
+        manual_state = _manual_position_get_state() or {}
+        manual_tickers = {
+            str(item).upper().strip()
+            for item in ((manual_state.get("positions") or {}).keys())
+        }
+        protected_tickers = {
+            str(item).upper().strip()
+            for item in (MANUAL_PROTECTED_TICKERS or [])
+        }
+    except Exception as exc:
+        _block("MANUAL_STATE_UNVERIFIED", [ticker])
+        log_event_keepalive(
+            f"STARTUP_ACCOUNT_ADOPTION_MANUAL_STATE_{mode}",
+            f"⚠️ [STARTUP POSITION] [{mode}] 수동 보호 상태 확인 실패 — {ticker} 인수 보류: {exc}",
+            interval_sec=120,
+        )
+        return False
+    if ticker in manual_tickers or ticker in protected_tickers:
+        _block("ALREADY_MANUAL_MANAGED", [ticker])
+        return False
+
+    entry_price = _safe_float(
+        info.get("avg_price") or info.get("pchs_avg_pric") or info.get("avg_buy_price"),
+        0.0,
+    )
+    if entry_price <= 0.0:
+        _block("AVERAGE_COST_UNVERIFIED", [ticker])
+        log_event_keepalive(
+            f"STARTUP_ACCOUNT_ADOPTION_AVG_WAIT_{mode}_{ticker}",
+            f"⏳ [STARTUP POSITION] [{mode}] {ticker} 실제 평균매입단가 미확인 — 인수 대기",
+            interval_sec=120,
+        )
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    local_session_time = (
+        now_kst.astimezone(ZoneInfo("America/New_York"))
+        if mode == "USA"
+        else now_kst.astimezone(ZoneInfo("Asia/Seoul"))
+    )
+    session_date = local_session_time.strftime("%Y%m%d")
+    direction = "BULLISH" if ticker in (str(KOR_LEV).upper(), str(USA_LEV).upper()) else "BEARISH"
+    position = {
+        "mode": mode,
+        "ticker": ticker,
+        "direction": direction,
+        "qty": int(actual_qty),
+        "entry_price": float(entry_price),
+        "signal_key": f"STARTUP_ACCOUNT:{mode}:{ticker}:{session_date}",
+        "entry_at": now_kst.isoformat(timespec="seconds"),
+        "session_date": session_date,
+        "allocation_pct": 100.0,
+        "paper": False,
+        "exit_requested": False,
+        "exit_reason": "",
+        "exit_source": "STARTUP_ACCOUNT_ADOPTION",
+        "account_adopted": True,
+        "account_adopted_startup": True,
+        "last_order_attempt_ts": 0.0,
+    }
+
+    # Serialize reconciliation with the other position/order-state workers.
+    state_lock = globals().get("DECISION_ENGINE_TRADE_STATE_LOCK")
+    if state_lock is not None:
+        with state_lock:
+            if state["positions"].get(mode) is not None:
+                return False
+            if state["pending_orders"].get(mode) is not None:
+                return False
+            state["positions"][mode] = position
+            saved = _decision_engine_trade_state_save()
+            if not saved:
+                state["positions"][mode] = None
+    else:
+        if state["positions"].get(mode) is not None:
+            return False
+        if state["pending_orders"].get(mode) is not None:
+            return False
+        state["positions"][mode] = position
+        saved = _decision_engine_trade_state_save()
+        if not saved:
+            state["positions"][mode] = None
+
+    if not saved:
+        _block("POSITION_STATE_SAVE_FAILED", [ticker])
+        return False
+
+    blocks.pop(mode, None)
+    log_event_keepalive(
+        f"STARTUP_ACCOUNT_ADOPTED_{mode}_{ticker}",
+        f"✅ [STARTUP POSITION] [{mode}] 기존 계좌 보유 인수 완료 | {ticker} {actual_qty:,}주 | 실제 평단={entry_price:,.4f}",
+        interval_sec=86400,
+    )
+    send_telegram_message(
+        f"🔄 [STARTUP POSITION] 기존 보유 종목 인수 [{mode}] {ticker}\n"
+        f"• 수량: {actual_qty:,}주 | KIS 실제 평단: {entry_price:,.4f}\n"
+        "• 기존 보유 그대로 복원했습니다. 신규 매수·매도 주문은 제출하지 않았습니다.\n"
+        "• 이후 방향 전환은 기존 확인봉·AUTO·거래시간·위험 조건을 따릅니다."
+    )
+    return True
+
 def install_account_runtime(namespace):
     """Install account and holding readers into the shared server namespace."""
     names = (
@@ -454,6 +678,7 @@ def install_account_runtime(namespace):
         "_get_position_snapshot",
         "_decision_engine_market_holdings",
         "_decision_engine_holding_qty",
+        "_account_adopt_startup_strategy_holding",
     )
     return {
         name: bind_server_function(globals()[name], namespace)
