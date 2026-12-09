@@ -4361,7 +4361,7 @@ def _is_trade_signal_sheet_row(message):
     )
     # Preserve the established KOR/legacy BUY-SELL rule. The new USA SOXL
     # title must also carry a strategy ID so generic direction chatter cannot pass.
-    return is_standard_trade_event or (is_usa_soxx_trade_event and has_strategy_id)
+    return is_standard_trade_event or (is_usa_soxl_trade_event and has_strategy_id)
 
 
 def _is_system_version_sheet_row(message):
