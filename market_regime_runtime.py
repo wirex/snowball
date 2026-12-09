@@ -4470,7 +4470,7 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("USA_TIMING_MIN_SCORE", USA_TIMING_MIN_SCORE)
     namespace.setdefault("USA_TIMING_CONFIRM_BARS", USA_TIMING_CONFIRM_BARS)
     names = (
-        "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
+        "_market_regime_record_confirmed_direction", "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
         "_market_regime_usa_structure_direction_result",
@@ -4503,7 +4503,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     # Rebound functions resolve globals from server.py, not this module.
-    # Export the shared input-key constant into that same namespace.
+    # Export shared helpers and input-key constants into that same namespace.
     return {
         "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
         "USA_ETF_DISPLAY_ORDER": USA_ETF_DISPLAY_ORDER,
