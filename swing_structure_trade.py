@@ -245,12 +245,14 @@ def analyze_usa_swing_trade_structure(
     entry_buffer_pct=ENTRY_BREAK_BUFFER_PCT,
     exit_buffer_pct=EXIT_BREAK_BUFFER_PCT,
     source_key="",
+    vixy_price_is_fresh=True,
 ):
-    """Use only SOXX and VIXY to produce USA BUY/SELL structure signals.
+    """Use SOXX structure and a fresh or recently cached VIXY structure.
 
-    SOXX owns the breakout level. VIXY must confirm the inverse market
-    structure: VIXY LH/LL confirms bullish SOXL timing; VIXY HH/HL confirms
-    bearish SOXS timing. Other ETF inputs are intentionally not accepted.
+    SOXX owns the breakout level. VIXY confirms the inverse market structure:
+    VIXY LH/LL confirms bullish SOXL timing; VIXY HH/HL confirms bearish SOXS
+    timing. When VIXY is cached, its structure may still confirm direction,
+    but its old price cannot trigger a real-time VIXY price exit.
     """
     soxx = analyze_swing_structure(
         soxx_bars,
@@ -268,6 +270,13 @@ def analyze_usa_swing_trade_structure(
         entry_buffer_pct=entry_buffer_pct,
         exit_buffer_pct=exit_buffer_pct,
     )
+    vixy_price_is_fresh = bool(vixy_price_is_fresh)
+    vixy["price_exit_enabled"] = vixy_price_is_fresh
+    if not vixy_price_is_fresh:
+        # A cached VIXY close is useful for its last-known swing structure,
+        # never as a live breakout/breakdown quote for position exits.
+        vixy["break_above_hh"] = False
+        vixy["break_below_ll"] = False
 
     vixy_market_direction = (
         "BULLISH" if vixy.get("bearish_setup")
@@ -304,7 +313,10 @@ def analyze_usa_swing_trade_structure(
         or vixy.get("break_above_hh")
         or (
             soxx.get("bearish_setup")
-            and vixy.get("bullish_setup")
+            and (
+                vixy.get("bullish_setup")
+                or not vixy.get("ready")
+            )
         )
     )
     exit_bearish = bool(
@@ -312,7 +324,10 @@ def analyze_usa_swing_trade_structure(
         or vixy.get("break_below_ll")
         or (
             soxx.get("bullish_setup")
-            and vixy.get("bearish_setup")
+            and (
+                vixy.get("bearish_setup")
+                or not vixy.get("ready")
+            )
         )
     )
 
@@ -360,6 +375,9 @@ def analyze_usa_swing_trade_structure(
                 level = vixy.get("latest_hh") or {}
                 code = "VIXY_HH_BREAK"
                 detail = f"VIXY 최근 HH 상향 돌파 ${_finite(level.get('price'), 0.0):,.2f} — 변동성 상승"
+            elif soxx.get("bearish_setup") and not vixy.get("ready"):
+                code = "SOXX_OPPOSITE_STRUCTURE"
+                detail = "SOXX LH/LL 하락 구조 전환 — VIXY 미수신/미확정"
             elif triggered:
                 code = "PAIR_STRUCTURE_REVERSAL"
                 detail = "SOXX LH/LL + VIXY HH/HL 하락 방향 구조 동시 확인"
@@ -372,6 +390,9 @@ def analyze_usa_swing_trade_structure(
                 level = vixy.get("latest_ll") or {}
                 code = "VIXY_LL_BREAK"
                 detail = f"VIXY 최근 LL 하향 이탈 ${_finite(level.get('price'), 0.0):,.2f} — 변동성 하락"
+            elif soxx.get("bullish_setup") and not vixy.get("ready"):
+                code = "SOXX_OPPOSITE_STRUCTURE"
+                detail = "SOXX HH/HL 상승 구조 전환 — VIXY 미수신/미확정"
             elif triggered:
                 code = "PAIR_STRUCTURE_REVERSAL"
                 detail = "SOXX HH/HL + VIXY LH/LL 상승 방향 구조 동시 확인"
@@ -448,6 +469,7 @@ def analyze_usa_swing_trade_structure(
         "exit_bullish_key": _exit_key("BULLISH"),
         "exit_bearish_key": _exit_key("BEARISH"),
         "vixy_market_direction": vixy_market_direction,
+        "vixy_price_is_fresh": vixy_price_is_fresh,
         "soxx": soxx,
         "vixy": vixy,
         "reason": strategy_reason,
