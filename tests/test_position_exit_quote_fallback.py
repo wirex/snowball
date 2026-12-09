@@ -13,7 +13,8 @@ class UsaDecisionExitQuoteFallbackTests(unittest.TestCase):
         end = SOURCE.index('        else:\n            execute_order(', start)
         block = SOURCE[start:end]
         self.assertIn('best_bid, _best_ask = fetch_usa_bid_ask(ticker)', block)
-        self.assertIn('latest_price = float(fetch_current_price(ticker, mode="USA") or 0.0)', block)
+        normalized_block = " ".join(block.split())
+        self.assertIn('latest_price = float( fetch_current_price(ticker, mode="USA") or 0.0 )', normalized_block)
         self.assertIn('sell_price_source = "LAST_FALLBACK"', block)
         self.assertNotIn('if not bid or float(bid) <= 0:', block)
         self.assertIn('유효한 매도 가격 확인 후 재시도', block)
