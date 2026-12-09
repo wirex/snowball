@@ -94,11 +94,11 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             "is_market_timing_row": False,
         }
         exec(compile(module, "<sheet-strategy-label>", "exec"), namespace)
-        message = (
-            "🟢 [USA] [매매] BUY SOXL\\n"
-            "• 알고리즘: SOXX_VIXY_HH_HL_LH_LL_V1\\n"
-            "• 매수 방향: BULLISH"
-        )
+        message = "\\n".join((
+            "🟢 [USA] [매매] BUY SOXL",
+            "• 알고리즘: SOXX_VIXY_HH_HL_LH_LL_V1",
+            "• 매수 방향: BULLISH",
+        ))
         label = namespace["_sheet_direction_algorithm_for_message"](message)
         self.assertEqual(label, "SOXX_VIXY_HH_HL_LH_LL_V1")
 
