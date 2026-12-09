@@ -2083,6 +2083,11 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 f"SOXX 구조 신호 미확정 (합의도 {current_confidence:.0f}%/60% "
                 f"| 연속 완료 5분봉 {confirmation_count}/{USA_TIMING_CONFIRM_BARS})"
             )
+        startup_wait_guidance = (
+            "• 공식 방향 확정 기준: SOXX 구조 + 합의도 60% 이상 + 서로 다른 연속 완료 5분봉 2개\n"
+            if mode == "USA"
+            else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
+        )
         startup_label = "[DECISION ENGINE]"
         score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "총점 참고"
         score_text = (
@@ -2094,7 +2099,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             "재시작 후 현재 방향 확인 대기\n"
             "• 현재 방향: 최신 완료봉 데이터 확인 중\n"
             f"• 판정 상태: 방향 산출 대기 ({status_text}){score_text}\n"
-            "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
+            f"{startup_wait_guidance}"
             f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
             "• 상태 안내 전용이며 신규 매수·매도 주문 지시가 아닙니다."
         )
