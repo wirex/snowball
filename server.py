@@ -6,6 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.09.16
+# 12.09.16: Use SOXX HH/HL and LH/LL as the sole official USA direction basis.
 # 12.09.16: Use SOXX-only HH/HL and LH/LL for USA official direction and trade qualification.
 # 12.09.14: Confirm SOXX LH reclaim with two completed 1m closes; clarify SOXS direction.
 # 12.09.12: Reuse same-cycle last-good VIXY bars for up to five minutes.
