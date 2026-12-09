@@ -444,6 +444,19 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("_telegram_startup_notice", gate)
         self.assertNotIn("_telegram_decision_status", gate)
 
+    def test_standard_strategy_trade_event_passes_telegram_and_inverse_etf_filters(self):
+        path = Path(__file__).resolve().parents[1] / "server.py"
+        source = path.read_text(encoding="utf-8")
+        start = source.index("def send_telegram_message(")
+        end = source.index("def kis_request(", start)
+        sender = source[start:end]
+        self.assertIn("_telegram_strategy_trade_signal = bool(", sender)
+        self.assertIn("or _telegram_strategy_trade_signal", sender)
+        self.assertIn("and not _telegram_strategy_trade_signal", sender)
+        self.assertIn("[매매]", sender)
+        self.assertIn(r"•\s*알고리즘", sender)
+        self.assertIn("_filter_inverse_etf_telegram_message(msg)", sender)
+
     def test_timing_bypasses_regular_open_warmup_and_usa_gap_quiet(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
         source = path.read_text(encoding="utf-8")
