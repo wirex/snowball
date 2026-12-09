@@ -140,7 +140,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(telegram_rows[0][0], result["message"])
         self.assertEqual(sheet_rows[0][0], "P")
         self.assertEqual(sheet_rows[0][2]["dedup_sec"], 0)
-        self.assertEqual(sheet_rows[0][2]["trend_direction"], "BULLISH")
+        self.assertEqual(sheet_rows[0][2]["trend_direction"], "BEARISH")
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
         self.assertIn("🔴 [USA] [매매] SELL SOXS", result["message"])
         self.assertIn("• 기초시장 방향: 🔴 BEARISH", result["message"])
