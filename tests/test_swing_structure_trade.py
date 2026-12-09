@@ -102,7 +102,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         )
         self.assertEqual(
             [item["symbol"] for item in strategy_signal["evidence"]["observations"]],
-            ["SOXX", "VIXY"],
+            ["SOXX"],
         )
 
     def test_wait_signal_keeps_the_same_strategy_identifier(self):
@@ -338,10 +338,11 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertEqual(long_exit["market_direction"], "BEARISH")
         self.assertEqual(long_exit["entry_direction"], "BEARISH")
         self.assertTrue(long_exit["exit_bullish_position"])
-        self.assertEqual(
-            long_exit["trade_signal"]["exit_by_direction"]["BULLISH"]["reason_code"],
-            "SOXX_OPPOSITE_STRUCTURE",
-        )
+        bearish_signal_exit = long_exit["trade_signal"]["exit_by_direction"]["BULLISH"]
+        self.assertEqual(bearish_signal_exit["reason_code"], "SOXX_OPPOSITE_STRUCTURE")
+        self.assertEqual(bearish_signal_exit["signal_direction"], "BEARISH")
+        self.assertTrue(bearish_signal_exit["signal_key"].startswith("BEARISH:LH_LL:"))
+        self.assertNotIn(":0:0.00000000", bearish_signal_exit["signal_key"])
 
         short_exit = analyze_usa_swing_trade_structure(
             self.soxx_bullish, [], soxx_price=105.20, vixy_price=None,
@@ -350,9 +351,14 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertEqual(short_exit["market_direction"], "BULLISH")
         self.assertEqual(short_exit["entry_direction"], "BULLISH")
         self.assertTrue(short_exit["exit_bearish_position"])
+        bearish_exit = short_exit["trade_signal"]["exit_by_direction"]["BEARISH"]
+        self.assertEqual(bearish_exit["reason_code"], "SOXX_OPPOSITE_STRUCTURE")
+        self.assertEqual(bearish_exit["signal_direction"], "BULLISH")
+        self.assertTrue(bearish_exit["signal_key"].startswith("BULLISH:HH_HL:"))
+        self.assertNotIn(":0:0.00000000", bearish_exit["signal_key"])
         self.assertEqual(
-            short_exit["trade_signal"]["exit_by_direction"]["BEARISH"]["reason_code"],
-            "SOXX_OPPOSITE_STRUCTURE",
+            [item["symbol"] for item in short_exit["trade_signal"]["evidence"]["observations"]],
+            ["SOXX"],
         )
     def test_vixy_breakout_does_not_trigger_soxx_position_exit(self):
         signal = analyze_usa_swing_trade_structure(

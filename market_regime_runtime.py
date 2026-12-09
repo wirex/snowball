@@ -4654,9 +4654,13 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
 
         exit_code = str(exit_spec.get("reason_code") or "STRUCTURE_EXIT")
         exit_detail = str(exit_spec.get("reason") or "전략이 보유 방향의 청산 조건을 확인")
+        event_direction = str(
+            exit_spec.get("signal_direction") or entry_direction or held_direction
+        ).upper().strip()
         if entry_direction and entry_direction != held_direction:
             exit_code = "OPPOSITE_ENTRY_SIGNAL"
             exit_detail = str(entry.get("reason") or f"반대 방향 {entry_direction} 진입 신호 확인")
+            event_direction = entry_direction
         exit_event_key = str(
             exit_spec.get("signal_key")
             or entry.get("signal_key")
@@ -4678,7 +4682,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 trade_signal,
                 action="SELL",
                 ticker=ticker or "USA_POSITION",
-                direction=held_direction,
+                direction=event_direction,
                 held_direction=held_direction,
                 next_direction=entry_direction if entry_direction != held_direction else "",
                 reason_code=exit_code,

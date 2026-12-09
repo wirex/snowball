@@ -78,8 +78,14 @@ def make_strategy_signal(
     for direction_key in ("BULLISH", "BEARISH"):
         raw_exit = raw_exits.get(direction_key)
         raw_exit = raw_exit if isinstance(raw_exit, dict) else {}
+        signal_direction = _text(
+            raw_exit.get("signal_direction"), limit=16
+        ).upper()
+        if signal_direction and signal_direction not in VALID_DIRECTIONS:
+            raise ValueError("exit signal_direction must be BULLISH, BEARISH, or empty")
         exits[direction_key] = {
             "triggered": bool(raw_exit.get("triggered", False)),
+            "signal_direction": signal_direction,
             "signal_key": _text(raw_exit.get("signal_key"), limit=240),
             "reason_code": _text(raw_exit.get("reason_code"), limit=80),
             "reason": _text(raw_exit.get("reason"), limit=400),
@@ -219,67 +225,61 @@ def make_trade_event(
 
 
 def format_trade_event(event):
-    """Format one stable trade event for both Telegram and the TRADING worksheet."""
+    """Render USA leveraged trade events solely as SOXX structure signals.
+
+    The actual order side and ETF ticker remain internal execution details.
+    Telegram and worksheet text show only the SOXX direction and evidence.
+    """
     if not isinstance(event, dict) or event.get("schema_version") != TRADE_SIGNAL_SCHEMA_VERSION:
         raise ValueError("invalid trade event")
-    action = _text(event.get("action"), limit=8).upper()
     market = _text(event.get("market"), limit=8).upper()
     strategy_id = _text(event.get("strategy_id"), limit=80).upper()
     ticker = _text(event.get("ticker"), limit=24).upper()
     direction = _text(event.get("direction"), limit=16).upper()
-    # The title light represents the trade action, not the underlying bias.
-    icon = "🟢" if action == "BUY" else "🔴"
     direction_lights = {
         "BULLISH": "🟢",
         "BEARISH": "🔴",
         "NEUTRAL": "🟡",
     }
-    lines = [
-        f"{icon} [{market}] [매매] {action} {ticker}",
-        f"• 알고리즘: {strategy_id}",
-    ]
     is_usa_leveraged_event = market == "USA" and ticker in {"SOXL", "SOXS"}
     if is_usa_leveraged_event:
-        # Express direction only in SOXX terms; the title retains the actual ETF order.
-        soxx_direction = (
-            "BULLISH"
-            if (ticker == "SOXL" and action == "BUY")
-            or (ticker == "SOXS" and action == "SELL")
-            else "BEARISH"
-        )
-        soxx_signal = "매수" if soxx_direction == "BULLISH" else "매도"
-        lines.append(
-            f"• SOXX 순방향 신호: "
-            f"{direction_lights[soxx_direction]} {soxx_signal} ({soxx_direction})"
-        )
+        if direction not in {"BULLISH", "BEARISH"}:
+            raise ValueError("USA SOXX signal event requires BULLISH or BEARISH direction")
+        signal_word = "매수 방향" if direction == "BULLISH" else "매도 방향"
+        lines = [
+            f"{direction_lights[direction]} [USA] [SOXX SIGNAL] {direction}",
+            f"• 알고리즘: {strategy_id}",
+            f"• SOXX 순방향: {direction_lights[direction]} {signal_word} ({direction})",
+        ]
     else:
-        lines.append(
-            f"• 기초시장 방향: {direction_lights.get(direction, '⚪')} {direction}"
-        )
-    held = _text(event.get("held_direction"), limit=16).upper()
-    next_direction = _text(event.get("next_direction"), limit=16).upper()
-    if not is_usa_leveraged_event:
+        action = _text(event.get("action"), limit=8).upper()
+        icon = "🟢" if action == "BUY" else "🔴"
+        lines = [
+            f"{icon} [{market}] [매매] {action} {ticker}",
+            f"• 알고리즘: {strategy_id}",
+            f"• 기초시장 방향: {direction_lights.get(direction, '⚪')} {direction}",
+        ]
+        held = _text(event.get("held_direction"), limit=16).upper()
+        next_direction = _text(event.get("next_direction"), limit=16).upper()
         if held and action != "SELL":
             lines.append(f"• 보유 방향: {held}")
         if next_direction:
             lines.append(f"• 다음 진입 후보: {next_direction}")
-    elif next_direction in {"BULLISH", "BEARISH"} and next_direction != soxx_direction:
-        next_signal = "매수" if next_direction == "BULLISH" else "매도"
-        lines.append(
-            f"• 다음 SOXX 신호: "
-            f"{direction_lights[next_direction]} {next_signal} ({next_direction})"
-        )
+
     code = _text(event.get("reason_code"), limit=80)
     if code:
         lines.append(f"• 사유 코드: {code}")
     reason = _text(event.get("reason"), limit=400)
     if reason:
         lines.append(f"• 근거: {reason}")
+
     evidence = event.get("evidence") or {}
     for item in evidence.get("observations") or []:
         if not isinstance(item, dict):
             continue
         symbol = _text(item.get("symbol"), limit=16).upper()
+        if is_usa_leveraged_event and symbol != "SOXX":
+            continue
         structure = _text(item.get("structure"), limit=32) or "N/A"
         price = _number(item.get("price"))
         currency = _text(item.get("currency"), limit=4)
@@ -292,6 +292,7 @@ def format_trade_event(event):
                 level_parts.append(f"{_text(level_name, limit=8)} {currency}{level_number:,.4f}")
         level_text = " | " + ", ".join(level_parts) if level_parts else ""
         lines.append(f"• {symbol}: {structure} | 현재가 {price_text}{level_text}")
+
     confirmation = _text(event.get("confirmation"), limit=160)
     if confirmation:
         lines.append(f"• 확인: {confirmation}")

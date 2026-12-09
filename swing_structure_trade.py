@@ -453,16 +453,19 @@ def analyze_usa_swing_trade_structure(
             f"{pivot_ts:.0f}:{_finite(level.get('price'), 0.0):.8f}"
         )
 
-    def _exit_key(direction):
-        level = (
-            soxx.get("latest_hl") if direction == "BULLISH"
-            else soxx.get("latest_lh")
-        )
-        level = level if isinstance(level, dict) else {}
+    def _structure_signal_key(direction, level):
+        if direction not in {"BULLISH", "BEARISH"} or not isinstance(level, dict):
+            return ""
+        pivot_ts = _finite(level.get("timestamp"), None)
+        pivot_price = _finite(level.get("price"), None)
+        if (
+            pivot_ts is None or pivot_price is None
+            or pivot_ts <= 0.0 or pivot_price <= 0.0
+        ):
+            return ""
         return (
             f"{direction}:{soxx.get('structure_pattern')}:"
-            f"{_finite(level.get('timestamp'), 0.0) or 0.0:.0f}:"
-            f"{_finite(level.get('price'), 0.0) or 0.0:.8f}"
+            f"{pivot_ts:.0f}:{pivot_price:.8f}"
         )
 
     strategy_reason = (
@@ -471,35 +474,48 @@ def analyze_usa_swing_trade_structure(
         else f"SOXX 구조 데이터 대기: {soxx.get('reason')}"
     )
 
-    def _exit_spec(direction):
-        triggered = exit_bullish if direction == "BULLISH" else exit_bearish
+    def _exit_spec(held_direction):
+        triggered = (
+            exit_bullish if held_direction == "BULLISH" else exit_bearish
+        )
         code = ""
         detail = ""
-        if direction == "BULLISH":
+        signal_direction = ""
+        signal_level = None
+        if held_direction == "BULLISH":
             if soxx.get("break_below_hl"):
-                level = soxx.get("latest_hl") or {}
+                signal_direction = "BEARISH"
+                signal_level = soxx.get("latest_hl")
+                level = signal_level if isinstance(signal_level, dict) else {}
                 code = "SOXX_HL_BREAK"
                 detail = (
                     f"SOXX 최근 HL 지지선 하향 이탈 "
                     f"${_finite(level.get('price'), 0.0):,.2f}"
                 )
             elif soxx.get("bearish_setup"):
+                signal_direction = "BEARISH"
+                signal_level = soxx.get("latest_ll")
                 code = "SOXX_OPPOSITE_STRUCTURE"
                 detail = "SOXX LH/LL 하락 구조 전환"
         else:
             if soxx.get("break_above_lh"):
-                level = soxx.get("latest_lh") or {}
+                signal_direction = "BULLISH"
+                signal_level = soxx.get("latest_lh")
+                level = signal_level if isinstance(signal_level, dict) else {}
                 code = "SOXX_LH_BREAK"
                 detail = (
                     "SOXX 최근 LH 저항선 2개 연속 완료 1분봉 종가 상향 돌파 "
                     f"${_finite(level.get('price'), 0.0):,.2f}"
                 )
             elif soxx.get("bullish_setup"):
+                signal_direction = "BULLISH"
+                signal_level = soxx.get("latest_hh")
                 code = "SOXX_OPPOSITE_STRUCTURE"
                 detail = "SOXX HH/HL 상승 구조 전환"
         return {
             "triggered": bool(triggered),
-            "signal_key": _exit_key(direction),
+            "signal_direction": signal_direction,
+            "signal_key": _structure_signal_key(signal_direction, signal_level),
             "reason_code": code,
             "reason": detail,
         }
@@ -532,6 +548,10 @@ def analyze_usa_swing_trade_structure(
         if entry_direction == "BEARISH"
         else ""
     )
+    exit_specs = {
+        "BULLISH": _exit_spec("BULLISH"),
+        "BEARISH": _exit_spec("BEARISH"),
+    }
     trade_signal = make_strategy_signal(
         market="USA",
         strategy_id=STRATEGY_ID,
@@ -544,16 +564,11 @@ def analyze_usa_swing_trade_structure(
             "reason_code": entry_code,
             "reason": entry_reason,
         },
-        exit_by_direction={
-            "BULLISH": _exit_spec("BULLISH"),
-            "BEARISH": _exit_spec("BEARISH"),
-        },
+        exit_by_direction=exit_specs,
         evidence={
             "summary": strategy_reason,
-            "observations": [
-                _observation("SOXX", soxx),
-                _observation("VIXY", vixy),
-            ],
+            # Only SOXX is published as official trade evidence.
+            "observations": [_observation("SOXX", soxx)],
             "confirmation": str(soxx.get("diagnostic") or ""),
         },
         reason=strategy_reason,
@@ -567,8 +582,8 @@ def analyze_usa_swing_trade_structure(
         "exit_bullish_position": exit_bullish,
         "exit_bearish_position": exit_bearish,
         "setup_key": setup_key,
-        "exit_bullish_key": _exit_key("BULLISH"),
-        "exit_bearish_key": _exit_key("BEARISH"),
+        "exit_bullish_key": exit_specs["BULLISH"]["signal_key"],
+        "exit_bearish_key": exit_specs["BEARISH"]["signal_key"],
         "vixy_market_direction": vixy_market_direction,
         "vixy_price_is_fresh": vixy_price_is_fresh,
         "soxx": soxx,
