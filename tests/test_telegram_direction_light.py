@@ -44,7 +44,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
         message = "🔴 🟢 [USA 상승 후보 강화]"
         self.assertEqual(
             prepend_telegram_direction_light(message, "BULLISH"),
-            "🟩 🟢 [USA 상승 후보 강화]",
+            "🔵 🟢 [USA 상승 후보 강화]",
         )
 
     def test_candidate_header_prefix_is_idempotent(self):
@@ -59,14 +59,14 @@ class TelegramDirectionLightTests(unittest.TestCase):
         self.assertEqual(result, expected)
         self.assertEqual(
             prepend_telegram_direction_light(expected, "BULLISH"),
-            "🟩 🟡 📌 [CHoCH 구조 관찰] USA",
+            "🔵 🟡 📌 [CHoCH 구조 관찰] USA",
         )
 
     def test_rapid_move_guard_down_uses_red_second_light(self):
         message = "🔴 [RAPID MOVE GUARD] USA"
         self.assertEqual(
             prepend_telegram_direction_light(message, "BULLISH"),
-            "🟩 🔴 [RAPID MOVE GUARD] USA",
+            "🔵 🔴 [RAPID MOVE GUARD] USA",
         )
 
     def test_rapid_move_guard_up_uses_green_second_light(self):
@@ -80,7 +80,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
         message = "🟢 [RAPID MOVE GUARD] USA"
         self.assertEqual(
             prepend_telegram_direction_light(message, "BULLISH"),
-            "🟩 🟢 [RAPID MOVE GUARD] USA",
+            "🔵 🟢 [RAPID MOVE GUARD] USA",
         )
 
     def test_rapid_move_guard_recovery_is_idempotent_with_three_markers(self):
@@ -91,7 +91,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
         )
         self.assertEqual(
             prepend_telegram_direction_light(message, "BULLISH"),
-            "🟩 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
+            "🔵 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
         )
 
     def test_rapid_move_guard_recovery_uses_market_then_yellow(self):
@@ -102,7 +102,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
         )
         self.assertEqual(
             prepend_telegram_direction_light("🟠 🟡 ✅ [RAPID MOVE GUARD] USA 정상화", "BULLISH"),
-            "🟩 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
+            "🔵 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
         )
 
     def test_session_active_header_puts_direction_light_before_blue_marker(self):
@@ -118,8 +118,8 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🔴 ⚪ [USA] [SESSION] START — USA AFTER 시작"
         )
         expected = (
-            "🟩 [USA] 🔵 [SESSION] END — USA REGULAR 종료\n"
-            "🟩 [USA] 🔵 [SESSION] START — USA AFTER 시작"
+            "🔵 [USA] 🔵 [SESSION] END — USA REGULAR 종료\n"
+            "🔵 [USA] 🔵 [SESSION] START — USA AFTER 시작"
         )
         self.assertEqual(prepend_telegram_direction_light(message, "BULLISH"), expected)
 
@@ -204,7 +204,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
     def test_message_specific_leading_light_is_preserved(self):
         message = "🔵 🟢 [USA EMA CROSS] bullish candidate"
         result = prepend_telegram_direction_light(message, "BEARISH")
-        self.assertTrue(result.startswith("🔴 🟢 [USA EMA CROSS]"))
+        self.assertTrue(result.startswith("🟠 🟢 [USA EMA CROSS]"))
 
     def test_matching_leading_light_is_not_duplicated(self):
         message = "🟠 [USA FINAL DIRECTION] BEARISH"
