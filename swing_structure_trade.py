@@ -6,6 +6,7 @@ This module is intentionally pure: it never fetches data or submits orders.
 from __future__ import annotations
 
 import math
+from datetime import datetime, timedelta, timezone
 
 from trade_signal_contract import make_strategy_signal
 
@@ -27,6 +28,24 @@ def _finite(value, default=None):
     if not math.isfinite(number):
         return default
     return number
+
+
+def _pivot_debug_label(pivot):
+    """Format one confirmed pivot as index@KST-time/price for diagnostics."""
+    if not isinstance(pivot, dict):
+        return "-"
+    index = _finite(pivot.get("index"), -1)
+    stamp = _finite(pivot.get("timestamp"))
+    price = _finite(pivot.get("price"))
+    if index is None or price is None:
+        return "-"
+    try:
+        time_text = datetime.fromtimestamp(
+            stamp, tz=timezone.utc
+        ).astimezone(timezone(timedelta(hours=9))).strftime("%H:%M:%S")
+    except (OverflowError, OSError, TypeError, ValueError):
+        time_text = f"{stamp:.0f}" if stamp is not None else "?"
+    return f"{int(index)}@{time_text}/${price:.4f}"
 
 
 def _clean_bars(bars):
@@ -136,13 +155,18 @@ def analyze_swing_structure(
         "break_above_lh_close_count": 0,
         "break_above_hh": False,
         "break_below_ll": False,
+        "pivot_order": {"bullish": False, "bearish": False},
+        "diagnostic": "PIVOT=NOT_READY",
         "reason": "",
     }
-    if len(rows) < max(MIN_BARS, left + right + 6):
+    required_bars = max(MIN_BARS, left + right + 6)
+    if len(rows) < required_bars:
         empty["reason"] = f"완료 1분봉 부족({len(rows)}개)"
+        empty["diagnostic"] = f"PIVOT_WAIT bars={len(rows)}/{required_bars}"
         return empty
     if price is None or price <= 0:
         empty["reason"] = "현재가 없음"
+        empty["diagnostic"] = "PIVOT_WAIT price=N/A"
         return empty
 
     highs = _pivots(
@@ -163,6 +187,9 @@ def analyze_swing_structure(
         result["reason"] = (
             f"확정 스윙 부족(고점 {len(highs)}/2, 저점 {len(lows)}/2)"
         )
+        result["diagnostic"] = (
+            f"PIVOT_WAIT high={len(highs)}/2 low={len(lows)}/2"
+        )
         return result
 
     previous_high, latest_high = highs[-2:]
@@ -181,20 +208,34 @@ def analyze_swing_structure(
     elif lower_high and lower_low:
         pattern = "LH_LL"
 
-    bullish_setup = bool(
-        pattern == "HH_HL"
-        and previous_low["index"] < latest_high["index"] < latest_low["index"]
+    bullish_order = (
+        previous_low["index"] < latest_high["index"] < latest_low["index"]
     )
-    bearish_setup = bool(
-        pattern == "LH_LL"
-        and previous_high["index"] < latest_low["index"] < latest_high["index"]
+    bearish_order = (
+        previous_high["index"] < latest_low["index"] < latest_high["index"]
     )
+    bullish_setup = bool(pattern == "HH_HL" and bullish_order)
+    bearish_setup = bool(pattern == "LH_LL" and bearish_order)
 
     result.update({
         "ready": bool(bullish_setup or bearish_setup),
         "structure_pattern": pattern,
         "high_change_pct": round(high_change, 4),
         "low_change_pct": round(low_change, 4),
+        "pivot_order": {
+            "bullish": bool(bullish_order),
+            "bearish": bool(bearish_order),
+            "bullish_sequence": [
+                int(previous_low["index"]),
+                int(latest_high["index"]),
+                int(latest_low["index"]),
+            ],
+            "bearish_sequence": [
+                int(previous_high["index"]),
+                int(latest_low["index"]),
+                int(latest_high["index"]),
+            ],
+        },
         "bullish_setup": bullish_setup,
         "bearish_setup": bearish_setup,
         "latest_hh": dict(latest_high) if pattern == "HH_HL" else None,
@@ -253,6 +294,46 @@ def analyze_swing_structure(
         else "LH/LL: LL 이후 LH 형성"
         if bearish_setup
         else "스윙 방향 불일치 또는 피벗 순서 미완성"
+    )
+
+    high_detail = (
+        f"{_pivot_debug_label(previous_high)}→"
+        f"{_pivot_debug_label(latest_high)}"
+    )
+    low_detail = (
+        f"{_pivot_debug_label(previous_low)}→"
+        f"{_pivot_debug_label(latest_low)}"
+    )
+    if pattern == "LH_LL":
+        order_detail = (
+            f"ORDER_BEAR={'PASS' if bearish_order else 'FAIL'}"
+            f"(PH={int(previous_high['index'])}<"
+            f"LL={int(latest_low['index'])}<"
+            f"LH={int(latest_high['index'])})"
+        )
+        bos_detail = (
+            f"BOS_LL={'TRIGGER' if result['bearish_breakdown'] else 'WAIT'}"
+            if bearish_setup else "BOS_LL=BLOCKED_BY_ORDER"
+        )
+    elif pattern == "HH_HL":
+        order_detail = (
+            f"ORDER_BULL={'PASS' if bullish_order else 'FAIL'}"
+            f"(PL={int(previous_low['index'])}<"
+            f"HH={int(latest_high['index'])}<"
+            f"HL={int(latest_low['index'])})"
+        )
+        bos_detail = (
+            f"BOS_HH={'TRIGGER' if result['bullish_breakout'] else 'WAIT'}"
+            if bullish_setup else "BOS_HH=BLOCKED_BY_ORDER"
+        )
+    else:
+        order_detail = "ORDER=NOT_APPLICABLE"
+        bos_detail = "BOS=BLOCKED_BY_PATTERN"
+
+    result["diagnostic"] = (
+        f"SOXX_PIVOT {pattern} | H={high_detail} | L={low_detail} | "
+        f"{order_detail} | SETUP={'PASS' if result['ready'] else 'WAIT'} | "
+        f"{bos_detail} | PRICE=${price:.4f}"
     )
     return result
 
@@ -433,7 +514,7 @@ def analyze_usa_swing_trade_structure(
                 _observation("SOXX", soxx),
                 _observation("VIXY", vixy),
             ],
-            "confirmation": "",
+            "confirmation": str(soxx.get("diagnostic") or ""),
         },
         reason=strategy_reason,
     )
