@@ -150,7 +150,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
     def test_usa_regular_statistics_first_light_tracks_market_or_blue_fallback(self):
         message = "📊 [USA 정규장 통계] 거래일 2026-11-17"
         expected = {
-            "BULLISH": "🟩 📊",
+            "BULLISH": "🔵 📊",
             "BEARISH": "🟠 📊",
             "NEUTRAL": "🟡 📊",
             "UNKNOWN": "🔵 📊",
@@ -202,7 +202,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
         )
 
     def test_message_specific_leading_light_is_preserved(self):
-        message = "🟩 🟢 [USA EMA CROSS] bullish candidate"
+        message = "🔵 🟢 [USA EMA CROSS] bullish candidate"
         result = prepend_telegram_direction_light(message, "BEARISH")
         self.assertTrue(result.startswith("🔴 🟢 [USA EMA CROSS]"))
 
@@ -214,7 +214,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
     def test_non_trade_status_uses_nearby_direction_colors_but_trade_signals_keep_strong_colors(self):
         self.assertEqual(
             prepend_telegram_direction_light("[USA FINAL DIRECTION] BULLISH", "BULLISH"),
-            "🟩 [USA FINAL DIRECTION] BULLISH",
+            "🔵 [USA FINAL DIRECTION] BULLISH",
         )
         self.assertEqual(
             prepend_telegram_direction_light("[USA FINAL DIRECTION] BEARISH", "BEARISH"),
