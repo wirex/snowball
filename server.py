@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.09.17
-# 12.09.17: Restore SYSTEM, SESSION, direction and confirmed timing history to TRADING worksheet.
+# Version: 12.09.18
+# 12.09.18: Write only confirmed [KOR/USA] [매매] BUY/SELL events to TRADING worksheet.
 # 12.09.16: Use SOXX HH/HL and LH/LL as the sole official USA direction basis.
 # 12.09.16: Use SOXX-only HH/HL and LH/LL for USA official direction and trade qualification.
 # 12.09.14: Confirm SOXX LH reclaim with two completed 1m closes; clarify SOXS direction.
@@ -143,7 +143,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.09.17"
+VERSION = "12.09.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4381,15 +4381,21 @@ def sync_sheet_settings():
 
 
 def _is_trade_signal_sheet_row(message):
-    """Recognize every [매매] decision heading regardless of market-first title formatting.
+    """Accept only a confirmed BUY/SELL trade-event title for KOR or USA.
 
-    The first non-empty line is the event title. A body-only mention of [매매]
-    must not turn an unrelated message into a TRADING history row.
+    Direction summaries, WAIT/NEUTRAL states, timing notices, observations,
+    operational events, and order/fill lifecycle messages are not trade signals.
     """
     text = str(message or "")
     title_line = next((line for line in text.splitlines() if line.strip()), "")
     title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
-    return bool(re.search(r"\[매매\]", title_line, flags=re.IGNORECASE))
+    return bool(
+        re.search(
+            r"\[(?:KOR|USA)\]\s+\[매매\]\s+(?:BUY|SELL)\s+[A-Z0-9][A-Z0-9._-]*\s*$",
+            title_line,
+            flags=re.IGNORECASE,
+        )
+    )
 
 
 def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
@@ -4437,10 +4443,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
     )
-    # Do not reject non-fill rows here. The allowlist below also admits
-    # explicit SYSTEM/BOOT/SESSION state events and Decision Engine directions.
-    # 10.14.12: TRADING 탭은 매매 판단/체결 + 요청된 운영 상태 태그를 기록한다.
-    # [매매]는 WAIT/BLOCKED 및 관망모드도 판단 이력으로 기록하고, 일반 관망/리스크 진단은 제외한다.
+    # The strict confirmed BUY/SELL trade-signal gate below is the only
+    # route into the TRADING worksheet; all other message classes are excluded.
     # 11.14.18: Keep 5m CHoCH structure notices in Sheets as WATCH rows only.
     # This observer must never be interpreted as an actual SELL/BUY order event.
     is_choch_observation_row = bool(
@@ -4522,26 +4526,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    # 11.16.03: Restore the full 11.14.19 TRADING history policy.
-    # Operational events, confirmed direction decisions, order lifecycle events,
-    # structure observations and verified fills are all audit history, not trade fills.
-    if not (
-        is_trade_signal_row
-        or is_choch_observation_row
-        or is_confirmed_fill_row
-        or is_order_status_row
-        or is_buy_signal_row
-        or is_buy_attempt_row
-        or is_order_request_row
-        or is_telegram_trade_command_row
-        or is_operational_state_row
-        or is_ai_api_error_row
-        or is_quant_fallback_row
-        or is_direction_row
-        or is_start_direction_row
-        or is_final_direction_row
-        or is_market_timing_row
-    ):
+    # 12.09.18: TRADING is a confirmed trade-signal journal, not a status/audit feed.
+    # Only the standardized [KOR/USA] [매매] BUY/SELL <SYMBOL> title is retained.
+    if not is_trade_signal_row:
         return False
 
     # Resolve the event market before choosing B열. For trade lifecycle rows,
