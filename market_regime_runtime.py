@@ -2094,7 +2094,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         ):
             status_text = "최신 SOXX 완료봉 재평가 대기"
         startup_wait_guidance = (
-            "• 공식 방향: SOXX HH/HL=BULLISH, LH/LL=BEARISH, 혼합·미확정=WAIT\n"
+            "• SOXX HH/HL·LH/LL 구조 확인 전까지 공식 방향은 WAIT입니다.\n"
             "• 신규 진입: BOS 및 완료 1분봉 2회 확인 후 진행\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
