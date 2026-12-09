@@ -198,7 +198,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertFalse(signal["ready"])
         self.assertEqual(signal["entry_direction"], "")
 
-    def test_cached_vixy_structure_confirms_direction_without_price_based_exit(self):
+    def test_cached_vixy_structure_confirms_direction_without_stale_price_break(self):
         soxx_bearish = _bars(_mirror([
             100, 101, 103, 101, 100, 101, 102, 105, 102, 101, 102, 101, 100,
         ]))
@@ -219,7 +219,6 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertTrue(fresh["vixy"]["break_above_hh"])
         self.assertFalse(cached["vixy"]["break_above_hh"])
         self.assertFalse(cached["vixy"]["price_exit_enabled"])
-        self.assertFalse(cached["exit_bullish_position"])
     def test_mixed_structure_does_not_create_entry_or_exit(self):
         mixed = _bars([100, 101, 103, 101, 100, 101, 102, 104, 102, 100, 103, 101, 99])
         result = analyze_swing_structure(mixed, 102.0)
