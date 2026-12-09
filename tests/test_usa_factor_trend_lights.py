@@ -27,9 +27,24 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         # Raw trend_direction deliberately disagrees with some score signs:
         # traffic lights must follow the displayed component score only.
         rows = {
-            "QQQ": {"trend_direction": "BULLISH"},
-            "SOXX": {"trend_direction": "BULLISH"},
-            "VIXY": {"trend_direction": "BEARISH"},
+            "QQQ": {
+                "trend_direction": "BULLISH", "trend_ready": True,
+                "trend_bars": 20, "trend_required_bars": 10,
+                "source_exchange": "NAS", "source": "KIS OpenAPI per-symbol SQLite",
+                "proxy_symbol": "QQQ",
+            },
+            "SOXX": {
+                "trend_direction": "BULLISH", "trend_ready": True,
+                "trend_bars": 20, "trend_required_bars": 10,
+                "source_exchange": "NAS", "source": "KIS OpenAPI per-symbol SQLite",
+                "proxy_symbol": "SOXX",
+            },
+            "VIXY": {
+                "trend_direction": "BEARISH", "trend_ready": True,
+                "trend_bars": 20, "trend_required_bars": 10,
+                "source_exchange": "AMS", "source": "KIS OpenAPI per-symbol SQLite",
+                "proxy_symbol": "VIXY",
+            },
         }
         result = {
             "direction": "NEUTRAL",
@@ -48,16 +63,21 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 },
                 "effective_factor_weights": {},
                 "factor_rows": rows,
+                "source_errors": {
+                    "QQQ": "QQQ_ERR",
+                    "SOXX": "SOXX_ERR",
+                    "VIXY": "VIXY_ERR",
+                },
             },
         }
         now_kst = datetime(
             2026, 12, 3, 22, 37, tzinfo=timezone(timedelta(hours=9))
         )
-        message = builder("USA", result, now_kst, include_quality_diagnostics=False)
+        message = builder("USA", result, now_kst, include_quality_diagnostics=True)
 
         expected = (
-            "  - 🟢 VIXY 변동성 ETF:",
             "  - 🔴 SOXX 반도체 ETF:",
+            "  - 🟢 VIXY 변동성 ETF:",
             "  - 🔴 QQQ 나스닥 ETF:",
         )
         positions = [message.index(line) for line in expected]
@@ -65,6 +85,38 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         for line in expected:
             with self.subTest(line=line):
                 self.assertIn(line, message)
+
+        # SOXX is first, then the VIXY inverse-adjustment note, then other ETFs.
+        soxx_row = message.index("SOXX 반도체 ETF:")
+        vixy_note = message.index("VIXY는 역방향 보정")
+        vixy_row = message.index("VIXY 변동성 ETF:")
+        self.assertLess(soxx_row, vixy_note)
+        self.assertLess(vixy_note, vixy_row)
+
+        # The same USA display order is used by quality, provenance, and errors.
+        quality_line = message.split("• 추세 품질 진단: ", 1)[1].splitlines()[0]
+        quality_positions = [
+            quality_line.index("SOXX:"),
+            quality_line.index("VIXY:"),
+            quality_line.index("QQQ:"),
+        ]
+        self.assertEqual(quality_positions, sorted(quality_positions))
+
+        source_line = message.split("• 데이터 출처: ", 1)[1].splitlines()[0]
+        source_positions = [
+            source_line.index("반도체 ETF(SOXX)"),
+            source_line.index("변동성 ETF(VIXY)"),
+            source_line.index("NASDAQ ETF(QQQ)"),
+        ]
+        self.assertEqual(source_positions, sorted(source_positions))
+
+        error_line = message.split("• 수집 진단: ", 1)[1].splitlines()[0]
+        error_positions = [
+            error_line.index("SOXX: SOXX_ERR"),
+            error_line.index("VIXY: VIXY_ERR"),
+            error_line.index("QQQ: QQQ_ERR"),
+        ]
+        self.assertEqual(error_positions, sorted(error_positions))
 
     def test_zero_and_missing_scores_use_yellow(self):
         namespace = {
