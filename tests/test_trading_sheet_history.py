@@ -109,7 +109,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("log_to_sheet_col(", self.runtime)
 
     def test_only_exact_startup_banner_is_allowed_as_a_system_row(self):
-        accepted = "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.24)..."
+        accepted = "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.25)..."
         self.assertTrue(self.is_system_version_row(accepted))
         rejected = (
             "[SYSTEM] SnowBall Engine 시작 | VERSION=12.09.20",
@@ -155,7 +155,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.09.24")
+        self.assertEqual(version, "12.09.25")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
