@@ -219,6 +219,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertTrue(fresh["vixy"]["break_above_hh"])
         self.assertFalse(cached["vixy"]["break_above_hh"])
         self.assertFalse(cached["vixy"]["price_exit_enabled"])
+
     def test_mixed_structure_does_not_create_entry_or_exit(self):
         mixed = _bars([100, 101, 103, 101, 100, 101, 102, 104, 102, 100, 103, 101, 99])
         result = analyze_swing_structure(mixed, 102.0)
