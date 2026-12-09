@@ -274,16 +274,26 @@ def analyze_usa_swing_trade_structure(
         else "BEARISH" if vixy.get("bullish_setup")
         else ""
     )
+
+    # Step 1: establish market direction from the two independent structures.
+    # Step 2: wait for SOXX BOS before creating an entry signal.
+    if soxx.get("bullish_setup") and vixy.get("bearish_setup"):
+        market_direction = "BULLISH"
+        market_direction_reason = "SOXX HH/HL + VIXY LH/LL"
+    elif soxx.get("bearish_setup") and vixy.get("bullish_setup"):
+        market_direction = "BEARISH"
+        market_direction_reason = "SOXX LH/LL + VIXY HH/HL"
+    else:
+        market_direction = "WAIT"
+        market_direction_reason = (
+            f"구조 불일치/미확정: SOXX={soxx.get('structure_pattern')} "
+            f"VIXY={vixy.get('structure_pattern')}"
+        )
+
     entry_direction = ""
-    if (
-        soxx.get("bullish_breakout")
-        and vixy_market_direction == "BULLISH"
-    ):
+    if market_direction == "BULLISH" and soxx.get("bullish_breakout"):
         entry_direction = "BULLISH"
-    elif (
-        soxx.get("bearish_breakdown")
-        and vixy_market_direction == "BEARISH"
-    ):
+    elif market_direction == "BEARISH" and soxx.get("bearish_breakdown"):
         entry_direction = "BEARISH"
 
     # Exit early when SOXX loses the last HL / reclaims the last LH,
@@ -429,6 +439,8 @@ def analyze_usa_swing_trade_structure(
 
     return {
         "ready": bool(soxx.get("ready")),
+        "market_direction": market_direction,
+        "market_direction_reason": market_direction_reason,
         "entry_direction": entry_direction,
         "exit_bullish_position": exit_bullish,
         "exit_bearish_position": exit_bearish,
