@@ -1248,7 +1248,53 @@ def handle_telegram_command(text, chat_id):
         # /se 또는 /sell → 현재 시장모드의 보유 종목 전량 시장가 청산
         if len(parts) == 1:
             if not holdings:
-                send_telegram_message(f"⚠️ [{mode}] 보유 중인 종목이 없습니다.")
+                # /se stays scoped to the selected market. Read the other account
+                # only to explain where an existing position is; never sell it here.
+                other_mode = "USA" if mode == "KOR" else "KOR"
+                other_holdings = {}
+                other_verified = False
+                current_cache = (BALANCE_CACHE or {}).get(mode) or {}
+                try:
+                    current_age = time.time() - float(current_cache.get("timestamp", 0) or 0)
+                except (TypeError, ValueError, OverflowError):
+                    current_age = float("inf")
+                current_verified = bool(0.0 <= current_age <= 90.0)
+                try:
+                    _, _, fetched_other = account_balance(mode=other_mode, force=True)
+                    other_holdings = fetched_other if isinstance(fetched_other, dict) else {}
+                    other_cache = (BALANCE_CACHE or {}).get(other_mode) or {}
+                    other_age = time.time() - float(other_cache.get("timestamp", 0) or 0)
+                    other_verified = bool(0.0 <= other_age <= 90.0)
+                except Exception:
+                    other_holdings = {}
+                    other_verified = False
+
+                if not current_verified:
+                    send_telegram_message(
+                        f"⏳ [{mode}] KIS 잔고 조회가 확인되지 않았습니다.\n"
+                        "• 보유 종목 없음으로 단정하지 않고 재조회합니다."
+                    )
+                elif other_holdings and other_verified:
+                    other_summary = ", ".join(
+                        f"{ticker} {float(data.get('qty', 0) or 0):g}주"
+                        for ticker, data in other_holdings.items()
+                        if isinstance(data, dict) and float(data.get("qty", 0) or 0) > 0
+                    ) or "보유 내역 확인 중"
+                    send_telegram_message(
+                        f"⚪ [{mode}] 현재 시장에는 보유 종목이 없습니다.\n"
+                        f"• 다른 시장 [{other_mode}] 보유: {other_summary}\n"
+                        f"• {other_mode} 보유분을 매도하려면 /mode {other_mode.lower()} 후 /se 를 실행하세요.\n"
+                        "• 이번 /se 명령은 현재 선택 시장만 대상으로 합니다."
+                    )
+                elif other_verified:
+                    send_telegram_message(
+                        f"⚪ [{mode}/{other_mode}] KIS 잔고 확인 결과 보유 종목이 없습니다."
+                    )
+                else:
+                    send_telegram_message(
+                        f"⚠️ [{mode}] 현재 시장 보유 종목은 없지만, "
+                        f"다른 시장 [{other_mode}] 잔고는 아직 확인되지 않았습니다."
+                    )
                 return
 
             send_telegram_message(f"🚨 [{mode}] 보유 종목 전체 매도(전량 청산)를 시작합니다.")
