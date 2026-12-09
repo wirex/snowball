@@ -320,7 +320,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
         flags=re.IGNORECASE,
     ))
     _status_direction_lights = {
-        "BULLISH": "🟩",
+        "BULLISH": "🔵",
         "BEARISH": "🟠",
         "NEUTRAL": "🟡",
         "UNKNOWN": "⚪",
