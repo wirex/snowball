@@ -3,6 +3,72 @@ from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 
+MARKET_SCOPED_TELEGRAM_COMMANDS = frozenset({
+    "/b", "/bu", "/buy", "/se", "/sell", "/sw", "/switch", "/swich",
+    "/range", "/rg",
+})
+
+
+def resolve_telegram_command_market(parts, live_config):
+    """Resolve command market from an explicit override or worksheet selection.
+
+    Never infer a market from CURRENT_MODE when the worksheet says AUTO: the
+    runtime CURRENT_MODE is only AUTO's current routing result, not a fixed
+    account/command selection.
+    """
+    normalized_parts = list(parts or [])
+    if not normalized_parts:
+        return "NONE", normalized_parts, ""
+
+    config = live_config if isinstance(live_config, dict) else {}
+    override = str(config.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
+    sheet_mode = str(config.get("SHEET_CURRENT_MODE") or "").strip().upper()
+    raw_mode = str(
+        config.get("RAW_CURRENT_MODE")
+        or config.get("MarketType")
+        or ""
+    ).strip().upper()
+
+    if override in ("KOR", "USA", "NONE"):
+        mode = override
+    elif sheet_mode in ("KOR", "USA", "NONE"):
+        mode = sheet_mode
+    elif sheet_mode in ("AUTO", "") and raw_mode in ("KOR", "USA", "NONE"):
+        mode = raw_mode
+    elif sheet_mode == "AUTO" or raw_mode in ("", "AUTO", "TREND", "SIDEWAYS", "WAIT"):
+        mode = "AUTO" if raw_mode != "WAIT" and sheet_mode != "WAIT" else "NONE"
+    elif raw_mode == "WAIT" or sheet_mode == "WAIT":
+        mode = "NONE"
+    else:
+        mode = "AUTO"
+
+    command = str(normalized_parts[0] or "").lower()
+    if command not in MARKET_SCOPED_TELEGRAM_COMMANDS:
+        return mode, normalized_parts, ""
+
+    # In AUTO, accept an explicit country as the first argument:
+    # /bu usa inv, /se kor, /sw usa lev, /rg usa <low> <high>.
+    if mode == "AUTO":
+        if len(normalized_parts) > 1:
+            requested_market = str(normalized_parts[1] or "").strip().upper()
+            if requested_market in ("KOR", "USA"):
+                return requested_market, [normalized_parts[0], *normalized_parts[2:]], ""
+        return (
+            "AUTO",
+            normalized_parts,
+            "현재 워크시트 모드가 AUTO입니다. 국가를 명시해 주세요. 예: /bu usa inv, /bu kor inv, /se usa, /se kor",
+        )
+
+    if mode == "NONE":
+        return (
+            "NONE",
+            normalized_parts,
+            "현재 시장 모드가 NONE입니다. 워크시트에서 KOR/USA를 지정하거나 AUTO 명령에 국가를 명시해 주세요.",
+        )
+
+    return mode, normalized_parts, ""
+
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -22,9 +88,13 @@ def handle_telegram_command(text, chat_id):
     except Exception as e:
         log_to_file(f"⚠️ [TELEGRAM] 구글 싱크 중 오류: {e}")
 
-    mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-    if mode not in ("KOR", "USA"):
-        mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+    # Telegram trading commands follow the explicit manual override or the
+    # worksheet market selection. CURRENT_MODE is only AUTO's resolved runtime
+    # market and must not override a fixed worksheet selection or silently pick
+    # a country while the worksheet is set to AUTO.
+    mode, parts, _market_selection_error = resolve_telegram_command_market(
+        parts, LIVE_CONFIG
+    )
 
     # 11.12.19: Persist manual trading/control commands even when validation,
     # position checks, or execution gates prevent an actual broker order.
@@ -46,6 +116,10 @@ def handle_telegram_command(text, chat_id):
         log_to_file(
             f"📝 [TRADE COMMAND SHEET] {mode} {cmd} 시트 기록 요청"
         )
+
+    if _market_selection_error:
+        send_telegram_message(f"🛑 [MARKET SELECTION] {_market_selection_error}")
+        return
 
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
@@ -85,8 +159,9 @@ def handle_telegram_command(text, chat_id):
             "• /bearish, /bear, /be : BEARISH 기준 설정\n"
             "※ /bu 는 매수 별칭입니다. 방향 기준 설정에는 /bull 또는 /bear 를 사용하세요.\n\n"
             "🧭 사용자 직접 주문 (AUTO/MANUAL 스위치와 독립)\n"
-            "• /b lev, /b inv, /buy lev, /buy inv : 직접 지정 매수 (별도 /manual on 불필요)\n"
-            "• /b, /buy : 확정 방향에 맞춰 레버리지/인버스 자동 선택\n"
+            "• KOR/USA 고정 모드: /bu inv, /bu lev, /se (국가를 생략하고 현재 시장 사용)\n"
+            "• AUTO 모드: /bu usa inv, /bu kor lev, /se usa, /se kor (국가 필수)\n"
+            "• /b, /buy : 고정 모드에서는 현재 방향으로 종목 선택; AUTO에서는 /b usa 또는 /b kor로 지정\n"
             "• 직접 주문은 /auto ON/OFF 및 구형 /manual 설정과 무관하게 처리\n"
             "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 그대로 적용\n"
             "• /b 등록 포지션은 설정된 손절/익절 기준으로 별도 감시\n"
@@ -1512,4 +1587,7 @@ def handle_telegram_command(text, chat_id):
 
 
 def install_telegram_commands(namespace):
-    return {"handle_telegram_command": bind_server_function(handle_telegram_command, namespace)}
+    return {
+        "handle_telegram_command": bind_server_function(handle_telegram_command, namespace),
+        "resolve_telegram_command_market": resolve_telegram_command_market,
+    }
