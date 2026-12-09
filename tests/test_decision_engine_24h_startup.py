@@ -224,6 +224,42 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertFalse(notice("USA", ready_bearish, now_kst=now_kst))
         self.assertEqual(len(sent_messages), 1)
 
+    def test_startup_wait_delivery_failure_keeps_pending_for_retry(self):
+        send_results = iter((False, True))
+        sent_messages = []
+        now_kst = datetime(
+            2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9))
+        )
+        pending = {"USA"}
+
+        namespace = {
+            "LIVE_CONFIG": {"_STARTUP_DIRECTION_NOTICE_PENDING": pending},
+            "_as_kst_datetime": lambda value=None: value or now_kst,
+            "_market_regime_mode_selected": lambda _mode: True,
+            "_market_regime_state_load": lambda: {
+                "markets": {"KOR": {}, "USA": {}},
+                "state_load_error": False,
+            },
+            "_safe_float": lambda value, default=None: (
+                float(value) if value is not None else default
+            ),
+            "get_usa_session": lambda _now=None: "DAY",
+            "send_telegram_message": lambda message, **_kwargs: (
+                sent_messages.append(message) or next(send_results)
+            ),
+            "log_to_file": lambda _message: None,
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
+        }
+        notice = _install_market_regime_runtime(namespace)[
+            "_market_regime_startup_direction_notice"
+        ]
+
+        self.assertFalse(notice("USA", None, now_kst=now_kst))
+        self.assertEqual(pending, {"USA"})
+        self.assertTrue(notice("USA", None, now_kst=now_kst))
+        self.assertEqual(pending, set())
+        self.assertEqual(len(sent_messages), 2)
+
     def test_explicit_sheet_market_selection_gates_the_unselected_engine(self):
         namespace = {
             "LIVE_CONFIG": {
