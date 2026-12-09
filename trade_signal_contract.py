@@ -95,7 +95,7 @@ def make_strategy_signal(
         ][:12]
     evidence_value["summary"] = _text(evidence_value.get("summary"), limit=400)
     evidence_value["confirmation"] = _text(
-        evidence_value.get("confirmation"), limit=160
+        evidence_value.get("confirmation"), limit=420
     )
 
     return {
