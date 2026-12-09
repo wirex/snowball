@@ -592,6 +592,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(pending, {"USA"})
         self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
 
+        # The initial USA WAIT notice must not consume the startup latch.
+        self.assertTrue(notice("USA", None, now_kst=fixed_now))
+        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[2])
+        self.assertNotIn("BEARISH", messages[2])
+        self.assertEqual(pending, {"USA"})
+
         # USA's current direction must come from SOXX structure. The
         # reference-model confidence and the 5m persistence counter do not
         # suppress the structure direction; entry checks remain independent.
