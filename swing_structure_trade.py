@@ -201,6 +201,8 @@ def analyze_swing_structure(
     lower_high = high_change <= -min_change
     higher_low = low_change >= min_change
     lower_low = low_change <= -min_change
+    high_structure = "HH" if higher_high else "LH" if lower_high else "UNCONFIRMED"
+    low_structure = "HL" if higher_low else "LL" if lower_low else "UNCONFIRMED"
 
     pattern = "MIXED"
     if higher_high and higher_low:
@@ -222,6 +224,9 @@ def analyze_swing_structure(
         "structure_pattern": pattern,
         "high_change_pct": round(high_change, 4),
         "low_change_pct": round(low_change, 4),
+        "high_structure": high_structure,
+        "low_structure": low_structure,
+        "minimum_pivot_change_pct": round(min_change, 4),
         "pivot_order": {
             "bullish": bool(bullish_order),
             "bearish": bool(bearish_order),
@@ -288,21 +293,56 @@ def analyze_swing_structure(
             price < latest_low["price"] * (1.0 - entry_buffer)
         )
 
-    result["reason"] = (
-        "HH/HL: HH 이후 HL 형성"
-        if bullish_setup
-        else "LH/LL: LL 이후 LH 형성"
-        if bearish_setup
-        else "스윙 방향 불일치 또는 피벗 순서 미완성"
+    threshold_text = f"{min_change:.4f}%"
+    high_change_detail = (
+        f"ΔH={high_change:+.4f}% "
+        f"(HH≥+{threshold_text}, LH≤-{threshold_text} => "
+        f"{'HH 확정' if high_structure == 'HH' else 'LH 확정' if high_structure == 'LH' else '미확정'})"
     )
+    low_change_detail = (
+        f"ΔL={low_change:+.4f}% "
+        f"(HL≥+{threshold_text}, LL≤-{threshold_text} => "
+        f"{'HL 확정' if low_structure == 'HL' else 'LL 확정' if low_structure == 'LL' else '미확정'})"
+    )
+
+    if bullish_setup:
+        result["reason"] = "HH/HL 상승 구조 확정 (저점 → HH → HL 순서 확인)"
+    elif bearish_setup:
+        result["reason"] = "LH/LL 하락 구조 확정 (고점 → LL → LH 순서 확인)"
+    elif pattern == "HH_HL" and not bullish_order:
+        result["reason"] = "고점 HH와 저점 HL은 확인됐지만 피벗 발생 순서가 상승 구조와 맞지 않음"
+    elif pattern == "LH_LL" and not bearish_order:
+        result["reason"] = "고점 LH와 저점 LL은 확인됐지만 피벗 발생 순서가 하락 구조와 맞지 않음"
+    elif high_structure != "UNCONFIRMED" and low_structure != "UNCONFIRMED":
+        result["reason"] = (
+            f"고점 {high_structure}·저점 {low_structure} 방향 불일치 "
+            f"({high_change:+.4f}% / {low_change:+.4f}%)"
+        )
+    elif high_structure == "UNCONFIRMED" and low_structure != "UNCONFIRMED":
+        expected_high = "HH" if low_structure == "HL" else "LH"
+        result["reason"] = (
+            f"저점 {low_structure}만 확정, 고점 {expected_high} 미확정 "
+            f"({high_change:+.4f}%, 최소 변화율 {threshold_text})"
+        )
+    elif low_structure == "UNCONFIRMED" and high_structure != "UNCONFIRMED":
+        expected_low = "HL" if high_structure == "HH" else "LL"
+        result["reason"] = (
+            f"고점 {high_structure}만 확정, 저점 {expected_low} 미확정 "
+            f"({low_change:+.4f}%, 최소 변화율 {threshold_text})"
+        )
+    else:
+        result["reason"] = (
+            f"고점 HH/LH와 저점 HL/LL 모두 최소 변화율 {threshold_text} 미달 "
+            f"({high_change:+.4f}% / {low_change:+.4f}%)"
+        )
 
     high_detail = (
         f"{_pivot_debug_label(previous_high)}→"
-        f"{_pivot_debug_label(latest_high)}"
+        f"{_pivot_debug_label(latest_high)} | {high_change_detail}"
     )
     low_detail = (
         f"{_pivot_debug_label(previous_low)}→"
-        f"{_pivot_debug_label(latest_low)}"
+        f"{_pivot_debug_label(latest_low)} | {low_change_detail}"
     )
     if pattern == "LH_LL":
         order_detail = (
