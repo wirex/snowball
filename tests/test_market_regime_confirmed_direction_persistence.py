@@ -102,6 +102,22 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.record("USA", self._usa_result(103, "BEARISH"), self.now))
         self.assertEqual(market["last_confirmed_direction"], "BEARISH")
 
+    def test_low_consensus_bearish_cannot_overwrite_previous_confirmed_bullish(self):
+        first = self._usa_result(100, direction="BULLISH", confidence=68.0)
+        second = self._usa_result(101, direction="BULLISH", confidence=68.0)
+        self.assertFalse(self.record("USA", first, self.now))
+        self.assertTrue(self.record("USA", second, self.now))
+        market = self.state["markets"]["USA"]
+        self.assertEqual(market["last_confirmed_direction"], "BULLISH")
+
+        # A bearish structure candidate with 51% diagnostic consensus is not
+        # qualified and must not replace the last confirmed BULLISH snapshot.
+        weak_bearish = self._usa_result(102, direction="BEARISH", confidence=51.0)
+        self.assertFalse(self.record("USA", weak_bearish, self.now))
+        self.assertEqual(market["last_confirmed_direction"], "BULLISH")
+        self.assertEqual(market["last_confirmed_confidence"], 68.0)
+        self.assertEqual(market["direction_candidate_count"], 0)
+
     def test_old_low_confidence_saved_bearish_is_rejected_on_restart(self):
         self.state["markets"]["USA"] = {
             "last_confirmed_direction": "BEARISH",
