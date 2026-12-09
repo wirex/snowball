@@ -960,12 +960,11 @@ def _market_regime_status_message(
                 else "• 진입 단계: BEARISH 구조 확인 — SOXX LL 하향 BOS 대기"
             )
         else:
-            soxx_detail = (
-                result.get("swing_structure_trade", {}).get("soxx", {}).get("reason")
-                if isinstance(result.get("swing_structure_trade"), dict)
-                and isinstance(result.get("swing_structure_trade", {}).get("soxx"), dict)
-                else ""
+            soxx_detail_item = swing.get("soxx")
+            soxx_detail_item = (
+                soxx_detail_item if isinstance(soxx_detail_item, dict) else {}
             )
+            soxx_detail = str(soxx_detail_item.get("reason") or "").strip()
             structure_progress = (
                 f"• 진입 단계: SOXX 구조 대기 — {soxx_detail}"
                 if soxx_detail
