@@ -1928,8 +1928,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
 
     if not has_direction:
-        # Without a saved direction, keep the pending flag until the first
-        # fresh directional sample is available.
+        # No saved direction is available: send one immediate WAIT notice.
+        # A successful delivery below consumes this process's startup latch.
         wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
         if not isinstance(wait_sent, set):
             wait_sent = set()
@@ -1968,9 +1968,14 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
 
         wait_sent.add(mode)
         LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+
+        # The restart notice is a one-shot startup event. Once the WAIT notice
+        # is delivered, a later READY sample must not be mislabeled as startup.
+        pending.discard(mode)
+        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
         log_to_file(
             f"✅ [{mode}] 재시작 방향 확인 대기 텔레그램 전송 완료 "
-            f"| first_valid_direction_pending=YES"
+            f"| startup_notice_pending=NO | reason=WAIT_NOTICE_SENT"
         )
         return True
 

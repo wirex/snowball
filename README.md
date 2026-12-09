@@ -1,6 +1,8 @@
+**One-shot restart direction notification — 12.09.25:** After a successful restart-time WAIT notice, consume the pending startup notification immediately. Later READY/BEARISH or READY/BULLISH samples must not be sent with the `[STARTUP DIRECTION]` label; normal SOXX structure/timing notifications remain independent. Failed Telegram delivery keeps the latch eligible for retry.
+
 **Restart direction helper export fix — 12.09.24:** Export \`_market_regime_record_confirmed_direction\` through \`install_market_regime_runtime()\`. The publisher and startup functions are rebound into the shared \`server.py\` namespace, so this helper must be installed there too. Add a runtime-installer regression test that checks the helper is present and bound to the server namespace. No change to direction scoring, order, or risk behavior.
 
-**Restart direction restoration — 12.09.23:** On process restart, immediately send one Telegram snapshot per selected market using the latest persisted confirmed direction. Label it as the last saved direction and include its stored timestamp; if no saved direction exists, send the existing WAIT notice and keep the one-shot pending state until the first valid direction arrives. Persist KOR READY/PARTIAL direction and USA READY SOXX-structure direction separately from intraday trading state, carry it across market-date rollover, and attempt pending startup notices before duplicate status-key suppression. No scoring, direction-confirmation, trade-entry, order, or risk logic changes.
+**Restart direction restoration — 12.09.23:** On process restart, immediately send one Telegram snapshot per selected market using the latest persisted confirmed direction. Label it as the last saved direction and include its stored timestamp; if no saved direction exists, send the existing WAIT notice and complete the one-shot startup notification after successful delivery; a later valid direction is handled only by its normal direction/timing notification path. Persist KOR READY/PARTIAL direction and USA READY SOXX-structure direction separately from intraday trading state, carry it across market-date rollover, and attempt pending startup notices before duplicate status-key suppression. No scoring, direction-confirmation, trade-entry, order, or risk logic changes.
 
 **Restart direction worksheet exception — 12.09.22:** Write one actual KOR/USA BULLISH/BEARISH `[STARTUP DIRECTION]` snapshot per selected market after restart. Do not write the initial WAIT notice, NEUTRAL, recurring direction snapshots, or regular timing/observation messages. Each saved startup row uses `DECISION_ENGINE` and the event's confirmed direction in B열. Confirmed BUY/SELL trade events and the single process-start version row remain unchanged.
 
@@ -464,7 +466,7 @@ The category prefix is applied at the final Telegram presentation layer after ma
 - The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.CURRENT_MODE` selects the active market (`KOR`/`USA`/ `AUTO`).
 - Explicit `CURRENT_MODE=USA` or `KOR` runs and publishes only that market's Decision Engine; an explicit sheet selection is never normalized to `AUTO`.
 - `CURRENT_MODE=AUTO` is the only mode that enables dual-market monitoring. When `DUAL_MARKET_MONITOR_ENABLED=TRUE`, both market engines may evaluate; when FALSE, the resolved active market is the only engine enabled. Telegram `/mode` remains the highest-priority explicit override.
-- After process restart, the selected market sends one compact Telegram current-direction summary after its first fresh completed-bar result is `READY` or confidence-qualified `PARTIAL`; `DATA_WAIT`, duplicate bars, and unconfirmed samples are not sent. The notice is informational and never triggers an order.
+- At process restart, send one immediate notice per selected market: restore the saved confirmed direction when available, otherwise send one WAIT notice. A successfully delivered WAIT notice consumes the startup latch immediately; a later READY direction is not sent with the `[STARTUP DIRECTION]` label. Normal SOXX structure/timing alerts remain separate. These notices are informational and never trigger an order.
 - USA ETF inputs fall back per symbol to the newest persisted valid completed-candle cycle when the current session has insufficient data; current-session prices are retained when available.
 - Historical rows are not silently rewritten.
 
@@ -533,7 +535,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.07.04 — verified in server.py as VERSION = "12.07.04".
+12.09.25 — verified in server.py as VERSION = "12.09.25".
 
 
 ## Legacy market-tag compatibility — 11.30.01
