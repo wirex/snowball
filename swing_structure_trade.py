@@ -313,7 +313,10 @@ def analyze_usa_swing_trade_structure(
         or vixy.get("break_above_hh")
         or (
             soxx.get("bearish_setup")
-            and vixy.get("bullish_setup")
+            and (
+                vixy.get("bullish_setup")
+                or not vixy.get("ready")
+            )
         )
     )
     exit_bearish = bool(
@@ -321,7 +324,10 @@ def analyze_usa_swing_trade_structure(
         or vixy.get("break_below_ll")
         or (
             soxx.get("bullish_setup")
-            and vixy.get("bearish_setup")
+            and (
+                vixy.get("bearish_setup")
+                or not vixy.get("ready")
+            )
         )
     )
 
@@ -369,6 +375,9 @@ def analyze_usa_swing_trade_structure(
                 level = vixy.get("latest_hh") or {}
                 code = "VIXY_HH_BREAK"
                 detail = f"VIXY 최근 HH 상향 돌파 ${_finite(level.get('price'), 0.0):,.2f} — 변동성 상승"
+            elif soxx.get("bearish_setup") and not vixy.get("ready"):
+                code = "SOXX_OPPOSITE_STRUCTURE"
+                detail = "SOXX LH/LL 하락 구조 전환 — VIXY 미수신/미확정"
             elif triggered:
                 code = "PAIR_STRUCTURE_REVERSAL"
                 detail = "SOXX LH/LL + VIXY HH/HL 하락 방향 구조 동시 확인"
@@ -381,6 +390,9 @@ def analyze_usa_swing_trade_structure(
                 level = vixy.get("latest_ll") or {}
                 code = "VIXY_LL_BREAK"
                 detail = f"VIXY 최근 LL 하향 이탈 ${_finite(level.get('price'), 0.0):,.2f} — 변동성 하락"
+            elif soxx.get("bullish_setup") and not vixy.get("ready"):
+                code = "SOXX_OPPOSITE_STRUCTURE"
+                detail = "SOXX HH/HL 상승 구조 전환 — VIXY 미수신/미확정"
             elif triggered:
                 code = "PAIR_STRUCTURE_REVERSAL"
                 detail = "SOXX HH/HL + VIXY LH/LL 상승 방향 구조 동시 확인"
