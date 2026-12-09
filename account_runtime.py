@@ -462,7 +462,7 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
     pending_orders = state.setdefault("pending_orders", {"KOR": None, "USA": None})
     positions.setdefault(mode, None)
     pending_orders.setdefault(mode, None)
-    if isinstance(positions.get(mode), dict) or isinstance(pending_orders.get(mode), dict):
+    if positions.get(mode) is not None or pending_orders.get(mode) is not None:
         return False
 
     blocks = LIVE_CONFIG.setdefault("_ACCOUNT_ADOPTION_BLOCKS", {})
@@ -629,14 +629,29 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
         "last_order_attempt_ts": 0.0,
     }
 
-    # Re-check immediately before replacing the empty ledger slot.
-    if isinstance((state.get("positions") or {}).get(mode), dict):
-        return False
-    if isinstance((state.get("pending_orders") or {}).get(mode), dict):
-        return False
-    state["positions"][mode] = position
-    if not _decision_engine_trade_state_save():
-        state["positions"][mode] = None
+    # Serialize reconciliation with the other position/order-state workers.
+    state_lock = globals().get("DECISION_ENGINE_TRADE_STATE_LOCK")
+    if state_lock is not None:
+        with state_lock:
+            if state["positions"].get(mode) is not None:
+                return False
+            if state["pending_orders"].get(mode) is not None:
+                return False
+            state["positions"][mode] = position
+            saved = _decision_engine_trade_state_save()
+            if not saved:
+                state["positions"][mode] = None
+    else:
+        if state["positions"].get(mode) is not None:
+            return False
+        if state["pending_orders"].get(mode) is not None:
+            return False
+        state["positions"][mode] = position
+        saved = _decision_engine_trade_state_save()
+        if not saved:
+            state["positions"][mode] = None
+
+    if not saved:
         _block("POSITION_STATE_SAVE_FAILED", [ticker])
         return False
 
