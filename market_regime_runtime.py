@@ -2274,12 +2274,12 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             light = "🟢"
             direction_label = "BULLISH (상승)"
             structure_label = "HH/HL 상승 구조"
-            prior_action = "SOXL 매수 방향 (SOXS 보유분 정리 대상)"
+            prior_action = "SOXL 매수(BUY) / SOXS 보유 시 매도(SELL)"
         else:
             light = "🔴"
             direction_label = "BEARISH (하락)"
             structure_label = "LH/LL 하락 구조"
-            prior_action = "SOXS 매수 방향 (SOXL 보유분 정리 대상)"
+            prior_action = "SOXS 매수(BUY) / SOXL 보유 시 매도(SELL)"
 
         high = restored_usa_structure.get("high")
         low = restored_usa_structure.get("low")
