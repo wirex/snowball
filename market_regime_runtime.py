@@ -4426,6 +4426,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
     return True
 
 
+def _market_regime_usa_vertex_is_direction_reversal(vertex):
+    """Only a newly confirmed opposite structure break may reverse a holding."""
+    if not isinstance(vertex, dict):
+        return False
+    return bool(vertex.get("new_vertex")) and bool(vertex.get("direction_changed"))
+
+
 def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     """Trade only on a newly confirmed opposite structure break or first entry."""
     now_kst = _as_kst_datetime(now_kst)
