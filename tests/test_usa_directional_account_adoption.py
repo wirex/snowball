@@ -137,7 +137,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         opposite = REGIME.index("_daily_single_trade_adopt_opposite_account_holding(")
         matching = REGIME.index("_daily_single_trade_adopt_matching_account_holding(", opposite)
         self.assertLess(opposite, matching)
-        self.assertIn("and not is_observation_mode()", REGIME)
+        self.assertNotIn("and not is_observation_mode()", REGIME)
 
     def test_usa_neutral_waits_and_only_opposite_direction_starts_a_flip(self):
         self.assertIn('transition_action = _market_regime_usa_transition_action(', REGIME)
