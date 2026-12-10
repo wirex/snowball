@@ -10,6 +10,23 @@ BASE_TS = 1_800_000_000
 
 
 class UsaVertexNoticeTests(unittest.TestCase):
+
+    def test_vertex_observer_notices_bypass_usa_gap_and_open_warmup_suppression(self):
+        root = __import__("pathlib").Path(__file__).resolve().parents[1]
+        source = (root / "server.py").read_text(encoding="utf-8")
+        start = source.index("def send_telegram_message(")
+        end = source.index("\ndef ", start + 1)
+        sender = source[start:end]
+
+        self.assertIn("or _telegram_usa_vertex_notice", sender)
+        gap_start = sender.index("if (\n        _telegram_usa_gap")
+        gap_end = sender.index("# 10.21.02:", gap_start)
+        self.assertIn("and not _telegram_usa_vertex_notice", sender[gap_start:gap_end])
+
+        warmup_start = sender.index("if (\n        is_market_opening_warmup_active")
+        warmup_end = sender.index("token = CONFIG.get", warmup_start)
+        self.assertIn("and not _telegram_usa_vertex_notice", sender[warmup_start:warmup_end])
+
     def test_runtime_installer_exports_soxl_bar_age_setting(self):
         import market_regime_runtime as runtime
 
