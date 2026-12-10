@@ -622,11 +622,11 @@ def _market_regime_signal_message(mode, direction, result, action_text):
         USA_LEV: "SOXL", USA_INV: "SOXS",
     }.get(ticker, "관망")
     return (
-        f"🧭 [{mode} 시장 종합판단] {direction}\\n"
-        f"• 평가: {score_text} | 가중치={_safe_float(result.get('weight'), 0.0):.1f}/100\\n"
-        f"• 선택: {target}{f' ({ticker})' if ticker else ''}\\n"
-        f"• 처리: {action_text}\\n"
-        f"• 근거: {detail[:420]}\\n"
+        f"🧭 [{mode} 시장 종합판단] {direction}\n"
+        f"• 평가: {score_text} | 가중치={_safe_float(result.get('weight'), 0.0):.1f}/100\n"
+        f"• 선택: {target}{f' ({ticker})' if ticker else ''}\n"
+        f"• 처리: {action_text}\n"
+        f"• 근거: {detail[:420]}\n"
         f"• 평가 주기: 새 데이터 기준 매 1분 | 시각 기준: {local_label}"
     )
 
@@ -2760,7 +2760,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     )
                     file_logger(
                         "📚 [USA] [SOXX STRUCTURE EDGE] [REFERENCE DIAGNOSTICS] "
-                        "참고 정보 — 파일 로그 전용(공식 방향·매매·주문 미사용)\\n"
+                        "참고 정보 — 파일 로그 전용(공식 방향·매매·주문 미사용)\n"
                         + str(diagnostic_message or "")
                     )
                     live_config[
