@@ -4524,7 +4524,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
 
-    # Audit confirmed strategy actions before any KIS balance, pending-order,
+    file_logger = globals().get("log_to_file")
+
+    # Audit confirmed strategy actions before any KIS balance,
     # reconciliation, AUTO, or order-window checks. Worksheet history records
     # the decision moment, not whether a broker order was eventually submitted.
     signal_entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
@@ -4612,6 +4614,63 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                                 f"⚠️ [TRADE SIGNAL SHEET AUDIT] SELL 기록 예외 "
                                 f"| {type(exc).__name__}: {str(exc)[:160]}"
                             )
+
+    # A confirmed early-exit signal is also a trade decision even when there
+    # is no reconciled position object or a broker request is still pending.
+    exit_signals = trade_signal.get("exit_by_direction")
+    if isinstance(exit_signals, dict) and not bool(vertex.get("direction_changed")):
+        for held_signal_direction, exit_signal in exit_signals.items():
+            if not isinstance(exit_signal, dict) or not bool(exit_signal.get("triggered")):
+                continue
+            held_signal_direction = str(held_signal_direction or "").upper().strip()
+            if held_signal_direction not in {"BULLISH", "BEARISH"}:
+                continue
+            exit_reason_code = str(exit_signal.get("reason_code") or "STRUCTURE_EXIT")
+            if exit_reason_code != "PIVOT_EARLY_EXIT":
+                continue
+            exit_event_key = str(exit_signal.get("signal_key") or source_key)
+            exit_decision_direction = str(
+                exit_signal.get("signal_direction") or held_signal_direction
+            ).upper().strip()
+            if exit_decision_direction not in {"BULLISH", "BEARISH"}:
+                exit_decision_direction = held_signal_direction
+            exit_sheet_key = (
+                f"{exit_event_key}:SELL:{held_signal_direction}:"
+                f"{exit_decision_direction}:{exit_reason_code}"
+            )
+            if str(market_state.get("last_vertex_exit_sheet_key") or "") == exit_sheet_key:
+                continue
+            try:
+                early_exit_event = make_trade_event(
+                    trade_signal,
+                    action="SELL",
+                    ticker=_market_regime_direction_ticker("USA", held_signal_direction),
+                    direction=exit_decision_direction,
+                    held_direction=held_signal_direction,
+                    reason_code=exit_reason_code,
+                    reason=str(exit_signal.get("reason") or "일반 피봇 ATR 완충폭 이탈 조기 청산 신호"),
+                    signal_key=exit_event_key,
+                    confirmation="일반 피봇 ATR 완충폭 이탈 — 매도 판단 시점 기록, 실제 주문과 별도",
+                    reference_quote=_market_regime_usa_soxl_reference_quote(),
+                )
+                early_exit_delivery = dispatch_trade_event(
+                    early_exit_event,
+                    telegram_sender=None,
+                    sheet_writer=globals().get("log_to_sheet_col"),
+                    sheet_column=globals().get("COL_DECI"),
+                )
+                if early_exit_delivery.get("sheet_written"):
+                    market_state["last_vertex_exit_sheet_key"] = exit_sheet_key
+                    _market_regime_state_save()
+                for delivery_error in early_exit_delivery.get("errors") or []:
+                    if callable(file_logger):
+                        file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
+            except Exception as exc:
+                if callable(file_logger):
+                    file_logger(
+                        f"⚠️ [TRADE SIGNAL SHEET AUDIT] early-exit SELL 기록 예외 "
+                        f"| {type(exc).__name__}: {str(exc)[:160]}"
+                    )
 
     is_new_vertex = bool(vertex.get("new_vertex"))
     is_bootstrap_vertex = bool(vertex.get("bootstrap"))
@@ -4967,6 +5026,11 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         )
         exit_sheet_written = (
             str(market_state.get("last_vertex_exit_sheet_key") or "") == exit_sheet_key
+            or (
+                event_direction != held_direction
+                and str(market_state.get("last_vertex_unheld_sell_sheet_key") or "")
+                    == f"{exit_event_key}:SELL:{held_direction}:{event_direction}"
+            )
         )
         if previous_reason != reason:
             market_state["vertex_exit_requested_reason"] = reason
