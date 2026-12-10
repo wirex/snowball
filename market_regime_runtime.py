@@ -1017,7 +1017,7 @@ def _market_regime_status_message(
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
-                "• 구조 판정: HH+HL=BULLISH / LH+LL=BEARISH / 혼합·피봇 부족=WAIT (최근 15개 완료 SOXL 1분봉)"
+                "• 구조 판정: 당일 누적 피봇 HH+HL=BULLISH / LH+LL=BEARISH / 혼합·피봇 부족=WAIT"
             ),
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
@@ -3913,10 +3913,22 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         else {}
     )
     previous_direction = str(saved_snapshot.get("direction") or "").upper().strip()
-    previous_pivot = saved_snapshot.get("high")
+    saved_cycle_key = str(saved_snapshot.get("cycle_key") or "").strip()
+    same_cycle_history = bool(saved_cycle_key and saved_cycle_key == str(cycle_key or ""))
+    previous_pivot = saved_snapshot.get("high") if same_cycle_history else None
     previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
-    previous_pivot_low = saved_snapshot.get("low")
+    previous_pivot_low = saved_snapshot.get("low") if same_cycle_history else None
     previous_pivot_low = previous_pivot_low if isinstance(previous_pivot_low, dict) else None
+    pivot_high_history = (
+        saved_snapshot.get("pivot_highs", [])
+        if same_cycle_history and isinstance(saved_snapshot.get("pivot_highs"), list)
+        else []
+    )
+    pivot_low_history = (
+        saved_snapshot.get("pivot_lows", [])
+        if same_cycle_history and isinstance(saved_snapshot.get("pivot_lows"), list)
+        else []
+    )
     last_entry_direction = str(
         market_state.get("last_vertex_entry_direction") or ""
     ).upper().strip() if saved_snapshot else ""
@@ -3987,7 +3999,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         return _wait("미국 거래 사이클 키 확인 불가 — 이전 거래일 데이터 재사용 차단")
     try:
         bars = bar_reader(
-            "SOXL", 1, max_bars=600, now_ts=now_ts, cycle_key=cycle_key
+            "SOXL", 1, max_bars=1600, now_ts=now_ts, cycle_key=cycle_key
         )
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
@@ -4019,6 +4031,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         previous_pivot_high=previous_pivot,
         previous_pivot_low=previous_pivot_low,
         last_entry_direction=last_entry_direction,
+        pivot_high_history=pivot_high_history,
+        pivot_low_history=pivot_low_history,
     )
     signal.update({
         "session": session,
@@ -4030,6 +4044,42 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "soxl_completed_bar_close": _safe_float(latest.get("close"), 0.0),
     })
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
+    # Persist every confirmed pivot for the active USA trading cycle. This history
+    # survives process restarts and KST date rollover; a new cycle starts fresh.
+    accumulated_highs = [
+        dict(item) for item in list(vertex.get("pivot_highs") or [])
+        if isinstance(item, dict)
+    ][-2000:]
+    accumulated_lows = [
+        dict(item) for item in list(vertex.get("pivot_lows") or [])
+        if isinstance(item, dict)
+    ][-2000:]
+    history_snapshot = dict(saved_snapshot) if saved_snapshot else {
+        "algorithm": "VERTEX_DETECTION_V2", "symbol": "SOXL", "version": 2,
+        "direction": previous_direction or "",
+    }
+    history_changed = (
+        not same_cycle_history
+        or history_snapshot.get("pivot_highs") != accumulated_highs
+        or history_snapshot.get("pivot_lows") != accumulated_lows
+        or str(history_snapshot.get("cycle_key") or "") != str(cycle_key)
+    )
+    history_snapshot.update({
+        "algorithm": "VERTEX_DETECTION_V2",
+        "symbol": "SOXL",
+        "version": 2,
+        "cycle_key": str(cycle_key),
+        "pivot_highs": accumulated_highs,
+        "pivot_lows": accumulated_lows,
+        "history_updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
+    })
+    if str(signal.get("market_direction") or "").upper() in {"BULLISH", "BEARISH"}:
+        history_snapshot["direction"] = str(signal.get("market_direction")).upper()
+    market_state["last_vertex_pivot_snapshot"] = history_snapshot
+    if history_changed:
+        saver = globals().get("_market_regime_state_save")
+        if callable(saver):
+            saver()
     # Refresh confirmed support while preserving the trade adapter's high baseline.
     latest_support = vertex.get("latest_pivot_low")
     if isinstance(saved_snapshot, dict) and saved_snapshot and isinstance(latest_support, dict):
@@ -4345,7 +4395,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             "• 알림 유형: 새 역피봇 확정"
         ),
         "• 알고리즘: VERTEX_DETECTION_V2",
-        "• 기준: 최근 15개 완료 SOXL 1분봉의 최근 2개 고점·저점 피봇 비교 (HH+HL / LH+LL)",
+        "• 기준: 당일(미국 거래 사이클) 누적 확정 SOXL 피봇 중 최근 2개 고점·저점 비교 (HH+HL / LH+LL)",
         f"• 이전 역피봇 고점: {previous_price:,.4f}",
         f"• 새 역피봇 고점: {latest_price:,.4f}",
         f"• 비교 결과: {comparison}"
