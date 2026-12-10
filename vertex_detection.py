@@ -1,0 +1,431 @@
+"""Vertex Detection V1: SOXX direction from successive confirmed inverse-pivot highs.
+
+Only completed SOXX 1-minute candles are used. A higher confirmed inverse-pivot
+high means BULLISH; a lower one means BEARISH. An equal high keeps the previous
+direction. Pivot lows, HH/HL or LH/LL combinations, BOS, and VIXY are excluded.
+"""
+from __future__ import annotations
+
+import math
+from datetime import datetime, timedelta, timezone
+
+from trade_signal_contract import make_strategy_signal
+
+
+LEFT_BARS = 2
+RIGHT_BARS = 1
+MIN_BARS = 6
+STRATEGY_ID = "VERTEX_DETECTION_V1"
+
+
+def _finite(value, default=None):
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(number):
+        return default
+    return number
+
+
+def _clean_bars(bars):
+    selected = {}
+    for item in list(bars or []):
+        if not isinstance(item, dict):
+            continue
+        stamp = _finite(item.get("timestamp"))
+        close = _finite(item.get("close"))
+        high = _finite(item.get("high"), close)
+        if stamp is None or close is None or close <= 0:
+            continue
+        if high is None or high <= 0:
+            continue
+        selected[stamp] = {
+            "timestamp": stamp,
+            "high": max(high, close),
+            "close": close,
+        }
+    return [selected[key] for key in sorted(selected)]
+
+
+def confirmed_inverse_pivot_highs(
+    candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS
+):
+    """Find strict local highs after the configured right-side bars complete."""
+    rows = _clean_bars(candles)
+    left = max(1, int(_finite(left_bars, LEFT_BARS)))
+    right = max(1, int(_finite(right_bars, RIGHT_BARS)))
+    pivots = []
+    stop = len(rows) - right
+    for index in range(left, max(left, stop)):
+        high = rows[index]["high"]
+        left_values = [
+            rows[pos]["high"] for pos in range(index - left, index)
+        ]
+        right_values = [
+            rows[pos]["high"] for pos in range(index + 1, index + right + 1)
+        ]
+        if (
+            left_values and right_values
+            and high > max(left_values)
+            and high > max(right_values)
+        ):
+            pivots.append({
+                "index": index,
+                "timestamp": rows[index]["timestamp"],
+                "price": high,
+            })
+    return pivots
+
+
+def _pivot_identity(pivot):
+    if not isinstance(pivot, dict):
+        return ""
+    timestamp = _finite(pivot.get("timestamp"), None)
+    price = _finite(pivot.get("price"), None)
+    index = _finite(pivot.get("index"), -1)
+    if timestamp is None or price is None or price <= 0:
+        return ""
+    return f"{int(timestamp)}:{int(index)}:{price:.8f}"
+
+
+def _pivot_key(previous_pivot, latest_pivot):
+    previous_identity = _pivot_identity(previous_pivot)
+    latest_identity = _pivot_identity(latest_pivot)
+    if not previous_identity or not latest_identity:
+        return ""
+    return f"VERTEX:{previous_identity}>{latest_identity}"
+
+
+def _pivot_label(pivot):
+    if not isinstance(pivot, dict):
+        return "-"
+    try:
+        index = int(float(pivot.get("index", -1)))
+        timestamp = float(pivot["timestamp"])
+        price = float(pivot["price"])
+        clock = datetime.fromtimestamp(
+            timestamp, tz=timezone.utc
+        ).astimezone(timezone(timedelta(hours=9))).strftime("%H:%M:%S")
+        return f"#{index}@{clock} {price:.4f}"
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return "-"
+
+
+def analyze_vertex_detection(
+    candles,
+    current_price,
+    *,
+    previous_direction="",
+    previous_pivot_high=None,
+    left_bars=LEFT_BARS,
+    right_bars=RIGHT_BARS,
+):
+    """Compare a newly confirmed inverse-pivot high with the prior vertex.
+
+    If no persisted vertex exists, the latest two historical vertices seed the
+    direction only. Seeding never emits a BUY/SELL event. Thereafter only a new
+    confirmed vertex can change the direction or create a directional event.
+    """
+    rows = _clean_bars(candles)
+    price = _finite(current_price)
+    saved_direction = str(previous_direction or "").upper().strip()
+    if saved_direction not in {"BULLISH", "BEARISH"}:
+        saved_direction = ""
+    saved_pivot = (
+        dict(previous_pivot_high)
+        if isinstance(previous_pivot_high, dict) else None
+    )
+    saved_timestamp = _finite((saved_pivot or {}).get("timestamp"), 0.0) or 0.0
+    left = max(1, int(_finite(left_bars, LEFT_BARS)))
+    right = max(1, int(_finite(right_bars, RIGHT_BARS)))
+
+    result = {
+        "ready": False,
+        "direction": saved_direction or "WAIT",
+        "previous_direction": saved_direction or "WAIT",
+        "structure_pattern": "UNCONFIRMED",
+        "current_price": price,
+        "pivot_highs": [],
+        "previous_pivot_high": saved_pivot,
+        "latest_pivot_high": saved_pivot,
+        "high_change": None,
+        "high_change_pct": None,
+        "pivot_key": "",
+        "new_vertex": False,
+        "direction_changed": False,
+        "bootstrap": False,
+        "entry_direction": "",
+        "bullish_setup": False,
+        "bearish_setup": False,
+        "diagnostic": "VERTEX_DETECTION_V1=WAIT",
+        "reason": "",
+    }
+    required_bars = max(MIN_BARS, left + right + 2)
+    if len(rows) < required_bars:
+        result["reason"] = f"완료 1분봉 부족({len(rows)}/{required_bars})"
+        result["diagnostic"] = f"VERTEX_WAIT bars={len(rows)}/{required_bars}"
+        result["ready"] = bool(saved_direction)
+        return result
+    if price is None or price <= 0:
+        result["reason"] = "SOXX 현재가 없음"
+        result["diagnostic"] = "VERTEX_WAIT price=N/A"
+        result["ready"] = bool(saved_direction)
+        return result
+
+    pivots = confirmed_inverse_pivot_highs(
+        rows, left_bars=left, right_bars=right
+    )
+    result["bar_count"] = len(rows)
+    result["last_bar_timestamp"] = rows[-1]["timestamp"]
+    result["pivot_highs"] = pivots[-8:]
+    result["pivot_high_count"] = len(pivots)
+
+    if saved_pivot is None:
+        if len(pivots) >= 2:
+            previous_pivot, latest_pivot = pivots[-2:]
+            previous_price = float(previous_pivot["price"])
+            latest_price = float(latest_pivot["price"])
+            change = latest_price - previous_price
+            change_pct = (latest_price / previous_price - 1.0) * 100.0
+            direction = (
+                "BULLISH" if change > 0
+                else "BEARISH" if change < 0 else "WAIT"
+            )
+            result.update({
+                "ready": direction in {"BULLISH", "BEARISH"},
+                "direction": direction,
+                "previous_direction": saved_direction or "WAIT",
+                "structure_pattern": (
+                    "HIGHER_VERTEX" if change > 0
+                    else "LOWER_VERTEX" if change < 0 else "EQUAL_VERTEX"
+                ),
+                "previous_pivot_high": dict(previous_pivot),
+                "latest_pivot_high": dict(latest_pivot),
+                "high_change": round(change, 8),
+                "high_change_pct": round(change_pct, 6),
+                "pivot_key": _pivot_key(previous_pivot, latest_pivot),
+                "bootstrap": True,
+                "reason": (
+                    "초기 역피봇 기준점 설정 — 과거 두 고점으로 현재 방향만 초기화"
+                    if direction in {"BULLISH", "BEARISH"}
+                    else "초기 역피봇 두 고점이 같음 — 새 역피봇 대기"
+                ),
+            })
+            result["diagnostic"] = (
+                "VERTEX_DETECTION_V1 | 초기화 "
+                f"{_pivot_label(previous_pivot)} → {_pivot_label(latest_pivot)} "
+                f"| 변화={change:+.4f} ({change_pct:+.4f}%) "
+                f"| 방향={direction} | 신규 주문 신호=N"
+            )
+            return result
+
+        if len(pivots) == 1:
+            result.update({
+                "latest_pivot_high": dict(pivots[-1]),
+                "bootstrap": True,
+                "reason": "첫 역피봇 고점 저장 — 다음 역피봇과 비교 대기",
+                "diagnostic": (
+                    f"VERTEX_WAIT first={_pivot_label(pivots[-1])} "
+                    "| compare=NEXT_CONFIRMED_VERTEX"
+                ),
+            })
+        else:
+            result["reason"] = "확정 역피봇 고점 없음"
+            result["diagnostic"] = "VERTEX_WAIT confirmed_high=0"
+        return result
+
+    new_pivots = [
+        pivot for pivot in pivots
+        if (_finite(pivot.get("timestamp"), 0.0) or 0.0) > saved_timestamp
+    ]
+    if not new_pivots:
+        result.update({
+            "ready": bool(saved_direction),
+            "direction": saved_direction or "WAIT",
+            "previous_direction": saved_direction or "WAIT",
+            "latest_pivot_high": dict(saved_pivot),
+            "reason": "새 역피봇 미확정 — 마지막 방향 유지",
+            "diagnostic": (
+                f"VERTEX_DETECTION_V1 | 마지막 고점={_pivot_label(saved_pivot)} "
+                f"| 방향={saved_direction or 'WAIT'} | 신규역피봇 대기"
+            ),
+        })
+        return result
+
+    latest_pivot = new_pivots[-1]
+    previous_pivot = new_pivots[-2] if len(new_pivots) >= 2 else saved_pivot
+    previous_price = _finite(previous_pivot.get("price"), None)
+    latest_price = _finite(latest_pivot.get("price"), None)
+    if previous_price is None or latest_price is None or previous_price <= 0:
+        result["reason"] = "역피봇 고점 가격 데이터 오류"
+        result["ready"] = bool(saved_direction)
+        return result
+
+    change = latest_price - previous_price
+    change_pct = (latest_price / previous_price - 1.0) * 100.0
+    if latest_price > previous_price:
+        direction = "BULLISH"
+        pattern = "HIGHER_VERTEX"
+        reason = "새 역피봇 고점 상승 — BULLISH"
+    elif latest_price < previous_price:
+        direction = "BEARISH"
+        pattern = "LOWER_VERTEX"
+        reason = "새 역피봇 고점 하락 — BEARISH"
+    else:
+        direction = saved_direction or "WAIT"
+        pattern = "EQUAL_VERTEX"
+        reason = "새 역피봇 고점 동일 — 기존 방향 유지"
+
+    direction_changed = bool(
+        direction in {"BULLISH", "BEARISH"}
+        and direction != saved_direction
+    )
+    pivot_key = _pivot_key(previous_pivot, latest_pivot)
+    result.update({
+        "ready": direction in {"BULLISH", "BEARISH"},
+        "direction": direction,
+        "previous_direction": saved_direction or "WAIT",
+        "structure_pattern": pattern,
+        "previous_pivot_high": dict(previous_pivot),
+        "latest_pivot_high": dict(latest_pivot),
+        "high_change": round(change, 8),
+        "high_change_pct": round(change_pct, 6),
+        "pivot_key": pivot_key,
+        "new_vertex": True,
+        "direction_changed": direction_changed,
+        "entry_direction": direction if direction_changed else "",
+        "bullish_setup": direction_changed and direction == "BULLISH",
+        "bearish_setup": direction_changed and direction == "BEARISH",
+        "reason": reason,
+        "diagnostic": (
+            "VERTEX_DETECTION_V1 | "
+            f"이전 역피봇={_pivot_label(previous_pivot)} → "
+            f"새 역피봇={_pivot_label(latest_pivot)} "
+            f"| 변화={change:+.4f} ({change_pct:+.4f}%) "
+            f"| 방향={direction} "
+            f"| 방향전환={'Y' if direction_changed else 'N'} "
+            f"| 현재가={price:.4f}"
+        ),
+    })
+    return result
+
+
+def analyze_usa_vertex_detection(
+    soxx_bars,
+    *,
+    soxx_price,
+    source_key="",
+    previous_direction="",
+    previous_pivot_high=None,
+    left_bars=LEFT_BARS,
+    right_bars=RIGHT_BARS,
+):
+    """Build the shared platform-neutral trade signal from SOXX vertices."""
+    vertex = analyze_vertex_detection(
+        soxx_bars,
+        soxx_price,
+        previous_direction=previous_direction,
+        previous_pivot_high=previous_pivot_high,
+        left_bars=left_bars,
+        right_bars=right_bars,
+    )
+    direction = str(vertex.get("direction") or "WAIT").upper()
+    entry_direction = direction if vertex.get("direction_changed") else ""
+    signal_key = str(vertex.get("pivot_key") or "") if entry_direction else ""
+
+    def exit_spec(held_direction):
+        opposite = "BEARISH" if held_direction == "BULLISH" else "BULLISH"
+        triggered = bool(entry_direction and entry_direction == opposite)
+        return {
+            "triggered": triggered,
+            "signal_direction": entry_direction if triggered else "",
+            "signal_key": signal_key if triggered else "",
+            "reason_code": (
+                "VERTEX_HIGH_LOWER"
+                if triggered and entry_direction == "BEARISH"
+                else "VERTEX_HIGH_HIGHER" if triggered and entry_direction == "BULLISH"
+                else ""
+            ),
+            "reason": (
+                "새 역피봇 고점이 직전보다 낮아짐"
+                if triggered and entry_direction == "BEARISH"
+                else "새 역피봇 고점이 직전보다 높아짐"
+                if triggered and entry_direction == "BULLISH"
+                else ""
+            ),
+        }
+
+    previous = vertex.get("previous_pivot_high") or {}
+    latest = vertex.get("latest_pivot_high") or {}
+    strategy_reason = (
+        f"SOXX {vertex.get('reason')}"
+        if vertex.get("ready")
+        else f"SOXX 역피봇 데이터 대기: {vertex.get('reason')}"
+    )
+    entry_reason = (
+        "새 역피봇 고점 상승 — SOXX BULLISH, SOXL 매수"
+        if entry_direction == "BULLISH"
+        else "새 역피봇 고점 하락 — SOXX BEARISH, SOXS 매수"
+        if entry_direction == "BEARISH" else ""
+    )
+    trade_signal = make_strategy_signal(
+        market="USA",
+        strategy_id=STRATEGY_ID,
+        source_key=source_key,
+        status="READY" if vertex.get("ready") else "WAIT",
+        entry={
+            "direction": entry_direction,
+            "ticker": "SOXL" if entry_direction == "BULLISH" else "SOXS",
+            "signal_key": signal_key,
+            "reason_code": (
+                "VERTEX_HIGH_RISE" if entry_direction == "BULLISH"
+                else "VERTEX_HIGH_FALL" if entry_direction == "BEARISH" else ""
+            ),
+            "reason": entry_reason,
+        },
+        exit_by_direction={
+            "BULLISH": exit_spec("BULLISH"),
+            "BEARISH": exit_spec("BEARISH"),
+        },
+        evidence={
+            "summary": strategy_reason,
+            "observations": [{
+                "symbol": "SOXX",
+                "structure": vertex.get("structure_pattern") or "UNCONFIRMED",
+                "price": _finite(vertex.get("current_price")),
+                "currency": "$",
+                "previous_inverse_pivot_high": _finite(previous.get("price")),
+                "latest_inverse_pivot_high": _finite(latest.get("price")),
+            }],
+            "confirmation": str(vertex.get("diagnostic") or ""),
+        },
+        reason=strategy_reason,
+    )
+    return {
+        "ready": bool(vertex.get("ready")),
+        "market_direction": direction,
+        "market_direction_reason": str(vertex.get("reason") or ""),
+        "entry_direction": entry_direction,
+        "exit_bullish_position": bool(
+            vertex.get("direction_changed") and direction == "BEARISH"
+        ),
+        "exit_bearish_position": bool(
+            vertex.get("direction_changed") and direction == "BULLISH"
+        ),
+        "setup_key": signal_key or str(vertex.get("pivot_key") or ""),
+        "source_key": source_key,
+        "vertex": vertex,
+        "soxx": {
+            "ready": bool(vertex.get("ready")),
+            "structure_pattern": vertex.get("structure_pattern") or "UNCONFIRMED",
+            "bullish_setup": bool(vertex.get("bullish_setup")),
+            "bearish_setup": bool(vertex.get("bearish_setup")),
+            "latest_hh": dict(latest) if direction == "BULLISH" and latest else None,
+            "latest_lh": dict(latest) if direction == "BEARISH" and latest else None,
+            "reason": str(vertex.get("reason") or ""),
+            "diagnostic": str(vertex.get("diagnostic") or ""),
+        },
+        "reason": strategy_reason,
+        "trade_signal": trade_signal,
+    }
