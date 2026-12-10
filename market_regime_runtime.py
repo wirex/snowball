@@ -796,13 +796,11 @@ def _market_regime_usa_swing_trade_basis_line(signal):
     if analysis_direction == "BULLISH" and bool(soxx.get("bullish_setup")):
         level = _level_price(soxx, "latest_hh")
         level_text = f"HH {level} " if level else "HH "
-        bos_state = "상향 BOS 확인" if bool(soxx.get("bullish_breakout")) else "상향 BOS 대기"
-        soxx_text = f"SOXX=HH/HL({level_text}{bos_state})"
+        soxx_text = f"SOXX=HH/HL({level_text}구조 확정)"
     elif analysis_direction == "BEARISH" and bool(soxx.get("bearish_setup")):
         level = _level_price(soxx, "latest_ll")
         level_text = f"LL {level} " if level else "LL "
-        bos_state = "하향 BOS 확인" if bool(soxx.get("bearish_breakdown")) else "하향 BOS 대기"
-        soxx_text = f"SOXX=LH/LL({level_text}{bos_state})"
+        soxx_text = f"SOXX=LH/LL({level_text}구조 확정)"
     else:
         soxx_reason = str(soxx.get("reason") or "구조 확정 조건 미충족").strip()
         soxx_text = f"SOXX={soxx_pattern}(공식 방향 구조 미확정: {soxx_reason})"
@@ -828,10 +826,10 @@ def _market_regime_usa_swing_trade_basis_line(signal):
         soxx_signal = "매수" if entry_direction == "BULLISH" else "매도"
         decision_text = (
             f"SOXX 순방향 신호={soxx_signal} ({entry_direction}) "
-            f"| 주문 ETF={ticker} (완료 1분봉 2회 확인 적용)"
+            f"| 매수 대상 ETF={ticker} (새 구조 확정 즉시 신호)"
         )
     elif analysis_direction:
-        decision_text = "신규 진입 대기(SOXX BOS 미확인)"
+        decision_text = "구조 확정 대기"
     else:
         decision_text = "신규 진입 대기(SOXX 구조 미확정)"
     exit_details = trade_signal.get("exit_by_direction") if isinstance(trade_signal.get("exit_by_direction"), dict) else {}
@@ -3239,6 +3237,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     # ETF trend scores are the only direction inputs; no spot-VIX emergency override.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
+    structure_immediate = bool(
+        mode == "USA" and result.get("structure_confirmed")
+    )
+
     # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if pending_flip == "CASH":
@@ -3522,7 +3524,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         else:
             market_state["candidate_direction"] = direction
             market_state["candidate_count"] = 1
-        if int(market_state.get("candidate_count") or 0) < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES:
+        if (
+            not structure_immediate
+            and int(market_state.get("candidate_count") or 0) < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+        ):
             _market_regime_state_save()
             return False
         market_state["pending_flip_direction"] = direction
@@ -3546,8 +3551,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state, f"{mode}:{session_date}:REGIME_REENTRY:{source_key}:{direction}"
         )
 
-    # A first entry needs two distinct completed 1-minute samples in the same direction.
-    if not _market_regime_initial_entry_confirmation(
+    # Ordinary Decision Engine entries need two completed samples. A newly
+    # confirmed SOXX structure is already the trigger and bypasses that delay.
+    if not structure_immediate and not _market_regime_initial_entry_confirmation(
         market_state, direction, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
     ):
         count = int(market_state.get("candidate_count") or 1)
@@ -4455,23 +4461,11 @@ def _market_regime_usa_swing_exit_details(signal, held_direction):
     soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
     held = str(held_direction or "").upper().strip()
     if held == "BULLISH":
-        if soxx.get("break_below_hl"):
-            level = soxx.get("latest_hl") or {}
-            return "SOXX_HL_BREAK", (
-                f"SOXX 최근 HL 지지선 하향 이탈 "
-                f"${_safe_float(level.get('price'), 0.0):,.2f}"
-            )
         if soxx.get("bearish_setup"):
-            return "SOXX_OPPOSITE_STRUCTURE", "SOXX LH/LL 하락 구조 전환"
+            return "SOXX_OPPOSITE_STRUCTURE", "SOXX LH/LL 하락 구조 확정"
     elif held == "BEARISH":
-        if soxx.get("break_above_lh"):
-            level = soxx.get("latest_lh") or {}
-            return "SOXX_LH_BREAK", (
-                "SOXX 최근 LH 저항선 2개 연속 완료 1분봉 종가 상향 돌파 "
-                f"${_safe_float(level.get('price'), 0.0):,.2f}"
-            )
         if soxx.get("bullish_setup"):
-            return "SOXX_OPPOSITE_STRUCTURE", "SOXX HH/HL 상승 구조 전환"
+            return "SOXX_OPPOSITE_STRUCTURE", "SOXX HH/HL 상승 구조 확정"
     return "", ""
 
 
@@ -4502,9 +4496,7 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
         high_pivot = soxx.get("latest_hh")
         low_pivot = soxx.get("latest_hl")
         sequence = "저점 → HH → HL"
-        bos_confirmed = bool(soxx.get("bullish_breakout"))
-        bos_text = "HH 상향 BOS 확인" if bos_confirmed else "HH 상향 BOS 대기"
-        next_step = "SOXX 상향 BOS와 서로 다른 완료 1분봉 2회 확인 후 순방향 매수 신호"
+        next_step = "새 HH/HL 구조 확정 — 순방향 매매 신호: SOXL 매수 (BUY)"
     elif pattern == "LH_LL" and bool(soxx.get("bearish_setup")):
         direction = "BEARISH"
         light = "🔴"
@@ -4512,9 +4504,7 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
         high_pivot = soxx.get("latest_lh")
         low_pivot = soxx.get("latest_ll")
         sequence = "고점 → LL → LH"
-        bos_confirmed = bool(soxx.get("bearish_breakdown"))
-        bos_text = "LL 하향 BOS 확인" if bos_confirmed else "LL 하향 BOS 대기"
-        next_step = "SOXX 하향 BOS와 서로 다른 완료 1분봉 2회 확인 후 순방향 매도 신호"
+        next_step = "새 LH/LL 구조 확정 — 순방향 매매 신호: SOXS 매수 (BUY)"
     else:
         return False
 
@@ -4562,10 +4552,8 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
             low_name, low_fields[0], "$", format(low_fields[2], ",.4f"),
         ),
         "• SOXX 현재가: {}".format(current_text),
-        "• BOS 상태: {}".format(bos_text),
-        "• 다음 단계: {}".format(next_step),
-        "• 이 메시지는 구조 확정 관찰 알림입니다. 실제 매수·매도 신호나 주문이 아니며 "
-        "기존 BOS·완료봉·/auto·거래시간·잔고·리스크 확인은 그대로 적용됩니다.",
+        "• 매매 방향: {}".format(next_step),
+        "• 이 메시지는 새 구조 확정 알림입니다. 실제 주문·체결은 /auto·거래시간·잔고·미체결 주문·리스크 확인을 통과해야 합니다.",
     ]
     message = "\n".join(lines)
     sender = globals().get("send_telegram_message")
@@ -4740,90 +4728,6 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             position = (fast_state.get("positions") or {}).get("USA")
 
     held_direction = _market_regime_position_direction(position)
-    if isinstance(position, dict) and held_direction == "BEARISH":
-        # SOXS is bullish when the underlying semiconductor market is bearish.
-        # A live quote crossing SOXX's LH is a yellow observation, not a SELL.
-        soxx_watch = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
-        latest_lh = soxx_watch.get("latest_lh")
-        latest_lh = latest_lh if isinstance(latest_lh, dict) else {}
-        lh_price = _safe_float(latest_lh.get("price"), 0.0)
-        if lh_price > 0.0:
-            lh_level_key = (
-                f"{_safe_float(latest_lh.get('timestamp'), 0.0):.0f}:"
-                f"{lh_price:.8f}"
-            )
-            if str(market_state.get("swing_lh_watch_level_key") or "") != lh_level_key:
-                market_state["swing_lh_watch_level_key"] = lh_level_key
-                market_state["swing_lh_watch_active"] = False
-                market_state["swing_lh_watch_last_notice_key"] = ""
-            watch_active = bool(market_state.get("swing_lh_watch_active"))
-            quote_above_lh = bool(soxx_watch.get("break_above_lh_intrabar"))
-            close_count = int(_safe_float(
-                soxx_watch.get("break_above_lh_close_count"), 0
-            ) or 0)
-            if not quote_above_lh:
-                if watch_active:
-                    cancel_message = (
-                        "🟡 [USA] [SOXX 반전 관찰 해제] LH 저항선 아래로 복귀\n"
-                        f"• SOXX 현재가 ${_safe_float(soxx_watch.get('current_price'), 0.0):,.4f} "
-                        f"| LH ${lh_price:,.4f}\n"
-                        "• SOXX 순방향 매수 전환 미확정 — 관찰을 해제하고 다음 완료봉을 기다립니다."
-                    )
-                    watcher = globals().get("send_telegram_message")
-                    try:
-                        if callable(watcher):
-                            watcher(cancel_message, apply_direction_light=False)
-                    except Exception as exc:
-                        observer = globals().get("log_event_keepalive")
-                        if callable(observer):
-                            observer(
-                                "USA_SOXS_LH_WATCH_CANCEL_TELEGRAM_ERROR",
-                                f"⚠️ [USA SOXS 관찰 해제] Telegram 전송 실패 | {type(exc).__name__}: {str(exc)[:100]}",
-                                interval_sec=60,
-                            )
-                market_state["swing_lh_watch_active"] = False
-                market_state["swing_lh_watch_last_notice_key"] = ""
-            elif not bool(soxx_watch.get("break_above_lh")):
-                last_bar_ts = _safe_float(soxx_watch.get("last_bar_timestamp"), 0.0)
-                if close_count >= 1:
-                    notice_key = f"{lh_level_key}:CLOSE1:{last_bar_ts:.0f}"
-                    confirmation_line = "완료 1분봉 종가 상향 돌파 1/2 — 다음 완료봉 확인 대기"
-                else:
-                    notice_key = f"{lh_level_key}:INTRABAR"
-                    confirmation_line = "장중 현재가 상향 돌파 관찰 — 완료 1분봉 종가 확인 대기"
-                already_notified = (
-                    str(market_state.get("swing_lh_watch_last_notice_key") or "")
-                    == notice_key
-                )
-                if not already_notified and (close_count >= 1 or not watch_active):
-                    watch_message = (
-                        "🟡 [USA] [SOXX 반전 관찰] LH 상향 돌파 — 순방향 매수 전환 미확정\n"
-                        "• SOXX 구조: 🔴 하락 구조 → 🟡 상승 전환 확인 중\n"
-                        "• 매매 대기: SOXS 보유분 매도 후 SOXL 매수 — 아직 신호/주문 미확정\n"
-                        f"• SOXX 현재가 ${_safe_float(soxx_watch.get('current_price'), 0.0):,.4f} "
-                        f"| LH ${lh_price:,.4f}\n"
-                        f"• 확인: {confirmation_line}\n"
-                        "• 확정 조건: 서로 다른 완료 1분봉 종가 2개 연속 LH 상단 유지\n"
-                        "• 현재는 관찰 알림이며 매매 신호나 주문이 아닙니다."
-                    )
-                    watcher = globals().get("send_telegram_message")
-                    sent_watch = False
-                    try:
-                        if callable(watcher):
-                            sent_watch = watcher(
-                                watch_message, apply_direction_light=False
-                            ) is not False
-                    except Exception as exc:
-                        observer = globals().get("log_event_keepalive")
-                        if callable(observer):
-                            observer(
-                                "USA_SOXS_LH_WATCH_TELEGRAM_ERROR",
-                                f"⚠️ [USA SOXS 반전 관찰] Telegram 전송 실패 | {type(exc).__name__}: {str(exc)[:100]}",
-                                interval_sec=60,
-                            )
-                    if sent_watch:
-                        market_state["swing_lh_watch_active"] = True
-                        market_state["swing_lh_watch_last_notice_key"] = notice_key
     if isinstance(position, dict):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
         exit_spec = exit_by_direction.get(held_direction)
@@ -4880,9 +4784,9 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "SOXX LH 상단을 서로 다른 완료 1분봉 종가 2회 연속 돌파 확인"
-                    if exit_code == "SOXX_LH_BREAK"
-                    else "완료 1분봉 구조 기반 보유 포지션 청산 조건"
+                    "새 SOXX LH/LL 구조 확정 — SOXL 매도 후 SOXS 순방향 전환"
+                    if event_direction == "BEARISH"
+                    else "새 SOXX HH/HL 구조 확정 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
             )
             delivery = dispatch_trade_event(
@@ -4918,7 +4822,8 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": str(entry.get("reason") or trade_signal.get("reason") or "전략 진입 신호"),
+        "reason": str(entry.get("reason") or trade_signal.get("reason") or "SOXX 구조 확정 신호"),
+        "structure_confirmed": True,
     }
     before_direction = str(market_state.get("candidate_direction") or "")
     before_count = _safe_float(market_state.get("candidate_count"), 0.0)
@@ -4926,7 +4831,8 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
 
     refreshed_state = _market_regime_market_state("USA", session_date) or {}
     confirmed = bool(
-        (before_direction == entry_direction and before_count >= 1.0)
+        trade_result.get("structure_confirmed")
+        or (before_direction == entry_direction and before_count >= 1.0)
         or str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction
         or str(refreshed_state.get("pending_initial_direction") or "").upper() == entry_direction
         or str(refreshed_state.get("pending_flip_direction") or "").upper() == entry_direction
@@ -4944,31 +4850,38 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
             )
         return True
     if confirmed and last_cycle_entry_direction != entry_direction:
-        # One entry per directional cycle. A new opposite-direction cycle is
-        # eligible only after the previous position has been exited.
-        refreshed_state["last_swing_entry_direction"] = entry_direction
-        refreshed_state["last_swing_entry_alert_key"] = setup_key
-        _market_regime_state_save()
-        ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
-        event = make_trade_event(
-            trade_signal,
-            action="BUY",
-            ticker=ticker,
-            direction=entry_direction,
-            reason_code=str(entry.get("reason_code") or "STRATEGY_ENTRY"),
-            reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
-            signal_key=setup_key,
-            confirmation="서로 다른 완료 1분 표본 2개",
+        # Emit one BUY event for this newly confirmed pivot pair. Mark the
+        # directional cycle as traded only after the order is accepted/pending;
+        # AUTO OFF and temporary order gates can therefore retry on later ticks.
+        signal_already_sent = (
+            str(refreshed_state.get("last_swing_entry_alert_key") or "") == setup_key
         )
-        delivery = dispatch_trade_event(
-            event,
-            telegram_sender=globals().get("send_telegram_message"),
-            sheet_writer=globals().get("log_to_sheet_col"),
-            sheet_column=globals().get("COL_DECI"),
-        )
-        for delivery_error in delivery.get("errors") or []:
-            if callable(file_logger):
-                file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
+        if str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction:
+            refreshed_state["last_swing_entry_direction"] = entry_direction
+        if not signal_already_sent:
+            refreshed_state["last_swing_entry_alert_key"] = setup_key
+            _market_regime_state_save()
+            ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
+            pattern = "HH/HL" if entry_direction == "BULLISH" else "LH/LL"
+            event = make_trade_event(
+                trade_signal,
+                action="BUY",
+                ticker=ticker,
+                direction=entry_direction,
+                reason_code=str(entry.get("reason_code") or "SOXX_STRUCTURE_ENTRY"),
+                reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
+                signal_key=setup_key,
+                confirmation=f"새 SOXX {pattern} 구조 확정 — 구조 확인 즉시 매매 신호",
+            )
+            delivery = dispatch_trade_event(
+                event,
+                telegram_sender=globals().get("send_telegram_message"),
+                sheet_writer=globals().get("log_to_sheet_col"),
+                sheet_column=globals().get("COL_DECI"),
+            )
+            for delivery_error in delivery.get("errors") or []:
+                if callable(file_logger):
+                    file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
     return bool(confirmed)
 
 
