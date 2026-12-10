@@ -43,7 +43,13 @@ class UsaVertexNoticeTests(unittest.TestCase):
         )
 
     @staticmethod
-    def _signal(*, direction="BEARISH", direction_changed=True, pivot_number=1):
+    def _signal(
+        *,
+        direction="BEARISH",
+        direction_changed=True,
+        entry_direction=None,
+        pivot_number=1,
+    ):
         previous = {
             "index": 12,
             "timestamp": BASE_TS + 12 * 60,
@@ -62,9 +68,11 @@ class UsaVertexNoticeTests(unittest.TestCase):
             f"VERTEX:{previous['timestamp']}:{previous['price']:.8f}>"
             f"{latest['timestamp']}:{latest['price']:.8f}"
         )
+        if entry_direction is None:
+            entry_direction = direction if direction_changed else ""
         return {
             "market_direction": direction,
-            "entry_direction": direction if direction_changed else "",
+            "entry_direction": entry_direction,
             "trade_signal": {
                 "status": "READY",
                 "strategy_id": STRATEGY_ID,
@@ -73,6 +81,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
             "vertex": {
                 "new_vertex": True,
                 "direction_changed": direction_changed,
+                "entry_direction": entry_direction,
                 "previous_pivot_high": previous,
                 "latest_pivot_high": latest,
                 "pivot_key": key,
@@ -110,6 +119,19 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertEqual(len(messages), 1)
         self.assertTrue(logs)
 
+    def test_first_new_bullish_vertex_after_bootstrap_announces_first_soxl_buy(self):
+        notify, messages, _logs = self._runtime()
+        state = {}
+        signal = self._signal(
+            direction="BULLISH",
+            direction_changed=False,
+            entry_direction="BULLISH",
+        )
+        self.assertTrue(notify(signal, state))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("복원된 BULLISH 방향의 첫 진입 신호", messages[0][0])
+        self.assertIn("SOXL 매수(BUY)", messages[0][0])
+
     def test_same_direction_new_vertex_notifies_without_another_buy(self):
         notify, messages, _logs = self._runtime()
         state = {}
@@ -119,6 +141,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         second = self._signal(
             direction="BULLISH",
             direction_changed=False,
+            entry_direction="",
             pivot_number=2,
         )
         self.assertTrue(notify(second, state))
