@@ -41,7 +41,7 @@ def _clean_bars(bars):
             continue
         low = _finite(item.get("low"), close)
         if low is None or low <= 0:
-            continue
+            low = close
         selected[stamp] = {
             "timestamp": stamp,
             "high": max(high, close),
