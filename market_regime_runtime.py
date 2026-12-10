@@ -4415,7 +4415,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
     # Confirmed trade events are the sole Vertex Telegram/worksheet publication path.
     logger = globals().get("log_to_file")
     if callable(logger):
-        logger("📁 [VERTEX DETECTION — FILE LOG ONLY]\\n" + message)
+        logger("📁 [VERTEX DETECTION — FILE LOG ONLY]\n" + message)
 
     if not startup_restore:
         market_state["last_vertex_notice_key"] = vertex_key
