@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.04
+# Version: 12.11.05
+# 12.11.05: Publish only confirmed Vertex trade events to Telegram and TRADING; keep pivot/status notices in file logs.
 # 12.11.04: Record confirmed Vertex BUY/SELL decisions before broker reconciliation and order gates.
 # 12.11.03: Accumulate confirmed SOXL V2 pivots across the USA trading cycle and restore history after restart.
 # 12.11.02: Align startup diagnostics with active SOXL Vertex Detection V2 and correct source version labels.
@@ -177,7 +178,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.04"
+VERSION = "12.11.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1882,7 +1883,6 @@ def send_telegram_message(
     # Standard confirmed strategy events are the one platform-owned trade message
     # format shared by every algorithm and are distinct from generic market chatter.
     _telegram_strategy_trade_signal = _is_telegram_strategy_trade_signal(msg)
-    _telegram_usa_vertex_notice = _is_telegram_usa_vertex_notice(msg)
     _telegram_usa_startup_restore = bool(
         "[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원" in str(msg)
         and "과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다." in str(msg)
@@ -1897,7 +1897,6 @@ def send_telegram_message(
         or _telegram_startup_direction
         or _telegram_kor_crash_warning
         or _telegram_strategy_trade_signal
-        or _telegram_usa_vertex_notice
     ):
         return False
 
@@ -1907,7 +1906,6 @@ def send_telegram_message(
         not _manual_command_output
         and not _verified_trade_fill
         and not _telegram_strategy_trade_signal
-        and not _telegram_usa_vertex_notice
         and not _telegram_usa_startup_restore
     ):
         _filtered_telegram_msg, _inverse_telegram_message = (
@@ -1996,7 +1994,6 @@ def send_telegram_message(
         and not _telegram_decision_status
         and not _telegram_market_timing
         and not _telegram_kor_crash_warning
-        and not _telegram_usa_vertex_notice
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA NY20:00~21:00 (KST 09:00~10:00 DST / 10:00~11:00 ST) 일반 알림 억제 "
@@ -2047,7 +2044,6 @@ def send_telegram_message(
         and not _telegram_market_timing
         and not _telegram_startup_direction
         and not _telegram_kor_crash_warning
-        and not _telegram_usa_vertex_notice
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
