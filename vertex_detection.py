@@ -93,6 +93,37 @@ def aggregate_completed_15m_bars(minute_bars, *, now_ts=None):
     return completed
 
 
+def resolve_vertex_timeframe_alignment(
+    direction_15m, direction_1m, previous_direction=""
+):
+    """Accept a direction only when completed 15m and 1m structures agree."""
+    candidate = str(direction_15m or "WAIT").upper().strip()
+    entry = str(direction_1m or "WAIT").upper().strip()
+    previous = str(previous_direction or "").upper().strip()
+    if candidate not in {"BULLISH", "BEARISH"}:
+        candidate = "WAIT"
+    if entry not in {"BULLISH", "BEARISH"}:
+        entry = "WAIT"
+    if previous not in {"BULLISH", "BEARISH"}:
+        previous = ""
+    aligned = bool(candidate in {"BULLISH", "BEARISH"} and entry == candidate)
+    accepted = (
+        candidate if aligned
+        else previous if previous in {"BULLISH", "BEARISH"}
+        else "WAIT"
+    )
+    return {
+        "aligned": aligned,
+        "direction": accepted,
+        "bootstrap": bool(not previous and accepted in {"BULLISH", "BEARISH"}),
+        "direction_changed": bool(
+            previous in {"BULLISH", "BEARISH"}
+            and accepted in {"BULLISH", "BEARISH"}
+            and accepted != previous
+        ),
+    }
+
+
 def confirmed_inverse_pivot_highs(
     candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
     min_reversal_pct=MIN_REVERSAL_PCT,
