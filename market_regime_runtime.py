@@ -4003,9 +4003,22 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             saver = globals().get("_market_regime_state_save")
             if callable(saver):
                 saver()
-    # Baseline persistence belongs to the trade adapter. This allows failed
-    # observer notices to retry without losing the newly confirmed vertex. This allows failed
-    # observer notices to retry without losing the newly confirmed vertex.
+    # Deliver observer Telegram alerts at detection time, independently of
+    # AUTO, trade-adapter gates, order readiness, and order authorization.
+    # The notifier deduplicates by pivot identity; the trade adapter may retry
+    # a failed delivery later without generating a duplicate successful notice.
+    if bool(vertex.get("new_vertex")):
+        notifier = globals().get("_market_regime_notify_usa_vertex_detection")
+        if callable(notifier):
+            try:
+                notifier(signal, market_state)
+            except Exception as exc:
+                logger = globals().get("log_to_file")
+                if callable(logger):
+                    logger(
+                        "⚠️ [VERTEX DETECTION] 즉시 Telegram 알림 처리 실패 "
+                        f"| {type(exc).__name__}: {str(exc)[:140]}"
+                    )
     return signal
 
 def _market_regime_usa_soxl_reference_quote():
