@@ -808,7 +808,7 @@ def analyze_usa_vertex_detection(
 
 # Symmetric two-pivot structure strategy (V2).
 STRATEGY_ID_V2 = "VERTEX_DETECTION_V2"
-STRUCTURE_WINDOW_BARS = 10
+STRUCTURE_WINDOW_BARS = 15
 
 
 def analyze_vertex_detection_v2(
@@ -817,7 +817,7 @@ def analyze_vertex_detection_v2(
     last_entry_direction="", left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
     min_reversal_pct=None,
 ):
-    """Compare the latest two confirmed highs and lows in the last 10 completed 1m bars.
+    """Compare the latest two confirmed highs and lows in the latest 15 completed 1m bars.
 
     Both pivot types use the same strict 2-left/1-right local-extreme rule.
     Higher highs + higher lows => BULLISH; lower highs + lower lows => BEARISH.
@@ -863,10 +863,6 @@ def analyze_vertex_detection_v2(
         "breakout_confirmed": False, "breakout_level": None,
         "trigger_type": "TWO_PIVOT_STRUCTURE",
     })
-    if len(rows) < STRUCTURE_WINDOW_BARS:
-        result["reason"] = f"최근 완료 1분봉 부족({len(rows)}/{STRUCTURE_WINDOW_BARS})"
-        result["diagnostic"] = f"VERTEX_V2_WAIT bars={len(rows)}/{STRUCTURE_WINDOW_BARS}"
-        return result
     if price is None or price <= 0:
         result["reason"] = "SOXL 현재가 없음"
         result["diagnostic"] = "VERTEX_V2_WAIT price=N/A"
@@ -874,7 +870,7 @@ def analyze_vertex_detection_v2(
     if len(high_pair) < 2 or len(low_pair) < 2:
         result["reason"] = (
             f"피봇 부족 — 고점 {len(high_pair)}/2, 저점 {len(low_pair)}/2 "
-            "(최근 10개 완료 1분봉)"
+            "(최근 15개 완료 1분봉)"
         )
         result["diagnostic"] = (
             f"VERTEX_V2_WAIT highs={len(high_pair)}/2 lows={len(low_pair)}/2"
