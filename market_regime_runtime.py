@@ -803,10 +803,14 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     }.get(direction, "WAIT — 역피봇 고점 비교 대기")
     change = _safe_float(vertex.get("high_change_pct"), None)
     change_text = f"{change:+.4f}%" if change is not None else "N/A"
-    if entry_direction == "BULLISH":
+    if entry_direction == "BULLISH" and bool(vertex.get("direction_changed")):
         action = "방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL)"
-    elif entry_direction == "BEARISH":
+    elif entry_direction == "BEARISH" and bool(vertex.get("direction_changed")):
         action = "방향 전환: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
+    elif entry_direction == "BULLISH":
+        action = "복원된 BULLISH 방향의 첫 진입 신호: SOXL 매수(BUY)"
+    elif entry_direction == "BEARISH":
+        action = "복원된 BEARISH 방향의 첫 진입 신호: SOXS 매수(BUY)"
     elif direction in {"BULLISH", "BEARISH"}:
         action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
     else:
@@ -915,17 +919,19 @@ def _market_regime_status_message(
         vertex = vertex_signal.get("vertex") if isinstance(vertex_signal.get("vertex"), dict) else {}
         entry_direction = str(vertex_signal.get("entry_direction") or "").upper()
         if direction == "BULLISH":
-            progress = (
-                "• 진입 단계: 새 역피봇 고점 상승 — BULLISH 전환, SOXL 매수 신호"
-                if entry_direction == "BULLISH"
-                else "• 진입 단계: BULLISH 유지 — 다음 역피봇 고점이 낮아질 때까지 유지 (추가 매수 없음)"
-            )
+            if bool(vertex.get("direction_changed")):
+                progress = "• 진입 단계: 역피봇 고점 하락 후 상승 전환 — SOXS 매도 후 SOXL 매수(BUY)"
+            elif entry_direction == "BULLISH":
+                progress = "• 진입 단계: 복원된 BULLISH 방향의 첫 진입 — SOXL 매수(BUY)"
+            else:
+                progress = "• 진입 단계: BULLISH 유지 — 같은 방향 추가 매수 없음"
         elif direction == "BEARISH":
-            progress = (
-                "• 진입 단계: 새 역피봇 고점 하락 — BEARISH 전환, SOXS 매수 신호"
-                if entry_direction == "BEARISH"
-                else "• 진입 단계: BEARISH 유지 — 다음 역피봇 고점이 높아질 때까지 유지 (추가 매수 없음)"
-            )
+            if bool(vertex.get("direction_changed")):
+                progress = "• 진입 단계: 역피봇 고점 상승 후 하락 전환 — SOXL 매도 후 SOXS 매수(BUY)"
+            elif entry_direction == "BEARISH":
+                progress = "• 진입 단계: 복원된 BEARISH 방향의 첫 진입 — SOXS 매수(BUY)"
+            else:
+                progress = "• 진입 단계: BEARISH 유지 — 같은 방향 추가 매수 없음"
         else:
             progress = (
                 "• 진입 단계: 역피봇 감시 대기 — "
@@ -3836,6 +3842,13 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     previous_direction = str(saved_snapshot.get("direction") or "").upper().strip()
     previous_pivot = saved_snapshot.get("high")
     previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
+    last_entry_direction = str(
+        market_state.get("last_vertex_entry_direction")
+        or market_state.get("last_trade_direction")
+        or ""
+    ).upper().strip()
+    if last_entry_direction not in {"BULLISH", "BEARISH"}:
+        last_entry_direction = ""
 
     def _wait(reason, source_key=""):
         reason = str(reason or "역피봇 데이터 대기")
@@ -3926,6 +3939,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         source_key=source_key,
         previous_direction=previous_direction,
         previous_pivot_high=previous_pivot,
+        last_entry_direction=last_entry_direction,
     )
     signal.update({
         "session": session,
@@ -4173,7 +4187,13 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         market_state["last_source_key"] = ""
         market_state["last_strategy_source_key"] = ""
         market_state["last_vertex_entry_alert_key"] = ""
-        market_state["last_vertex_entry_direction"] = ""
+        previous_trade_direction = str(
+            market_state.get("last_trade_direction") or ""
+        ).upper().strip()
+        market_state["last_vertex_entry_direction"] = (
+            previous_trade_direction
+            if previous_trade_direction in {"BULLISH", "BEARISH"} else ""
+        )
         market_state["vertex_entry_candidate_direction"] = ""
         market_state["vertex_entry_candidate_count"] = 0
         market_state["vertex_entry_candidate_key"] = ""
@@ -4246,6 +4266,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     elif (
         is_new_vertex
         and not bool(vertex.get("direction_changed"))
+        and not str(vertex.get("entry_direction") or "").upper()
         and notice_delivered
     ):
         persist_vertex_baseline()
@@ -4335,7 +4356,6 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 entry_direction in {"BULLISH", "BEARISH"}
                 and held_direction == entry_direction
                 and is_new_vertex
-                and bool(vertex.get("direction_changed"))
                 and notice_delivered
             ):
                 market_state["last_vertex_entry_direction"] = entry_direction
@@ -4451,11 +4471,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 f"| direction={entry_direction} | setup={setup_key} "
                 "| 추가 진입 신호 차단"
             )
-        if (
-            is_new_vertex
-            and bool(vertex.get("direction_changed"))
-            and notice_delivered
-        ):
+        if is_new_vertex and notice_delivered:
             persist_vertex_baseline()
         return True
     if confirmed and last_cycle_entry_direction != entry_direction:
@@ -4494,7 +4510,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                     file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
     if (
         is_new_vertex
-        and bool(vertex.get("direction_changed"))
+        and entry_direction in {"BULLISH", "BEARISH"}
         and notice_delivered
     ):
         latest_market_state = _market_regime_market_state("USA", session_date) or {}
@@ -4514,6 +4530,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             or isinstance(latest_pending_order, dict)
         )
         if target_side_accepted:
+            latest_market_state["last_vertex_entry_direction"] = entry_direction
+            market_state["last_vertex_entry_direction"] = entry_direction
             persist_vertex_baseline()
     return bool(confirmed)
 
