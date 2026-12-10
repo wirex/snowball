@@ -3982,9 +3982,15 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         return _wait("SOXL 현재가 조회 불가")
 
     source_key = f"SOXL:{int(stamp)}"
+    live_config = globals().get("LIVE_CONFIG")
+    reversal_pct = (
+        _safe_float(live_config.get("VERTEX_REVERSAL_PERCENT"), 0.3)
+        if isinstance(live_config, dict) else 0.3
+    )
     signal = analyze_usa_vertex_detection(
         bars,
         soxl_price=price,
+        min_reversal_pct=reversal_pct,
         source_key=source_key,
         previous_direction=previous_direction,
         previous_pivot_high=previous_pivot,
