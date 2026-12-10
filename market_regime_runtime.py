@@ -4828,7 +4828,7 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
-        "USA_VERTEX_SOXX_MAX_BAR_AGE_SEC": USA_VERTEX_SOXX_MAX_BAR_AGE_SEC,
+        "USA_VERTEX_SOXL_MAX_BAR_AGE_SEC": USA_VERTEX_SOXL_MAX_BAR_AGE_SEC,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
         "analyze_usa_vertex_detection": analyze_usa_vertex_detection,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
