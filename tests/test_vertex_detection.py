@@ -85,13 +85,29 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertTrue(result["bearish_setup"])
         self.assertFalse(result["bullish_setup"])
 
-    def test_higher_high_while_already_bullish_updates_vertex_without_another_buy(self):
+    def test_first_new_higher_vertex_after_bullish_bootstrap_creates_first_buy_candidate(self):
         bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
         result = analyze_vertex_detection(
             bars,
             6.2,
             previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["new_vertex"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "BULLISH")
+        self.assertTrue(result["bullish_setup"])
+        self.assertFalse(result["bearish_setup"])
+
+    def test_higher_vertex_after_bullish_entry_does_not_create_another_buy(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
+        result = analyze_vertex_detection(
+            bars,
+            6.2,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+            last_entry_direction="BULLISH",
         )
         self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["new_vertex"])
