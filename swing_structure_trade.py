@@ -1,5 +1,7 @@
-"""SOXX-only HH/HL and LH/LL trade timing signals.
+"""SOXX-only HH/HL and LH/LL structure signals.
 
+A newly confirmed, correctly ordered HH/HL or LH/LL pair is itself the
+directional trade trigger. BOS and price-break fields remain diagnostics only.
 The caller supplies completed 1-minute candles and the latest valid quote.
 This module is intentionally pure: it never fetches data or submits orders.
 """
@@ -117,13 +119,10 @@ def analyze_swing_structure(
     entry_buffer_pct=ENTRY_BREAK_BUFFER_PCT,
     exit_buffer_pct=EXIT_BREAK_BUFFER_PCT,
 ):
-    """Classify the last confirmed swings and detect breakouts/early exits.
+    """Classify confirmed swings; price breaks are diagnostics, not trade gates.
 
-    Bullish entry: HH is followed by HL, then price breaks above that HH.
-    Bearish entry: LL is followed by LH, then price breaks below that LL.
-    Bullish-position exit: first break below its confirmed HL support.
-    Bearish-position exit: two consecutive completed 1m closes above its LH resistance.
-    A live-quote-only LH reclaim is observation-only and never triggers an exit.
+    HH/HL and LH/LL must each be confirmed by their pivot sequence. The USA
+    adapter uses the completed structure pair directly for directional signals.
     """
     rows = _clean_bars(candles)
     price = _finite(current_price)
@@ -391,11 +390,11 @@ def analyze_usa_swing_trade_structure(
     source_key="",
     vixy_price_is_fresh=True,
 ):
-    """Use SOXX HH/HL and LH/LL as the sole official USA direction source.
+    """Use newly confirmed SOXX HH/HL and LH/LL pairs for both trade directions.
 
-    SOXX BOS controls entries and SOXX structure controls protective exits.
-    VIXY is optional diagnostic evidence only; its structure, freshness, or
-    price never gates direction or trade actions.
+    HH/HL triggers the SOXL direction; LH/LL triggers the SOXS direction.
+    VIXY is optional diagnostic evidence only and never gates direction/trades.
+    BOS and price-break calculations remain diagnostic only.
     """
     soxx = analyze_swing_structure(
         soxx_bars, soxx_price,
@@ -431,27 +430,41 @@ def analyze_usa_swing_trade_structure(
             f"SOXX 구조 불일치/미확정: {soxx.get('structure_pattern')}"
         )
 
-    entry_direction = ""
-    if market_direction == "BULLISH" and soxx.get("bullish_breakout"):
-        entry_direction = "BULLISH"
-    elif market_direction == "BEARISH" and soxx.get("bearish_breakdown"):
-        entry_direction = "BEARISH"
+    # A correctly ordered, newly confirmed structure is the signal itself.
+    # No BOS price breakout is required for either direction.
+    entry_direction = (
+        "BULLISH" if market_direction == "BULLISH" and soxx.get("bullish_setup")
+        else "BEARISH" if market_direction == "BEARISH" and soxx.get("bearish_setup")
+        else ""
+    )
 
-    # Position protection uses only SOXX structure and its swing levels.
-    exit_bullish = bool(soxx.get("break_below_hl") or soxx.get("bearish_setup"))
-    exit_bearish = bool(soxx.get("break_above_lh") or soxx.get("bullish_setup"))
+    # Only an opposite confirmed SOXX structure closes the held ETF.
+    # HL/LH price-break observations do not create independent trade signals.
+    exit_bullish = bool(soxx.get("bearish_setup"))
+    exit_bearish = bool(soxx.get("bullish_setup"))
 
     setup_key = ""
     if entry_direction:
-        level = (
+        high_level = (
             soxx.get("latest_hh") if entry_direction == "BULLISH"
+            else soxx.get("latest_lh")
+        ) or {}
+        low_level = (
+            soxx.get("latest_hl") if entry_direction == "BULLISH"
             else soxx.get("latest_ll")
         ) or {}
-        pivot_ts = _finite(level.get("timestamp"), 0.0) or 0.0
-        setup_key = (
-            f"{entry_direction}:{soxx.get('structure_pattern')}:"
-            f"{pivot_ts:.0f}:{_finite(level.get('price'), 0.0):.8f}"
-        )
+        high_index = int(_finite(high_level.get("index"), -1))
+        high_ts = _finite(high_level.get("timestamp"), 0.0) or 0.0
+        high_price = _finite(high_level.get("price"), 0.0) or 0.0
+        low_index = int(_finite(low_level.get("index"), -1))
+        low_ts = _finite(low_level.get("timestamp"), 0.0) or 0.0
+        low_price = _finite(low_level.get("price"), 0.0) or 0.0
+        if high_index >= 0 and low_index >= 0 and high_ts > 0.0 and low_ts > 0.0:
+            setup_key = (
+                f"{entry_direction}:{soxx.get('structure_pattern')}:"
+                f"H{high_index}:{high_ts:.0f}:{high_price:.8f}:"
+                f"L{low_index}:{low_ts:.0f}:{low_price:.8f}"
+            )
 
     def _structure_signal_key(direction, level):
         if direction not in {"BULLISH", "BEARISH"} or not isinstance(level, dict):
@@ -482,40 +495,23 @@ def analyze_usa_swing_trade_structure(
         detail = ""
         signal_direction = ""
         signal_level = None
-        if held_direction == "BULLISH":
-            if soxx.get("break_below_hl"):
-                signal_direction = "BEARISH"
-                signal_level = soxx.get("latest_hl")
-                level = signal_level if isinstance(signal_level, dict) else {}
-                code = "SOXX_HL_BREAK"
-                detail = (
-                    f"SOXX 최근 HL 지지선 하향 이탈 "
-                    f"${_finite(level.get('price'), 0.0):,.2f}"
-                )
-            elif soxx.get("bearish_setup"):
-                signal_direction = "BEARISH"
-                signal_level = soxx.get("latest_ll")
-                code = "SOXX_OPPOSITE_STRUCTURE"
-                detail = "SOXX LH/LL 하락 구조 전환"
-        else:
-            if soxx.get("break_above_lh"):
-                signal_direction = "BULLISH"
-                signal_level = soxx.get("latest_lh")
-                level = signal_level if isinstance(signal_level, dict) else {}
-                code = "SOXX_LH_BREAK"
-                detail = (
-                    "SOXX 최근 LH 저항선 2개 연속 완료 1분봉 종가 상향 돌파 "
-                    f"${_finite(level.get('price'), 0.0):,.2f}"
-                )
-            elif soxx.get("bullish_setup"):
-                signal_direction = "BULLISH"
-                signal_level = soxx.get("latest_hh")
-                code = "SOXX_OPPOSITE_STRUCTURE"
-                detail = "SOXX HH/HL 상승 구조 전환"
+        if held_direction == "BULLISH" and soxx.get("bearish_setup"):
+            signal_direction = "BEARISH"
+            signal_level = soxx.get("latest_ll")
+            code = "SOXX_OPPOSITE_STRUCTURE"
+            detail = "SOXX LH/LL 하락 구조 확정"
+        elif held_direction == "BEARISH" and soxx.get("bullish_setup"):
+            signal_direction = "BULLISH"
+            signal_level = soxx.get("latest_hh")
+            code = "SOXX_OPPOSITE_STRUCTURE"
+            detail = "SOXX HH/HL 상승 구조 확정"
         return {
             "triggered": bool(triggered),
             "signal_direction": signal_direction,
-            "signal_key": _structure_signal_key(signal_direction, signal_level),
+            "signal_key": (
+                setup_key if triggered and signal_direction == entry_direction
+                else _structure_signal_key(signal_direction, signal_level)
+            ),
             "reason_code": code,
             "reason": detail,
         }
@@ -535,16 +531,16 @@ def analyze_usa_swing_trade_structure(
         }
 
     entry_reason = (
-        "SOXX HH/HL 상향 BOS 확인"
+        "새 SOXX HH/HL 상승 구조 확정"
         if entry_direction == "BULLISH"
-        else "SOXX LH/LL 하향 BOS 확인"
+        else "새 SOXX LH/LL 하락 구조 확정"
         if entry_direction == "BEARISH"
         else ""
     )
     entry_code = (
-        "SOXX_HH_BREAK"
+        "SOXX_HH_HL_STRUCTURE"
         if entry_direction == "BULLISH"
-        else "SOXX_LL_BREAK"
+        else "SOXX_LH_LL_STRUCTURE"
         if entry_direction == "BEARISH"
         else ""
     )
