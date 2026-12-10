@@ -384,6 +384,16 @@ def _market_regime_market_state(mode, session_date):
             ).upper().strip()
         if previous_vertex_entry_direction not in ("BULLISH", "BEARISH"):
             previous_vertex_entry_direction = ""
+        previous_vertex_alert_state = {}
+        for state_key in (
+            "last_vertex_entry_alert_direction",
+            "last_vertex_entry_sheet_direction",
+            "last_vertex_unheld_sell_telegram_direction",
+            "last_vertex_unheld_sell_sheet_direction",
+        ):
+            saved_direction = str(market.get(state_key) or "").upper().strip()
+            if saved_direction in {"BULLISH", "BEARISH"}:
+                previous_vertex_alert_state[state_key] = saved_direction
         # Preserve the latest confirmed SOXL inverse-pivot highs snapshot across
         # market-date resets so a process restart can report the true last
         # structure state before fresh candles arrive.
@@ -512,6 +522,7 @@ def _market_regime_market_state(mode, session_date):
             "pending_flip_reason": "",
             "last_buy_attempt_ts": 0.0,
             "last_vertex_entry_direction": previous_vertex_entry_direction,
+            **previous_vertex_alert_state,
             **previous_vertex_state,
             "last_notified_direction": "",
             "last_notified_status": "",
@@ -4549,10 +4560,23 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         expected_signal_ticker = _market_regime_direction_ticker("USA", signal_entry_direction)
         if signal_entry_ticker == expected_signal_ticker:
             signal_setup_key = str(signal_entry.get("signal_key") or source_key)
-            if signal_setup_key and (
-                str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key
-                or str(market_state.get("last_vertex_entry_alert_key") or "") != signal_setup_key
-            ):
+            entry_telegram_direction = str(
+                market_state.get("last_vertex_entry_alert_direction") or ""
+            ).upper().strip()
+            entry_sheet_direction = str(
+                market_state.get("last_vertex_entry_sheet_direction") or ""
+            ).upper().strip()
+            entry_telegram_needed = bool(
+                signal_setup_key
+                and str(market_state.get("last_vertex_entry_alert_key") or "") != signal_setup_key
+                and entry_telegram_direction != signal_entry_direction
+            )
+            entry_sheet_needed = bool(
+                signal_setup_key
+                and str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key
+                and entry_sheet_direction != signal_entry_direction
+            )
+            if entry_telegram_needed or entry_sheet_needed:
                 try:
                     signal_event = make_trade_event(
                         trade_signal,
@@ -4567,14 +4591,16 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                     )
                     signal_delivery = dispatch_trade_event(
                         signal_event,
-                        telegram_sender=(globals().get("send_telegram_message") if str(market_state.get("last_vertex_entry_alert_key") or "") != signal_setup_key else None),
-                        sheet_writer=(globals().get("log_to_sheet_col") if str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key else None),
-                        sheet_column=(globals().get("COL_DECI") if str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key else None),
+                        telegram_sender=(globals().get("send_telegram_message") if entry_telegram_needed else None),
+                        sheet_writer=(globals().get("log_to_sheet_col") if entry_sheet_needed else None),
+                        sheet_column=(globals().get("COL_DECI") if entry_sheet_needed else None),
                     )
                     if signal_delivery.get("telegram_sent"):
                         market_state["last_vertex_entry_alert_key"] = signal_setup_key
+                        market_state["last_vertex_entry_alert_direction"] = signal_entry_direction
                     if signal_delivery.get("sheet_written"):
                         market_state["last_vertex_entry_sheet_key"] = signal_setup_key
+                        market_state["last_vertex_entry_sheet_direction"] = signal_entry_direction
                     if signal_delivery.get("telegram_sent") or signal_delivery.get("sheet_written"):
                         _market_regime_state_save()
                     for delivery_error in signal_delivery.get("errors") or []:
@@ -4597,10 +4623,21 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                     f"{signal_setup_key}:SELL:"
                     f"{previous_signal_direction}:{signal_entry_direction}"
                 )
-                if (
+                sell_telegram_direction = str(
+                    market_state.get("last_vertex_unheld_sell_telegram_direction") or ""
+                ).upper().strip()
+                sell_sheet_direction = str(
+                    market_state.get("last_vertex_unheld_sell_sheet_direction") or ""
+                ).upper().strip()
+                sell_telegram_needed = bool(
+                    str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_signal_key
+                    and sell_telegram_direction != signal_entry_direction
+                )
+                sell_sheet_needed = bool(
                     str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_signal_key
-                    or str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_signal_key
-                ):
+                    and sell_sheet_direction != signal_entry_direction
+                )
+                if sell_telegram_needed or sell_sheet_needed:
                     try:
                         switch_event = make_trade_event(
                             trade_signal,
@@ -4620,14 +4657,16 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                         )
                         switch_delivery = dispatch_trade_event(
                             switch_event,
-                            telegram_sender=(globals().get("send_telegram_message") if str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_signal_key else None),
-                            sheet_writer=(globals().get("log_to_sheet_col") if str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_signal_key else None),
-                            sheet_column=(globals().get("COL_DECI") if str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_signal_key else None),
+                            telegram_sender=(globals().get("send_telegram_message") if sell_telegram_needed else None),
+                            sheet_writer=(globals().get("log_to_sheet_col") if sell_sheet_needed else None),
+                            sheet_column=(globals().get("COL_DECI") if sell_sheet_needed else None),
                         )
                         if switch_delivery.get("telegram_sent"):
                             market_state["last_vertex_unheld_sell_telegram_key"] = switch_signal_key
+                            market_state["last_vertex_unheld_sell_telegram_direction"] = signal_entry_direction
                         if switch_delivery.get("sheet_written"):
                             market_state["last_vertex_unheld_sell_sheet_key"] = switch_signal_key
+                            market_state["last_vertex_unheld_sell_sheet_direction"] = signal_entry_direction
                         if switch_delivery.get("telegram_sent") or switch_delivery.get("sheet_written"):
                             _market_regime_state_save()
                         for delivery_error in switch_delivery.get("errors") or []:
@@ -5059,12 +5098,23 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             str(market_state.get("last_vertex_exit_sheet_key") or "") == exit_sheet_key
             or (
                 event_direction != held_direction
-                and str(market_state.get("last_vertex_unheld_sell_sheet_key") or "")
-                    == f"{exit_event_key}:SELL:{held_direction}:{event_direction}"
+                and (
+                    str(market_state.get("last_vertex_unheld_sell_sheet_key") or "")
+                        == f"{exit_event_key}:SELL:{held_direction}:{event_direction}"
+                    or str(market_state.get("last_vertex_unheld_sell_sheet_direction") or "").upper()
+                        == event_direction
+                )
             )
         )
         reversal_sell_telegram_key = (f"{exit_event_key}:SELL:{held_direction}:{event_direction}" if event_direction != held_direction else "")
-        exit_telegram_sent = bool(reversal_sell_telegram_key and str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") == reversal_sell_telegram_key)
+        exit_telegram_sent = bool(
+            reversal_sell_telegram_key
+            and (
+                str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") == reversal_sell_telegram_key
+                or str(market_state.get("last_vertex_unheld_sell_telegram_direction") or "").upper()
+                    == event_direction
+            )
+        )
         if previous_reason != reason:
             market_state["vertex_exit_requested_reason"] = reason
             if entry_direction and entry_direction != held_direction:
@@ -5113,8 +5163,12 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             )
             if delivery.get("telegram_sent") and reversal_sell_telegram_key:
                 market_state["last_vertex_unheld_sell_telegram_key"] = reversal_sell_telegram_key
+                market_state["last_vertex_unheld_sell_telegram_direction"] = event_direction
             if delivery.get("sheet_written"):
                 market_state["last_vertex_exit_sheet_key"] = exit_sheet_key
+                if reversal_sell_telegram_key:
+                    market_state["last_vertex_unheld_sell_sheet_direction"] = event_direction
+                    market_state["last_vertex_unheld_sell_sheet_key"] = reversal_sell_telegram_key
             if delivery.get("telegram_sent") or delivery.get("sheet_written"):
                 _market_regime_state_save()
             for delivery_error in delivery.get("errors") or []:

@@ -180,7 +180,8 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertNotIn("다음 진입 후보", result["message"])
         self.assertIn("SOXX HH/HL 상승 구조 전환", result["message"])
         self.assertIn("SOXX HH/HL", result["message"])
-        self.assertIn("• 신호 ID: BULLISH:HH_HL:1800000000:105.20000000", result["message"])
+        self.assertNotIn("신호 ID:", result["message"])
+        self.assertEqual(event["signal_key"], "BULLISH:HH_HL:1800000000:105.20000000")
         self.assertNotIn("VIXY", result["message"])
         self.assertNotIn("SnowBall 버전:", result["message"])
 
