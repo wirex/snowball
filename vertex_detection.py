@@ -53,6 +53,45 @@ def _clean_bars(bars):
     return [selected[key] for key in sorted(selected)]
 
 
+def aggregate_completed_15m_bars(minute_bars, *, now_ts=None):
+    """Aggregate only fully populated, completed 15-minute buckets from 1m bars.
+
+    A bucket is accepted only when all 15 minute timestamps are present. This
+    deliberately fails closed rather than manufacturing prices for missing bars.
+    """
+    rows = _clean_bars(minute_bars)
+    buckets = {}
+    for row in rows:
+        stamp = _finite(row.get("timestamp"))
+        if stamp is None:
+            continue
+        bucket_start = int(stamp // 900) * 900
+        minute_index = int((stamp - bucket_start) // 60)
+        expected_stamp = bucket_start + minute_index * 60
+        if minute_index < 0 or minute_index >= 15:
+            continue
+        if abs(stamp - expected_stamp) > 2.0:
+            continue
+        buckets.setdefault(bucket_start, {})[minute_index] = row
+
+    completed = []
+    for bucket_start in sorted(buckets):
+        if now_ts is not None and bucket_start + 900 > float(now_ts):
+            continue
+        minutes = buckets[bucket_start]
+        if len(minutes) != 15 or any(index not in minutes for index in range(15)):
+            continue
+        ordered = [minutes[index] for index in range(15)]
+        completed.append({
+            "timestamp": float(bucket_start),
+            "open": float(ordered[0]["close"]),
+            "high": max(float(item["high"]) for item in ordered),
+            "low": min(float(item["low"]) for item in ordered),
+            "close": float(ordered[-1]["close"]),
+        })
+    return completed
+
+
 def confirmed_inverse_pivot_highs(
     candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
     min_reversal_pct=MIN_REVERSAL_PCT,
