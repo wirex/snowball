@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.40
+# Version: 12.10.41
+# 12.10.41: Add standard-pivot ATR-buffer early exits without changing Vertex direction authority.
 # 12.10.40: Record explicit Telegram trading commands, including AUTO ON/OFF, in TRADING worksheet.
 # 12.10.39: Fix Vertex reversal Telegram alerts failing on uninitialized entry_direction.
 # 12.10.38: Always show the daily pivot-low sequence status in Vertex Telegram notices.
@@ -170,7 +171,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.40"
+VERSION = "12.10.41"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
