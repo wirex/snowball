@@ -16,8 +16,8 @@ are installed from focused runtime modules.
 
 # 12.10.09: Log six-ETF USA reference and quality diagnostics to file every five minutes; never use them for orders.
 # 12.10.04: Use nearby green/orange shades for non-trade direction status lights.
-# 12.10.03: Display USA SOXX-structure trade events with SOXL-facing signal labels.
-# 12.09.36: Publish confirmed USA SOXX structure direction changes to Telegram.
+# 12.10.20: Display USA Vertex Detection trade events with SOXL reference pricing.
+# 12.10.20: Publish confirmed USA inverse-pivot vertex changes to Telegram.
 # 12.09.22: Keep KOR/USA session notices file-log-only; never route them to TRADING.
 # 12.09.22: Write only the first confirmed restart direction snapshot per selected market.
 # 12.09.21: Bump the application build after SnowBall branding and version-isolation fixes.
@@ -25,7 +25,7 @@ are installed from focused runtime modules.
 # 12.09.16: Retired USA SOXX swing-structure algorithm (superseded by 12.10.20).
 
 # 12.09.14: Confirm SOXX LH reclaim with two completed 1m closes; clarify SOXS direction.
-# 12.09.12: Reuse same-cycle last-good VIXY bars for up to five minutes.
+# 12.09.12: Historical VIXY cache policy; retired from the Vertex direction algorithm.
 # 12.09.11: Retired SOXX/VIXY direction model (superseded by 12.10.20).
 
 # 12.09.09: Standardize strategy signals and publish confirmed trade events to Telegram and TRADING sheet.
@@ -1862,7 +1862,7 @@ def send_telegram_message(
     # Standard confirmed strategy events are the one platform-owned trade message
     # format shared by every algorithm and are distinct from generic market chatter.
     _telegram_strategy_trade_signal = _is_telegram_strategy_trade_signal(msg)
-    _telegram_usa_structure_notice = _is_telegram_usa_structure_notice(msg)
+    _telegram_usa_vertex_notice = _is_telegram_usa_vertex_notice(msg)
     _telegram_usa_startup_restore = bool(
         "[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 최종 상태 복원" in str(msg)
         and "이 알림은 저장된 이전 평가 메시지 복원입니다." in str(msg)
@@ -1876,7 +1876,7 @@ def send_telegram_message(
         or _telegram_startup_direction
         or _telegram_kor_crash_warning
         or _telegram_strategy_trade_signal
-        or _telegram_usa_structure_notice
+        or _telegram_usa_vertex_notice
     ):
         return False
 
@@ -1886,7 +1886,7 @@ def send_telegram_message(
         not _manual_command_output
         and not _verified_trade_fill
         and not _telegram_strategy_trade_signal
-        and not _telegram_usa_structure_notice
+        and not _telegram_usa_vertex_notice
         and not _telegram_usa_startup_restore
     ):
         _filtered_telegram_msg, _inverse_telegram_message = (
@@ -4321,26 +4321,26 @@ def sync_sheet_settings():
 
 
 
-def _is_telegram_usa_structure_notice(message):
-    """Allow only explicitly confirmed, observer-only SOXX structure notices."""
+
+def _is_telegram_usa_vertex_notice(message):
+    """Allow only strict observer-only Vertex Detection V1 notices."""
     text = str(message or "")
-    title_is_structure_notice = bool(
+    title_is_vertex_notice = bool(
         re.search(
             r"(?m)^\s*(?:🟢|🔴)\s+\[USA\]\s+"
-            r"\[SOXX STRUCTURE CONFIRMED\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[VERTEX DETECTION\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
     )
     has_strategy_id = bool(
         re.search(
-            r"(?m)^\s*•\s*알고리즘\s*:\s*\s*$",
+            r"(?m)^\s*•\s*알고리즘\s*:\s*VERTEX_DETECTION_V1\s*$",
             text,
             flags=re.IGNORECASE,
         )
     )
-    return title_is_structure_notice and has_strategy_id
-
+    return title_is_vertex_notice and has_strategy_id
 
 def _is_telegram_strategy_trade_signal(message):
     """Accept only confirmed platform trade events, including USA SOXL-labeled signals."""
@@ -4353,10 +4353,10 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    title_is_usa_soxx_structure = bool(
+    title_is_usa_vertex = bool(
         re.search(
             r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[SOXX STRUCTURE SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[VERTEX DETECTION SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
@@ -4376,7 +4376,7 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    return (title_is_standard or title_is_usa_soxx_structure or title_is_usa_soxl) and has_strategy_id
+    return (title_is_standard or title_is_usa_vertex or title_is_usa_soxl) and has_strategy_id
 
 
 def _is_trade_signal_sheet_row(message):
@@ -4391,9 +4391,9 @@ def _is_trade_signal_sheet_row(message):
             flags=re.IGNORECASE,
         )
     )
-    is_usa_soxx_structure_trade_event = bool(
+    is_usa_vertex_trade_event = bool(
         re.search(
-            r"\[USA\]\s+\[SOXX STRUCTURE SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[USA\]\s+\[VERTEX DETECTION SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -4414,7 +4414,7 @@ def _is_trade_signal_sheet_row(message):
     )
     # Preserve the established KOR/legacy BUY-SELL rule. The new USA SOXL
     # title must also carry a strategy ID so generic direction chatter cannot pass.
-    return is_standard_trade_event or ((is_usa_soxx_structure_trade_event or is_usa_soxl_trade_event) and has_strategy_id)
+    return is_standard_trade_event or ((is_usa_vertex_trade_event or is_usa_soxl_trade_event) and has_strategy_id)
 
 
 def _is_system_version_sheet_row(message):
@@ -4851,13 +4851,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     if is_market_timing_row and _sheet_event_market_code in ("KOR", "USA"):
         sheet_price_market_mode = _sheet_event_market_code
 
-    is_usa_soxx_structure_trade_row = bool(
+    is_usa_vertex_trade_row = bool(
         is_trade_signal_row
         and _sheet_event_market_code == "USA"
-        and "[SOXX STRUCTURE SIGNAL]" in log_msg.upper()
+        and "[VERTEX DETECTION SIGNAL]" in log_msg.upper()
     )
-    if is_usa_soxx_structure_trade_row:
-        # Direction is decided by SOXX, but the displayed worksheet quote is SOXL
+    if is_usa_vertex_trade_row:
+        # Direction is decided by SOXX Vertex Detection, but the displayed worksheet quote is SOXL
         # for both BULLISH and BEARISH structure events.
         sheet_price_market_mode = "USA"
         sheet_price_ticker = USA_LEV
@@ -4895,7 +4895,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                         sheet_event_price_snapshot = quoted_price
                 except (TypeError, ValueError, OverflowError):
                     sheet_event_price_snapshot = None
-    elif is_usa_soxx_structure_trade_row:
+    elif is_usa_vertex_trade_row:
         soxl_quote_match = re.search(
             r"(?m)^\s*•\s*SOXL 현재가:\s*\$(?P<price>[\d,]+(?:\.[\d]+)?)",
             log_msg,
@@ -12920,7 +12920,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
-        "USA QQQ+SOXX+VIXY (HH/HL·LH/LL). "
+        "USA SOXX Vertex Detection V1 (inverse-pivot high comparison); six ETF score is reference-only. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
