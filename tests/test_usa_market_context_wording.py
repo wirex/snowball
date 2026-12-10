@@ -22,6 +22,41 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         ):
             self.assertTrue(callable(installed.get(name)), name)
 
+    def test_restored_or_same_direction_vertex_cannot_trigger_position_exit(self):
+        installed = install_market_regime_runtime({})
+        is_reversal = installed["_market_regime_usa_vertex_is_direction_reversal"]
+        self.assertFalse(is_reversal({
+            "new_vertex": False,
+            "direction_changed": False,
+        }))
+        self.assertFalse(is_reversal({
+            "new_vertex": True,
+            "direction_changed": False,
+        }))
+        self.assertFalse(is_reversal({
+            "new_vertex": False,
+            "direction_changed": True,
+        }))
+        self.assertTrue(is_reversal({
+            "new_vertex": True,
+            "direction_changed": True,
+        }))
+
+    def test_existing_opposite_position_exit_is_gated_by_real_vertex_reversal(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        adapter_start = runtime.index("def _market_regime_apply_usa_vertex_detection(")
+        adapter_end = runtime.index("\ndef _market_regime_usa_tick(", adapter_start)
+        adapter = runtime[adapter_start:adapter_end]
+        self.assertIn(
+            "direction_reversal = _market_regime_usa_vertex_is_direction_reversal(vertex)",
+            adapter,
+        )
+        self.assertIn("direction_reversal\n            and (", adapter)
+        self.assertNotIn(
+            "or (\n                entry_direction\n                and held_direction",
+            adapter,
+        )
+
     def test_vertex_algorithm_uses_soxx_completed_bars_and_excludes_other_inputs(self):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
         self.assertIn("confirmed_inverse_pivot_highs", source)
