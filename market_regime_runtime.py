@@ -4450,6 +4450,96 @@ def _market_regime_usa_swing_exit_details(signal, held_direction):
 
 
 
+def _market_regime_usa_soxl_reference_quote():
+    """Read the live SOXL quote used for non-structure USA price displays.
+
+    SOXX remains the sole source of HH/HL and LH/LL structure decisions.
+    This helper only reads the existing KIS quote path and never affects signals.
+    """
+    fetcher = globals().get("fetch_current_price")
+    fetched_price = 0.0
+    if callable(fetcher):
+        try:
+            fetched_price = float(fetcher("SOXL", mode="USA") or 0.0)
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    "⚠️ [SOXL REFERENCE QUOTE] KIS 조회 실패 "
+                    "| {}: {}".format(type(exc).__name__, str(exc)[:120])
+                )
+
+    quote_cache = globals().get("USA_LIVE_QUOTE")
+    snapshot = quote_cache.get("SOXL") if isinstance(quote_cache, dict) else None
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    try:
+        cached_price = float(snapshot.get("price") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        cached_price = 0.0
+    try:
+        quote_ts = float(snapshot.get("ts") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        quote_ts = 0.0
+    quote_age = max(0.0, time.time() - quote_ts) if quote_ts > 0 else None
+
+    if fetched_price > 0.0:
+        price = fetched_price
+        quote_age = 0.0 if quote_age is None else quote_age
+    elif cached_price > 0.0 and quote_age is not None and quote_age <= 120.0:
+        price = cached_price
+    else:
+        price = 0.0
+
+    try:
+        previous_close = float(snapshot.get("prior_close") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        previous_close = 0.0
+    try:
+        day_change_pct = float(snapshot.get("day_change_pct"))
+        if not math.isfinite(day_change_pct):
+            day_change_pct = None
+    except (TypeError, ValueError, OverflowError):
+        day_change_pct = None
+    if day_change_pct is None and price > 0.0 and previous_close > 0.0:
+        day_change_pct = ((price / previous_close) - 1.0) * 100.0
+
+    return {
+        "symbol": "SOXL",
+        "price": price if price > 0.0 else None,
+        "currency": "$",
+        "previous_close": previous_close if previous_close > 0.0 else None,
+        "day_change_pct": day_change_pct,
+        "quote_age_sec": quote_age,
+    }
+
+
+def _market_regime_usa_soxl_quote_text(quote):
+    """Format the SOXL reference quote without relabelling SOXX."""
+    quote = quote if isinstance(quote, dict) else {}
+    try:
+        price = float(quote.get("price"))
+    except (TypeError, ValueError, OverflowError):
+        price = 0.0
+    if not (price > 0.0 and price < float("inf")):
+        return "가격 N/A | 전일 대비 N/A"
+    text = "$" + format(price, ",.2f")
+    try:
+        change = float(quote.get("day_change_pct"))
+        if math.isfinite(change):
+            text += " | 전일 대비 {:+.2f}%".format(change)
+        else:
+            text += " | 전일 대비 N/A"
+    except (TypeError, ValueError, OverflowError):
+        text += " | 전일 대비 N/A"
+    try:
+        age = float(quote.get("quote_age_sec"))
+        if age >= 5.0 and age < float("inf"):
+            text += " | 시세 {:.0f}초 전".format(age)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return text
+
+
 def _market_regime_notify_usa_swing_structure(signal, market_state):
     """Send one Telegram structure notice for each newly confirmed SOXX pivot pair.
 
@@ -4515,23 +4605,20 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
     if str(market_state.get("last_swing_structure_notice_key") or "") == structure_key:
         return False
 
-    try:
-        current_price = float(soxx.get("current_price"))
-    except (TypeError, ValueError, OverflowError):
-        current_price = None
-    current_text = "$" + format(current_price, ",.4f") if current_price and current_price > 0 else "가격 N/A"
+    soxl_quote = _market_regime_usa_soxl_reference_quote()
+    soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
     lines = [
         "{} [USA] [SOXX STRUCTURE CONFIRMED] {}".format(light, direction),
         "• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
-        "• 구조 확정: SOXX {} 구조".format(
+        "• 구조 판정: SOXX {} 구조".format(
             "HH/HL 상승" if direction == "BULLISH" else "LH/LL 하락"
         ),
         "• 확정 조건: {}".format(pair_detail),
-        "• 피벗 가격: {} #{} {}{} | {} #{} {}{}".format(
+        "• SOXX 피벗 가격: {} #{} {}{} | {} #{} {}{}".format(
             high_name, high_fields[0], "$", format(high_fields[2], ",.4f"),
             low_name, low_fields[0], "$", format(low_fields[2], ",.4f"),
         ),
-        "• SOXX 현재가: {}".format(current_text),
+        "• SOXL 현재가: {}".format(soxl_quote_text),
         "• 매매 방향: {}".format(next_step),
         "• 이 메시지는 새 구조 확정 알림입니다. 실제 주문·체결은 /auto·거래시간·잔고·미체결 주문·리스크 확인을 통과해야 합니다.",
     ]
