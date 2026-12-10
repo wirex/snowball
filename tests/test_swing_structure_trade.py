@@ -91,7 +91,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertTrue(is_strategy_signal(strategy_signal))
         self.assertEqual(
             strategy_signal["strategy_id"],
-            "SOXX_HH_HL_LH_LL_V1",
+            "SOXX_STRUCTURE_EDGE_V1",
         )
         self.assertEqual(strategy_signal["source_key"], "SOXX:1800000000")
         self.assertEqual(strategy_signal["entry"]["direction"], "BULLISH")
@@ -115,7 +115,7 @@ class SwingStructureTradeTests(unittest.TestCase):
         )
         strategy_signal = signal["trade_signal"]
         self.assertTrue(is_strategy_signal(strategy_signal))
-        self.assertEqual(strategy_signal["strategy_id"], "SOXX_HH_HL_LH_LL_V1")
+        self.assertEqual(strategy_signal["strategy_id"], "SOXX_STRUCTURE_EDGE_V1")
         self.assertEqual(strategy_signal["status"], "WAIT")
 
     def test_bullish_entry_waits_until_soxx_breaks_the_confirmed_hh(self):

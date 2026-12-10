@@ -2728,6 +2728,54 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         swing_source_key = str(swing.get("source_key") or "").strip()
         session = str(swing.get("session") or get_usa_session(now_kst))
         wait_reason = str(swing.get("reason") or "구조 데이터 대기")
+
+        # The full USA reference model is diagnostic only. Keep one detailed
+        # file-log snapshot per five-minute wall-clock bucket even when the
+        # official SOXX structure status key has not changed (for example,
+        # during AFTER/CLOSED sessions). This path never writes to Sheets,
+        # sends Telegram, or changes direction/order decisions.
+        live_config = globals().get("LIVE_CONFIG")
+        file_logger = globals().get("log_to_file")
+        status_builder = globals().get("_market_regime_status_message")
+        if (
+            isinstance(live_config, dict)
+            and callable(file_logger)
+            and callable(status_builder)
+        ):
+            diagnostic_bucket = now_kst.replace(
+                minute=(now_kst.minute // 5) * 5,
+                second=0,
+                microsecond=0,
+            ).strftime("%Y%m%d%H%M")
+            last_diagnostic_bucket = str(
+                live_config.get("_USA_STRUCTURE_REFERENCE_DIAGNOSTIC_BUCKET") or ""
+            )
+            if diagnostic_bucket != last_diagnostic_bucket:
+                try:
+                    diagnostic_message = status_builder(
+                        "USA",
+                        result,
+                        now_kst=now_kst,
+                        include_quality_diagnostics=True,
+                    )
+                    file_logger(
+                        "📚 [USA] [SOXX STRUCTURE EDGE] [REFERENCE DIAGNOSTICS] "
+                        "참고 정보 — 파일 로그 전용(공식 방향·매매·주문 미사용)\n"
+                        + str(diagnostic_message or "")
+                    )
+                    live_config[
+                        "_USA_STRUCTURE_REFERENCE_DIAGNOSTIC_BUCKET"
+                    ] = diagnostic_bucket
+                except Exception as exc:
+                    event_logger = globals().get("log_event_keepalive")
+                    if callable(event_logger):
+                        event_logger(
+                            "USA_STRUCTURE_REFERENCE_LOG_ERROR",
+                            "⚠️ [USA STRUCTURE REFERENCE] 파일 진단 로그 실패: "
+                            f"{type(exc).__name__}: {str(exc)[:120]}",
+                            interval_sec=300,
+                        )
+
         status_key = (
             swing_source_key
             if swing_source_key
