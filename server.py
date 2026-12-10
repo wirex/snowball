@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.13
+# Version: 12.10.15
+# 12.10.15: AUTO ON/OFF gates only automatic KIS order submission; all monitoring, signals, alerts, sheets and reconciliation continue.
 # 12.10.13: Trade immediately on each new SOXX HH/HL or LH/LL structure in both directions.
 # 12.10.12: Deliver confirmed SOXX structure notices and accept current SOXX strategy trade-event titles.
 # 12.10.11: Fix unterminated USA session schedule string in the startup banner.
@@ -155,7 +156,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.14"
+VERSION = "12.10.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1180,9 +1181,6 @@ def is_regular_auto_trade_session(mode, side="BUY", now_kst=None):
     order_side = str(side or "").upper().strip()
     if market not in ("KOR", "USA") or order_side not in ("BUY", "SELL"):
         return False
-    if is_observation_mode():
-        return False
-
     current_kst = _as_kst_datetime(now_kst)
     is_open, _reason = is_trading_day(market, now_kst=current_kst)
     if not is_open:
@@ -2380,7 +2378,7 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
         now = time.time()
         TRADING_STATUS["last_update"] = now
-        auto = "OFF(관망)" if is_observation_mode() else "ON"
+        auto = "OFF(KIS 자동주문 차단)" if is_observation_mode() else "ON"
         session = _get_trading_session_label(mode)
         directional_target = _remember_last_directional_target(mode, direction)
         target_map = LIVE_CONFIG.get("_LAST_DIRECTIONAL_TARGET_BY_MODE") or {}
@@ -2423,8 +2421,9 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 def is_observation_mode() -> bool:
     """
-    현재 자동매매 관망 상태를 반환한다.
-    서버 시작 시에는 True(자동매매 OFF)이며 /auto on|off 로 전환한다.
+    Return whether automatic KIS order submission is disabled.
+    AUTO OFF does not pause market data, analysis, signals, alerts, worksheets,
+    risk checks, or account reconciliation.
     """
     return bool(OBSERVATION_MODE)
 
@@ -7720,7 +7719,8 @@ def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=Tru
         return False
 
     # A blocked/WAIT candidate is not an attempted trade and does not count toward the breaker.
-    if not bool(entry_allowed) or is_observation_mode():
+    # AUTO state is irrelevant here; confirmed strategy decisions remain observable.
+    if not bool(entry_allowed):
         return bool(entry_allowed)
 
     bar_key = ""
@@ -9025,18 +9025,16 @@ def stop_loss_thread():
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
 
-            # Daily shutdown blocks new entries, but emergency Hard Stop monitoring must
-            # continue for existing holdings while the engine is running and AUTO is ON.
-            # /auto off intentionally disables automatic stop orders as before.
+            # Daily shutdown blocks new entries, but emergency Hard Stop monitoring
+            # continues whenever the engine is running, regardless of AUTO state.
+            # execute_order applies the separate final AUTO gate to KIS order submission.
             if not is_running:
                 time.sleep(5)
                 continue
 
             # 9.29.1: 당일 Equity 손실한도는 실제 자동매매 BUY 직전의
             # Risk Gate에서만 확인한다. 보유 평가액 변동을 15초마다 감시하지 않는다.
-            if is_observation_mode():
-                time.sleep(5)
-                continue
+            # AUTO OFF does not disable quote/balance monitoring or stop-condition detection.
             # ★ 장마감 강제 청산이 진행 중이면 손절/잔고 조회를 완전히 멈춘다.
             if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
                 time.sleep(5)
@@ -9486,28 +9484,19 @@ def check_market_time():
                 log_to_all(COL_SUMM, stats_msg)
                 send_telegram_message(stats_msg)
                 if is_observation_mode():
-                    observation_status_msg = (
-                        "👁️ [OBSERVATION_MODE] AUTO OFF 관망 모드\n"
-                        "• 실제 주문/체결 없이 확정 방향 신호로 가상매매를 기록합니다.\n"
-                        "• 최종 가상손익은 AFTER 장마감 가상청산 후 별도 메시지로 보고합니다."
+                    auto_off_status_msg = (
+                        "🟡 [AUTO OFF] KIS 자동주문 차단 상태\n"
+                        "• 시장 감시·방향 분석·HH/HL·LH/LL·BOS 판정은 계속 수행합니다.\n"
+                        "• Telegram 알림·워크시트 기록·KIS 잔고/체결 대조도 계속 수행합니다."
                     )
-                    log_to_all(COL_SUMM, observation_status_msg)
-                    send_telegram_message(observation_status_msg)
+                    log_to_all(COL_SUMM, auto_off_status_msg)
+                    send_telegram_message(auto_off_status_msg)
                 LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
 
             # AFTER boundary itself does not liquidate; the fixed 05:50~06:00 KST
             # USA worksheet CLOSE supervisor handles tracked positions separately.
 
-            if is_observation_mode():
-                # 관망 모드에서도 가상 포지션은 AFTER 종료 직전까지 유지한다.
-                LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-                log_event_keepalive(
-                    "USA_AFTER_OBSERVE",
-                    f"👁️ [USA AFTER] 관망 모드 — 분석만 수행 | {_usa_ny_kst_time_label(now_ny)}"
-                )
-                return True
-
-            # AUTO ON: AFTER trading remains available through NY 20:00.
+            # AFTER session supervision stays active in both AUTO states.
             # The following NY 20:00~21:00 gap is handled as maintenance-only.
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
@@ -9841,16 +9830,12 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
     global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
     global BALANCE_REFRESH_REQUESTED, STOP_LOSS_IN_PROGRESS, TODAY_CUMULATIVE_LOSS_PCT
 
-    if is_observation_mode():
-        log_to_all(COL_SUMM, f"👁️ [관망 모드] {ticker} 하드/소프트스탑 조건 도달했으나 실주문 및 손절 카운트 차단됨")
-        return False
-
     with STATE_LOCK:
         STOP_LOSS_IN_PROGRESS = True
 
     try:
         sell_qty = int(qty) if bal_mode == "KOR" else qty
-        # is_manual=False: 관망 모드에서 손절 실주문 금지 (텔레그램 수동만 통과)
+        # execute_order is the single final AUTO gate for automatic KIS orders.
         success = execute_order(ticker, "SELL", sell_qty, is_manual=False, mode=bal_mode)
 
         if success:
@@ -9865,6 +9850,18 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
                 log_to_file(f"⚠️ [STOP] {ticker} 부분체결 → 전량 청산 전 손익 확정하지 않음")
             return True
         else:
+            order_result = get_current_order_result() or {}
+            if (
+                str(order_result.get("status") or "").upper() == "BLOCKED"
+                and "AUTO_OFF" in str(order_result.get("reason") or "").upper()
+            ):
+                log_event_keepalive(
+                    f"STOP_LOSS_AUTO_OFF_{bal_mode}_{ticker}",
+                    f"🟡 [손절 신호 유지] [{bal_mode}] {ticker} | "
+                    "손절 조건·호가·잔고 감시는 계속, AUTO OFF로 KIS 주문만 미전송",
+                    interval_sec=60,
+                )
+                return False
             fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
             fails[str(ticker).upper()] = time.time() + 30
             LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
@@ -12135,16 +12132,6 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             continue
 
         is_manual = ticker in manual_tickers
-        if is_observation_mode() and not is_manual:
-            log_event_keepalive(
-                f"MARKET_CLOSE_AUTO_OFF_{mode}",
-                f"👁️ [{mode} MARKET CLOSE] /auto OFF — 전략 포지션 실주문 청산 보류 "
-                "| /auto ON에서 실제 전량 청산",
-                interval_sec=60,
-            )
-            retry_after[ticker] = time.time() + 15.0
-            _save()
-            continue
 
         order_qty = int(remaining_qty)
         if order_qty <= 0:
@@ -12197,6 +12184,21 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         order_orgno = str(result.get("order_orgno") or "").strip()
         fully_filled = bool(result.get("fully_filled")) or order_status == "FILLED"
         submitted_at = time.time()
+
+        if (
+            order_status == "BLOCKED"
+            and "AUTO_OFF" in str(result.get("reason") or "").upper()
+        ):
+            pending_orders.pop(ticker, None)
+            retry_after[ticker] = time.time() + 15.0
+            _save()
+            log_event_keepalive(
+                f"MARKET_CLOSE_AUTO_OFF_{mode}_{ticker}",
+                f"🟡 [{mode} MARKET CLOSE] {ticker} 청산 조건·잔고 확인 완료 — "
+                "AUTO OFF로 KIS 주문만 차단, 세션/보유 감시는 계속",
+                interval_sec=60,
+            )
+            continue
 
         if fully_filled:
             pending_orders[ticker] = {
@@ -12426,13 +12428,6 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     direction = str(direction or "").upper().strip()
     if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH") or not signal_key:
         return False
-    if is_observation_mode():
-        log_event_keepalive(
-            f"DAILY_SINGLE_TRADE_AUTO_OFF_{mode}",
-            f"👁️ [DAILY SINGLE TRADE] {mode} {ticker} 신호만 기록 — /auto OFF, 실제 주문 없음",
-            interval_sec=300,
-        )
-        return False
     if BUY_DISABLED or TRADING_SHUTDOWN_TODAY or STOP_LOSS_IN_PROGRESS:
         log_event_keepalive(
             f"DAILY_SINGLE_TRADE_RISK_BLOCK_{mode}",
@@ -12590,8 +12585,13 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     }
     state["last_entry_keys"][mode] = str(signal_key)
     _decision_engine_trade_state_save()
+    _buy_signal_heading = (
+        f"🟡 [{mode} 매수 신호 확인 — AUTO OFF / KIS 주문 미전송] {ticker}"
+        if is_observation_mode()
+        else f"🟢 [{mode} 실제 매수 주문] {ticker}"
+    )
     send_telegram_message(
-        f"🟢 [{mode} 실제 매수 주문] {ticker}\n"
+        f"{_buy_signal_heading}\n"
         f"• 진입 기준: {'매분 시장 종합점수' if regime_entry else ('KST 10:30' if mode == 'KOR' else 'NY 10:00')} / {direction}\n"
         f"• 목표수량: {qty:,}주 | 배정: {allocation_pct:.1f}%\n"
         f"• 기준가: {price:,.4f}\n"
@@ -12630,6 +12630,21 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
             return True
 
     status = str(order.get("status") or "").upper()
+    if (
+        status == "BLOCKED"
+        and "AUTO_OFF" in str(order.get("reason") or "").upper()
+    ):
+        state["pending_orders"][mode] = None
+        state["positions"][mode] = None
+        _decision_engine_trade_state_save()
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_AUTO_OFF_{mode}_{ticker}",
+            f"🟡 [DAILY SINGLE TRADE] {mode} {ticker} 매수 신호·수량·잔고 검증 완료 — "
+            "AUTO OFF로 KIS 주문만 미전송, 가짜 미체결 상태는 저장하지 않음",
+            interval_sec=300,
+        )
+        return False
+
     if (
         refreshed is None
         or status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN")
