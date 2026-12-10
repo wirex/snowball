@@ -56,7 +56,7 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
 
 
 class VertexDirectionComparisonTests(unittest.TestCase):
-    def test_higher_new_inverse_pivot_high_sets_bullish(self):
+    def test_higher_new_inverse_pivot_high_does_not_reverse_bearish(self):
         bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
         result = analyze_vertex_detection(
             bars,
@@ -72,7 +72,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertFalse(result["bullish_setup"])
         self.assertFalse(result["bearish_setup"])
 
-    def test_lower_new_inverse_pivot_high_sets_bearish(self):
+    def test_lower_new_inverse_pivot_high_does_not_reverse_bullish(self):
         bars = make_bars([1, 2, 6, 3, 1, 2, 5, 3, 1])
         result = analyze_vertex_detection(
             bars,
@@ -126,6 +126,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
             5.1,
             previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+            last_entry_direction="BULLISH",
         )
         self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["new_vertex"])
