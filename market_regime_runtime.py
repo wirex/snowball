@@ -4003,22 +4003,67 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             saver = globals().get("_market_regime_state_save")
             if callable(saver):
                 saver()
-    # Deliver observer Telegram alerts at detection time, independently of
-    # AUTO, trade-adapter gates, order readiness, and order authorization.
-    # The notifier deduplicates by pivot identity; the trade adapter may retry
-    # a failed delivery later without generating a duplicate successful notice.
-    if bool(vertex.get("new_vertex")):
-        notifier = globals().get("_market_regime_notify_usa_vertex_detection")
-        if callable(notifier):
-            try:
-                notifier(signal, market_state)
-            except Exception as exc:
-                logger = globals().get("log_to_file")
-                if callable(logger):
-                    logger(
-                        "⚠️ [VERTEX DETECTION] 즉시 Telegram 알림 처리 실패 "
-                        f"| {type(exc).__name__}: {str(exc)[:140]}"
+    # Observer notices run in the data-evaluation path, not the trade adapter:
+    # AUTO, order windows, pending orders, and account readiness must not suppress
+    # pivot discovery or the first post-restart direction restore.
+    live_config = globals().get("LIVE_CONFIG")
+    startup_notice_sent = bool(
+        live_config.get("_USA_VERTEX_STARTUP_NOTICE_SENT")
+        if isinstance(live_config, dict) else False
+    )
+    notifier = globals().get("_market_regime_notify_usa_vertex_detection")
+    notice_sent = False
+    if callable(notifier):
+        try:
+            if bool(vertex.get("new_vertex")) or bool(vertex.get("bootstrap")):
+                notice_sent = bool(notifier(signal, market_state))
+            elif not startup_notice_sent:
+                # A saved SOXL vertex is already the official baseline. Once the
+                # first fresh completed-bar evaluation is available after restart,
+                # announce that restored direction even if no new pivot formed.
+                saved = market_state.get("last_vertex_pivot_snapshot")
+                saved_high = saved.get("high") if isinstance(saved, dict) else None
+                saved_direction = str(
+                    saved.get("direction") or ""
+                ).upper().strip() if isinstance(saved, dict) else ""
+                if (
+                    isinstance(saved, dict)
+                    and str(saved.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+                    and str(saved.get("symbol") or "").upper() == "SOXL"
+                    and saved_direction in {"BULLISH", "BEARISH"}
+                    and isinstance(saved_high, dict)
+                    and bool(signal.get("ready"))
+                ):
+                    restored_signal = dict(signal)
+                    restored_vertex = dict(vertex)
+                    restored_high = dict(saved_high)
+                    restored_vertex.update({
+                        "new_vertex": False,
+                        "bootstrap": False,
+                        "direction_changed": False,
+                        "entry_direction": "",
+                        "previous_pivot_high": restored_high,
+                        "latest_pivot_high": restored_high,
+                        "pivot_key": str(
+                            saved.get("structure_key") or ""
+                        ),
+                    })
+                    restored_signal["market_direction"] = saved_direction
+                    restored_signal["vertex"] = restored_vertex
+                    notice_sent = bool(
+                        notifier(
+                            restored_signal, market_state, startup_restore=True
+                        )
                     )
+            if notice_sent and isinstance(live_config, dict):
+                live_config["_USA_VERTEX_STARTUP_NOTICE_SENT"] = True
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    "⚠️ [VERTEX DETECTION] 즉시 Telegram 알림 처리 실패 "
+                    f"| {type(exc).__name__}: {str(exc)[:140]}"
+                )
     return signal
 
 def _market_regime_usa_soxl_reference_quote():
@@ -4222,6 +4267,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             )
         return False
     if not sent:
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            delivery_state = "sender 없음" if not callable(sender) else "sender가 False 반환"
+            logger(
+                "⚠️ [VERTEX DETECTION] Telegram 미전송 "
+                f"| {delivery_state} | direction={direction} | key={vertex_key}"
+            )
         return False
 
     # A restored-startup notice is process-scoped and must not consume the

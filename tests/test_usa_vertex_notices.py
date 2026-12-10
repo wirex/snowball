@@ -138,6 +138,22 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertIn("재시작 복원", messages[0][0])
         self.assertEqual(state["last_vertex_notice_key"], signal["vertex"]["pivot_key"])
 
+    def test_false_sender_result_is_logged_and_does_not_consume_pivot_dedup(self):
+        logs = []
+        namespace = {
+            "send_telegram_message": lambda *_args, **_kwargs: False,
+            "log_to_file": logs.append,
+            "_market_regime_state_save": lambda: True,
+        }
+        installed = install_market_regime_runtime(namespace)
+        notify = installed["_market_regime_notify_usa_vertex_detection"]
+        state = {}
+        signal = self._signal()
+
+        self.assertFalse(notify(signal, state))
+        self.assertNotIn("last_vertex_notice_key", state)
+        self.assertTrue(any("Telegram 미전송" in item for item in logs))
+
     def test_new_lower_vertex_announces_bearish_and_deduplicates(self):
         notify, messages, logs = self._runtime()
         state = {}
