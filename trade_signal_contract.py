@@ -261,7 +261,7 @@ def format_trade_event(event):
     is_usa_leveraged_event = market == "USA" and ticker in {"SOXL", "SOXS"}
     if is_usa_leveraged_event:
         if direction not in {"BULLISH", "BEARISH"}:
-            raise ValueError("USA SOXX signal event requires BULLISH or BEARISH direction")
+            raise ValueError("USA Vertex Detection signal event requires BULLISH or BEARISH direction")
         action = _text(event.get("action"), limit=8).upper()
         if action not in {"BUY", "SELL"}:
             raise ValueError("USA SOXX signal event requires BUY or SELL action")
@@ -293,9 +293,9 @@ def format_trade_event(event):
         else:
             event_label = f"보유 포지션 청산 — {ticker} 매도 (SELL)"
         lines = [
-            f"{direction_lights[direction]} [USA] [SOXX STRUCTURE SIGNAL] {direction}",
+            f"{direction_lights[direction]} [USA] [VERTEX DETECTION SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
-            f"• SOXX 구조 방향: {direction_lights[direction]} {signal_word} ({direction})",
+            f"• SOXX Vertex Detection 방향: {direction_lights[direction]} {signal_word} ({direction})",
             reference_text,
             f"• 주문 종목: {ticker} — {action_korean} ({action})",
             f"• 이벤트: {event_label}",
