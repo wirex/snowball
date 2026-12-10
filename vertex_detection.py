@@ -15,6 +15,7 @@ LEFT_BARS = 2
 RIGHT_BARS = 1
 MIN_BARS = 6
 MIN_REVERSAL_PCT = 0.3
+PIVOT_EARLY_EXIT_ATR_MULTIPLIER = 0.1
 STRATEGY_ID = "VERTEX_DETECTION_V1"
 
 
@@ -182,6 +183,51 @@ def confirmed_inverse_pivot_lows(
     return pivots
 
 
+def confirmed_pivot_highs(candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS):
+    """Find standard local swing highs after the configured right-side bars complete."""
+    rows = _clean_bars(candles)
+    left = max(1, int(_finite(left_bars, LEFT_BARS)))
+    right = max(1, int(_finite(right_bars, RIGHT_BARS)))
+    pivots = []
+    stop = len(rows) - right
+    for index in range(left, max(left, stop)):
+        high = rows[index]["high"]
+        left_values = [rows[pos]["high"] for pos in range(index - left, index)]
+        right_values = [rows[pos]["high"] for pos in range(index + 1, index + right + 1)]
+        if left_values and right_values and high > max(left_values) and high > max(right_values):
+            pivots.append({
+                "index": index,
+                "timestamp": rows[index]["timestamp"],
+                "price": high,
+            })
+    return pivots
+
+
+def confirmed_pivot_lows(candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS):
+    """Find standard local swing lows; retain the legacy function as an alias."""
+    return confirmed_inverse_pivot_lows(
+        candles, left_bars=left_bars, right_bars=right_bars
+    )
+
+
+def _average_true_range(rows, period=14):
+    """Return a simple ATR from completed OHLC bars, or None when unavailable."""
+    rows = list(rows or [])
+    if len(rows) < 2:
+        return None
+    ranges = []
+    start = max(1, len(rows) - max(2, int(period)))
+    for index in range(start, len(rows)):
+        row = rows[index]
+        previous_close = _finite(rows[index - 1].get("close"), None)
+        high = _finite(row.get("high"), None)
+        low = _finite(row.get("low"), None)
+        if previous_close is None or high is None or low is None:
+            continue
+        ranges.append(max(high - low, abs(high - previous_close), abs(low - previous_close)))
+    return sum(ranges) / len(ranges) if ranges else None
+
+
 def _pivot_identity(pivot):
     if not isinstance(pivot, dict):
         return ""
@@ -270,6 +316,14 @@ def analyze_vertex_detection(
         "breakout_confirmed": False,
         "breakout_level": None,
         "trigger_type": "PIVOT",
+        "pivot_early_exit_triggered": False,
+        "pivot_early_exit_direction": "",
+        "pivot_early_exit_type": "",
+        "pivot_early_exit_level": None,
+        "pivot_early_exit_atr": None,
+        "pivot_early_exit_buffer": None,
+        "pivot_early_exit_key": "",
+        "pivot_early_exit_reason": "",
         "high_change": None,
         "high_change_pct": None,
         "pivot_key": "",
@@ -299,13 +353,76 @@ def analyze_vertex_detection(
         rows, left_bars=left, right_bars=right,
         min_reversal_pct=min_reversal_pct,
     )
-    low_pivots = confirmed_inverse_pivot_lows(
+    low_pivots = confirmed_pivot_lows(
+        rows, left_bars=left, right_bars=right
+    )
+    regular_high_pivots = confirmed_pivot_highs(
         rows, left_bars=left, right_bars=right
     )
     latest_low_pivot = low_pivots[-1] if low_pivots else saved_pivot_low
+    latest_regular_high = regular_high_pivots[-1] if regular_high_pivots else None
     result["pivot_lows"] = low_pivots
     result["pivot_low_count"] = len(low_pivots)
     result["latest_pivot_low"] = dict(latest_low_pivot) if latest_low_pivot else None
+    result["regular_pivot_highs"] = regular_high_pivots[-8:]
+    result["regular_pivot_lows"] = low_pivots[-8:]
+    result["latest_regular_pivot_high"] = dict(latest_regular_high) if latest_regular_high else None
+
+    # Standard pivots are independent position-exit levels. They never change
+    # the official inverse-pivot direction. Completed closes and an ATR buffer
+    # filter marginal touches and wick-only breaks.
+    atr_value = _average_true_range(rows, period=14)
+    early_exit = None
+    if atr_value is not None and atr_value > 0 and rows:
+        buffer_value = atr_value * PIVOT_EARLY_EXIT_ATR_MULTIPLIER
+        last_close = rows[-1]["close"]
+        if saved_direction == "BULLISH" and latest_low_pivot:
+            support = _finite(latest_low_pivot.get("price"), None)
+            if support is not None and last_close < support - buffer_value:
+                early_exit = {
+                    "direction": "BULLISH", "kind": "PIVOT_LOW_BREAK",
+                    "level": support, "atr": atr_value, "buffer": buffer_value,
+                    "pivot": latest_low_pivot,
+                    "key": f"PIVOT_EARLY_EXIT:BULLISH:{_pivot_identity(latest_low_pivot)}",
+                    "reason": (
+                        f"일반 피봇 저점 {support:.4f}에서 ATR 완충폭 "
+                        f"{buffer_value:.4f} 포함 하향 이탈 — SOXL 조기 매도"
+                    ),
+                }
+        elif saved_direction == "BEARISH" and latest_regular_high:
+            resistance = _finite(latest_regular_high.get("price"), None)
+            if resistance is not None and last_close > resistance + buffer_value:
+                early_exit = {
+                    "direction": "BEARISH", "kind": "PIVOT_HIGH_BREAK",
+                    "level": resistance, "atr": atr_value, "buffer": buffer_value,
+                    "pivot": latest_regular_high,
+                    "key": f"PIVOT_EARLY_EXIT:BEARISH:{_pivot_identity(latest_regular_high)}",
+                    "reason": (
+                        f"일반 피봇 고점 {resistance:.4f}에서 ATR 완충폭 "
+                        f"{buffer_value:.4f} 포함 상향 돌파 — SOXS 조기 매도"
+                    ),
+                }
+
+    def apply_early_exit():
+        if not early_exit:
+            return
+        result.update({
+            "pivot_early_exit_triggered": True,
+            "pivot_early_exit_direction": early_exit["direction"],
+            "pivot_early_exit_type": early_exit["kind"],
+            "pivot_early_exit_level": round(early_exit["level"], 8),
+            "pivot_early_exit_atr": round(early_exit["atr"], 8),
+            "pivot_early_exit_buffer": round(early_exit["buffer"], 8),
+            "pivot_early_exit_key": early_exit["key"],
+            "pivot_early_exit_reason": early_exit["reason"],
+            "reason": early_exit["reason"] + f" | 공식 방향 {saved_direction} 유지",
+            "diagnostic": (
+                f"VERTEX_DETECTION_V1 | {early_exit['kind']} "
+                f"| pivot={early_exit['level']:.4f} | ATR14={early_exit['atr']:.4f} "
+                f"| buffer={early_exit['buffer']:.4f} | close={rows[-1]['close']:.4f} "
+                f"| 조기청산=Y | 공식방향={saved_direction}"
+            ),
+        })
     result["bar_count"] = len(rows)
     result["last_bar_timestamp"] = rows[-1]["timestamp"]
     result["pivot_highs"] = pivots[-8:]
@@ -445,6 +562,7 @@ def analyze_vertex_detection(
                 f"| 방향={saved_direction or 'WAIT'} | 신규역피봇 대기"
             ),
         })
+        apply_early_exit()
         return result
 
     # Process the earliest pending vertex; the runtime stores this baseline,
@@ -500,6 +618,7 @@ def analyze_vertex_detection(
         direction
         if direction in {"BULLISH", "BEARISH"}
         and saved_entry_direction != direction
+        and not early_exit
         else ""
     )
     pivot_key = _pivot_key(previous_pivot, latest_pivot)
@@ -531,6 +650,7 @@ def analyze_vertex_detection(
             f"| 현재가={price:.4f}"
         ),
     })
+    apply_early_exit()
     return result
 
 
@@ -565,26 +685,37 @@ def analyze_usa_vertex_detection(
 
     def exit_spec(held_direction):
         opposite = "BEARISH" if held_direction == "BULLISH" else "BULLISH"
-        triggered = bool(
-            vertex.get("direction_changed")
-            and direction == opposite
+        early_exit = bool(
+            vertex.get("pivot_early_exit_triggered")
+            and str(vertex.get("pivot_early_exit_direction") or "").upper() == held_direction
         )
+        reversal_exit = bool(vertex.get("direction_changed") and direction == opposite)
+        triggered = early_exit or reversal_exit
         return {
             "triggered": triggered,
-            "signal_direction": entry_direction if triggered else "",
-            "signal_key": signal_key if triggered else "",
+            "signal_direction": (
+                held_direction if early_exit
+                else entry_direction if reversal_exit else ""
+            ),
+            "signal_key": (
+                str(vertex.get("pivot_early_exit_key") or "") if early_exit
+                else signal_key if reversal_exit else ""
+            ),
             "reason_code": (
-                "VERTEX_SUPPORT_BREAKDOWN"
-                if triggered and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+                "PIVOT_EARLY_EXIT" if early_exit
+                else "VERTEX_SUPPORT_BREAKDOWN"
+                if reversal_exit and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
                 else "VERTEX_RESISTANCE_BREAKOUT"
-                if triggered and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
+                if reversal_exit and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
                 else ""
             ),
             "reason": (
-                "확정 지지선 2개 완료봉 종가 하향 이탈"
-                if triggered and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+                str(vertex.get("pivot_early_exit_reason") or "일반 피봇 ATR 이탈 — 보유 포지션 조기 청산")
+                if early_exit
+                else "확정 지지선 2개 완료봉 종가 하향 이탈"
+                if reversal_exit and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
                 else "확정 저항선 2개 완료봉 종가 상향 돌파"
-                if triggered and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
+                if reversal_exit and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
                 else ""
             ),
         }
@@ -650,10 +781,12 @@ def analyze_usa_vertex_detection(
         "market_direction_reason": str(vertex.get("reason") or ""),
         "entry_direction": entry_direction,
         "exit_bullish_position": bool(
-            vertex.get("direction_changed") and direction == "BEARISH"
+            (vertex.get("direction_changed") and direction == "BEARISH")
+            or (vertex.get("pivot_early_exit_triggered") and vertex.get("pivot_early_exit_direction") == "BULLISH")
         ),
         "exit_bearish_position": bool(
-            vertex.get("direction_changed") and direction == "BULLISH"
+            (vertex.get("direction_changed") and direction == "BULLISH")
+            or (vertex.get("pivot_early_exit_triggered") and vertex.get("pivot_early_exit_direction") == "BEARISH")
         ),
         "setup_key": signal_key or str(vertex.get("pivot_key") or ""),
         "source_key": source_key,
