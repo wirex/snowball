@@ -4476,6 +4476,137 @@ def _market_regime_usa_swing_exit_details(signal, held_direction):
 
 
 
+def _market_regime_notify_usa_swing_structure(signal, market_state):
+    """Send one Telegram-only notice for each newly confirmed SOXX pivot pair.
+
+    This observer path does not create a trade event, sheet row, order, or exit.
+    BOS and completed-bar confirmation remain unchanged.
+    """
+    signal = signal if isinstance(signal, dict) else {}
+    market_state = market_state if isinstance(market_state, dict) else {}
+    trade_signal = signal.get("trade_signal")
+    if not isinstance(trade_signal, dict):
+        return False
+    if str(trade_signal.get("status") or "").upper() != "READY":
+        return False
+    if str(trade_signal.get("strategy_id") or "").upper() != "SOXX_STRUCTURE_EDGE_V1":
+        return False
+
+    soxx = signal.get("soxx")
+    soxx = soxx if isinstance(soxx, dict) else {}
+    pattern = str(soxx.get("structure_pattern") or "").upper().strip()
+    if pattern == "HH_HL" and bool(soxx.get("bullish_setup")):
+        direction = "BULLISH"
+        light = "🟢"
+        high_name, low_name = "HH", "HL"
+        high_pivot = soxx.get("latest_hh")
+        low_pivot = soxx.get("latest_hl")
+        sequence = "저점 → HH → HL"
+        bos_confirmed = bool(soxx.get("bullish_breakout"))
+        bos_text = "HH 상향 BOS 확인" if bos_confirmed else "HH 상향 BOS 대기"
+        next_step = "SOXX 상향 BOS와 서로 다른 완료 1분봉 2회 확인 후 순방향 매수 신호"
+    elif pattern == "LH_LL" and bool(soxx.get("bearish_setup")):
+        direction = "BEARISH"
+        light = "🔴"
+        high_name, low_name = "LH", "LL"
+        high_pivot = soxx.get("latest_lh")
+        low_pivot = soxx.get("latest_ll")
+        sequence = "고점 → LL → LH"
+        bos_confirmed = bool(soxx.get("bearish_breakdown"))
+        bos_text = "LL 하향 BOS 확인" if bos_confirmed else "LL 하향 BOS 대기"
+        next_step = "SOXX 하향 BOS와 서로 다른 완료 1분봉 2회 확인 후 순방향 매도 신호"
+    else:
+        return False
+
+    if not isinstance(high_pivot, dict) or not isinstance(low_pivot, dict):
+        return False
+
+    def _pivot_fields(pivot):
+        try:
+            price = float(pivot.get("price"))
+            index = int(float(pivot.get("index")))
+            timestamp = int(float(pivot.get("timestamp")))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not (price > 0.0 and timestamp > 0 and index >= 0):
+            return None
+        return index, timestamp, price
+
+    high_fields = _pivot_fields(high_pivot)
+    low_fields = _pivot_fields(low_pivot)
+    if high_fields is None or low_fields is None:
+        return False
+
+    structure_key = "{}:{}:{}:{:.8f}:{}:{}:{:.8f}".format(
+        pattern,
+        high_fields[0], high_fields[1], high_fields[2],
+        low_fields[0], low_fields[1], low_fields[2],
+    )
+    if str(market_state.get("last_swing_structure_notice_key") or "") == structure_key:
+        return False
+
+    try:
+        current_price = float(soxx.get("current_price"))
+    except (TypeError, ValueError, OverflowError):
+        current_price = None
+    current_text = "$" + format(current_price, ",.4f") if current_price and current_price > 0 else "가격 N/A"
+    lines = [
+        "{} [USA] [SOXX STRUCTURE CONFIRMED] {}".format(light, direction),
+        "• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
+        "• 구조 확정: SOXX {} 구조".format(
+            "HH/HL 상승" if direction == "BULLISH" else "LH/LL 하락"
+        ),
+        "• 피벗 순서: {}".format(sequence),
+        "• 피벗 가격: {} #{} {}{} | {} #{} {}{}".format(
+            high_name, high_fields[0], "$", format(high_fields[2], ",.4f"),
+            low_name, low_fields[0], "$", format(low_fields[2], ",.4f"),
+        ),
+        "• SOXX 현재가: {}".format(current_text),
+        "• BOS 상태: {}".format(bos_text),
+        "• 다음 단계: {}".format(next_step),
+        "• 이 메시지는 구조 확정 관찰 알림입니다. 실제 매수·매도 신호나 주문이 아니며 "
+        "기존 BOS·완료봉·/auto·거래시간·잔고·리스크 확인은 그대로 적용됩니다.",
+    ]
+    message = "\n".join(lines)
+    sender = globals().get("send_telegram_message")
+    sent = False
+    try:
+        if callable(sender):
+            sent = sender(message, apply_direction_light=False) is not False
+    except Exception as exc:
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            logger(
+                "⚠️ [USA STRUCTURE NOTICE] Telegram 전송 실패 "
+                "| {}: {}".format(type(exc).__name__, str(exc)[:140])
+            )
+        return False
+
+    if not sent:
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            logger(
+                "⚠️ [USA STRUCTURE NOTICE] Telegram 전송 미확인 "
+                "| direction={} | structure={}".format(direction, structure_key)
+            )
+        return False
+
+    market_state["last_swing_structure_notice_key"] = structure_key
+    market_state["last_swing_structure_notice_direction"] = direction
+    saver = globals().get("_market_regime_state_save")
+    if callable(saver):
+        saver()
+    logger = globals().get("log_to_file")
+    if callable(logger):
+        logger(
+            "✅ [USA STRUCTURE NOTICE] SOXX {} Telegram 전송 "
+            "| direction={} | structure={} | BOS={}".format(
+                pattern, direction, structure_key, "READY" if bos_confirmed else "WAIT"
+            )
+        )
+    return True
+
+
 def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
     """Use SOXX structure only to time USA ETF entries and exits."""
     now_kst = _as_kst_datetime(now_kst)
@@ -4536,6 +4667,12 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
     file_logger = globals().get("log_to_file")
     if callable(file_logger):
         file_logger(format_strategy_snapshot(trade_signal))
+
+    # Notify once for each correctly ordered SOXX structure, even while BOS is pending.
+    # This observer precedes account/order gates and never authorizes or submits a trade.
+    structure_notifier = globals().get("_market_regime_notify_usa_swing_structure")
+    if callable(structure_notifier):
+        structure_notifier(signal, market_state)
 
     if str(trade_signal.get("status") or "").upper() != "READY":
         market_state["candidate_direction"] = ""
@@ -5087,6 +5224,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_swing_structure_snapshot",
         "_market_regime_usa_swing_trade_basis_line",
         "_market_regime_usa_swing_exit_details",
+        "_market_regime_notify_usa_swing_structure",
         "_market_regime_apply_usa_swing_structure",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
