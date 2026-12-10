@@ -216,6 +216,8 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         close_end = SERVER_SOURCE.index("\ndef decision_engine_exit_monitor_thread(", close_start)
         close_runner = SERVER_SOURCE[close_start:close_end]
         self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", close_runner)
+        self.assertIn("USA_AFTER_CLOSE_2", SERVER_SOURCE)
+        self.assertIn("AFTER 종료 전 청산 전용2 시작", close_runner)
         self.assertNotIn("USA holdings may carry overnight", close_runner)
         self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
 

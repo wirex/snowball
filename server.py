@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.09
+# Version: 12.10.10
+# 12.10.10: Add USA AFTER pre-GAP sell-only liquidation window; retain verified close supervisor safeguards.
 # 12.10.09: Rename the SOXX swing-structure strategy identifier to SOXX_STRUCTURE_EDGE_V1; trading logic unchanged.
 # 12.10.09: Log six-ETF USA reference and quality diagnostics to file every five minutes; never use them for orders.
 # 12.10.04: Use nearby green/orange shades for non-trade direction status lights.
@@ -151,7 +152,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.09"
+VERSION = "12.10.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11805,17 +11806,22 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         session["outcome"] = outcome
         session["finished_at_kst"] = now_kst.isoformat()
         session["remaining"] = dict(remaining)
-        if mode == "USA" and outcome == "SOLD":
+        if (
+            mode == "USA"
+            and outcome == "SOLD"
+            and str(session.get("window_id") or "") == "USA_AFTER_CLOSE_2"
+        ):
             usa_trade_date = now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
             session["usa_trade_date"] = usa_trade_date
             LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = usa_trade_date
         _save()
+        close_title = str(session.get("close_title") or f"{mode} MARKET CLOSE")
         summary = (
-            f"✅ [{mode} MARKET CLOSE] 전량 청산 확인 완료 "
+            f"✅ [{close_title}] 전량 청산 확인 완료 "
             f"| 기준={session.get('close_at_kst')} | 기한={session.get('deadline_kst')}"
             if outcome == "SOLD"
             else
-            f"🚨 [{mode} MARKET CLOSE] 10분 청산 시간 종료 — 잔여수량 확인 필요 "
+            f"🚨 [{close_title}] 10분 청산 시간 종료 — 잔여수량 확인 필요 "
             f"| 잔여={remaining or '잔고 확인 불가'} "
             f"| 기준={session.get('close_at_kst')} | 기한={session.get('deadline_kst')}"
         )
@@ -11914,8 +11920,15 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             for ticker in (strategy_tickers + list(manual_tickers) + [ledger_ticker])
             if str(ticker or "").strip()
         }
+        close_title = (
+            "USA AFTER CLOSE 2"
+            if close_window.get("window_id") == "USA_AFTER_CLOSE_2"
+            else f"{mode} MARKET CLOSE"
+        )
         session = {
             "session_key": session_key,
+            "window_id": str(close_window.get("window_id") or ""),
+            "close_title": close_title,
             "close_at_kst": close_window["close_at"].isoformat(),
             "deadline_kst": close_window["deadline"].isoformat(),
             "started_at_kst": now_kst.isoformat(),
@@ -11932,8 +11945,13 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         state["market_close"] = market_states
         _decision_engine_trade_state_save()
         _sync_active_flag()
+        start_label = (
+            "AFTER 종료 전 청산 전용2 시작"
+            if close_window.get("window_id") == "USA_AFTER_CLOSE_2"
+            else "워크시트 CLOSE 도달"
+        )
         start_msg = (
-            f"🔒 [{mode} MARKET CLOSE] 워크시트 CLOSE 도달 "
+            f"🔒 [{close_title}] {start_label} "
             f"| 신규 BUY 차단 | {close_window['close_at']:%H:%M}~"
             f"{close_window['deadline']:%H:%M} KST 전량 청산 시작"
         )
@@ -12198,7 +12216,8 @@ def decision_engine_exit_monitor_thread():
     """Monitor strategy exits plus KOR/USA worksheet CLOSE+10 liquidation."""
     log_to_file(
         "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 감시 시작 "
-        "| USA 05:50~06:00 KST / KOR 워크시트 CLOSE+10분 청산"
+        "| USA 05:50~06:00 KST + AFTER 청산2 09:50~10:00(ST)/08:50~09:00(DST) "
+        "| KOR 워크시트 CLOSE+10분 청산"
     )
     while True:
         try:
@@ -12861,7 +12880,8 @@ if __name__ == "__main__":
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
         "| USA 23시간 세션: DAY 11:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
-        "| USA 05:50~06:00 KST 보유분 청산 / GAP 10:00~11:00(ST)·09:00~10:00(DST) "
+        "| USA 청산1 05:50~06:00 / 청산2 09:50~10:00(ST)·08:50~09:00(DST) "
+        "| AFTER 06:00~09:50(ST)/05:00~08:50(DST) / GAP 10:00~11:00(ST)·09:00~10:00(DST) 
         "| KOR 10:30~15:20 | 시장 분석·모니터링은 24시간 유지"
     )
     log_to_file(_system_start_msg)
@@ -12913,8 +12933,9 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # Reset USA daily counters only after AFTER has ended (NY 20:00),
-            # and only after the fixed 05:50~06:00 KST liquidation was verified flat.
+            # Reset USA daily counters only after AFTER has ended (NY 20:00)
+            # and the second close-only interval immediately before GAP was
+            # verified flat. The first 05:50~06:00 liquidation alone is not enough.
             now_kst_us = now_kr
             kst_hm = now_kst_us.strftime("%H%M")
             _usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"
@@ -12938,6 +12959,7 @@ if __name__ == "__main__":
                     if (
                         bool(_usa_close_state.get("completed"))
                         and str(_usa_close_state.get("outcome") or "").upper() == "SOLD"
+                        and str(_usa_close_state.get("window_id") or "") == "USA_AFTER_CLOSE_2"
                     ):
                         after_liquidation_done_date = str(
                             _usa_close_state.get("usa_trade_date") or ""
@@ -12958,7 +12980,7 @@ if __name__ == "__main__":
                 log_to_all(
                     COL_SUMM,
                     f"🇺🇸 [SYSTEM] 미국 AFTER 종료({_usa_after_end_hm[:2]}:{_usa_after_end_hm[2:]} KST) "
-                    "및 05:50~06:00 전량 청산 확인 후 일일 변수 초기화 "
+                    "및 AFTER 청산전용2 전량 청산 확인 후 일일 변수 초기화 "
                     f"(처리 완료 {now_kst_us.strftime('%H:%M')})"
                 )
                 _active_mode_for_usa_reset = str(
