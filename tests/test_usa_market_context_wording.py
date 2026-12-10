@@ -23,7 +23,12 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
             self.assertTrue(callable(installed.get(name)), name)
 
     def test_position_ticker_overrides_stale_saved_direction(self):
-        installed = install_market_regime_runtime({})
+        installed = install_market_regime_runtime({
+            "KOR_LEV": "KOR_LEV",
+            "KOR_INV": "KOR_INV",
+            "USA_LEV": "SOXL",
+            "USA_INV": "SOXS",
+        })
         resolve = installed["_market_regime_position_direction"]
         self.assertEqual(resolve({"ticker": "SOXL", "direction": "BEARISH"}), "BULLISH")
         self.assertEqual(resolve({"ticker": "SOXS", "direction": "BULLISH"}), "BEARISH")
