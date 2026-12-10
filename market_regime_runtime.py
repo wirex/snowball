@@ -4824,8 +4824,13 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         )
         reason = f"USA_VERTEX_DETECTION:{exit_code}:{exit_event_key}"
         previous_reason = str(market_state.get("vertex_exit_requested_reason") or "")
+        exit_sheet_key = (
+            f"{exit_event_key}:SELL:{held_direction}:{event_direction}:{exit_code}"
+        )
+        exit_sheet_written = (
+            str(market_state.get("last_vertex_exit_sheet_key") or "") == exit_sheet_key
+        )
         if previous_reason != reason:
-            ticker = str(position.get("ticker") or "").upper().strip()
             market_state["vertex_exit_requested_reason"] = reason
             if entry_direction and entry_direction != held_direction:
                 market_state["pending_flip_direction"] = entry_direction
@@ -4834,6 +4839,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 market_state["pending_flip_direction"] = ""
                 market_state["pending_flip_reason"] = ""
             _market_regime_state_save()
+        # Preserve the order path regardless of sheet status. If the SELL alert
+        # was already sent but its sheet row was not queued, retry sheet-only.
+        if previous_reason != reason or not exit_sheet_written:
+            ticker = str(position.get("ticker") or "").upper().strip()
             event = make_trade_event(
                 trade_signal,
                 action="SELL",
@@ -4857,10 +4866,22 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             )
             delivery = dispatch_trade_event(
                 event,
-                telegram_sender=globals().get("send_telegram_message"),
-                sheet_writer=globals().get("log_to_sheet_col"),
-                sheet_column=globals().get("COL_DECI"),
+                telegram_sender=(
+                    globals().get("send_telegram_message")
+                    if previous_reason != reason else None
+                ),
+                sheet_writer=(
+                    globals().get("log_to_sheet_col")
+                    if not exit_sheet_written else None
+                ),
+                sheet_column=(
+                    globals().get("COL_DECI")
+                    if not exit_sheet_written else None
+                ),
             )
+            if delivery.get("sheet_written"):
+                market_state["last_vertex_exit_sheet_key"] = exit_sheet_key
+                _market_regime_state_save()
             for delivery_error in delivery.get("errors") or []:
                 if callable(file_logger):
                     file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
