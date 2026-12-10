@@ -359,6 +359,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             set(installed),
             {
                 "_decision_engine_process_exit",
+                "_decision_engine_clear_stale_sell_pending",
                 "_kor_flash_crash_aggressive_limit_price",
                 "_usa_flash_crash_aggressive_limit_price",
                 "_decision_engine_exit_reason_for_request",
