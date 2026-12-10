@@ -1,7 +1,7 @@
 """SOXX-only HH/HL and LH/LL structure signals.
 
-A newly confirmed, correctly ordered HH/HL or LH/LL pair is itself the
-directional trade trigger. BOS and price-break fields remain diagnostics only.
+A newly confirmed HH/HL or LH/LL label pair is itself the directional trade
+trigger. Cross-side pivot chronology and BOS/price breaks are diagnostics only.
 The caller supplies completed 1-minute candles and the latest valid quote.
 This module is intentionally pure: it never fetches data or submits orders.
 """
@@ -119,10 +119,11 @@ def analyze_swing_structure(
     entry_buffer_pct=ENTRY_BREAK_BUFFER_PCT,
     exit_buffer_pct=EXIT_BREAK_BUFFER_PCT,
 ):
-    """Classify confirmed swings; price breaks are diagnostics, not trade gates.
+    """Classify the latest high and low swing comparisons independently.
 
-    HH/HL and LH/LL must each be confirmed by their pivot sequence. The USA
-    adapter uses the completed structure pair directly for directional signals.
+    HH/HL and LH/LL are ready as soon as both corresponding labels are
+    confirmed. Their cross-side chronological order and price breaks are
+    diagnostic only; neither is an entry gate.
     """
     rows = _clean_bars(candles)
     price = _finite(current_price)
@@ -215,8 +216,11 @@ def analyze_swing_structure(
     bearish_order = (
         previous_high["index"] < latest_low["index"] < latest_high["index"]
     )
-    bullish_setup = bool(pattern == "HH_HL" and bullish_order)
-    bearish_setup = bool(pattern == "LH_LL" and bearish_order)
+    # The HH/HL and LH/LL labels are independently derived from the latest
+    # two high pivots and latest two low pivots. Do not require a cross-side
+    # pivot chronology: the order flags below are diagnostics only.
+    bullish_setup = bool(pattern == "HH_HL")
+    bearish_setup = bool(pattern == "LH_LL")
 
     result.update({
         "ready": bool(bullish_setup or bearish_setup),
@@ -305,13 +309,9 @@ def analyze_swing_structure(
     )
 
     if bullish_setup:
-        result["reason"] = "HH/HL 상승 구조 확정 (저점 → HH → HL 순서 확인)"
+        result["reason"] = "HH/HL 상승 구조 확정 (고점 HH + 저점 HL 동시 확인)"
     elif bearish_setup:
-        result["reason"] = "LH/LL 하락 구조 확정 (고점 → LL → LH 순서 확인)"
-    elif pattern == "HH_HL" and not bullish_order:
-        result["reason"] = "고점 HH와 저점 HL은 확인됐지만 피벗 발생 순서가 상승 구조와 맞지 않음"
-    elif pattern == "LH_LL" and not bearish_order:
-        result["reason"] = "고점 LH와 저점 LL은 확인됐지만 피벗 발생 순서가 하락 구조와 맞지 않음"
+        result["reason"] = "LH/LL 하락 구조 확정 (고점 LH + 저점 LL 동시 확인)"
     elif high_structure != "UNCONFIRMED" and low_structure != "UNCONFIRMED":
         result["reason"] = (
             f"고점 {high_structure}·저점 {low_structure} 방향 불일치 "
@@ -345,7 +345,7 @@ def analyze_swing_structure(
     )
     if pattern == "LH_LL":
         order_detail = (
-            f"ORDER_BEAR={'PASS' if bearish_order else 'FAIL'}"
+            f"ORDER_BEAR={'PASS' if bearish_order else 'NON_BLOCKING'}"
             f"(PH={int(previous_high['index'])}<"
             f"LL={int(latest_low['index'])}<"
             f"LH={int(latest_high['index'])})"
@@ -356,7 +356,7 @@ def analyze_swing_structure(
         )
     elif pattern == "HH_HL":
         order_detail = (
-            f"ORDER_BULL={'PASS' if bullish_order else 'FAIL'}"
+            f"ORDER_BULL={'PASS' if bullish_order else 'NON_BLOCKING'}"
             f"(PL={int(previous_low['index'])}<"
             f"HH={int(latest_high['index'])}<"
             f"HL={int(latest_low['index'])})"
@@ -390,11 +390,12 @@ def analyze_usa_swing_trade_structure(
     source_key="",
     vixy_price_is_fresh=True,
 ):
-    """Use newly confirmed SOXX HH/HL and LH/LL pairs for both trade directions.
+    """Use newly confirmed SOXX HH/HL and LH/LL pairs for both directions.
 
     HH/HL triggers the SOXL direction; LH/LL triggers the SOXS direction.
-    VIXY is optional diagnostic evidence only and never gates direction/trades.
-    BOS and price-break calculations remain diagnostic only.
+    Cross-side pivot chronology is not required. VIXY is optional diagnostic
+    evidence only and never gates direction/trades. BOS and price breaks
+    remain diagnostic only.
     """
     soxx = analyze_swing_structure(
         soxx_bars, soxx_price,
@@ -430,8 +431,8 @@ def analyze_usa_swing_trade_structure(
             f"SOXX 구조 불일치/미확정: {soxx.get('structure_pattern')}"
         )
 
-    # A correctly ordered, newly confirmed structure is the signal itself.
-    # No BOS price breakout is required for either direction.
+    # A newly confirmed HH/HL or LH/LL pair is the signal itself.
+    # Neither cross-side pivot chronology nor a BOS breakout is required.
     entry_direction = (
         "BULLISH" if market_direction == "BULLISH" and soxx.get("bullish_setup")
         else "BEARISH" if market_direction == "BEARISH" and soxx.get("bearish_setup")
