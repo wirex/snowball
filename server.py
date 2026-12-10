@@ -1864,8 +1864,9 @@ def send_telegram_message(
     _telegram_strategy_trade_signal = _is_telegram_strategy_trade_signal(msg)
     _telegram_usa_vertex_notice = _is_telegram_usa_vertex_notice(msg)
     _telegram_usa_startup_restore = bool(
-        "[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 최종 상태 복원" in str(msg)
-        and "이 알림은 저장된 이전 평가 메시지 복원입니다." in str(msg)
+        "[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원" in str(msg)
+        and "과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다." in str(msg)
+        and "VERTEX DETECTION" in str(msg)
     )
     # Market-state chatter remains silent except for confirmed timing, execution,
     # startup, risk, or a standard strategy event delivered by the platform adapter.
