@@ -1994,6 +1994,7 @@ def send_telegram_message(
         and not _telegram_decision_status
         and not _telegram_market_timing
         and not _telegram_kor_crash_warning
+        and not _telegram_usa_vertex_notice
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA NY20:00~21:00 (KST 09:00~10:00 DST / 10:00~11:00 ST) 일반 알림 억제 "
@@ -2044,6 +2045,7 @@ def send_telegram_message(
         and not _telegram_market_timing
         and not _telegram_startup_direction
         and not _telegram_kor_crash_warning
+        and not _telegram_usa_vertex_notice
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
