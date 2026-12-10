@@ -1,9 +1,9 @@
-"""USA runtime wording and wiring for Vertex Detection V1."""
+"""USA runtime wording and wiring for Vertex Detection V2."""
 import unittest
 from pathlib import Path
 
 from market_regime_runtime import install_market_regime_runtime
-from vertex_detection import STRATEGY_ID
+from vertex_detection import STRATEGY_ID_V2 as STRATEGY_ID
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class UsaVertexDetectionRuntimeTests(unittest.TestCase):
     def test_strategy_id_and_usa_vertex_functions_are_installed(self):
-        self.assertEqual(STRATEGY_ID, "VERTEX_DETECTION_V1")
+        self.assertEqual(STRATEGY_ID, "VERTEX_DETECTION_V2")
         installed = install_market_regime_runtime({})
         for name in (
             "_market_regime_usa_vertex_detection_snapshot",
@@ -68,17 +68,16 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
             adapter,
         )
 
-    def test_vertex_algorithm_uses_soxx_completed_bars_and_excludes_other_inputs(self):
+    def test_vertex_algorithm_uses_soxl_two_pivot_structure_and_excludes_other_inputs(self):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
-        self.assertIn("confirmed_inverse_pivot_highs", source)
-        self.assertIn("VERTEX_DETECTION_V1", source)
-        self.assertIn("latest_price > previous_price", source)
-        self.assertIn("latest_price < previous_price", source)
-        self.assertIn("direction = saved_direction or", source)
-        self.assertIn("direction_changed = False", source)
+        self.assertIn('STRATEGY_ID_V2 = "VERTEX_DETECTION_V2"', source)
+        self.assertIn("def analyze_vertex_detection_v2(", source)
+        self.assertIn("rows = _clean_bars(candles)[-STRUCTURE_WINDOW_BARS:]", source)
+        self.assertIn("STRUCTURE_WINDOW_BARS = 15", source)
+        self.assertIn("high_delta > 0 and low_delta > 0", source)
+        self.assertIn("high_delta < 0 and low_delta < 0", source)
         self.assertNotIn("VIXY", source)
-        self.assertIn("confirmed_inverse_pivot_lows", source)
-        self.assertIn("breakout_confirmed", source)
+
 
     def test_runtime_has_no_retired_soxx_structure_algorithm_or_vixy_strategy_fetch(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -90,15 +89,18 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         snapshot_start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")
         snapshot_end = runtime.index("\ndef ", snapshot_start + 1)
         snapshot = runtime[snapshot_start:snapshot_end]
-        self.assertIn('"SOXX", 1, max_bars=600', snapshot)
+        self.assertIn('"SOXL", 1, max_bars=600', snapshot)
+        self.assertNotIn('"SOXX"', snapshot)
         self.assertNotIn('"VIXY"', snapshot)
 
     def test_usa_status_describes_inverse_pivot_high_comparison(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn("[VERTEX DETECTION] 최종 방향", runtime)
-        self.assertIn("저항/지지 2개 완료봉 종가 돌파 확인", runtime)
-        self.assertIn("RESISTANCE_BREAKOUT", runtime)
-        self.assertIn("SUPPORT_BREAKDOWN", runtime)
+        self.assertIn("최근 15개 완료 SOXL 1분봉", runtime)
+        self.assertIn("HH+HL=BULLISH", runtime)
+        self.assertIn("LH+LL=BEARISH", runtime)
+        self.assertNotIn("구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기", runtime)
+        self.assertIn("VERTEX_DETECTION_V2", runtime)
         self.assertIn("추가 매수 없음", runtime)
 
     def test_reversal_keeps_the_pivot_active_until_the_opposite_buy_is_accepted(self):
