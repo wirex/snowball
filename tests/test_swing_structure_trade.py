@@ -197,8 +197,8 @@ class SwingStructureTradeTests(unittest.TestCase):
         self.assertTrue(signal["soxx"]["break_below_hl"])
         self.assertFalse(signal["exit_bullish_position"])
 
-    def test_lh_ll_with_latest_ll_after_lh_reports_pivot_order_failure(self):
-        # H1(3) -> L1(6) -> H2(8) -> L2(14): latest LL follows latest LH.
+    def test_lh_ll_is_ready_even_when_latest_ll_occurs_after_latest_lh(self):
+        # H1(3) -> L1(6) -> H2(8) -> L2(14): chronology is diagnostic only.
         bars = _bars([
             100, 102, 106, 110, 107, 103, 99, 101, 105,
             104, 100, 94, 96, 92, 88, 90, 87,
@@ -206,10 +206,41 @@ class SwingStructureTradeTests(unittest.TestCase):
         result = analyze_swing_structure(bars, 89.0)
 
         self.assertEqual(result["structure_pattern"], "LH_LL")
-        self.assertFalse(result["bearish_setup"])
-        self.assertFalse(result["ready"])
-        self.assertIn("ORDER_BEAR=FAIL(PH=3<LL=14<LH=8)", result["diagnostic"])
-        self.assertIn("BOS_LL=BLOCKED_BY_ORDER", result["diagnostic"])
+        self.assertTrue(result["bearish_setup"])
+        self.assertTrue(result["ready"])
+        self.assertFalse(result["pivot_order"]["bearish"])
+        self.assertIn("ORDER_BEAR=NON_BLOCKING(PH=3<LL=14<LH=8)", result["diagnostic"])
+        self.assertIn("BOS_LL=WAIT", result["diagnostic"])
+
+        trade = analyze_usa_swing_trade_structure(
+            bars, [], soxx_price=89.0, vixy_price=None,
+            vixy_price_is_fresh=False,
+        )
+        self.assertEqual(trade["market_direction"], "BEARISH")
+        self.assertEqual(trade["entry_direction"], "BEARISH")
+        self.assertEqual(trade["trade_signal"]["entry"]["ticker"], "SOXS")
+
+    def test_hh_hl_is_ready_even_when_latest_hh_occurs_after_latest_hl(self):
+        # Mirrored pivots produce HH/HL labels with non-canonical chronology.
+        bars = _bars(_mirror([
+            100, 102, 106, 110, 107, 103, 99, 101, 105,
+            104, 100, 94, 96, 92, 88, 90, 87,
+        ]))
+        result = analyze_swing_structure(bars, 111.0)
+
+        self.assertEqual(result["structure_pattern"], "HH_HL")
+        self.assertTrue(result["bullish_setup"])
+        self.assertTrue(result["ready"])
+        self.assertFalse(result["pivot_order"]["bullish"])
+        self.assertIn("ORDER_BULL=NON_BLOCKING", result["diagnostic"])
+
+        trade = analyze_usa_swing_trade_structure(
+            bars, [], soxx_price=111.0, vixy_price=None,
+            vixy_price_is_fresh=False,
+        )
+        self.assertEqual(trade["market_direction"], "BULLISH")
+        self.assertEqual(trade["entry_direction"], "BULLISH")
+        self.assertEqual(trade["trade_signal"]["entry"]["ticker"], "SOXL")
 
     def _soxx_bearish_bars(self):
         return _bars(_mirror([

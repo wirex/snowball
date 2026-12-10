@@ -4493,7 +4493,7 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
         high_name, low_name = "HH", "HL"
         high_pivot = soxx.get("latest_hh")
         low_pivot = soxx.get("latest_hl")
-        sequence = "저점 → HH → HL"
+        pair_detail = "고점 HH + 저점 HL 동시 확정"
         next_step = "새 HH/HL 구조 확정 — 순방향 매매 신호: SOXL 매수 (BUY)"
     elif pattern == "LH_LL" and bool(soxx.get("bearish_setup")):
         direction = "BEARISH"
@@ -4501,7 +4501,7 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
         high_name, low_name = "LH", "LL"
         high_pivot = soxx.get("latest_lh")
         low_pivot = soxx.get("latest_ll")
-        sequence = "고점 → LL → LH"
+        pair_detail = "고점 LH + 저점 LL 동시 확정"
         next_step = "새 LH/LL 구조 확정 — 순방향 매매 신호: SOXS 매수 (BUY)"
     else:
         return False
@@ -4544,7 +4544,7 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
         "• 구조 확정: SOXX {} 구조".format(
             "HH/HL 상승" if direction == "BULLISH" else "LH/LL 하락"
         ),
-        "• 피벗 순서: {}".format(sequence),
+        "• 확정 조건: {}".format(pair_detail),
         "• 피벗 가격: {} #{} {}{} | {} #{} {}{}".format(
             high_name, high_fields[0], "$", format(high_fields[2], ",.4f"),
             low_name, low_fields[0], "$", format(low_fields[2], ",.4f"),
