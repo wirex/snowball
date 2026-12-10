@@ -6,6 +6,7 @@ from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 from vertex_detection import (
     STRATEGY_ID_V2 as USA_VERTEX_DETECTION_STRATEGY_ID,
+    aggregate_completed_15m_bars,
     analyze_usa_vertex_detection_v2 as analyze_usa_vertex_detection,
     format_daily_pivot_low_sequence,
 )
@@ -3921,7 +3922,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
-    """Accumulate completed SOXL 1m pivots and compare the latest two highs/lows per USA cycle."""
+    """Use completed 15m SOXL structure for direction and 1m structure for entry timing."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     try:
@@ -3946,8 +3947,15 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         else {}
     )
     previous_direction = str(saved_snapshot.get("direction") or "").upper().strip()
+    if previous_direction not in {"BULLISH", "BEARISH"}:
+        previous_direction = ""
     saved_cycle_key = str(saved_snapshot.get("cycle_key") or "").strip()
-    same_cycle_history = bool(saved_cycle_key and saved_cycle_key == str(cycle_key or ""))
+    # Do not reinterpret the old 1m-only pivot history as 15m history after upgrade.
+    same_cycle_history = bool(
+        saved_cycle_key
+        and saved_cycle_key == str(cycle_key or "")
+        and str(saved_snapshot.get("timeframe") or "") == "15M_DIRECTION_1M_ENTRY"
+    )
     previous_pivot = saved_snapshot.get("high") if same_cycle_history else None
     previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
     previous_pivot_low = saved_snapshot.get("low") if same_cycle_history else None
@@ -3960,6 +3968,22 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     pivot_low_history = (
         saved_snapshot.get("pivot_lows", [])
         if same_cycle_history and isinstance(saved_snapshot.get("pivot_lows"), list)
+        else []
+    )
+    entry_previous_pivot_high = (
+        saved_snapshot.get("high_1m") if same_cycle_history else None
+    )
+    entry_previous_pivot_low = (
+        saved_snapshot.get("low_1m") if same_cycle_history else None
+    )
+    entry_pivot_high_history = (
+        saved_snapshot.get("pivot_highs_1m", [])
+        if same_cycle_history and isinstance(saved_snapshot.get("pivot_highs_1m"), list)
+        else []
+    )
+    entry_pivot_low_history = (
+        saved_snapshot.get("pivot_lows_1m", [])
+        if same_cycle_history and isinstance(saved_snapshot.get("pivot_lows_1m"), list)
         else []
     )
     last_entry_direction = str(
@@ -3982,10 +4006,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             "new_vertex": False,
             "direction_changed": False,
             "bootstrap": False,
+            "entry_direction": "",
             "reason": reason,
             "diagnostic": (
-                f"VERTEX_DETECTION_V2 | 방향={previous_direction or 'WAIT'} "
-                f"| 새 완료 역피봇 대기 | {reason}"
+                f"VERTEX_DETECTION_V2 | 15분봉 방향={previous_direction or 'WAIT'} "
+                f"| 1분봉 진입 대기 | {reason}"
             ),
         }
         trade_signal = make_strategy_signal(
@@ -4026,34 +4051,40 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if not cycle_key:
         return _wait("미국 거래 사이클 키 확인 불가 — 이전 거래일 데이터 재사용 차단")
     try:
-        bars = bar_reader(
+        bars_1m = bar_reader(
             "SOXL", 1, max_bars=1600, now_ts=now_ts, cycle_key=cycle_key
         )
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
-    if not isinstance(bars, list) or len(bars) < 6:
-        count = len(bars) if isinstance(bars, list) else 0
+    if not isinstance(bars_1m, list) or len(bars_1m) < 6:
+        count = len(bars_1m) if isinstance(bars_1m, list) else 0
         return _wait(f"SOXL 완료 1분봉 부족({count}/6)")
-    latest = bars[-1] if isinstance(bars[-1], dict) else {}
-    stamp = _safe_float(latest.get("timestamp"), 0.0)
-    age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
-    if stamp <= 0.0 or age > USA_VERTEX_SOXL_MAX_BAR_AGE_SEC:
+    latest_1m = bars_1m[-1] if isinstance(bars_1m[-1], dict) else {}
+    stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
+    age = max(0.0, now_ts - (stamp_1m + 60.0)) if stamp_1m > 0 else 999999.0
+    if stamp_1m <= 0.0 or age > USA_VERTEX_SOXL_MAX_BAR_AGE_SEC:
         return _wait(f"SOXL 완료 1분봉 지연({age:.0f}s)")
+
+    bars_15m = aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)
+    if not isinstance(bars_15m, list) or len(bars_15m) < 6:
+        count = len(bars_15m) if isinstance(bars_15m, list) else 0
+        return _wait(f"SOXL 완료 15분봉 부족({count}/6) — 각 15분봉은 15개 완료 1분봉으로 구성")
+    latest_15m = bars_15m[-1] if isinstance(bars_15m[-1], dict) else {}
+    stamp_15m = _safe_float(latest_15m.get("timestamp"), 0.0)
     quote = snapshot.get("SOXL") if isinstance(snapshot, dict) else {}
     quote = quote if isinstance(quote, dict) else {}
     price = _safe_float(quote.get("last"), 0.0)
     if price <= 0.0:
-        price = _safe_float(latest.get("close"), 0.0)
+        price = _safe_float(latest_1m.get("close"), 0.0)
     if price <= 0.0:
         return _wait("SOXL 현재가 조회 불가")
 
-    source_key = f"SOXL:{int(stamp)}"
-    live_config = globals().get("LIVE_CONFIG")
-    reversal_pct = None  # V2 uses symmetric confirmed pivots; no ZigZag reversal filter.
-    signal = analyze_usa_vertex_detection(
-        bars,
+    source_key = f"SOXL:15m:{int(stamp_15m)}:1m:{int(stamp_1m)}"
+    # 15m structure is the only direction authority.
+    direction_signal = analyze_usa_vertex_detection(
+        bars_15m,
         soxl_price=price,
-        min_reversal_pct=reversal_pct,
+        min_reversal_pct=None,
         source_key=source_key,
         previous_direction=previous_direction,
         previous_pivot_high=previous_pivot,
@@ -4062,58 +4093,262 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         pivot_high_history=pivot_high_history,
         pivot_low_history=pivot_low_history,
     )
+    direction_vertex = (
+        direction_signal.get("vertex")
+        if isinstance(direction_signal.get("vertex"), dict) else {}
+    )
+    candidate_direction = str(
+        direction_signal.get("market_direction") or "WAIT"
+    ).upper().strip()
+    if candidate_direction not in {"BULLISH", "BEARISH"}:
+        candidate_direction = "WAIT"
+
+    # 1m structure is used only to time entries and to corroborate a 15m reversal.
+    entry_previous_direction = previous_direction or candidate_direction
+    entry_signal = analyze_usa_vertex_detection(
+        bars_1m,
+        soxl_price=price,
+        min_reversal_pct=None,
+        source_key=source_key,
+        previous_direction=entry_previous_direction,
+        previous_pivot_high=entry_previous_pivot_high,
+        previous_pivot_low=entry_previous_pivot_low,
+        last_entry_direction=last_entry_direction,
+        pivot_high_history=entry_pivot_high_history,
+        pivot_low_history=entry_pivot_low_history,
+    )
+    entry_vertex = (
+        entry_signal.get("vertex")
+        if isinstance(entry_signal.get("vertex"), dict) else {}
+    )
+    entry_candidate_direction = str(
+        entry_signal.get("market_direction") or "WAIT"
+    ).upper().strip()
+    if entry_candidate_direction not in {"BULLISH", "BEARISH"}:
+        entry_candidate_direction = "WAIT"
+
+    aligned = bool(
+        candidate_direction in {"BULLISH", "BEARISH"}
+        and entry_candidate_direction == candidate_direction
+    )
+    accepted_direction = (
+        candidate_direction if aligned
+        else previous_direction if previous_direction in {"BULLISH", "BEARISH"}
+        else "WAIT"
+    )
+    bootstrap = bool(not previous_direction and accepted_direction in {"BULLISH", "BEARISH"})
+    direction_changed = bool(
+        previous_direction in {"BULLISH", "BEARISH"}
+        and accepted_direction in {"BULLISH", "BEARISH"}
+        and accepted_direction != previous_direction
+    )
+    entry_direction = ""
+    entry = (
+        entry_signal.get("trade_signal", {}).get("entry", {})
+        if isinstance(entry_signal.get("trade_signal"), dict) else {}
+    )
+    entry = entry if isinstance(entry, dict) else {}
+    proposed_entry_direction = str(entry.get("direction") or "").upper().strip()
+    if (
+        previous_direction in {"BULLISH", "BEARISH"}
+        and aligned
+        and proposed_entry_direction == accepted_direction
+    ):
+        entry_direction = proposed_entry_direction
+
+    official_reason = str(
+        direction_signal.get("market_direction_reason")
+        or direction_signal.get("reason")
+        or "15분봉 구조 대기"
+    )
+    if accepted_direction == "WAIT":
+        reason = (
+            f"15분봉={candidate_direction}, 1분봉={entry_candidate_direction} "
+            "방향 일치 대기 — 최초 공식 방향 설정 보류"
+        )
+    elif not aligned:
+        reason = (
+            f"15분봉 공식 후보={candidate_direction}, 1분봉={entry_candidate_direction} "
+            f"불일치 — 기존 {accepted_direction} 방향 유지, 신규 진입 대기"
+        )
+    elif entry_direction:
+        reason = (
+            f"15분봉 {candidate_direction} 방향 + 1분봉 {entry_candidate_direction} "
+            "진입 구조 일치 확인"
+        )
+    else:
+        reason = (
+            f"15분봉 {candidate_direction} 방향 유지 — 1분봉 신규 진입 피봇 대기"
+        )
+
+    vertex = dict(direction_vertex)
+    vertex.update({
+        "algorithm": "VERTEX_DETECTION_V2",
+        "timeframe": "15M_DIRECTION_1M_ENTRY",
+        "ready": accepted_direction in {"BULLISH", "BEARISH"},
+        "direction": accepted_direction,
+        "candidate_15m_direction": candidate_direction,
+        "entry_1m_direction": entry_candidate_direction,
+        "previous_direction": previous_direction or "WAIT",
+        "new_vertex": bool(
+            direction_vertex.get("new_vertex") or entry_vertex.get("new_vertex")
+        ),
+        "direction_changed": direction_changed,
+        "bootstrap": bootstrap,
+        "entry_direction": entry_direction,
+        "entry_pivot_key": str(entry_vertex.get("pivot_key") or ""),
+        "entry_latest_pivot_high": entry_vertex.get("latest_pivot_high"),
+        "entry_latest_pivot_low": entry_vertex.get("latest_pivot_low"),
+        "entry_pivot_highs": [
+            dict(item) for item in list(entry_vertex.get("pivot_highs") or [])
+            if isinstance(item, dict)
+        ][-2000:],
+        "entry_pivot_lows": [
+            dict(item) for item in list(entry_vertex.get("pivot_lows") or [])
+            if isinstance(item, dict)
+        ][-2000:],
+        "reason": reason,
+        "diagnostic": (
+            f"VERTEX_DETECTION_V2 | 공식방향=완료 15분봉 {candidate_direction} "
+            f"({direction_vertex.get('structure_pattern') or 'UNCONFIRMED'}) "
+            f"| 진입확인=완료 1분봉 {entry_candidate_direction} "
+            f"({entry_vertex.get('structure_pattern') or 'UNCONFIRMED'}) "
+            f"| 채택방향={accepted_direction} | {reason}"
+        ),
+    })
+    exit_by_direction = {
+        "BULLISH": {
+            "triggered": bool(direction_changed and previous_direction == "BULLISH"),
+            "signal_direction": accepted_direction if direction_changed else "",
+            "signal_key": str(direction_vertex.get("pivot_key") or "") if direction_changed else "",
+            "reason_code": "VERTEX_15M_DIRECTION_REVERSAL" if direction_changed else "",
+            "reason": "확정 15분봉 구조와 1분봉 방향 일치 — BULLISH에서 BEARISH로 전환" if direction_changed else "",
+        },
+        "BEARISH": {
+            "triggered": bool(direction_changed and previous_direction == "BEARISH"),
+            "signal_direction": accepted_direction if direction_changed else "",
+            "signal_key": str(direction_vertex.get("pivot_key") or "") if direction_changed else "",
+            "reason_code": "VERTEX_15M_DIRECTION_REVERSAL" if direction_changed else "",
+            "reason": "확정 15분봉 구조와 1분봉 방향 일치 — BEARISH에서 BULLISH로 전환" if direction_changed else "",
+        },
+    }
+    ticker = "SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else ""
+    entry_reason = (
+        "15분봉 BULLISH + 1분봉 HH/HL 진입 확인 — SOXL 매수"
+        if entry_direction == "BULLISH" else
+        "15분봉 BEARISH + 1분봉 LH/LL 진입 확인 — SOXS 매수"
+        if entry_direction == "BEARISH" else ""
+    )
+    trade_signal = make_strategy_signal(
+        market="USA",
+        strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
+        source_key=source_key,
+        status="READY" if accepted_direction in {"BULLISH", "BEARISH"} else "WAIT",
+        entry={
+            "direction": entry_direction,
+            "ticker": ticker,
+            "signal_key": str(entry_vertex.get("pivot_key") or "") if entry_direction else "",
+            "reason_code": "VERTEX_TWO_PIVOT_ENTRY" if entry_direction else "",
+            "reason": entry_reason,
+        },
+        exit_by_direction=exit_by_direction,
+        evidence={
+            "summary": reason,
+            "observations": [{
+                "symbol": "SOXL",
+                "structure": direction_vertex.get("structure_pattern") or "UNCONFIRMED",
+                "entry_structure_1m": entry_vertex.get("structure_pattern") or "UNCONFIRMED",
+                "price": price,
+                "currency": "$",
+                "previous_pivot_high": _safe_float((direction_vertex.get("previous_pivot_high") or {}).get("price")),
+                "latest_pivot_high": _safe_float((direction_vertex.get("latest_pivot_high") or {}).get("price")),
+                "previous_pivot_low": _safe_float((direction_vertex.get("previous_pivot_low") or {}).get("price")),
+                "latest_pivot_low": _safe_float((direction_vertex.get("latest_pivot_low") or {}).get("price")),
+            }],
+            "confirmation": vertex["diagnostic"],
+        },
+        reason=reason,
+    )
+    signal = dict(direction_signal)
     signal.update({
+        "ready": accepted_direction in {"BULLISH", "BEARISH"},
+        "market_direction": accepted_direction,
+        "market_direction_reason": reason,
+        "entry_direction": entry_direction,
+        "exit_bullish_position": bool(direction_changed and previous_direction == "BULLISH"),
+        "exit_bearish_position": bool(direction_changed and previous_direction == "BEARISH"),
+        "setup_key": str(entry_vertex.get("pivot_key") or "") if entry_direction else str(direction_vertex.get("pivot_key") or ""),
+        "source_key": source_key,
         "session": session,
         "cycle_key": str(cycle_key),
-        "source_key": source_key,
         "soxl_age_sec": age,
-        "soxl_source_timestamp": stamp,
-        "soxl_completed_bar_timestamp": _safe_float(latest.get("timestamp"), 0.0),
-        "soxl_completed_bar_close": _safe_float(latest.get("close"), 0.0),
+        "soxl_source_timestamp": stamp_1m,
+        "soxl_completed_bar_timestamp": stamp_1m,
+        "soxl_completed_bar_close": _safe_float(latest_1m.get("close"), 0.0),
+        "soxl_completed_15m_timestamp": stamp_15m,
+        "soxl_completed_15m_count": len(bars_15m),
+        "vertex": vertex,
+        "soxl": {
+            "ready": accepted_direction in {"BULLISH", "BEARISH"},
+            "structure_pattern": direction_vertex.get("structure_pattern") or "UNCONFIRMED",
+            "entry_structure_1m": entry_vertex.get("structure_pattern") or "UNCONFIRMED",
+            "reason": reason,
+            "diagnostic": vertex["diagnostic"],
+        },
+        "reason": reason,
+        "trade_signal": trade_signal,
     })
-    vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
-    # Persist every confirmed pivot for the active USA trading cycle. This history
-    # survives process restarts and KST date rollover; a new cycle starts fresh.
+
+    # Persist both timeframes independently. The official direction/baseline is
+    # advanced only by the trade adapter after the 15m/1m alignment is accepted.
     accumulated_highs = [
-        dict(item) for item in list(vertex.get("pivot_highs") or [])
+        dict(item) for item in list(direction_vertex.get("pivot_highs") or [])
         if isinstance(item, dict)
     ][-2000:]
     accumulated_lows = [
-        dict(item) for item in list(vertex.get("pivot_lows") or [])
+        dict(item) for item in list(direction_vertex.get("pivot_lows") or [])
         if isinstance(item, dict)
     ][-2000:]
-    history_snapshot = dict(saved_snapshot) if saved_snapshot else {
-        "algorithm": "VERTEX_DETECTION_V2", "symbol": "SOXL", "version": 2,
+    accumulated_entry_highs = list(vertex.get("entry_pivot_highs") or [])
+    accumulated_entry_lows = list(vertex.get("entry_pivot_lows") or [])
+    history_snapshot = dict(saved_snapshot) if same_cycle_history else {
+        "algorithm": "VERTEX_DETECTION_V2",
+        "symbol": "SOXL",
+        "version": 2,
         "direction": previous_direction or "",
     }
     history_changed = (
         not same_cycle_history
         or history_snapshot.get("pivot_highs") != accumulated_highs
         or history_snapshot.get("pivot_lows") != accumulated_lows
+        or history_snapshot.get("pivot_highs_1m") != accumulated_entry_highs
+        or history_snapshot.get("pivot_lows_1m") != accumulated_entry_lows
         or str(history_snapshot.get("cycle_key") or "") != str(cycle_key)
     )
     history_snapshot.update({
         "algorithm": "VERTEX_DETECTION_V2",
         "symbol": "SOXL",
         "version": 2,
+        "timeframe": "15M_DIRECTION_1M_ENTRY",
         "cycle_key": str(cycle_key),
         "pivot_highs": accumulated_highs,
         "pivot_lows": accumulated_lows,
+        "pivot_highs_1m": accumulated_entry_highs,
+        "pivot_lows_1m": accumulated_entry_lows,
         "history_updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
     })
     if not same_cycle_history:
-        # A new USA cycle gets a fresh pivot baseline, but the last accepted
-        # official direction is retained until a new structure is accepted.
         history_snapshot["high"] = None
         history_snapshot["low"] = None
+        history_snapshot["high_1m"] = None
+        history_snapshot["low_1m"] = None
         history_snapshot["structure_key"] = ""
     market_state["last_vertex_pivot_snapshot"] = history_snapshot
     if history_changed:
         saver = globals().get("_market_regime_state_save")
         if callable(saver):
             saver()
-    # Record each newly confirmed inverse pivot as a file-log event independently
-    # of Telegram delivery. Deduplicate by pivot identity across polling cycles.
+
     if bool(vertex.get("new_vertex")):
         detected_key = str(vertex.get("pivot_key") or "").strip()
         last_logged_key = str(market_state.get("last_vertex_detected_log_key") or "")
@@ -4122,7 +4357,6 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             latest = vertex.get("latest_pivot_high")
             previous_price = _safe_float((previous or {}).get("price"), None)
             latest_price = _safe_float((latest or {}).get("price"), None)
-            direction = str(signal.get("market_direction") or "WAIT").upper().strip()
             comparison = (
                 "상승" if previous_price is not None and latest_price is not None and latest_price > previous_price
                 else "하락" if previous_price is not None and latest_price is not None and latest_price < previous_price
@@ -4131,8 +4365,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             file_logger = globals().get("log_to_file")
             if callable(file_logger):
                 file_logger(
-                    "🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] "
-                    f"| symbol=SOXL | direction={direction} | comparison={comparison} "
+                    "🔎 [USA] [VERTEX DETECTION] [NEW 15M STRUCTURE] "
+                    f"| symbol=SOXL | direction={accepted_direction} | comparison={comparison} "
                     f"| previous={previous_price if previous_price is not None else 'N/A'} "
                     f"| latest={latest_price if latest_price is not None else 'N/A'} "
                     f"| key={detected_key} | {vertex.get('diagnostic') or ''}"
@@ -4141,9 +4375,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             saver = globals().get("_market_regime_state_save")
             if callable(saver):
                 saver()
-    # Observer notices run in the data-evaluation path, not the trade adapter:
-    # AUTO, order windows, pending orders, and account readiness must not suppress
-    # pivot discovery or the first post-restart direction restore.
+
     live_config = globals().get("LIVE_CONFIG")
     startup_notice_sent = bool(
         live_config.get("_USA_VERTEX_STARTUP_NOTICE_SENT")
@@ -4156,9 +4388,6 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             if bool(vertex.get("new_vertex")) or bool(vertex.get("bootstrap")):
                 notice_sent = bool(notifier(signal, market_state))
             elif not startup_notice_sent:
-                # A saved SOXL vertex is already the official baseline. Once the
-                # first fresh completed-bar evaluation is available after restart,
-                # announce that restored direction even if no new pivot formed.
                 saved = market_state.get("last_vertex_pivot_snapshot")
                 saved_high = saved.get("high") if isinstance(saved, dict) else None
                 saved_direction = str(
@@ -4182,16 +4411,12 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                         "entry_direction": "",
                         "previous_pivot_high": restored_high,
                         "latest_pivot_high": restored_high,
-                        "pivot_key": str(
-                            saved.get("structure_key") or ""
-                        ),
+                        "pivot_key": str(saved.get("structure_key") or ""),
                     })
                     restored_signal["market_direction"] = saved_direction
                     restored_signal["vertex"] = restored_vertex
                     notice_sent = bool(
-                        notifier(
-                            restored_signal, market_state, startup_restore=True
-                        )
+                        notifier(restored_signal, market_state, startup_restore=True)
                     )
             if notice_sent and isinstance(live_config, dict):
                 live_config["_USA_VERTEX_STARTUP_NOTICE_SENT"] = True
@@ -4791,15 +5016,24 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         latest_vertex = vertex.get("latest_pivot_high")
         if not isinstance(latest_vertex, dict):
             return
+        previous_snapshot = market_state.get("last_vertex_pivot_snapshot")
+        previous_snapshot = previous_snapshot if isinstance(previous_snapshot, dict) else {}
         market_state["last_vertex_pivot_snapshot"] = {
             "algorithm": "VERTEX_DETECTION_V2",
             "symbol": "SOXL",
             "version": 2,
+            "timeframe": "15M_DIRECTION_1M_ENTRY",
             "direction": str(signal.get("market_direction") or "WAIT").upper(),
             "pattern": "VERTEX",
             "high": dict(latest_vertex),
             "low": dict(vertex.get("latest_pivot_low"))
                 if isinstance(vertex.get("latest_pivot_low"), dict) else None,
+            "high_1m": dict(vertex.get("entry_latest_pivot_high"))
+                if isinstance(vertex.get("entry_latest_pivot_high"), dict)
+                else previous_snapshot.get("high_1m"),
+            "low_1m": dict(vertex.get("entry_latest_pivot_low"))
+                if isinstance(vertex.get("entry_latest_pivot_low"), dict)
+                else previous_snapshot.get("low_1m"),
             "cycle_key": str(signal.get("cycle_key") or ""),
             "pivot_highs": [
                 dict(item) for item in list(vertex.get("pivot_highs") or [])
@@ -4807,6 +5041,14 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             ][-2000:],
             "pivot_lows": [
                 dict(item) for item in list(vertex.get("pivot_lows") or [])
+                if isinstance(item, dict)
+            ][-2000:],
+            "pivot_highs_1m": [
+                dict(item) for item in list(vertex.get("entry_pivot_highs") or [])
+                if isinstance(item, dict)
+            ][-2000:],
+            "pivot_lows_1m": [
+                dict(item) for item in list(vertex.get("entry_pivot_lows") or [])
                 if isinstance(item, dict)
             ][-2000:],
             "structure_key": str(vertex.get("pivot_key") or ""),
