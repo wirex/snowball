@@ -368,7 +368,7 @@ def _market_regime_market_state(mode, session_date):
                 "usa_flash_crash_cooldown_until",
             )
         }
-        # A structure cycle may span the NY session-date boundary. Keep the
+        # A Vertex direction cycle may span the NY session-date boundary. Keep the
         # last entry direction so a continuing trend cannot trigger a second
         # BUY merely because the daily direction snapshot was rolled over.
         previous_vertex_entry_direction = str(
@@ -411,6 +411,11 @@ def _market_regime_market_state(mode, session_date):
         previous_direction = str(
             market.get("last_confirmed_direction") or ""
         ).upper().strip()
+        previous_direction_source = str(
+            market.get("last_confirmed_direction_source") or ""
+        ).upper().strip()
+        if mode == "USA" and previous_direction_source != "VERTEX_DETECTION_V1":
+            previous_direction = ""
         previous_direction_snapshot = {}
         if previous_direction in ("BULLISH", "BEARISH"):
             previous_direction_snapshot = {
@@ -441,8 +446,9 @@ def _market_regime_market_state(mode, session_date):
                     market.get("last_confirmed_sample_bucket"), None
                 ),
             }
-        else:
-            # Migrate a direction saved by releases before restart snapshots existed.
+        elif mode == "KOR":
+            # KOR keeps its legacy saved-direction migration. USA must never
+            # reinterpret an old SOXX HH/HL/LH/LL direction as Vertex V1.
             legacy_direction = str(
                 market.get("last_direction") or ""
             ).upper().strip()
@@ -1840,7 +1846,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/{USA_TIMING_CONFIRM_BARS} 완료 "
             "(서로 다른 연속 완료 5분봉 기준)",
             "• 판정 기준: SOXX 확정 역피봇 고점 2개만 공식 방향 판정에 사용합니다.",
-            "• 신규 진입: SOXX BOS 및 서로 다른 완료 1분봉 2회 확인 후 별도 진행",
+            "• 신규 진입: 새 역피봇 고점으로 방향 전환이 확정되면 AUTO·세션·잔고·미체결·리스크 검증 후 진행",
             f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
             "• 이 메시지는 방향 상태 알림이며 신규 매수·매도 주문 지시가 아닙니다.",
         ]
