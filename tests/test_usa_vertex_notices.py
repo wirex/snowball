@@ -154,6 +154,24 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertNotIn("last_vertex_notice_key", state)
         self.assertTrue(any("Telegram 미전송" in item for item in logs))
 
+    def test_confirmed_direction_reversal_suppresses_duplicate_observer_notice(self):
+        notify, messages, _logs = self._runtime()
+        state = {}
+        signal = self._signal(direction="BEARISH", direction_changed=True)
+        signal["vertex"].update({
+            "breakout_confirmed": True,
+            "trigger_type": "SUPPORT_BREAKDOWN",
+            "breakout_level": 132.0,
+        })
+        signal["trade_signal"]["entry"] = {
+            "direction": "BEARISH",
+            "ticker": "SOXS",
+        }
+
+        self.assertFalse(notify(signal, state))
+        self.assertEqual(messages, [])
+        self.assertNotIn("last_vertex_notice_key", state)
+
     def test_new_lower_vertex_announces_bearish_and_deduplicates(self):
         notify, messages, logs = self._runtime()
         state = {}
