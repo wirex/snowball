@@ -38,6 +38,24 @@ def pivot(timestamp, index, price):
 
 
 class ConfirmedInversePivotDetectionTests(unittest.TestCase):
+    def test_minor_highs_without_0_3_percent_close_reversal_are_ignored(self):
+        bars = make_bars(
+            [35.00, 35.10, 35.06, 35.08, 35.02, 35.20, 35.15, 35.00, 34.90],
+        )
+        for bar in bars:
+            bar["close"] = bar["high"]
+        pivots = confirmed_inverse_pivot_highs(bars)
+        self.assertEqual([round(item["price"], 2) for item in pivots], [35.20])
+
+    def test_descending_market_minor_bounces_do_not_create_multiple_vertices(self):
+        bars = make_bars(
+            [35.70, 35.40, 35.20, 35.28, 35.22, 35.30, 35.18, 35.24, 35.10, 35.16, 34.95],
+        )
+        for bar in bars:
+            bar["close"] = bar["high"]
+        pivots = confirmed_inverse_pivot_highs(bars)
+        self.assertLessEqual(len(pivots), 1)
+
     def test_only_completed_right_side_bars_confirm_a_pivot_high(self):
         bars = make_bars([1, 2, 5])
         self.assertEqual(confirmed_inverse_pivot_highs(bars), [])
