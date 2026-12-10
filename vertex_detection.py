@@ -118,6 +118,7 @@ def analyze_vertex_detection(
     *,
     previous_direction="",
     previous_pivot_high=None,
+    last_entry_direction="",
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
 ):
@@ -132,6 +133,9 @@ def analyze_vertex_detection(
     saved_direction = str(previous_direction or "").upper().strip()
     if saved_direction not in {"BULLISH", "BEARISH"}:
         saved_direction = ""
+    saved_entry_direction = str(last_entry_direction or "").upper().strip()
+    if saved_entry_direction not in {"BULLISH", "BEARISH"}:
+        saved_entry_direction = ""
     saved_pivot = (
         dict(previous_pivot_high)
         if isinstance(previous_pivot_high, dict) else None
@@ -283,6 +287,16 @@ def analyze_vertex_detection(
         direction in {"BULLISH", "BEARISH"}
         and direction != saved_direction
     )
+    # Startup bootstrap restores direction without replaying a historical trade.
+    # The first new vertex in that direction may still create its first BUY.
+    # Once the adapter records an accepted/adopted entry for this direction,
+    # subsequent same-direction vertices are observer-only.
+    entry_direction = (
+        direction
+        if direction in {"BULLISH", "BEARISH"}
+        and (direction_changed or saved_entry_direction != direction)
+        else ""
+    )
     pivot_key = _pivot_key(previous_pivot, latest_pivot)
     result.update({
         "ready": direction in {"BULLISH", "BEARISH"},
@@ -296,9 +310,9 @@ def analyze_vertex_detection(
         "pivot_key": pivot_key,
         "new_vertex": True,
         "direction_changed": direction_changed,
-        "entry_direction": direction if direction_changed else "",
-        "bullish_setup": direction_changed and direction == "BULLISH",
-        "bearish_setup": direction_changed and direction == "BEARISH",
+        "entry_direction": entry_direction,
+        "bullish_setup": bool(entry_direction == "BULLISH"),
+        "bearish_setup": bool(entry_direction == "BEARISH"),
         "reason": reason,
         "diagnostic": (
             "VERTEX_DETECTION_V1 | "
@@ -320,6 +334,7 @@ def analyze_usa_vertex_detection(
     source_key="",
     previous_direction="",
     previous_pivot_high=None,
+    last_entry_direction="",
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
 ):
@@ -329,16 +344,20 @@ def analyze_usa_vertex_detection(
         soxx_price,
         previous_direction=previous_direction,
         previous_pivot_high=previous_pivot_high,
+        last_entry_direction=last_entry_direction,
         left_bars=left_bars,
         right_bars=right_bars,
     )
     direction = str(vertex.get("direction") or "WAIT").upper()
-    entry_direction = direction if vertex.get("direction_changed") else ""
+    entry_direction = str(vertex.get("entry_direction") or "").upper()
     signal_key = str(vertex.get("pivot_key") or "") if entry_direction else ""
 
     def exit_spec(held_direction):
         opposite = "BEARISH" if held_direction == "BULLISH" else "BULLISH"
-        triggered = bool(entry_direction and entry_direction == opposite)
+        triggered = bool(
+            vertex.get("direction_changed")
+            and direction == opposite
+        )
         return {
             "triggered": triggered,
             "signal_direction": entry_direction if triggered else "",
