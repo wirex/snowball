@@ -158,7 +158,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.17"
+VERSION = "12.10.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1882,6 +1882,7 @@ def send_telegram_message(
         not _manual_command_output
         and not _verified_trade_fill
         and not _telegram_strategy_trade_signal
+        and not _telegram_usa_structure_notice
     ):
         _filtered_telegram_msg, _inverse_telegram_message = (
             _filter_inverse_etf_telegram_message(msg)

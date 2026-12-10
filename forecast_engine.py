@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.10.17"
-
+VERSION = "12.10.18"
 # USA swing-structure trading is evaluated separately; this six-ETF score remains diagnostic context.
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
