@@ -2066,7 +2066,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
 
     # USA restores only a full status explicitly produced by Vertex Detection V1.
-    # Old SOXL 역피봇 고점 상승 and 역피봇 고점 하락 snapshots/messages are never migrated.
+    # Old SOXX 역피봇 고점 상승 and 역피봇 고점 하락 snapshots/messages are never migrated.
     if mode == "USA":
         try:
             state = _market_regime_state_load()
@@ -2096,6 +2096,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 and "[USA] [DIRECTION] [DECISION ENGINE]" in first_line
                 and "[VERTEX DETECTION]" in first_line
                 and (not saved_source or saved_source == "VERTEX_DETECTION_V1")
+                and "SOXL" in saved_message
+                and "SOXX" not in saved_message
             ):
                 restore_message = "\n".join([
                     "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
@@ -3622,7 +3624,7 @@ def _market_regime_usa_flash_crash_snapshot(now_kst=None):
     qqq = _read_risk("QQQ")
     if not bool(soxx.get("ready")):
         return _empty_result(
-            str(soxx.get("reason") or "SOXL 완료 1분봉 대기"),
+            str(soxx.get("reason") or "SOXX 완료 1분봉 대기"),
             soxx=soxx,
             qqq=qqq,
         )
@@ -3855,17 +3857,18 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     saved_snapshot = market_state.get("last_vertex_pivot_snapshot")
     saved_snapshot = (
         saved_snapshot
-        if isinstance(saved_snapshot, dict)
-        and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+        if (
+            isinstance(saved_snapshot, dict)
+            and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+            and str(saved_snapshot.get("symbol") or "").upper() == "SOXL"
+        )
         else {}
     )
     previous_direction = str(saved_snapshot.get("direction") or "").upper().strip()
     previous_pivot = saved_snapshot.get("high")
     previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
     last_entry_direction = str(
-        market_state.get("last_vertex_entry_direction")
-        or market_state.get("last_trade_direction")
-        or ""
+        market_state.get("last_vertex_entry_direction") or ""
     ).upper().strip()
     if last_entry_direction not in {"BULLISH", "BEARISH"}:
         last_entry_direction = ""
