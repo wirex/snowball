@@ -3050,6 +3050,44 @@ def _refresh_usa_symbol_market_db(now_ts=None):
             last_error=error,
             now_ts=current_ts,
         )
+    # Vertex Detection V1 consumes SOXL completed 1m candles, but SOXL is
+    # deliberately excluded from the six-factor reference/scoring universe.
+    # Collect it through the same per-symbol KIS/SQLite pipeline as a separate
+    # observer feed so the vertex reader always has its own completed bars.
+    soxl_error = ""
+    soxl_snapshot = None
+    try:
+        soxl_session = usa_session_from_kst(
+            datetime.fromtimestamp(current_ts, timezone.utc).astimezone(
+                ZoneInfo("Asia/Seoul")
+            )
+        )
+        soxl_exchanges = _usa_kis_exchange_routes_for_symbol(
+            "SOXL", soxl_session, now_ts=current_ts
+        )
+        if not soxl_exchanges:
+            soxl_error = f"KIS SOXL {soxl_session} 거래소 경로 미설정"
+        else:
+            soxl_snapshot, soxl_exchange_errors = _fetch_kis_usa_instrument_snapshot(
+                "SOXL",
+                soxl_exchanges,
+                current_ts,
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+            )
+            if soxl_exchange_errors:
+                soxl_error = "; ".join(str(item) for item in soxl_exchange_errors)
+    except Exception as soxl_exc:
+        soxl_error = f"{type(soxl_exc).__name__}: {str(soxl_exc)[:180]}"
+    _symbol_market_db_upsert_snapshot(
+        "SOXL",
+        soxl_snapshot if isinstance(soxl_snapshot, dict) else None,
+        fetch_status="READY" if isinstance(soxl_snapshot, dict) else "NO_DATA",
+        last_error=soxl_error,
+        now_ts=current_ts,
+    )
+    if soxl_error:
+        errors["SOXL"] = soxl_error
+
     database_rows = _symbol_market_db_get_snapshots(symbols, now_ts=current_ts)
     database_rows["source"] = "KIS OpenAPI per-symbol database"
     database_rows["errors"] = {
