@@ -3822,7 +3822,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     now_ts = now_kst.timestamp()
     session = get_usa_session(now_kst)
     _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
-    market_state = _market_regime_market_state("USA", session_date) or {}
+    market_state = _market_regime_market_state("USA", session_date)
+    state_unavailable = not isinstance(market_state, dict)
+    if state_unavailable:
+        market_state = {}
     saved_snapshot = market_state.get("last_vertex_pivot_snapshot")
     saved_snapshot = (
         saved_snapshot
@@ -3880,6 +3883,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             "trade_signal": trade_signal,
         }
 
+    if state_unavailable:
+        return _wait("Vertex Detection 상태 파일 확인 불가 — 방향 및 신규 신호 판정 보류")
     if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
         return _wait(f"미국장 Vertex 감시 가능 세션 아님({session})")
     bar_reader = globals().get("_symbol_market_db_get_bars")
