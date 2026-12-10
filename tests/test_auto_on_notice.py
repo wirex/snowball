@@ -51,7 +51,8 @@ class AutoOnNoticeTests(unittest.TestCase):
         stop_thread = SERVER_SOURCE[stop_start:] if stop_end < 0 else SERVER_SOURCE[stop_start:stop_end]
         self.assertNotIn("STOP_ARM_TS", stop_thread)
         self.assertNotIn("[STOP_ARM]", stop_thread)
-        self.assertIn("if is_observation_mode():", stop_thread)
+        self.assertNotIn("if is_observation_mode():", stop_thread)
+        self.assertIn("_execute_stop_loss_order(", stop_thread)
         self.assertIn('LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)', stop_thread)
 
     def test_auto_robot_icon_uses_current_direction_only_while_auto_is_on(self):
