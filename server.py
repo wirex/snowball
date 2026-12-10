@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.44
-# 12.10.44: Scan the latest 15 completed SOXL 1m bars; accept confirmed pivot pairs before 15 bars are available.
+# Version: 12.11.02
+# 12.11.02: Align startup diagnostics with active SOXL Vertex Detection V2 and correct source version labels.
 # 12.10.42: Audit reversal SELL actions in TRADING independently of AUTO and retry failed sheet delivery.
 # 12.10.41: Add standard-pivot ATR-buffer early exits without changing Vertex direction authority.
 # 12.10.40: Record explicit Telegram trading commands, including AUTO ON/OFF, in TRADING worksheet.
@@ -171,10 +171,11 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-# 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
+# 12.10.44: Scan the latest 15 completed SOXL 1m bars; accept confirmed V2 pivot pairs before 15 bars are available.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
+# 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.01"
+VERSION = "12.11.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12968,7 +12969,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
-        "USA SOXX Vertex Detection V1 (inverse-pivot high comparison); six ETF score is reference-only. "
+        "USA SOXL Vertex Detection V2 (15-bar HH/HL or LH/LL two-pivot structure); six ETF score is reference-only. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
