@@ -835,12 +835,12 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
         "BULLISH": (
             "BULLISH — 저항 돌파 확인"
             if vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
-            else "BULLISH — 역피봇 고점 상승"
+            else "BULLISH — 피봇 고점·저점 동반 상승(HH/HL)"
         ),
         "BEARISH": (
             "BEARISH — 지지 이탈 확인"
             if vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
-            else "BEARISH — 역피봇 고점 하락"
+            else "BEARISH — 피봇 고점·저점 동반 하락(LH/LL)"
         ),
     }.get(direction, "WAIT — 최근 2개 고점·저점 피봇 비교 대기")
     change = _safe_float(vertex.get("high_change_pct"), None)
@@ -867,8 +867,8 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
         if vertex.get("breakout_confirmed") else ""
     )
     return (
-        f"• 공식 방향: {label} | 이전 역피봇 고점={_price(previous)} "
-        f"→ 새 역피봇 고점={_price(latest)} | 변화={change_text}{breakout} | {action}"
+        f"• 공식 방향: {label} | 이전 고점 피봇={_price(previous)} "
+        f"→ 새 고점 피봇={_price(latest)} | 변화={change_text}{breakout} | {action}"
         + (f" | 진단: {detail}" if detail else "")
     )
 
@@ -3995,9 +3995,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         )
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
-    if not isinstance(bars, list) or len(bars) < 6:
+    if not isinstance(bars, list) or len(bars) < 10:
         count = len(bars) if isinstance(bars, list) else 0
-        return _wait(f"SOXL 완료 1분봉 부족({count}/6)")
+        return _wait(f"SOXL 완료 1분봉 부족({count}/10)")
     latest = bars[-1] if isinstance(bars[-1], dict) else {}
     stamp = _safe_float(latest.get("timestamp"), 0.0)
     age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
@@ -4013,10 +4013,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
 
     source_key = f"SOXL:{int(stamp)}"
     live_config = globals().get("LIVE_CONFIG")
-    reversal_pct = (
-        _safe_float(live_config.get("VERTEX_REVERSAL_PERCENT"), 0.3)
-        if isinstance(live_config, dict) else 0.3
-    )
+    reversal_pct = None  # V2 uses symmetric confirmed pivots; no ZigZag reversal filter.
     signal = analyze_usa_vertex_detection(
         bars,
         soxl_price=price,
