@@ -5064,15 +5064,47 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         return False
     market_state["last_strategy_source_key"] = source_key
 
+    vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
+    is_new_vertex = bool(vertex.get("new_vertex"))
+    is_bootstrap_vertex = bool(vertex.get("bootstrap"))
     file_logger = globals().get("log_to_file")
-    if callable(file_logger):
+    if callable(file_logger) and (is_new_vertex or is_bootstrap_vertex):
         file_logger(format_strategy_snapshot(trade_signal))
 
-    # Record and notify each newly confirmed SOXX pivot pair before account/order gates.
-    # BUY/SELL dispatch and actual order execution are handled separately below.
+    # Observer alert is independent of the trade event and order authorization.
     structure_notifier = globals().get("_market_regime_notify_usa_vertex_detection")
     if callable(structure_notifier):
         structure_notifier(signal, market_state)
+
+    def persist_vertex_baseline():
+        latest_vertex = vertex.get("latest_pivot_high")
+        if not isinstance(latest_vertex, dict):
+            return
+        market_state["last_swing_structure_snapshot"] = {
+            "algorithm": "VERTEX_DETECTION_V1",
+            "version": 1,
+            "direction": str(signal.get("market_direction") or "WAIT").upper(),
+            "pattern": "VERTEX",
+            "high": dict(latest_vertex),
+            "low": None,
+            "structure_key": str(vertex.get("pivot_key") or ""),
+            "source_key": str(trade_signal.get("source_key") or ""),
+            "confirmed_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
+        }
+        market_state["last_swing_structure_notice_direction"] = str(
+            signal.get("market_direction") or ""
+        ).upper()
+        market_state["last_swing_structure_notice_key"] = str(
+            vertex.get("pivot_key") or ""
+        )
+        _market_regime_state_save()
+
+    # A bootstrap or same-direction new vertex advances only the comparison
+    # baseline. It must never create a second BUY in an unchanged direction.
+    if is_bootstrap_vertex or (
+        is_new_vertex and not bool(vertex.get("direction_changed"))
+    ):
+        persist_vertex_baseline()
 
     if str(trade_signal.get("status") or "").upper() != "READY":
         market_state["candidate_direction"] = ""
@@ -5173,7 +5205,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             or entry.get("signal_key")
             or source_key
         )
-        reason = f"USA_SWING_STRUCTURE:{exit_code}:{exit_event_key}"
+        reason = f"USA_VERTEX_DETECTION:{exit_code}:{exit_event_key}"
         previous_reason = str(market_state.get("swing_exit_requested_reason") or "")
         if previous_reason != reason:
             ticker = str(position.get("ticker") or "").upper().strip()
@@ -5196,9 +5228,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "새 SOXX LH/LL 구조 확정 — SOXL 매도 후 SOXS 순방향 전환"
+                    "새 역피봇 고점 하락 — SOXL 매도 후 SOXS 순방향 전환"
                     if event_direction == "BEARISH"
-                    else "새 SOXX HH/HL 구조 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                    else "새 역피봇 고점 상승 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
@@ -5215,6 +5247,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             "USA", str(position.get("ticker") or "").upper().strip(),
             reason, now_kst,
         )
+        if is_new_vertex and bool(vertex.get("direction_changed")):
+            persist_vertex_baseline()
         _market_regime_state_save()
         return True
 
@@ -5235,7 +5269,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": str(entry.get("reason") or trade_signal.get("reason") or "SOXX 구조 확정 신호"),
+        "reason": str(entry.get("reason") or trade_signal.get("reason") or "Vertex Detection 방향 전환 신호"),
         "structure_confirmed": True,
     }
     before_direction = str(market_state.get("candidate_direction") or "")
@@ -5257,10 +5291,12 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     if confirmed and last_cycle_entry_direction == entry_direction:
         if callable(file_logger):
             file_logger(
-                f"⏭️ [USA SOXX CYCLE GUARD] 동일 방향 사이클의 최초 매수/진입은 이미 처리됨 "
+                f"⏭️ [USA VERTEX CYCLE GUARD] 동일 방향 사이클의 최초 매수/진입은 이미 처리됨 "
                 f"| direction={entry_direction} | setup={setup_key} "
                 "| 추가 진입 신호 차단"
             )
+        if is_new_vertex and bool(vertex.get("direction_changed")):
+            persist_vertex_baseline()
         return True
     if confirmed and last_cycle_entry_direction != entry_direction:
         # Emit one BUY event for this newly confirmed pivot pair. Mark the
@@ -5275,16 +5311,16 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             refreshed_state["last_swing_entry_alert_key"] = setup_key
             _market_regime_state_save()
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
-            pattern = "HH/HL" if entry_direction == "BULLISH" else "LH/LL"
+            pattern = "역피봇 고점 상승" if entry_direction == "BULLISH" else "역피봇 고점 하락"
             event = make_trade_event(
                 trade_signal,
                 action="BUY",
                 ticker=ticker,
                 direction=entry_direction,
-                reason_code=str(entry.get("reason_code") or "SOXX_STRUCTURE_ENTRY"),
+                reason_code=str(entry.get("reason_code") or "VERTEX_DETECTION_ENTRY"),
                 reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
                 signal_key=setup_key,
-                confirmation=f"새 SOXX {pattern} 구조 확정 — 구조 확인 즉시 매매 신호",
+                confirmation=f"새 {pattern} 확정 — 순방향 매매 신호",
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
             delivery = dispatch_trade_event(
@@ -5296,6 +5332,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             for delivery_error in delivery.get("errors") or []:
                 if callable(file_logger):
                     file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
+    if is_new_vertex and bool(vertex.get("direction_changed")):
+        persist_vertex_baseline()
     return bool(confirmed)
 
 
