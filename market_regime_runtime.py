@@ -23,8 +23,8 @@ KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
 # USA official direction uses SOXL Vertex Detection V1.
-USA_TIMING_CORE_KEYS = ("SOXL",)
-USA_TIMING_PRIMARY_KEYS = ("SOXL",)
+USA_TIMING_CORE_KEYS = ("SOXX",)
+USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
@@ -32,7 +32,7 @@ USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
 
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
-    """Build the eligible completed 5m sample bucket from SOXL alone."""
+    """Build the eligible completed 5m sample bucket from the six-ETF diagnostic context."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     details = {}
     buckets = {}
@@ -383,7 +383,7 @@ def _market_regime_market_state(mode, session_date):
             ).upper().strip()
         if previous_vertex_entry_direction not in ("BULLISH", "BEARISH"):
             previous_vertex_entry_direction = ""
-        # Preserve the latest confirmed SOXX inverse-pivot highs snapshot across
+        # Preserve the latest confirmed SOXL inverse-pivot highs snapshot across
         # market-date resets so a process restart can report the true last
         # structure state before fresh candles arrive.
         previous_vertex_state = {}
