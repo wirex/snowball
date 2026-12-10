@@ -25,6 +25,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         helper_namespace = {"re": re}
         exec(compile(helper_source, "server.py::_is_trade_signal_sheet_row", "exec"), helper_namespace)
         cls.is_trade_signal_row = staticmethod(helper_namespace["_is_trade_signal_sheet_row"])
+        command_helper_start = cls.server.index("def _is_telegram_trade_command_sheet_row(")
+        command_helper_end = cls.server.find("\ndef ", command_helper_start + 1)
+        command_helper_source = cls.server[command_helper_start:command_helper_end if command_helper_end >= 0 else None]
+        command_namespace = {"re": re}
+        exec(compile(command_helper_source, "server.py::_is_telegram_trade_command_sheet_row", "exec"), command_namespace)
+        cls.is_telegram_trade_command_row = staticmethod(command_namespace["_is_telegram_trade_command_sheet_row"])
         structure_helper_start = cls.server.index("def _is_telegram_usa_vertex_notice(")
         structure_helper_end = cls.server.find("\ndef ", structure_helper_start + 1)
         structure_helper_source = cls.server[structure_helper_start:structure_helper_end if structure_helper_end >= 0 else None]
@@ -136,11 +142,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)", self.sheet_logger)
         self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
 
-    def test_sheet_writer_allows_trade_signals_and_version_banner_only(self):
+    def test_sheet_writer_allows_trade_signals_commands_and_version_banner_only(self):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
+        self.assertIn("is_telegram_trade_command_row = _is_telegram_trade_command_sheet_row(log_msg)", self.sheet_logger)
         self.assertNotIn("startup_direction", self.sheet_logger.lower())
-        expected_gate = "if not (is_trade_signal_row or is_system_version_row):\n        return False"
+        expected_gate = "if not (is_trade_signal_row or is_system_version_row or is_telegram_trade_command_row):\n        return False"
         self.assertIn(expected_gate, self.sheet_logger)
         gate_start = self.sheet_logger.index(expected_gate)
         gate_end = self.sheet_logger.index("# Resolve the event market before choosing B열.", gate_start)
@@ -180,6 +187,25 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertNotIn("is_observation_mode()", buy_source)
         self.assertIn("_daily_single_trade_submit_buy(", buy_source)
         self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', buy_source)
+
+    def test_explicit_telegram_trading_commands_are_allowed_as_sheet_rows(self):
+        accepted = (
+            "🕹️ [TRADE COMMAND] USA /auto on\\n• 동작: AUTO ON — 자동 KIS 주문 허용 요청",
+            "🕹️ [TRADE COMMAND] KOR /auto off\\n• 동작: AUTO OFF — 자동 KIS 주문 차단 요청",
+            "🕹️ [TRADE COMMAND] USA /at on",
+            "🕹️ [TRADE COMMAND] KOR /buy lev",
+        )
+        rejected = (
+            "🕹️ [TRADE COMMAND] USA /auto",
+            "🕹️ [TRADE COMMAND] USA /status",
+            "🕹️ [TRADE COMMAND] AUTO /auto on",
+        )
+        for message in accepted:
+            with self.subTest(message=message):
+                self.assertTrue(self.is_telegram_trade_command_row(message))
+        for message in rejected:
+            with self.subTest(message=message):
+                self.assertFalse(self.is_telegram_trade_command_row(message))
 
     def test_only_exact_startup_banner_is_allowed_as_a_system_row(self):
         accepted = "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.25)..."
@@ -228,7 +254,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.10.36")
+        self.assertEqual(version, "12.10.40")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
