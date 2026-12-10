@@ -692,7 +692,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         # Boot sends one wait notice per selected market before market data is ready.
         self.assertTrue(notice("KOR", None, now_kst=fixed_now))
         self.assertIn("[KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[0])
+        self.assertIn("현재 방향: WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, {"KOR", "USA"})
         self.assertEqual(sheet_rows, [])  # WAIT notice is never written.
@@ -713,11 +713,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # The initial USA WAIT notice must not consume the startup latch.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[1])
+        self.assertIn("현재 방향: WAIT", messages[1])
         self.assertNotIn("BEARISH", messages[1])
         self.assertEqual(pending, {"USA"})
 
-        # USA's current direction must come from SOXX structure. The
+        # USA's current direction must come from Vertex Detection V1. The
         # reference-model confidence and the 5m persistence counter do not
         # suppress the structure direction; entry checks remain independent.
         usa_first = {
@@ -735,8 +735,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("6개 ETF 참고 점수: +29.98/100", messages[2])
         self.assertIn("판정: READY", messages[2])
         self.assertIn("6개 ETF 참고 합의도: 45%", messages[2])
-        self.assertIn("BOS", messages[2])
-        self.assertIn("완료 1분봉 2회", messages[2])
+        self.assertIn("Vertex Detection V1", messages[2])
+        self.assertIn("역피봇 고점", messages[2])
         self.assertNotIn("판정 품질 미충족", messages[2])
         self.assertNotIn("KOR", messages[2])
         self.assertEqual(pending, set())
@@ -839,7 +839,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(pending, {"USA"})
         self.assertEqual(sheet_rows, [])
 
-        # A live SOXX BULLISH structure overrides the persisted BEARISH snapshot,
+        # A live Vertex BULLISH direction overrides the persisted BEARISH snapshot,
         # even while reference consensus is weak and 5m persistence is 1/2.
         live_bullish = {
             "evaluated": True,
