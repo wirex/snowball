@@ -1,6 +1,7 @@
 """Non-trade Vertex structure notices stay in file logs; trade events use the trade dispatcher."""
 import time
 import unittest
+from pathlib import Path
 from market_regime_runtime import install_market_regime_runtime
 
 STRATEGY_ID = "VERTEX_DETECTION_V2"
@@ -70,6 +71,23 @@ class UsaVertexNoticeTests(unittest.TestCase):
         notify, messages, _logs = self._runtime()
         self.assertTrue(notify(self._signal(), {}))
         self.assertEqual(messages, [])
+
+    def test_usa_startup_and_direction_only_updates_are_file_log_only(self):
+        source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
+        startup_start = source.index("def _market_regime_startup_direction_notice(")
+        startup_end = source.index("\\ndef ", startup_start + 1)
+        startup = source[startup_start:startup_end]
+        self.assertIn("[USA] [STARTUP DIRECTION — FILE LOG ONLY]", startup)
+        self.assertIn('pending.discard("USA")', startup)
+
+        timing_start = source.index("def _market_regime_notify_direction_change(")
+        timing_end = source.index("\\ndef ", timing_start + 1)
+        timing = source[timing_start:timing_end]
+        self.assertIn("[USA] [DIRECTION TIMING — FILE LOG ONLY]", timing)
+        file_only_start = timing.index("if is_usa_vertex_direction:\\n        # The official direction/timing update")
+        sender_start = timing.index("sent = bool(send_telegram_message", file_only_start)
+        self.assertLess(file_only_start, sender_start)
+        self.assertIn("return True", timing[file_only_start:sender_start])
 
     def test_runtime_installer_exports_soxl_bar_age_setting(self):
         import market_regime_runtime as runtime
