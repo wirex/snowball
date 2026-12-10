@@ -7,6 +7,7 @@ from vertex_detection import (
     analyze_usa_vertex_detection,
     confirmed_inverse_pivot_highs,
     confirmed_inverse_pivot_lows,
+    confirmed_pivot_highs,
     format_daily_pivot_low_sequence,
 )
 
@@ -126,6 +127,70 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
             confirmed_inverse_pivot_highs(bars_a),
             confirmed_inverse_pivot_highs(bars_b),
         )
+
+
+class StandardPivotEarlyExitTests(unittest.TestCase):
+    def test_standard_pivot_highs_detect_confirmed_swing_highs(self):
+        bars = make_bars([10, 11, 12, 11, 10, 11, 13, 11, 10])
+        self.assertEqual([item["price"] for item in confirmed_pivot_highs(bars)], [12.0, 13.0])
+
+    def test_bullish_standard_pivot_break_triggers_sell_without_direction_flip(self):
+        highs = [12, 11, 10, 11, 12, 11, 10, 11, 12, 11, 10, 11, 12, 11, 10, 11, 12, 11, 9, 8]
+        lows =  [10,  9,  8,  9, 10,  9,  8,  9, 10,  9,  8,  9, 10,  9,  8,  9, 10,  9, 7, 6]
+        bars = make_bars(highs, lows)
+        for bar in bars:
+            bar["close"] = bar["low"] + 0.4
+        bars[-2]["close"], bars[-1]["close"] = 8.5, 7.5
+        result = analyze_usa_vertex_detection(
+            bars, soxl_price=7.5, previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 19 * 60, 19, 20.0),
+            previous_pivot_low=pivot(BASE_TS + 19 * 60, 19, 7.0),
+            last_entry_direction="BULLISH", source_key="SOXL:1800001140",
+        )
+        vertex = result["vertex"]
+        self.assertTrue(vertex["pivot_early_exit_triggered"])
+        self.assertEqual(result["market_direction"], "BULLISH")
+        self.assertFalse(vertex["direction_changed"])
+        exit_spec = result["trade_signal"]["exit_by_direction"]["BULLISH"]
+        self.assertTrue(exit_spec["triggered"])
+        self.assertEqual(exit_spec["reason_code"], "PIVOT_EARLY_EXIT")
+        self.assertEqual(exit_spec["signal_direction"], "BULLISH")
+        self.assertEqual(result["trade_signal"]["entry"]["direction"], "")
+
+    def test_bearish_standard_pivot_break_triggers_soxs_exit(self):
+        highs = [10, 11, 12, 11, 10, 11, 13, 11, 10, 11, 12, 11, 10, 11, 13, 11, 10, 11, 14, 15]
+        lows =  [ 8,  9, 10,  9,  8,  9, 11,  9,  8,  9, 10,  9,  8,  9, 11,  9,  8,  9, 12, 13]
+        bars = make_bars(highs, lows)
+        for bar in bars:
+            bar["close"] = bar["high"] - 0.4
+        bars[-2]["close"], bars[-1]["close"] = 13.5, 14.5
+        result = analyze_usa_vertex_detection(
+            bars, soxl_price=14.5, previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 19 * 60, 19, 20.0),
+            last_entry_direction="BEARISH", source_key="SOXL:1800001140",
+        )
+        vertex = result["vertex"]
+        self.assertTrue(vertex["pivot_early_exit_triggered"])
+        self.assertEqual(result["market_direction"], "BEARISH")
+        exit_spec = result["trade_signal"]["exit_by_direction"]["BEARISH"]
+        self.assertTrue(exit_spec["triggered"])
+        self.assertEqual(exit_spec["reason_code"], "PIVOT_EARLY_EXIT")
+        self.assertEqual(exit_spec["signal_direction"], "BEARISH")
+
+    def test_intrabar_wick_does_not_trigger_regular_pivot_exit(self):
+        highs = [12, 11, 10, 11, 12, 11, 10, 11, 12, 11, 10, 11, 12, 11, 10, 11, 12, 11, 9, 8]
+        lows =  [10,  9,  8,  9, 10,  9,  8,  9, 10,  9,  8,  9, 10,  9,  8,  9, 10,  9, 7, 6]
+        bars = make_bars(highs, lows)
+        for bar in bars:
+            bar["close"] = bar["low"] + 0.8
+        bars[-1]["low"], bars[-1]["close"] = 6.0, 8.8
+        result = analyze_vertex_detection(
+            bars, 8.8, previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 19 * 60, 19, 20.0),
+            previous_pivot_low=pivot(BASE_TS + 19 * 60, 19, 7.0),
+            last_entry_direction="BULLISH",
+        )
+        self.assertFalse(result["pivot_early_exit_triggered"])
 
 
 class VertexDirectionComparisonTests(unittest.TestCase):
