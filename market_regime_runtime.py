@@ -4128,11 +4128,19 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if entry_candidate_direction not in {"BULLISH", "BEARISH"}:
         entry_candidate_direction = "WAIT"
 
+    pending_direction = str(
+        saved_snapshot.get("pending_direction") or ""
+    ).upper().strip()
     alignment = resolve_vertex_timeframe_alignment(
-        candidate_direction, entry_candidate_direction, previous_direction
+        candidate_direction,
+        entry_candidate_direction,
+        previous_direction,
+        pending_direction,
     )
     aligned = bool(alignment.get("aligned"))
     accepted_direction = str(alignment.get("direction") or "WAIT")
+    pending_direction = str(alignment.get("pending_direction") or "")
+    pending_reversal = bool(alignment.get("pending_reversal"))
     bootstrap = bool(alignment.get("bootstrap"))
     direction_changed = bool(alignment.get("direction_changed"))
     entry_direction = ""
@@ -4184,8 +4192,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "entry_1m_direction": entry_candidate_direction,
         "previous_direction": previous_direction or "WAIT",
         "new_vertex": bool(
-            aligned and (
-                direction_vertex.get("new_vertex") or entry_vertex.get("new_vertex")
+            pending_reversal or (
+                aligned and (
+                    direction_vertex.get("new_vertex") or entry_vertex.get("new_vertex")
+                )
             )
         ),
         "direction_changed": direction_changed,
@@ -4330,6 +4340,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "pivot_lows": accumulated_lows,
         "pivot_highs_1m": accumulated_entry_highs,
         "pivot_lows_1m": accumulated_entry_lows,
+        "pending_direction": pending_direction,
         "history_updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
     })
     if not same_cycle_history:
@@ -4386,7 +4397,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                 saved = market_state.get("last_vertex_pivot_snapshot")
                 saved_high = saved.get("high") if isinstance(saved, dict) else None
                 saved_direction = str(
-                    saved.get("direction") or ""
+                    (saved.get("pending_direction") or saved.get("direction") or "")
                 ).upper().strip() if isinstance(saved, dict) else ""
                 if (
                     isinstance(saved, dict)
@@ -4409,6 +4420,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                         "pivot_key": str(saved.get("structure_key") or ""),
                     })
                     restored_signal["market_direction"] = saved_direction
+                    restored_vertex["direction"] = saved_direction
                     restored_signal["vertex"] = restored_vertex
                     notice_sent = bool(
                         notifier(restored_signal, market_state, startup_restore=True)
