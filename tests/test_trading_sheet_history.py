@@ -190,8 +190,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_explicit_telegram_trading_commands_are_allowed_as_sheet_rows(self):
         accepted = (
-            "🕹️ [TRADE COMMAND] USA /auto on\\n• 동작: AUTO ON — 자동 KIS 주문 허용 요청",
-            "🕹️ [TRADE COMMAND] KOR /auto off\\n• 동작: AUTO OFF — 자동 KIS 주문 차단 요청",
+            "🕹️ [TRADE COMMAND] USA /auto on\n• 동작: AUTO ON — 자동 KIS 주문 허용 요청",
+            "🕹️ [TRADE COMMAND] KOR /auto off\n• 동작: AUTO OFF — 자동 KIS 주문 차단 요청",
             "🕹️ [TRADE COMMAND] USA /at on",
             "🕹️ [TRADE COMMAND] KOR /buy lev",
         )
