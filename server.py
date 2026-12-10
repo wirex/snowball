@@ -4456,7 +4456,7 @@ def _is_telegram_trade_command_sheet_row(message):
     title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
     return bool(
         re.fullmatch(
-            r"🕹️ \[TRADE COMMAND\] (?:KOR|USA) /[a-z][a-z0-9_-]*(?:\s+\S+)*",
+            r"🕹️ \[(?:KOR|USA)\] \[TRADE COMMAND\] /[a-z][a-z0-9_-]*(?:\s+\S+)*",
             title_line,
             flags=re.IGNORECASE,
         )
