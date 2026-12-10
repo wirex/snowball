@@ -29,7 +29,11 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertIn("is_start_direction_row", writer)
         self.assertIn("is_final_direction_row", writer)
         self.assertIn('sheet_trend_direction in ("BULLISH", "BEARISH")', writer)
-        self.assertIn("sheet_price_ticker = USA_LEV", writer)
+        direction_start = writer.index('elif sheet_trend_direction in ("BULLISH", "BEARISH"):')
+        direction_end = writer.index("# Preserve a price embedded in the event message", direction_start)
+        usa_direction_price = writer[direction_start:direction_end]
+        self.assertIn("sheet_price_ticker = USA_LEV", usa_direction_price)
+        self.assertNotIn("USA_INV", usa_direction_price)
         self.assertIn('KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV', writer)
 
     def test_usa_soxx_structure_rows_always_record_soxl_reference_quote(self):
