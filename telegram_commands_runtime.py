@@ -126,6 +126,49 @@ def handle_telegram_command(text, chat_id):
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
 
+    if cmd == "/clearpending":
+        # This command never contacts the order endpoint or submits a trade.
+        # The operator must explicitly confirm the broker has no live order.
+        if len(parts) != 3 or str(parts[1]).upper() != "USA" or str(parts[2]).lower() != "confirm":
+            send_telegram_message(
+                "사용법: /clearpending usa confirm\n"
+                "• 증권사 주문내역에 실제 미체결 주문이 없음을 확인한 뒤에만 실행하세요.\n"
+                "• 내부 USA SOXL SELL 대기/청산요청만 초기화하며 보유수량은 잔고로 보정합니다."
+            )
+            return
+        state = _decision_engine_trade_state_load()
+        if not isinstance(state, dict) or state.get("state_load_error"):
+            send_telegram_message("🛑 [PENDING 초기화 거부] 주문 상태 파일을 안전하게 읽지 못했습니다.")
+            return
+        holdings = _decision_engine_market_holdings("USA")
+        if holdings is None:
+            send_telegram_message("🛑 [PENDING 초기화 거부] KIS USA 잔고 확인 실패 — 상태를 변경하지 않았습니다.")
+            return
+        actual_qty = _decision_engine_holding_qty("USA", holdings, "SOXL")
+        result = _decision_engine_clear_stale_sell_pending("USA", "SOXL", state, actual_qty)
+        if result != "CLEARED":
+            send_telegram_message(
+                f"🛑 [PENDING 초기화 거부] {result}\n"
+                "• USA SOXL SELL 대기건과 실제 보유상태를 확인하세요. 상태는 변경하지 않았습니다."
+            )
+            return
+        if not _decision_engine_trade_state_save():
+            send_telegram_message("❌ [PENDING 초기화 실패] 상태 저장 실패 — 서버 로그를 확인하세요.")
+            return
+        log_to_file(
+            f"🧹 [STALE PENDING CLEARED] USA SOXL SELL | verified_balance_qty={actual_qty} "
+            "| pending SELL 및 exit latch 초기화 | 보유 포지션 유지 | 주문 미전송"
+        )
+        send_telegram_message(
+            "✅ [내부 대기 상태 초기화 완료] USA SOXL\n"
+            f"• KIS 실제 보유수량: {actual_qty:,}주 (보유 포지션 유지)\n"
+            "• 내부 SELL 대기기록: 삭제\n"
+            "• 오래된 자동청산 요청: 초기화\n"
+            "• 실제 주문 취소/매도 주문: 전송하지 않음\n"
+            "• 다음 새 확정 매도 신호부터 정상 처리"
+        )
+        return
+
     if cmd in ["/help"]:
         msg = (
             f"🤖 SnowBall 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
@@ -135,7 +178,8 @@ def handle_telegram_command(text, chat_id):
             "• /sync, /sy, /sheet : Google Sheet 설정 동기화\n"
             "• /reset 또는 /re : 당일 리스크/셧다운/보호 상태 초기화 (주의: 리스크 제한 재설정)\n"
             "• /reset kor 또는 /re kor : KOR 신호·보호·타이밍 상태 초기화\n"
-            "• /reset usa 또는 /re usa : USA 신호·레거시 추세엔진 후보 상태 초기화\n\n"
+            "• /reset usa 또는 /re usa : USA 신호·레거시 추세엔진 후보 상태 초기화\n"
+            "• /clearpending usa confirm : 증권사에 미체결 주문이 없음을 확인한 뒤 내부 USA SOXL SELL 대기만 초기화\n\n"
             "⚙️ 자동매매 / 엔진 제어\n"
             "• /auto 또는 /at : 자동매매 ON/OFF 상태 조회\n"
             "• /auto on 또는 /at on : 자동매매 ON (실주문 허용)\n"
