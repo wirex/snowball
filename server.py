@@ -7,6 +7,7 @@ are installed from focused runtime modules.
 """
 # Version: 12.10.09
 # 12.10.09: Rename the SOXX swing-structure strategy identifier to SOXX_STRUCTURE_EDGE_V1; trading logic unchanged.
+# 12.10.09: Log six-ETF USA reference and quality diagnostics to file every five minutes; never use them for orders.
 # 12.10.04: Use nearby green/orange shades for non-trade direction status lights.
 # 12.10.03: Display USA SOXX-structure trade events with SOXL-facing signal labels.
 # 12.09.36: Publish confirmed USA SOXX structure direction changes to Telegram.
@@ -150,7 +151,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.08"
+VERSION = "12.10.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
