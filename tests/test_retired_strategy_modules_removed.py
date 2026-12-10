@@ -48,10 +48,10 @@ class RetiredStrategyPruningTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotIn(f"def {name}(", self.server)
 
-    def test_vertex_detection_v1_is_the_active_soxx_strategy(self):
+    def test_vertex_detection_v2_is_the_active_soxl_strategy(self):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('STRATEGY_ID = "VERTEX_DETECTION_V1"', source)
+        self.assertIn('STRATEGY_ID_V2 = "VERTEX_DETECTION_V2"', source)
         self.assertIn("from vertex_detection import", runtime)
         self.assertNotIn("SOXX_STRUCTURE_EDGE_V1", runtime)
 
