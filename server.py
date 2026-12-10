@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.12
+# Version: 12.10.13
+# 12.10.13: Trade immediately on each new SOXX HH/HL or LH/LL structure in both directions.
 # 12.10.12: Deliver confirmed SOXX structure notices and accept current SOXX strategy trade-event titles.
 # 12.10.11: Fix unterminated USA session schedule string in the startup banner.
 # 12.10.10: Add USA AFTER pre-GAP sell-only liquidation window; retain verified close supervisor safeguards.
@@ -154,7 +155,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.12"
+VERSION = "12.10.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

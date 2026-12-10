@@ -1,4 +1,4 @@
-"""Telegram-only observer notices for newly confirmed SOXX swing structures."""
+"""Telegram notices for newly confirmed SOXX swing structures in both directions."""
 import unittest
 
 from market_regime_runtime import install_market_regime_runtime
@@ -71,7 +71,7 @@ class UsaStructureNoticeTests(unittest.TestCase):
             "soxx": soxx,
         }
 
-    def test_lh_ll_notice_is_sent_while_bos_waits_and_deduplicated_by_pivots(self):
+    def test_lh_ll_notice_announces_soxs_direction_and_deduplicates_pivots(self):
         notify, messages, logs = self._runtime([False, True, True])
         state = {}
         signal = self._signal("LH_LL")
@@ -87,9 +87,9 @@ class UsaStructureNoticeTests(unittest.TestCase):
         self.assertIn("[USA] [SOXX STRUCTURE CONFIRMED] BEARISH", message)
         self.assertIn("LH/LL 하락 구조", message)
         self.assertIn("고점 → LL → LH", message)
-        self.assertIn("LL 하향 BOS 대기", message)
-        self.assertIn("관찰 알림", message)
-        self.assertIn("매매 신호나 주문이 아닙니다", message)
+        self.assertIn("순방향 매매 신호: SOXS 매수 (BUY)", message)
+        self.assertIn("새 구조 확정 알림", message)
+        self.assertNotIn("BOS", message)
 
         # Repeated evaluations of the same confirmed pivot pair do not repeat the notice.
         self.assertFalse(notify(signal, state))
@@ -103,7 +103,7 @@ class UsaStructureNoticeTests(unittest.TestCase):
         self.assertTrue(notify(changed, state))
         self.assertEqual(len(messages), 3)
 
-    def test_hh_hl_notice_is_also_sent_without_bypassing_bos(self):
+    def test_hh_hl_notice_announces_soxl_direction(self):
         notify, messages, _logs = self._runtime([True])
         state = {}
         self.assertTrue(notify(self._signal("HH_HL"), state))
@@ -111,7 +111,9 @@ class UsaStructureNoticeTests(unittest.TestCase):
         self.assertIn("[USA] [SOXX STRUCTURE CONFIRMED] BULLISH", message)
         self.assertIn("HH/HL 상승 구조", message)
         self.assertIn("저점 → HH → HL", message)
-        self.assertIn("HH 상향 BOS 대기", message)
+        self.assertIn("순방향 매매 신호: SOXL 매수 (BUY)", message)
+        self.assertIn("새 구조 확정 알림", message)
+        self.assertNotIn("BOS", message)
 
 
 if __name__ == "__main__":

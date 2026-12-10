@@ -136,15 +136,18 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("VIXY", trade_path)
         self.assertIn("dispatch_trade_event(", trade_path)
         self.assertIn("_market_regime_notify_usa_swing_structure(", trade_path)
-        self.assertIn("반전 관찰", trade_path)
-        self.assertIn("swing_lh_watch_active", trade_path)
-        self.assertIn("서로 다른 완료 1분봉 종가 2회 연속 돌파 확인", trade_path)
+        self.assertNotIn("swing_lh_watch_active", trade_path)
+        self.assertIn('"structure_confirmed": True', trade_path)
+        self.assertIn("새 SOXX {pattern} 구조 확정", trade_path)
+        self.assertNotIn("서로 다른 완료 1분봉 종가 2회 연속 돌파 확인", trade_path)
         notice_start = self.runtime.index("def _market_regime_notify_usa_swing_structure(")
         notice_end = self.runtime.index("def _market_regime_apply_usa_swing_structure(", notice_start)
         notice = self.runtime[notice_start:notice_end]
         self.assertIn("[SOXX STRUCTURE CONFIRMED]", notice)
         self.assertIn("last_swing_structure_notice_key", notice)
-        self.assertIn("BOS", notice)
+        self.assertIn("SOXL 매수 (BUY)", notice)
+        self.assertIn("SOXS 매수 (BUY)", notice)
+        self.assertNotIn("BOS 대기", notice)
         self.assertIn("send_telegram_message", notice)
         self.assertIn('"_market_regime_notify_usa_swing_structure"', self.runtime)
         self.assertNotIn("send_telegram_message(", trade_path)
@@ -302,7 +305,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("BULLISH", line)
         self.assertIn("SOXX=HH/HL", line)
 
-    def test_usa_status_log_shows_soxx_vixy_bos_trade_basis(self):
+    def test_usa_status_log_shows_soxx_vixy_structure_trade_basis(self):
         from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
 
         signal = {
@@ -329,10 +332,10 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         }
         line = _market_regime_usa_swing_trade_basis_line(signal)
 
-        self.assertIn("SOXX=LH/LL(LL $129.25 하향 BOS 확인)", line)
+        self.assertIn("SOXX=LH/LL(LL $129.25 구조 확정)", line)
         self.assertIn("VIXY=HH/HL(참고 HH/HL 구조·방향 판정 미반영)", line)
         self.assertIn("SOXX 순방향 신호=매도 (BEARISH)", line)
-        self.assertIn("완료 1분봉 2회 확인 적용", line)
+        self.assertIn("매수 대상 ETF=SOXS (새 구조 확정 즉시 신호)", line)
         self.assertEqual(len(line.splitlines()), 1)
         self.assertIn(
             '_market_regime_usa_swing_trade_basis_line(',
@@ -340,7 +343,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         )
         self.assertIn('if mode == "USA":', self.runtime)
 
-    def test_usa_status_log_explains_waiting_for_bos_and_inverse_vixy(self):
+    def test_usa_status_log_explains_unconfirmed_structure_and_inverse_vixy(self):
         from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
 
         signal = {
@@ -351,7 +354,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             "soxx": {
                 "ready": True,
                 "structure_pattern": "LH_LL",
-                "bearish_setup": True,
+                "bearish_setup": False,
                 "bearish_breakdown": False,
                 "latest_ll": {"price": 129.25},
             },
@@ -364,9 +367,9 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         }
         line = _market_regime_usa_swing_trade_basis_line(signal)
 
-        self.assertIn("LL $129.25 하향 BOS 대기", line)
+        self.assertIn("SOXX=LH/LL(공식 방향 구조 미확정:", line)
         self.assertIn("VIXY=LH/LL(참고 LH/LL 구조·방향 판정 미반영)", line)
-        self.assertIn("신규 진입 대기(SOXX BOS 미확인)", line)
+        self.assertIn("신규 진입 대기(SOXX 구조 미확정)", line)
 
     def test_usa_status_log_includes_triggered_structure_exit_reason(self):
         from market_regime_runtime import _market_regime_usa_swing_trade_basis_line
