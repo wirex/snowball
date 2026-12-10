@@ -4296,6 +4296,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
     return True
 
 
+def _market_regime_usa_vertex_is_direction_reversal(vertex):
+    """Only a newly confirmed vertex that changes direction may reverse a holding."""
+    if not isinstance(vertex, dict):
+        return False
+    return bool(vertex.get("new_vertex")) and bool(vertex.get("direction_changed"))
+
+
 def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     """Trade immediately on each new confirmed SOXX inverse-pivot highs pivot pair."""
     now_kst = _as_kst_datetime(now_kst)
@@ -4539,12 +4546,19 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
         exit_spec = exit_by_direction.get(held_direction)
         exit_spec = exit_spec if isinstance(exit_spec, dict) else {}
+        # A restored direction or a same-direction first-entry candidate is
+        # not a reversal. Never liquidate an existing position unless a NEW
+        # confirmed inverse-pivot high actually changes the official direction.
+        direction_reversal = _market_regime_usa_vertex_is_direction_reversal(vertex)
         should_exit = bool(
-            exit_spec.get("triggered")
-            or (
-                entry_direction
-                and held_direction in {"BULLISH", "BEARISH"}
-                and entry_direction != held_direction
+            direction_reversal
+            and (
+                exit_spec.get("triggered")
+                or (
+                    entry_direction
+                    and held_direction in {"BULLISH", "BEARISH"}
+                    and entry_direction != held_direction
+                )
             )
         )
         if not should_exit:
@@ -4973,6 +4987,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_soxl_quote_text",
         "_market_regime_notify_usa_vertex_detection",
         "_market_regime_apply_usa_vertex_detection",
+        "_market_regime_usa_vertex_is_direction_reversal",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
