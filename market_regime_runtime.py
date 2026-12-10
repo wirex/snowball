@@ -2253,13 +2253,6 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         )
     else:
         light = "🟢" if direction == "BULLISH" else "🔴"
-    try:
-        session_date_kst = _as_kst_datetime().date().isoformat()
-        pivot_low_sequence = format_daily_pivot_low_sequence(
-            vertex.get("pivot_lows"), session_date_kst
-        )
-    except Exception:
-        pivot_low_sequence = ""
         label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
         score_text = f"{saved_score:+.2f}/100" if saved_score is not None else "N/A"
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
@@ -4311,6 +4304,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         pass
 
     light = "🟢" if direction == "BULLISH" else "🔴"
+    try:
+        session_date_kst = _as_kst_datetime().date().isoformat()
+        pivot_low_sequence = format_daily_pivot_low_sequence(
+            vertex.get("pivot_lows"), session_date_kst
+        )
+    except Exception:
+        pivot_low_sequence = ""
     message = "\n".join([
         f"{light} [USA] [VERTEX DETECTION] {direction}",
         (
