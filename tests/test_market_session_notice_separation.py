@@ -96,7 +96,10 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertNotIn("[SESSION] END", messages[1])
         for message in messages:
             self.assertIn("주문 허용 시간(SETTING): KST 11:00 (표준시) / 10:00 (서머타임)", message)
-            self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", message)
+            self.assertIn(
+                "청산 전용 시간(SETTING): KST 05:50~06:00 + AFTER 청산전용2 09:50~10:00 (표준시) / 08:50~09:00 (서머타임)",
+                message,
+            )
             self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", message)
             self.assertIn("감지 시각:", message)
         self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
