@@ -174,9 +174,9 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         buy_start = self.runtime.index("def _market_regime_try_buy(")
         buy_end = self.runtime.find("\ndef ", buy_start + 1)
         buy_source = self.runtime[buy_start:buy_end]
-        self.assertIn("if is_observation_mode():", buy_source)
-        self.assertIn('market_state["pending_initial_direction"] = direction', buy_source)
-        self.assertIn("return False", buy_source)
+        self.assertNotIn("is_observation_mode()", buy_source)
+        self.assertIn("_daily_single_trade_submit_buy(", buy_source)
+        self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', buy_source)
 
     def test_only_exact_startup_banner_is_allowed_as_a_system_row(self):
         accepted = "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.25)..."
