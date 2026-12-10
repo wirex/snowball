@@ -5,8 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.16
+# Version: 12.10.17
 # 12.10.16: Keep SOXX for structure decisions; display SOXL KIS price/change in Telegram and worksheet.
+# 12.10.17: Restore the last saved SOXX HH/HL or LH/LL structure state on restart.
 # 12.10.15: AUTO ON/OFF gates only automatic KIS order submission; all monitoring, signals, alerts, sheets and reconciliation continue.
 # 12.10.13: Trade immediately on each new SOXX HH/HL or LH/LL structure in both directions.
 # 12.10.12: Deliver confirmed SOXX structure notices and accept current SOXX strategy trade-event titles.
@@ -157,7 +158,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.16"
+VERSION = "12.10.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
