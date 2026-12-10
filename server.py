@@ -4864,7 +4864,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             )
         elif sheet_trend_direction in ("BULLISH", "BEARISH"):
             if sheet_price_market_mode == "USA":
-                sheet_price_ticker = USA_LEV if sheet_trend_direction == "BULLISH" else USA_INV
+                # SOXX is structure-only. All USA direction/price reference rows
+                # use SOXL regardless of BULLISH or BEARISH classification.
+                sheet_price_ticker = USA_LEV
             else:
                 sheet_price_ticker = KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV
 
