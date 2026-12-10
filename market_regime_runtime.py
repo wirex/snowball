@@ -4341,7 +4341,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             "• 구조 돌파: 미확정 — 2개 연속 완료 1분봉 종가 확인 대기"
         ),
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
-        *([f"• 당일 저점 순번: {pivot_low_sequence}"] if pivot_low_sequence else []),
+        f"• 당일 저점 순번: {pivot_low_sequence or '아직 확정된 저점 없음'}",
     ])
     sender = globals().get("send_telegram_message")
     try:
