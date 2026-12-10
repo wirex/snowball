@@ -815,6 +815,7 @@ def analyze_vertex_detection_v2(
     candles, current_price, *, previous_direction="",
     previous_pivot_high=None, previous_pivot_low=None,
     last_entry_direction="", left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
+    min_reversal_pct=None,
 ):
     """Compare the latest two confirmed highs and lows in the last 10 completed 1m bars.
 
@@ -896,7 +897,7 @@ def analyze_vertex_detection_v2(
     )
     prior_high = previous_pivot_high if isinstance(previous_pivot_high, dict) else {}
     prior_low = previous_pivot_low if isinstance(previous_pivot_low, dict) else {}
-    new_vertex = (
+    new_vertex = bool(saved_direction) and (
         _pivot_identity(prior_high) != _pivot_identity(high_pair[-1])
         or _pivot_identity(prior_low) != _pivot_identity(low_pair[-1])
     )
@@ -906,9 +907,7 @@ def analyze_vertex_detection_v2(
     )
     entry_direction = ""
     if direction in {"BULLISH", "BEARISH"}:
-        if direction_changed or (not saved_direction and saved_entry != direction):
-            entry_direction = direction
-        elif saved_direction == direction and saved_entry != direction:
+        if saved_direction and (direction_changed or saved_entry != direction):
             entry_direction = direction
     result.update({
         "ready": direction in {"BULLISH", "BEARISH"},
@@ -950,6 +949,7 @@ def analyze_usa_vertex_detection_v2(
     soxl_bars, *, soxl_price, source_key="", previous_direction="",
     previous_pivot_high=None, previous_pivot_low=None,
     last_entry_direction="", left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
+    min_reversal_pct=None,
 ):
     """Create the USA trade signal from symmetric two-pivot structure V2."""
     vertex = analyze_vertex_detection_v2(
@@ -958,6 +958,7 @@ def analyze_usa_vertex_detection_v2(
         previous_pivot_low=previous_pivot_low,
         last_entry_direction=last_entry_direction,
         left_bars=left_bars, right_bars=right_bars,
+        min_reversal_pct=min_reversal_pct,
     )
     direction = str(vertex.get("direction") or "WAIT").upper()
     entry_direction = str(vertex.get("entry_direction") or "").upper()
