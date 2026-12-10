@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.10
+# Version: 12.10.11
+# 12.10.11: Fix unterminated USA session schedule string in the startup banner.
 # 12.10.10: Add USA AFTER pre-GAP sell-only liquidation window; retain verified close supervisor safeguards.
 # 12.10.09: Rename the SOXX swing-structure strategy identifier to SOXX_STRUCTURE_EDGE_V1; trading logic unchanged.
 # 12.10.09: Log six-ETF USA reference and quality diagnostics to file every five minutes; never use them for orders.
@@ -152,7 +153,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.10"
+VERSION = "12.10.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12881,7 +12882,7 @@ if __name__ == "__main__":
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
         "| USA 23시간 세션: DAY 11:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
         "| USA 청산1 05:50~06:00 / 청산2 09:50~10:00(ST)·08:50~09:00(DST) "
-        "| AFTER 06:00~09:50(ST)/05:00~08:50(DST) / GAP 10:00~11:00(ST)·09:00~10:00(DST) 
+        "| AFTER 06:00~09:50(ST)/05:00~08:50(DST) / GAP 10:00~11:00(ST)·09:00~10:00(DST) "
         "| KOR 10:30~15:20 | 시장 분석·모니터링은 24시간 유지"
     )
     log_to_file(_system_start_msg)
