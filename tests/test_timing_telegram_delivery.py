@@ -560,6 +560,32 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("_telegram_startup_notice", gate)
         self.assertNotIn("_telegram_decision_status", gate)
 
+    def test_usa_full_startup_restore_is_allowed_through_telegram_inverse_filter(self):
+        path = Path(__file__).resolve().parents[1] / "server.py"
+        regime_path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
+        source = path.read_text(encoding="utf-8")
+        regime = regime_path.read_text(encoding="utf-8")
+        start = source.index("def send_telegram_message(")
+        end = source.index("def kis_request(", start)
+        sender = source[start:end]
+        inverse_start = sender.index("if (\\n        not _manual_command_output")
+        inverse_end = sender.index("# USA NY 20:00", inverse_start)
+        inverse_filter = sender[inverse_start:inverse_end]
+        self.assertIn("_telegram_usa_startup_restore = bool(", sender)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 최종 상태 복원", regime)
+        self.assertIn("and not _telegram_usa_startup_restore", inverse_filter)
+        self.assertIn("이 알림은 저장된 이전 평가 메시지 복원입니다.", sender)
+
+    def test_usa_final_status_message_is_persisted_for_process_restart(self):
+        path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
+        source = path.read_text(encoding="utf-8")
+        start = source.index("def _market_regime_publish_status(")
+        end = source.index("def _market_regime_try_buy(", start)
+        publisher = source[start:end]
+        self.assertIn('saved_messages["USA"]', publisher)
+        self.assertIn('"message": str(message or "")', publisher)
+        self.assertIn('"created_at": now_kst.isoformat(timespec="seconds")', publisher)
+
     def test_standard_strategy_trade_event_passes_telegram_and_inverse_etf_filters(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
         source = path.read_text(encoding="utf-8")
