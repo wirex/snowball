@@ -204,7 +204,7 @@ def make_trade_event(
     if next_value and next_value not in VALID_DIRECTIONS:
         raise ValueError("next_direction must be BULLISH, BEARISH, or empty")
 
-    return {
+    result = {
         "schema_version": TRADE_SIGNAL_SCHEMA_VERSION,
         "market": strategy_signal["market"],
         "strategy_id": strategy_signal["strategy_id"],
