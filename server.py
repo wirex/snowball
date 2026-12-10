@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.39
+# Version: 12.10.40
+# 12.10.40: Record explicit Telegram trading commands, including AUTO ON/OFF, in TRADING worksheet.
 # 12.10.39: Fix Vertex reversal Telegram alerts failing on uninitialized entry_direction.
 # 12.10.38: Always show the daily pivot-low sequence status in Vertex Telegram notices.
 # 12.10.37: Append compact daily P1..Pn labels for confirmed SOXL pivot lows to Vertex Telegram notices.
@@ -169,7 +170,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.39"
+VERSION = "12.10.40"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4448,6 +4449,20 @@ def _is_trade_signal_sheet_row(message):
     return is_standard_trade_event or ((is_usa_vertex_trade_event or is_usa_soxl_trade_event) and has_strategy_id)
 
 
+def _is_telegram_trade_command_sheet_row(message):
+    """Accept explicit Telegram trading commands for the TRADING audit history."""
+    text = str(message or "")
+    title_line = next((line for line in text.splitlines() if line.strip()), "")
+    title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
+    return bool(
+        re.fullmatch(
+            r"🕹️ \[TRADE COMMAND\] (?:KOR|USA) /[a-z][a-z0-9_-]*(?:\s+\S+)*",
+            title_line,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
 def _is_system_version_sheet_row(message):
     """Accept only the existing startup banner carrying the running source version."""
     text = str(message or "")
@@ -4551,9 +4566,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     is_order_request_row = bool(
         re.search(r"(?m)^\s*📤\s*\[ORDER REQUEST\]\s+(?:KOR|USA)\s+(?:MANUAL|AUTO)\s+(?:BUY|SELL)\s+\S+\s+[\d,.]+주\b", log_msg)
     )
-    is_telegram_trade_command_row = bool(
-        re.search(r"(?m)^\s*🕹️\s*\[TRADE COMMAND\]\s+(?:KOR|USA)\s+/", log_msg)
-    )
+    is_telegram_trade_command_row = _is_telegram_trade_command_sheet_row(log_msg)
     is_operational_state_row = bool(
         re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
     )
@@ -4592,7 +4605,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     )
     # 12.10.02: Keep restart direction snapshots out of TRADING; only confirmed
     # strategy trade decisions and the exact process-start version banner pass the row gate.
-    if not (is_trade_signal_row or is_system_version_row):
+    if not (is_trade_signal_row or is_system_version_row or is_telegram_trade_command_row):
         return False
 
     # Resolve the event market before choosing B열. For trade lifecycle rows,
