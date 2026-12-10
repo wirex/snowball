@@ -107,12 +107,26 @@ def handle_telegram_command(text, chat_id):
         "/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be",
         "/reset", "/re",
     }
-    if cmd in _trade_audit_commands:
+    _auto_toggle_command = (
+        cmd in ("/auto", "/at")
+        and len(parts) >= 2
+        and parts[1].lower() in ("on", "off", "true", "false", "1", "0", "auto", "자동", "관망")
+    )
+    if cmd in _trade_audit_commands and (cmd not in ("/auto", "/at") or _auto_toggle_command):
         _trade_command_time = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
+        _trade_command_action = ""
+        if cmd in ("/auto", "/at"):
+            _auto_requested_on = parts[1].lower() in ("on", "true", "1", "auto", "자동")
+            _trade_command_action = (
+                "• 동작: AUTO ON — 자동 KIS 주문 허용 요청"
+                if _auto_requested_on
+                else "• 동작: AUTO OFF — 자동 KIS 주문 차단 요청"
+            )
         _trade_command_message = (
-            f"🕹️ [TRADE COMMAND] {mode} {text.strip()}\n"
-            f"• 명령 수신: {_trade_command_time} KST\n"
-            "• 구분: 사용자 명령 기록이며 실제 주문·체결 결과는 별도 행에 기록"
+            f"🕹️ [TRADE COMMAND] {mode} {text.strip()}\\n"
+            f"• 명령 수신: {_trade_command_time} KST\\n"
+            + (_trade_command_action + "\\n" if _trade_command_action else "")
+            + "• 구분: 사용자 명령 기록이며 실제 주문·체결 결과는 별도 행에 기록"
         )
         log_to_sheet_col(COL_DECI, _trade_command_message, dedup_sec=0)
         log_to_file(
