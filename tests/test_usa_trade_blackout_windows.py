@@ -52,6 +52,19 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertIsNotNone(get_market_close_window("USA", self.kst(4, 5, 59)))
         self.assertIsNone(get_market_close_window("USA", self.kst(4, 6, 0)))
 
+        usa_after_close_2 = get_market_close_window("USA", self.kst(4, 9, 50))
+        self.assertIsNotNone(usa_after_close_2)
+        self.assertEqual(usa_after_close_2["window_id"], "USA_AFTER_CLOSE_2")
+        self.assertEqual(usa_after_close_2["deadline"].strftime("%H:%M"), "10:00")
+        self.assertIsNotNone(get_market_close_window("USA", self.kst(4, 9, 59)))
+        self.assertIsNone(get_market_close_window("USA", self.kst(4, 10, 0)))
+
+        usa_after_close_2_dst = get_market_close_window(
+            "USA", datetime(2026, 7, 15, 8, 50, tzinfo=KST)
+        )
+        self.assertIsNotNone(usa_after_close_2_dst)
+        self.assertEqual(usa_after_close_2_dst["deadline"].strftime("%H:%M"), "09:00")
+
     def test_custom_overnight_window_sell_cutoff_wraps_midnight(self):
         settings = {
             "REGULAR_TRADING_HOURS_OPEN_USA": "1700",
@@ -62,8 +75,9 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0, 4), settings, side="SELL"))
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 0, 5), settings, side="SELL"))
 
-    def test_usa_23h_window_and_fixed_sell_only_liquidation(self):
-        # Winter: DAY opens at 11:00 and AFTER continues through 10:00.
+    def test_usa_23h_window_and_two_sell_only_liquidations(self):
+        # Winter: AFTER is tradable from 06:00 to 09:50, then the second
+        # sell-only liquidation runs immediately before the 10:00 KST GAP.
         self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 10, 59), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 11, 0), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 23, 59), side="BUY"))
@@ -72,8 +86,13 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 59), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 6, 0), side="BUY"))
-        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 9, 59), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 9, 49), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 9, 50), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 9, 50)))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 9, 50), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 9, 59), side="SELL"))
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 10, 0), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 10, 0), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 11, 0), side="BUY"))
 
     def test_usa_day_and_after_order_windows_shift_with_dst(self):
@@ -84,8 +103,12 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertFalse(is_trade_time_allowed("USA", july(5, 50), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", july(5, 50), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", july(6, 0), side="BUY"))
-        self.assertTrue(is_trade_time_allowed("USA", july(8, 59), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", july(8, 49), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", july(8, 50), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", july(8, 50), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", july(8, 59), side="SELL"))
         self.assertFalse(is_trade_time_allowed("USA", july(9, 0), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", july(9, 0), side="SELL"))
 
     def test_google_sheet_hhmm_settings_override_the_default_table(self):
         settings = {
