@@ -139,7 +139,7 @@ def handle_telegram_command(text, chat_id):
             "⚙️ 자동매매 / 엔진 제어\n"
             "• /auto 또는 /at : 자동매매 ON/OFF 상태 조회\n"
             "• /auto on 또는 /at on : 자동매매 ON (실주문 허용)\n"
-            "• /auto off 또는 /at off : 자동매매 OFF (관망; 자동 주문 차단)\n"
+            "• /auto off 또는 /at off : AUTO OFF (KIS 자동주문만 차단; 감시·분석·알림·기록 계속)\n"
             "• /fast : 빠른 반대 방향 자동 스위칭 설정 조회\n"
             "• /fast on : FAST SWITCH 경고 시 자동 /sw 전환\n"
             "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
@@ -448,7 +448,7 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
     elif cmd in ["/auto", "/at"]:
-        # 자동매매 상태의 단일 진입점. 서버 시작 기본값은 OFF = 관망.
+        # AUTO controls only automatic KIS order submission. Server starts with AUTO OFF.
         global OBSERVATION_MODE
         arg = parts[1].lower() if len(parts) >= 2 else ""
 
@@ -684,12 +684,13 @@ def handle_telegram_command(text, chat_id):
             )
             if not _auto_off_saved:
                 log_to_file(
-                    "⚠️ [/auto off] 현재 프로세스는 관망으로 전환했지만 AUTO OFF 영구저장 실패"
+                    "⚠️ [/auto off] KIS 자동주문 차단은 적용됐지만 AUTO OFF 영구저장 실패"
                 )
             send_telegram_message(
-                f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단"
+                f"{_auto_on_direction_light()} 자동매매 OFF — KIS 자동주문만 차단"
                 + _auto_off_warning + "\n"
-                "모든 세션에서 자동 매수/매도를 실행하지 않습니다.\n"
+                "시장 감시·방향 분석·HH/HL·LH/LL·BOS 판정은 계속 수행합니다.\n"
+                "Telegram 알림·워크시트 기록·KIS 잔고/체결 대조도 계속 수행합니다.\n"
                 "직접 신규매수: /b lev 또는 /buy lev (AUTO/MANUAL 스위치와 무관)",
                 apply_direction_light=False,
             )
@@ -701,7 +702,7 @@ def handle_telegram_command(text, chat_id):
             )
             send_telegram_message(
                 f"{auto_header}\n"
-                f"• 현재 모드: {'AUTO' if auto_on else 'OB (관망)'}\n"
+                f"• 현재 모드: {'AUTO' if auto_on else 'KIS 자동주문 차단'}\n"
                 "• 변경: /auto on 또는 /auto off",
                 apply_direction_light=False,
             )
@@ -718,7 +719,7 @@ def handle_telegram_command(text, chat_id):
             buy_status_str = "🔴 전체 정지 (/stop)"
         elif bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
             buy_status_str = (
-                "🟠 휩소 보호: 신규매수 잠금 / AUTO OFF — 자동 매도·손절 실주문 없음"
+                "🟠 휩소 보호: 신규매수 잠금 / AUTO OFF — KIS 자동주문 차단, 손절 감시 계속"
                 if is_observation_mode()
                 else "🟠 휩소 보호: 신규매수 차단 / 자동 매도·손절 허용"
             )
@@ -730,7 +731,7 @@ def handle_telegram_command(text, chat_id):
         msg = (
             f"📊 SnowBall 시스템 상태 보고\n\n"
             f"• 시장 모드: {CURRENT_MODE}\n"
-            f"• 자동매매: {'🟢 ON' if not is_observation_mode() else '🔴 OFF (관망모드)'}\n"
+            f"• 자동매매: {'🟢 ON' if not is_observation_mode() else '🔴 OFF (KIS 자동주문 차단)'}\n"
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 적용 엔진: {LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE', 'UNKNOWN')}\n"

@@ -98,7 +98,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         start = SERVER.index("def _daily_single_trade_adopt_opposite_account_holding(")
         end = SERVER.index("def _daily_single_trade_adopt_legacy_position(", start)
         helper = SERVER[start:end]
-        self.assertIn("if is_observation_mode():", helper)
+        self.assertNotIn("is_observation_mode()", helper)
         self.assertIn('opposite_ticker = USA_INV if direction == "BULLISH" else USA_LEV', helper)
         self.assertIn('_decision_engine_holding_qty("USA", holdings, opposite_ticker)', helper)
         self.assertIn('opposite_ticker in manual_tickers or opposite_ticker in protected_tickers', helper)
@@ -119,8 +119,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         end = REGIME.index("def _market_regime_usa_neutral_confirmation(", start)
         helper = REGIME[start:end]
         self.assertIn('"_AUTO_ON_POSITION_RECONCILE_PENDING"', helper)
-        self.assertIn("if is_observation_mode():", helper)
-        self.assertIn("/auto off always wins", helper)
+        self.assertNotIn("is_observation_mode()", helper)
         self.assertIn('status in {"READY", "PARTIAL"}', helper)
         self.assertIn("_daily_single_trade_adopt_opposite_account_holding(", helper)
         self.assertIn("_decision_engine_process_exit(mode, ticker, reason, now_kst)", helper)
@@ -138,7 +137,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         opposite = REGIME.index("_daily_single_trade_adopt_opposite_account_holding(")
         matching = REGIME.index("_daily_single_trade_adopt_matching_account_holding(", opposite)
         self.assertLess(opposite, matching)
-        self.assertIn("and not is_observation_mode()", REGIME)
+        self.assertNotIn("and not is_observation_mode()", REGIME)
 
     def test_usa_neutral_waits_and_only_opposite_direction_starts_a_flip(self):
         self.assertIn('transition_action = _market_regime_usa_transition_action(', REGIME)

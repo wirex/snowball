@@ -183,8 +183,9 @@ def make_trade_event(
     reason="",
     signal_key="",
     confirmation="",
+    reference_quote=None,
 ):
-    """Create a channel-neutral, confirmed BUY/SELL event from a strategy signal."""
+    """Create a confirmed BUY/SELL event plus an optional SOXL reference quote."""
     if not is_strategy_signal(strategy_signal):
         raise ValueError("invalid strategy signal contract")
     action_value = _text(action, limit=8).upper()
@@ -203,7 +204,7 @@ def make_trade_event(
     if next_value and next_value not in VALID_DIRECTIONS:
         raise ValueError("next_direction must be BULLISH, BEARISH, or empty")
 
-    return {
+    result = {
         "schema_version": TRADE_SIGNAL_SCHEMA_VERSION,
         "market": strategy_signal["market"],
         "strategy_id": strategy_signal["strategy_id"],
@@ -221,7 +222,27 @@ def make_trade_event(
             limit=160,
         ),
         "evidence": deepcopy(strategy_signal.get("evidence") or {}),
+        "reference_quote": {},
     }
+    raw_quote = reference_quote if isinstance(reference_quote, dict) else {}
+    quote_symbol = _text(raw_quote.get("symbol") or "SOXL", limit=16).upper()
+    quote_price = _number(raw_quote.get("price"))
+    quote_change = _number(raw_quote.get("day_change_pct"))
+    quote_age = _number(raw_quote.get("quote_age_sec"))
+    if (
+        strategy_signal["market"] == "USA"
+        and quote_symbol == "SOXL"
+        and quote_price is not None
+        and quote_price > 0
+    ):
+        result["reference_quote"] = {
+            "symbol": "SOXL",
+            "price": quote_price,
+            "currency": "$",
+            "day_change_pct": quote_change,
+            "quote_age_sec": quote_age,
+        }
+    return result
 
 
 def format_trade_event(event):
@@ -248,6 +269,23 @@ def format_trade_event(event):
         next_direction = _text(event.get("next_direction"), limit=16).upper()
         signal_word = "매수 방향" if direction == "BULLISH" else "매도 방향"
         action_korean = "매수" if action == "BUY" else "매도"
+        reference_quote = (
+            event.get("reference_quote")
+            if isinstance(event.get("reference_quote"), dict) else {}
+        )
+        reference_price = _number(reference_quote.get("price"))
+        reference_change = _number(reference_quote.get("day_change_pct"))
+        if reference_price is not None and reference_price > 0:
+            reference_text = f"• SOXL 현재가: ${reference_price:,.2f}"
+            if reference_change is not None:
+                reference_text += f" | 전일 대비 {reference_change:+.2f}%"
+            else:
+                reference_text += " | 전일 대비 N/A"
+            reference_age = _number(reference_quote.get("quote_age_sec"))
+            if reference_age is not None and reference_age >= 5.0:
+                reference_text += f" | 시세 {reference_age:.0f}초 전"
+        else:
+            reference_text = "• SOXL 현재가: 가격 N/A | 전일 대비 N/A"
         if action == "BUY":
             event_label = f"신규 매수 신호 — {ticker} 매수 (BUY)"
         elif held in VALID_DIRECTIONS:
@@ -257,7 +295,8 @@ def format_trade_event(event):
         lines = [
             f"{direction_lights[direction]} [USA] [SOXX STRUCTURE SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
-            f"• SOXX 순방향: {direction_lights[direction]} {signal_word} ({direction})",
+            f"• SOXX 구조 방향: {direction_lights[direction]} {signal_word} ({direction})",
+            reference_text,
             f"• 주문 종목: {ticker} — {action_korean} ({action})",
             f"• 이벤트: {event_label}",
         ]
@@ -295,7 +334,6 @@ def format_trade_event(event):
         structure = _text(item.get("structure"), limit=32) or "N/A"
         price = _number(item.get("price"))
         currency = _text(item.get("currency"), limit=4)
-        price_text = f"{currency}{price:,.4f}" if price is not None else "가격 N/A"
         levels = item.get("levels") if isinstance(item.get("levels"), dict) else {}
         level_parts = []
         for level_name, level_value in levels.items():
@@ -303,8 +341,13 @@ def format_trade_event(event):
             if level_number is not None:
                 level_parts.append(f"{_text(level_name, limit=8)} {currency}{level_number:,.4f}")
         level_text = " | " + ", ".join(level_parts) if level_parts else ""
-        display_symbol = symbol
-        lines.append(f"• {display_symbol}: {structure} | 현재가 {price_text}{level_text}")
+        if is_usa_leveraged_event and symbol == "SOXX":
+            # SOXX contributes only structure classification and pivot levels.
+            # The separately displayed live reference price is always SOXL.
+            lines.append(f"• SOXX 구조: {structure}{level_text}")
+        else:
+            price_text = f"{currency}{price:,.4f}" if price is not None else "가격 N/A"
+            lines.append(f"• {symbol}: {structure} | 현재가 {price_text}{level_text}")
 
     confirmation = _text(event.get("confirmation"), limit=160)
     if confirmation:
