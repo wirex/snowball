@@ -247,17 +247,18 @@ def format_trade_event(event):
         held = _text(event.get("held_direction"), limit=16).upper()
         next_direction = _text(event.get("next_direction"), limit=16).upper()
         signal_word = "매수 방향" if direction == "BULLISH" else "매도 방향"
+        action_korean = "매수" if action == "BUY" else "매도"
         if action == "BUY":
-            event_label = "신규 진입 신호 (BUY)"
+            event_label = f"신규 매수 신호 — {ticker} 매수 (BUY)"
         elif held in VALID_DIRECTIONS:
-            event_label = f"보유 {held} 포지션 청산 (SELL)"
+            event_label = f"보유 {held} 포지션 청산 — {ticker} 매도 (SELL)"
         else:
-            event_label = "보유 포지션 청산 (SELL)"
+            event_label = f"보유 포지션 청산 — {ticker} 매도 (SELL)"
         lines = [
             f"{direction_lights[direction]} [USA] [SOXX STRUCTURE SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
             f"• SOXX 순방향: {direction_lights[direction]} {signal_word} ({direction})",
-            f"• 주문 종목: {ticker} ({action})",
+            f"• 주문 종목: {ticker} — {action_korean} ({action})",
             f"• 이벤트: {event_label}",
         ]
         if next_direction in VALID_DIRECTIONS:
