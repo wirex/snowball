@@ -123,7 +123,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('trade_signal = signal.get("trade_signal")', trade_path)
         self.assertIn("is_strategy_signal(trade_signal)", trade_path)
         self.assertIn('strategy_marker = str(trade_signal.get("strategy_id")', trade_path)
-        self.assertIn('STRATEGY_ID = "SOXX_HH_HL_LH_LL_V1"', (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8"))
+        self.assertIn('STRATEGY_ID = "SOXX_STRUCTURE_EDGE_V1"', (ROOT / "swing_structure_trade.py").read_text(encoding="utf-8"))
         self.assertIn("STRATEGY_ID as USA_SWING_STRATEGY_ID", self.runtime)
         installer_start = self.runtime.index("def install_market_regime_runtime(")
         installer = self.runtime[installer_start:]
