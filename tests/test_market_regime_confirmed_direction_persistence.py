@@ -1,4 +1,4 @@
-"""USA direction persistence and startup restoration for Vertex Detection V1."""
+"""USA direction persistence and startup restoration for SOXL Vertex Detection V2."""
 import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -51,7 +51,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         self.startup_notice = self.installed["_market_regime_startup_direction_notice"]
         self.market_state = self.installed["_market_regime_market_state"]
 
-    def usa_result(self, bucket, direction="BEARISH", confidence=70.0, source="VERTEX_DETECTION_V1"):
+    def usa_result(self, bucket, direction="BEARISH", confidence=70.0, source="VERTEX_DETECTION_V2"):
         score = -11.2 if direction == "BEARISH" else 18.5
         return {
             "evaluated": True,
@@ -129,7 +129,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
                 "created_at": "2026-12-10T17:40:00+09:00",
                 "direction": "BULLISH",
                 "status": "READY",
-                "direction_source": "VERTEX_DETECTION_V1",
+                "direction_source": "VERTEX_DETECTION_V2",
             }
         }
         result = {
@@ -185,7 +185,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
         self.assertIn("현재 방향: BULLISH (상승)", self.messages[0])
-        self.assertIn("Vertex Detection V1", self.messages[0])
+        self.assertIn("Vertex Detection V2", self.messages[0])
         self.assertIn("신규 주문 지시가 아닙니다.", self.messages[0])
 
     def test_old_status_title_is_not_restored_even_when_message_is_saved(self):
