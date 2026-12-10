@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.05
-# 12.11.05: Publish only confirmed Vertex trade events to Telegram and TRADING; keep pivot/status notices in file logs.
+# Version: 12.11.06
+# 12.11.06: Prefix confirmed USA Vertex trade-event headers with explicit [매수]/[매도] action labels.
 # 12.11.04: Record confirmed Vertex BUY/SELL decisions before broker reconciliation and order gates.
 # 12.11.03: Accumulate confirmed SOXL V2 pivots across the USA trading cycle and restore history after restart.
 # 12.11.02: Align startup diagnostics with active SOXL Vertex Detection V2 and correct source version labels.
@@ -178,7 +178,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.05"
+VERSION = "12.11.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4430,7 +4430,7 @@ def _is_trade_signal_sheet_row(message):
     )
     is_usa_vertex_trade_event = bool(
         re.search(
-            r"\[USA\]\s+\[VERTEX DETECTION SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"(?:\[매수\]|\[매도\])\s+\[USA\]\s+\[VERTEX DETECTION SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
