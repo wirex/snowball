@@ -105,6 +105,39 @@ class UsaVertexNoticeTests(unittest.TestCase):
             },
         }
 
+    def test_bootstrap_direction_sends_baseline_notice_without_buy(self):
+        notify, messages, _logs = self._runtime()
+        state = {}
+        signal = self._signal(
+            direction="BEARISH",
+            direction_changed=False,
+            entry_direction="",
+        )
+        signal["vertex"]["new_vertex"] = False
+        signal["vertex"]["bootstrap"] = True
+
+        self.assertTrue(notify(signal, state))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("최초 역피봇 기준 방향 설정", messages[0][0])
+        self.assertIn("초기 기준점 등록, 신규 매수 신호 아님", messages[0][0])
+        self.assertNotIn("SOXS 매수(BUY)", messages[0][0])
+
+    def test_startup_restore_notice_is_not_blocked_by_pivot_event_dedup(self):
+        notify, messages, _logs = self._runtime()
+        signal = self._signal(
+            direction="BEARISH",
+            direction_changed=False,
+            entry_direction="",
+        )
+        signal["vertex"]["new_vertex"] = False
+        state = {"last_vertex_notice_key": signal["vertex"]["pivot_key"]}
+
+        self.assertTrue(notify(signal, state, startup_restore=True))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("재시작 후 마지막 확정 방향 복원", messages[0][0])
+        self.assertIn("재시작 복원", messages[0][0])
+        self.assertEqual(state["last_vertex_notice_key"], signal["vertex"]["pivot_key"])
+
     def test_new_lower_vertex_announces_bearish_and_deduplicates(self):
         notify, messages, logs = self._runtime()
         state = {}
