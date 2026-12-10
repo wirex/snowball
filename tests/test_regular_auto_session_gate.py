@@ -161,9 +161,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
             self.namespace["is_trading_day"]("USA", now_kst=sunday_gap)[0]
         )
 
-    def test_observation_mode_blocks_automatic_orders(self):
+    def test_auto_off_does_not_change_market_session_eligibility(self):
         self.namespace["_test_observation_state"]["enabled"] = True
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 0)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 0)))
 
     def test_worksheet_values_override_default_table(self):
         settings = {
