@@ -2012,247 +2012,19 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Send a live restart direction; only KOR may use a saved direction snapshot."""
+    """Restore the prior Vertex status or send one neutral startup readiness notice."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
-    if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
+    if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending:
         return False
     if not _market_regime_mode_selected(mode):
         return False
 
     now_kst = _as_kst_datetime(now_kst)
     result = result if isinstance(result, dict) else {}
-    status = str(result.get("status") or "").upper().strip()
-    direction = str(result.get("direction") or "").upper().strip()
-    is_usa_vertex_direction = (
-        mode == "USA"
-        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V1"
-    )
-    reference = (
-        result.get("composite_reference")
-        if isinstance(result.get("composite_reference"), dict) else {}
-    )
-    score = _safe_float(
-        reference.get("score") if is_usa_vertex_direction else result.get("score"),
-        None,
-    )
-    if mode == "USA":
-        # SOXX structure alone defines the current direction. Reference-model
-        # consensus and 5m persistence confirmation must not suppress a valid
-        # HH/HL or LH/LL direction notice; entry confirmation remains separate.
-        has_current_direction = bool(
-            result.get("evaluated")
-            and not result.get("duplicate_bar")
-            and is_usa_vertex_direction
-            and status == "READY"
-            and direction in {"BULLISH", "BEARISH"}
-        )
-    else:
-        has_current_direction = bool(
-            result.get("evaluated")
-            and not result.get("duplicate_bar")
-            and status in {"READY", "PARTIAL"}
-            and direction in {"BULLISH", "BEARISH"}
-            and score is not None
-        )
-
-    restored_direction = False
-    restored_at = ""
-    restored_last_status = ""
-    restored_sample_count = 0
-    restored_sample_bucket = None
-    confidence = 0.0
-    restored_usa_structure = None
-    if mode == "USA":
-        # Prefer the exact last full Decision Engine status captured by the prior
-        # process. This is the historical final message the user expects on restart.
-        try:
-            saved_status_state = _market_regime_state_load()
-            saved_status_messages = (
-                saved_status_state.get("last_status_messages")
-                if isinstance(saved_status_state, dict)
-                and not bool(saved_status_state.get("state_load_error"))
-                else {}
-            )
-            saved_status = (
-                saved_status_messages.get("USA")
-                if isinstance(saved_status_messages, dict) else {}
-            )
-            saved_status = saved_status if isinstance(saved_status, dict) else {}
-            saved_message = str(saved_status.get("message") or "").strip()
-            saved_message_at = str(saved_status.get("created_at") or "").strip()
-            if not saved_message:
-                log_reader = globals().get(
-                    "_market_regime_read_last_usa_status_message_from_log"
-                )
-                recovered_status = log_reader() if callable(log_reader) else None
-                if isinstance(recovered_status, dict):
-                    saved_status = recovered_status
-                    saved_message = str(saved_status.get("message") or "").strip()
-                    saved_message_at = str(saved_status.get("created_at") or "").strip()
-            if (
-                saved_message
-                and "[USA] [DIRECTION] [DECISION ENGINE]" in saved_message.splitlines()[0]
-                and "[VERTEX DETECTION]" in saved_message.splitlines()[0]
-            ):
-                saved_lines = saved_message.splitlines()
-                saved_title = saved_lines[0].strip()
-                saved_body = "\n".join(saved_lines[1:]).strip()
-                restore_header = (
-                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 최종 상태 복원"
-                )
-                restore_intro = (
-                    f"• 원본 최종 메시지 제목: {saved_title}\n"
-                    f"• 원본 평가 시각: {saved_message_at or '기록 없음'} KST\n"
-                    "• 아래 본문은 재시작 직전 마지막 Decision Engine 최종 평가를 저장된 그대로 복원한 내용입니다.\n"
-                )
-                restore_footer = (
-                    "\n• 이 알림은 저장된 이전 평가 메시지 복원입니다. 신규 방향 판정·매수·매도 주문 지시가 아닙니다.\n"
-                    "• 최신 SOXX 완료봉 평가는 복원 메시지 다음부터 새로 진행합니다."
-                )
-                restore_message = "\n".join(
-                    part for part in (restore_header, restore_intro + saved_body + restore_footer)
-                    if part
-                )
-                # Stay below Telegram's message limit while preserving the leading
-                # decision, structure, ETF scores, and trade-basis details.
-                if len(restore_message) > 3900:
-                    available = max(500, 3900 - len(restore_header) - len(restore_intro) - len(restore_footer) - 80)
-                    saved_body = saved_body[:available].rstrip()
-                    saved_body += "\n• 긴 참고 진단의 후반부는 Telegram 메시지 길이 제한으로 생략했습니다."
-                    restore_message = "\n".join(
-                        part for part in (
-                            restore_header,
-                            restore_intro + saved_body + restore_footer,
-                        ) if part
-                    )
-                sent = False
-                try:
-                    sent = bool(send_telegram_message(
-                        restore_message, apply_direction_light=False
-                    ))
-                except Exception as exc:
-                    log_event_keepalive(
-                        "STARTUP_USA_FULL_STATUS_RESTORE_ERROR",
-                        "⚠️ [USA] 이전 최종 메시지 복원 전송 실패 "
-                        f"| {type(exc).__name__}: {str(exc)[:140]}",
-                        interval_sec=60,
-                    )
-                    return False
-                if not sent:
-                    log_to_file(
-                        "⚠️ [USA] 이전 최종 메시지 복원 미전송 — 시작 알림 대기 상태 유지"
-                    )
-                    return False
-                if bool(saved_status.get("recovered_from_log")):
-                    try:
-                        state = _market_regime_state_load()
-                        if isinstance(state, dict) and not bool(state.get("state_load_error")):
-                            saved_messages = state.setdefault("last_status_messages", {})
-                            if not isinstance(saved_messages, dict):
-                                saved_messages = {}
-                                state["last_status_messages"] = saved_messages
-                            saved_messages["USA"] = {
-                                key: value for key, value in saved_status.items()
-                                if key != "recovered_from_log"
-                            }
-                            _market_regime_state_save()
-                    except Exception as migration_error:
-                        log_to_file(
-                            "⚠️ [USA] 로그에서 복원한 마지막 메시지 상태 저장 실패 "
-                            f"| {type(migration_error).__name__}: {str(migration_error)[:120]}"
-                        )
-                pending.discard("USA")
-                LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
-                log_to_file(
-                    "✅ [USA] 이전 최종 Decision Engine 메시지 복원 전송 완료 "
-                    f"| direction={saved_status.get('direction') or 'WAIT'} "
-                    f"| evaluated_at={saved_message_at or 'UNKNOWN'}"
-                )
-                return True
-        except Exception as saved_status_error:
-            log_to_file(
-                "⚠️ [USA] 이전 최종 메시지 복원 경로 오류 — 저장된 피벗 복원으로 전환 "
-                f"| {type(saved_status_error).__name__}: {str(saved_status_error)[:140]}"
-            )
-
-    # Retired HH/HL and LH/LL snapshots are intentionally not migrated.\n    # A saved Vertex full-status message is restored above; otherwise the\n    # first completed SOXX bars will seed the new inverse-pivot baseline.\n\n    # The generic last-confirmed direction remains KOR-only. USA uses the
-    # dedicated SOXX structure snapshot above, never the ETF-score direction.
-    if not has_current_direction and mode != "USA":
-        try:
-            saved_state = _market_regime_state_load()
-            saved_markets = (
-                saved_state.get("markets")
-                if isinstance(saved_state, dict)
-                and not bool(saved_state.get("state_load_error"))
-                else {}
-            )
-            saved_market = (
-                saved_markets.get(mode)
-                if isinstance(saved_markets, dict) else {}
-            )
-            saved_market = saved_market if isinstance(saved_market, dict) else {}
-            saved_direction = str(
-                saved_market.get("last_confirmed_direction")
-                or saved_market.get("last_direction")
-                or ""
-            ).upper().strip()
-            saved_source = str(
-                saved_market.get("last_confirmed_direction_source") or ""
-            ).upper().strip()
-            saved_confidence = _safe_float(
-                saved_market.get("last_confirmed_confidence"), 0.0
-            )
-            try:
-                saved_sample_count = max(
-                    0, int(saved_market.get("last_confirmed_sample_count") or 0)
-                )
-            except (TypeError, ValueError, OverflowError):
-                saved_sample_count = 0
-            saved_sample_bucket = _safe_float(
-                saved_market.get("last_confirmed_sample_bucket"), None
-            )
-            if mode == "USA" and saved_direction in ("BULLISH", "BEARISH"):
-                saved_usa_direction_is_confirmed = bool(
-                    saved_source == "VERTEX_DETECTION_V1"
-                    and saved_confidence >= 60.0
-                    and saved_sample_count >= int(USA_TIMING_CONFIRM_BARS)
-                    and saved_sample_bucket is not None
-                )
-                if not saved_usa_direction_is_confirmed:
-                    log_to_file(
-                        f"⚠️ [USA] 저장 방향 복원 제외 "
-                        f"| direction={saved_direction} "
-                        f"| confidence={saved_confidence:.1f}% "
-                        f"| confirmation={saved_sample_count}/{USA_TIMING_CONFIRM_BARS} "
-                        f"| source={saved_source or 'UNKNOWN'} "
-                        "| reason=CONFIRMATION_REQUIREMENTS_NOT_MET"
-                    )
-                    saved_direction = ""
-            if saved_direction in ("BULLISH", "BEARISH"):
-                direction = saved_direction
-                restored_direction = True
-                restored_at = str(saved_market.get("last_confirmed_at") or "").strip()
-                restored_last_status = str(
-                    saved_market.get("last_confirmed_status") or "LEGACY"
-                ).upper().strip()
-                is_usa_vertex_direction = (
-                    mode == "USA" and saved_source == "VERTEX_DETECTION_V1"
-                )
-                score = _safe_float(
-                    saved_market.get("last_confirmed_score"), None
-                )
-                confidence = saved_confidence
-                restored_sample_count = saved_sample_count
-                restored_sample_bucket = saved_sample_bucket
-                status = "RESTORED"
-        except Exception as restore_error:
-            log_to_file(
-                f"⚠️ [{mode}] 재시작 마지막 확정 방향 복원 실패 "
-                f"| {type(restore_error).__name__}: {restore_error}"
-            )
-
-    has_direction = has_current_direction or restored_direction
+    status = str(result.get("status") or "INITIALIZING").upper().strip()
+    direction = str(result.get("direction") or "WAIT").upper().strip()
+    source = str(result.get("direction_source") or "").upper().strip()
     session = get_usa_session(now_kst) if mode == "USA" else (
         "REGULAR"
         if now_kst.weekday() < 5
@@ -2261,237 +2033,203 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         else "CLOSED"
     )
 
-    if restored_usa_structure is not None:
-        saved_direction = restored_usa_structure["direction"]
-        saved_pattern = restored_usa_structure["pattern"]
-        if saved_direction == "BULLISH":
-            light = "🟢"
-            direction_label = "BULLISH (상승)"
-            structure_label = "HH/HL 상승 구조"
-            prior_action = "SOXL 매수(BUY) / SOXS 보유 시 매도(SELL)"
-        else:
-            light = "🔴"
-            direction_label = "BEARISH (하락)"
-            structure_label = "LH/LL 하락 구조"
-            prior_action = "SOXS 매수(BUY) / SOXL 보유 시 매도(SELL)"
-
-        high = restored_usa_structure.get("high")
-        low = restored_usa_structure.get("low")
-        if isinstance(high, dict) and isinstance(low, dict):
-            pivot_line = (
-                "• 마지막 SOXX 피벗: {} #{} {}{} | {} #{} {}{}".format(
-                    high["label"], high["index"], "$", format(high["price"], ",.4f"),
-                    low["label"], low["index"], "$", format(low["price"], ",.4f"),
+    # USA restores only a full status explicitly produced by Vertex Detection V1.
+    # Old SOXX HH/HL and LH/LL snapshots/messages are never migrated.
+    if mode == "USA":
+        try:
+            state = _market_regime_state_load()
+            messages = (
+                state.get("last_status_messages")
+                if isinstance(state, dict) and not bool(state.get("state_load_error"))
+                else {}
+            )
+            saved = messages.get("USA") if isinstance(messages, dict) else {}
+            saved = saved if isinstance(saved, dict) else {}
+            saved_message = str(saved.get("message") or "").strip()
+            saved_at = str(saved.get("created_at") or "").strip()
+            if not saved_message:
+                reader = globals().get(
+                    "_market_regime_read_last_usa_status_message_from_log"
                 )
-            )
-        else:
-            pivot_line = "• 피벗 가격: 이전 버전에서 상세 피벗은 저장되지 않았습니다."
+                recovered = reader() if callable(reader) else None
+                if isinstance(recovered, dict):
+                    saved = recovered
+                    saved_message = str(saved.get("message") or "").strip()
+                    saved_at = str(saved.get("created_at") or "").strip()
 
-        confirmed_at = restored_usa_structure.get("confirmed_at") or "기록 없음"
-        quote = {}
-        quote_loader = globals().get("_market_regime_usa_soxl_reference_quote")
-        quote_formatter = globals().get("_market_regime_usa_soxl_quote_text")
-        try:
-            if callable(quote_loader):
-                quote = quote_loader()
-            quote_text = (
-                quote_formatter(quote)
-                if callable(quote_formatter) else "N/A"
-            )
-        except Exception:
-            quote_text = "N/A"
-
-        message = (
-            f"{light} [USA] [DIRECTION] [STARTUP STRUCTURE] 재시작 후 마지막 구조 상태 복원\n"
-            f"• 이전 마지막 확정 방향: {direction_label}\n"
-            f"• 이전 마지막 SOXX 구조: {structure_label}\n"
-            f"{pivot_line}\n"
-            f"• 마지막 구조 확정 시각: {confirmed_at} KST\n"
-            f"• SOXL 현재가: {quote_text}\n"
-            f"• 과거 구조의 매매 방향: {prior_action}\n"
-            f"• 세션: {session} | 복원 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
-            "• 이 알림은 저장된 과거 상태 복원입니다. 신규 매매 신호나 주문 지시가 아닙니다.\n"
-            "• 최신 SOXX 완료봉을 다시 확인하기 전까지 새 진입 판단은 대기합니다."
-        )
-        try:
-            sent = bool(send_telegram_message(message, apply_direction_light=False))
+            first_line = saved_message.splitlines()[0] if saved_message else ""
+            saved_source = str(saved.get("direction_source") or "").upper().strip()
+            if (
+                saved_message
+                and "[USA] [DIRECTION] [DECISION ENGINE]" in first_line
+                and "[VERTEX DETECTION]" in first_line
+                and (not saved_source or saved_source == "VERTEX_DETECTION_V1")
+            ):
+                restore_message = "\n".join([
+                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
+                    f"• 원본 평가 시각: {saved_at or '기록 없음'} KST",
+                    "• 아래 본문은 Vertex Detection V1의 마지막 공식 방향 상태입니다.",
+                    "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
+                    saved_message,
+                    "• 다음 새 SOXX 역피봇 고점이 직전보다 높으면 BULLISH, 낮으면 BEARISH로 판정합니다.",
+                ])
+                if len(restore_message) > 3900:
+                    restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
+                try:
+                    sent = bool(send_telegram_message(
+                        restore_message, apply_direction_light=False
+                    ))
+                except Exception as exc:
+                    log_event_keepalive(
+                        "STARTUP_USA_VERTEX_STATUS_RESTORE_ERROR",
+                        "⚠️ [USA] 이전 Vertex Detection 상태 복원 전송 실패 "
+                        f"| {type(exc).__name__}: {str(exc)[:140]}",
+                        interval_sec=60,
+                    )
+                    return False
+                if not sent:
+                    log_to_file(
+                        "⚠️ [USA] 이전 Vertex Detection 상태 복원 미전송 — 시작 알림 대기"
+                    )
+                    return False
+                if bool(saved.get("recovered_from_log")):
+                    try:
+                        state = _market_regime_state_load()
+                        if isinstance(state, dict) and not bool(state.get("state_load_error")):
+                            saved_messages = state.setdefault("last_status_messages", {})
+                            if not isinstance(saved_messages, dict):
+                                saved_messages = {}
+                                state["last_status_messages"] = saved_messages
+                            saved_messages["USA"] = {
+                                key: value for key, value in saved.items()
+                                if key != "recovered_from_log"
+                            }
+                            _market_regime_state_save()
+                    except Exception as exc:
+                        log_to_file(
+                            "⚠️ [USA] 로그에서 복원한 Vertex 상태 저장 실패 "
+                            f"| {type(exc).__name__}: {str(exc)[:120]}"
+                        )
+                pending.discard("USA")
+                LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+                log_to_file(
+                    "✅ [USA] 이전 Vertex Detection 최종 상태 복원 전송 완료 "
+                    f"| evaluated_at={saved_at or 'UNKNOWN'}"
+                )
+                return True
         except Exception as exc:
-            log_event_keepalive(
-                "STARTUP_USA_STRUCTURE_RESTORE_ERROR",
-                f"⚠️ [USA] 재시작 마지막 구조 알림 전송 실패 "
-                f"| {type(exc).__name__}: {exc}",
-                interval_sec=60,
+            log_to_file(
+                "⚠️ [USA] 이전 Vertex Detection 상태 복원 조회 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:140]}"
             )
-            return False
-        if not sent:
-            return False
 
-        pending.discard("USA")
-        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
-        log_to_file(
-            "✅ [USA] 재시작 마지막 SOXX 구조 상태 복원 알림 전송 완료 "
-            f"| direction={saved_direction} | pattern={saved_pattern} "
-            f"| legacy={restored_usa_structure.get('legacy', False)}"
-        )
-        return True
+    # KOR retains the existing saved confirmed-direction restoration.
+    restored = False
+    restored_at = ""
+    saved_score = _safe_float(result.get("score"), None)
+    saved_confidence = _safe_float(result.get("confidence"), 0.0)
+    if mode == "KOR" and direction not in {"BULLISH", "BEARISH"}:
+        try:
+            state = _market_regime_state_load()
+            markets = state.get("markets") if isinstance(state, dict) else {}
+            saved_market = markets.get("KOR") if isinstance(markets, dict) else {}
+            saved_market = saved_market if isinstance(saved_market, dict) else {}
+            saved_direction = str(
+                saved_market.get("last_confirmed_direction")
+                or saved_market.get("last_direction")
+                or ""
+            ).upper().strip()
+            if saved_direction in {"BULLISH", "BEARISH"}:
+                direction = saved_direction
+                status = str(saved_market.get("last_confirmed_status") or "RESTORED")
+                saved_score = _safe_float(saved_market.get("last_confirmed_score"), None)
+                saved_confidence = _safe_float(
+                    saved_market.get("last_confirmed_confidence"), 0.0
+                )
+                restored_at = str(saved_market.get("last_confirmed_at") or "")
+                restored = True
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [KOR] 마지막 확정 방향 복원 조회 실패 | {type(exc).__name__}: {str(exc)[:120]}"
+            )
 
-    if not has_direction:
-        # No saved direction is available: send one immediate WAIT notice.
-        # A successful delivery below consumes this process's startup latch.
-        wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
-        if not isinstance(wait_sent, set):
-            wait_sent = set()
-            LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+    has_current_direction = bool(
+        result.get("evaluated")
+        and not result.get("duplicate_bar")
+        and status == "READY"
+        and direction in {"BULLISH", "BEARISH"}
+        and (mode != "USA" or source == "VERTEX_DETECTION_V1")
+    )
+    if mode == "USA" and not has_current_direction:
+        direction = "WAIT"
+    elif mode == "KOR" and not has_current_direction and not restored:
+        direction = "WAIT"
+
+    wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
+    if not isinstance(wait_sent, set):
+        wait_sent = set()
+        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+    if direction not in {"BULLISH", "BEARISH"}:
         if mode in wait_sent:
             return False
-
-        status_text = status if status else "INITIALIZING"
-        if (
-            mode == "USA"
-            and is_usa_vertex_direction
-            and direction in ("BULLISH", "BEARISH")
-        ):
-            status_text = "최신 SOXX 완료봉 재평가 대기"
-        startup_wait_guidance = (
-            "• 역피봇 고점 두 개 비교 전까지 공식 방향은 WAIT입니다.\n"
-            "• 신규 진입: 새 역피봇 고점 방향 전환이 확인될 때만 진행\n"
+        guidance = (
+            "• 공식 기준: SOXX 완료 1분봉에서 확정된 역피봇 고점 2개 비교\n"
+            "• 새 역피봇 고점이 높으면 BULLISH, 낮으면 BEARISH\n"
+            "• 다음 역피봇이 확정되기 전까지 새 주문 신호는 대기합니다.\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
-        startup_label = "[DECISION ENGINE]"
-        score_label = "6개 ETF 참고 점수" if is_usa_vertex_direction else "총점 참고"
-        score_text = (
-            f" | {score_label}: {score:+.2f}/100"
-            if score is not None else ""
-        )
         message = (
-            f"🧭 [{mode}] [DIRECTION] {startup_label} [STARTUP DIRECTION] "
-            "재시작 후 현재 방향 확인 대기\n"
-            "• 현재 방향: 최신 완료봉 데이터 확인 중\n"
-            f"• 판정 상태: 방향 산출 대기 ({status_text}){score_text}\n"
-            f"{startup_wait_guidance}"
+            f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 방향 확인 대기\n"
+            "• 현재 방향: WAIT\n"
+            f"• 판정 상태: {status}\n"
+            f"{guidance}"
             f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
             "• 상태 안내 전용이며 신규 매수·매도 주문 지시가 아닙니다."
         )
-        try:
-            sent = bool(send_telegram_message(message, apply_direction_light=False))
-        except Exception as exc:
-            log_event_keepalive(
-                f"STARTUP_DIRECTION_WAIT_NOTICE_ERROR_{mode}",
-                f"⚠️ [{mode}] 재시작 방향 확인 대기 텔레그램 전송 실패 "
-                f"| {type(exc).__name__}: {exc}",
-                interval_sec=60,
-            )
-            return False
-        if not sent:
-            return False
-
-        wait_sent.add(mode)
-        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
-
-        # The one-shot startup message (restored state or WAIT) is not a
-        # trade signal. Normal new-structure alerts remain independent.
-        pending.discard(mode)
-        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
-        log_to_file(
-            f"✅ [{mode}] 재시작 방향 확인 대기 텔레그램 전송 완료 "
-            f"| startup_notice_pending=NO | reason=WAIT_NOTICE_SENT"
-        )
-        return True
-
-    confidence = (
-        confidence
-        if restored_direction
-        else _safe_float(
-            reference.get("confidence") if is_usa_vertex_direction else result.get("confidence"),
-            0.0,
-        )
-    )
-    if restored_direction:
-        confirmation_progress = (
-            "• 진입 조건: 새 완료봉 데이터로 최신 구조 방향 재확인 중"
-        )
-    elif is_usa_vertex_direction:
-        confirmation_progress = (
-            "• 진입 조건: 새 역피봇 고점 방향 전환 후 "
-            "기존 AUTO·세션·잔고·미체결·리스크 검증 후 진입"
-        )
     else:
-        confirmation_progress = _market_regime_confirmation_progress(
-            mode, result, now_kst=now_kst
+        light = "🟢" if direction == "BULLISH" else "🔴"
+        label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
+        score_text = f"{saved_score:+.2f}/100" if saved_score is not None else "N/A"
+        confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
+        restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
+        guidance = (
+            "• 공식 기준: SOXX Vertex Detection V1 — 직전 역피봇 고점 대비 새 역피봇 고점의 상승/하락\n"
+            "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
+            if mode == "USA"
+            else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
+        )
+        message = (
+            f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
+            f"{'마지막 방향 복원' if restored else '현재 방향 확인'}\n"
+            f"• 현재 방향: {label}\n"
+            f"• {('6개 ETF 참고 점수' if mode == 'USA' else '종합 점수')}: {score_text} | 합의도: {confidence_text}\n"
+            f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
+            f"{guidance}{restore_text}"
         )
 
-    light = "🟢" if direction == "BULLISH" else "🔴"
-    label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
-    confidence_text = (
-        f" | 6개 ETF 참고 합의도: {confidence:.0f}%"
-        if is_usa_vertex_direction and confidence > 0
-        else (
-            f" | 방향 합의도: {confidence:.0f}%"
-            if status == "READY" or confidence > 0 else ""
-        )
-    )
-    startup_label = "[DECISION ENGINE]"
-    score_label = "6개 ETF 참고 점수" if is_usa_vertex_direction else "종합 점수"
-    score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
-    status_text = (
-        f"저장 복원 (마지막 판정 {restored_last_status or '확정'})"
-        if restored_direction else status
-    )
-    restored_note = ""
-    if restored_direction:
-        restored_note = (
-            "\n• 방향 기준: 저장된 마지막 확정 방향"
-            + (f" | 저장 시각: {restored_at.replace('T', ' ', 1)}" if restored_at else "")
-            + f"\n• 확정 근거: 연속 완료 5분봉 {restored_sample_count}/{USA_TIMING_CONFIRM_BARS}"
-            + "\n• 현재 방향은 새 완료봉 데이터로 재확인 중입니다."
-        )
-    direction_line = (
-        f"• 마지막 확정 방향(저장 복원): {label}"
-        if restored_direction else f"• 현재 방향: {label}"
-    )
-    startup_title = (
-        "재시작 후 마지막 확정 방향 복원"
-        if restored_direction else "재시작 후 현재 방향 확인"
-    )
-    message = (
-        f"{light} [{mode}] [DIRECTION] {startup_label} [STARTUP DIRECTION] "
-        f"{startup_title}\n"
-        f"{direction_line}\n"
-        f"• {score_label}: {score_text} | 구조 판정: {status_text}"
-        f"{confidence_text}\n"
-        f"{confirmation_progress}\n"
-        f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
-        f"{restored_note}"
-        "\n• 공식 방향은 SOXX Vertex Detection V1 역피봇 고점 비교로만 판정합니다."
-    )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:
         log_event_keepalive(
             f"STARTUP_DIRECTION_NOTICE_ERROR_{mode}",
-            f"⚠️ [{mode}] 재시작 현재 방향 텔레그램 전송 실패 "
-            f"| {type(exc).__name__}: {exc}",
+            f"⚠️ [{mode}] 재시작 방향 텔레그램 전송 실패 "
+            f"| {type(exc).__name__}: {str(exc)[:120]}",
             interval_sec=60,
         )
         return False
     if not sent:
         return False
-
-    # Startup direction is a Telegram/file-log status notice only.
-    # It is not an /auto on trade event and must never create a worksheet row.
+    if direction not in {"BULLISH", "BEARISH"}:
+        wait_sent.add(mode)
+        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
     pending.discard(mode)
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
-    score_log = f"{score:+.2f}" if score is not None else "N/A"
     log_to_file(
-        f"✅ [{mode}] 재시작 현재 방향 텔레그램 전송 완료 "
-        f"| direction={direction} | score={score_log} "
-        f"| source={'RESTORED' if restored_direction else 'CURRENT'} "
-        f"| status={status_text}"
+        f"✅ [{mode}] 재시작 방향 상태 알림 전송 | direction={direction} "
+        f"| source={'RESTORED' if restored else 'CURRENT'}"
     )
     return True
-
-
 
 def _market_regime_notify_structure_break(mode, result, now_kst=None):
     """Publish fresh USA QQQ/SOXX BOS/CHoCH events; never changes trading state."""
