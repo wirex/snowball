@@ -2291,11 +2291,11 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         if mode in wait_sent:
             return False
         guidance = (
-            "• 공식 방향: SOXL 완료 15분봉 HH+HL=BULLISH / LH+LL=BEARISH\\n"
-            "• 진입 시점: 완료 1분봉 구조가 15분봉 방향과 일치할 때만 확인\\n"
-            "• 15분봉·1분봉 불일치 시 기존 방향 유지, 신규 진입 및 반전은 대기합니다.\\n"
+            "• 공식 방향: SOXL 완료 15분봉 HH+HL=BULLISH / LH+LL=BEARISH\n"
+            "• 진입 시점: 완료 1분봉 구조가 15분봉 방향과 일치할 때만 확인\n"
+            "• 15분봉·1분봉 불일치 시 기존 방향 유지, 신규 진입 및 반전은 대기합니다.\n"
             if mode == "USA"
-            else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\\n"
+            else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
         message = (
             f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 방향 확인 대기\n"
