@@ -121,7 +121,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         saved_message = (
             "🟢 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: BULLISH\n"
             "• 역피봇 고점 비교: 이전 100.00 → 최신 101.00\n"
-            "• 공식 기준: SOXX Vertex Detection V1"
+            "• 공식 기준: SOXL Vertex Detection V1"
         )
         self.state["last_status_messages"] = {
             "USA": {
@@ -155,7 +155,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
             "direction_source": "VERTEX_DETECTION_V1",
             "score": 29.98,
             "confidence": 100.0,
-            "data_key": "SOXX:1800000000",
+            "data_key": "SOXL:1800000000",
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
