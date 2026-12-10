@@ -4664,6 +4664,54 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             position = (fast_state.get("positions") or {}).get("USA")
 
     held_direction = _market_regime_position_direction(position)
+
+    # A confirmed direction reversal is a SELL action followed by a BUY action,
+    # even in observation mode (AUTO OFF) when no strategy position exists.
+    # Record the intended old-side SELL in TRADING only; AUTO/order gates remain
+    # exclusively in the broker execution path.
+    previous_direction = str(vertex.get("previous_direction") or "").upper().strip()
+    if (
+        not isinstance(position, dict)
+        and bool(vertex.get("direction_changed"))
+        and previous_direction in {"BULLISH", "BEARISH"}
+        and entry_direction in {"BULLISH", "BEARISH"}
+        and previous_direction != entry_direction
+    ):
+        switch_sell_key = (
+            f"{entry.get('signal_key') or source_key}:SELL:"
+            f"{previous_direction}:{entry_direction}"
+        )
+        if str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key:
+            sell_ticker = _market_regime_direction_ticker("USA", previous_direction)
+            sell_event = make_trade_event(
+                trade_signal,
+                action="SELL",
+                ticker=sell_ticker,
+                direction=entry_direction,
+                held_direction=previous_direction,
+                next_direction=entry_direction,
+                reason_code="VERTEX_DIRECTION_SWITCH_SELL",
+                reason=(
+                    f"공식 방향 전환 {previous_direction} → {entry_direction}; "
+                    "AUTO OFF 또는 보유수량 없음과 무관한 매도 동작 기록"
+                ),
+                signal_key=switch_sell_key,
+                confirmation="방향 전환의 기존 방향 ETF 매도 동작 — 실제 주문 여부와 별개로 기록",
+                reference_quote=_market_regime_usa_soxl_reference_quote(),
+            )
+            sell_delivery = dispatch_trade_event(
+                sell_event,
+                telegram_sender=None,
+                sheet_writer=globals().get("log_to_sheet_col"),
+                sheet_column=globals().get("COL_DECI"),
+            )
+            if sell_delivery.get("sheet_written"):
+                market_state["last_vertex_unheld_sell_sheet_key"] = switch_sell_key
+                _market_regime_state_save()
+            for delivery_error in sell_delivery.get("errors") or []:
+                if callable(file_logger):
+                    file_logger(f"⚠️ [TRADE ACTION SHEET] {delivery_error}")
+
     if isinstance(position, dict):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
         exit_spec = exit_by_direction.get(held_direction)
@@ -4881,9 +4929,15 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         )
         if str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction:
             refreshed_state["last_vertex_entry_direction"] = entry_direction
+        sheet_already_written = (
+            str(refreshed_state.get("last_vertex_entry_sheet_key") or "") == setup_key
+        )
         if not signal_already_sent:
             refreshed_state["last_vertex_entry_alert_key"] = setup_key
             _market_regime_state_save()
+        # Telegram and worksheet delivery are independent. If the Telegram
+        # event was already sent but the sheet queue failed, retry sheet-only.
+        if not signal_already_sent or not sheet_already_written:
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
             pattern = (
                 "저항선 2개 완료봉 종가 상향 돌파"
@@ -4905,10 +4959,22 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             )
             delivery = dispatch_trade_event(
                 event,
-                telegram_sender=globals().get("send_telegram_message"),
-                sheet_writer=globals().get("log_to_sheet_col"),
-                sheet_column=globals().get("COL_DECI"),
+                telegram_sender=(
+                    globals().get("send_telegram_message")
+                    if not signal_already_sent else None
+                ),
+                sheet_writer=(
+                    globals().get("log_to_sheet_col")
+                    if not sheet_already_written else None
+                ),
+                sheet_column=(
+                    globals().get("COL_DECI")
+                    if not sheet_already_written else None
+                ),
             )
+            if delivery.get("sheet_written"):
+                refreshed_state["last_vertex_entry_sheet_key"] = setup_key
+                _market_regime_state_save()
             for delivery_error in delivery.get("errors") or []:
                 if callable(file_logger):
                     file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
