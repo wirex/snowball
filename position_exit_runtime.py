@@ -349,10 +349,50 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     return False
 
 
+
+def _decision_engine_clear_stale_sell_pending(mode, ticker, state, actual_qty):
+    """Clear only an operator-confirmed stale USA SOXL SELL latch; preserve the live position."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    if mode != "USA" or ticker != "SOXL" or not isinstance(state, dict):
+        return "UNSUPPORTED"
+    pending_orders = state.get("pending_orders")
+    positions = state.get("positions")
+    if not isinstance(pending_orders, dict) or not isinstance(positions, dict):
+        return "INVALID_STATE"
+    pending = pending_orders.get("USA")
+    position = positions.get("USA")
+    if not isinstance(pending, dict):
+        return "NO_PENDING"
+    if str(pending.get("side") or "").upper() != "SELL":
+        return "NOT_SELL"
+    if str(pending.get("ticker") or "").upper() != "SOXL":
+        return "TICKER_MISMATCH"
+    if not isinstance(position, dict) or str(position.get("ticker") or "").upper() != "SOXL":
+        return "POSITION_MISMATCH"
+    try:
+        qty = int(actual_qty)
+    except (TypeError, ValueError, OverflowError):
+        return "INVALID_BALANCE"
+    if qty <= 0:
+        return "NO_HOLDING"
+    pending_orders["USA"] = None
+    position["qty"] = qty
+    position["exit_requested"] = False
+    position["exit_reason"] = ""
+    position.pop("exit_source", None)
+    position["last_order_attempt_ts"] = 0.0
+    positions["USA"] = position
+    state["pending_orders"] = pending_orders
+    state["positions"] = positions
+    return "CLEARED"
+
+
 def install_position_exit_runtime(namespace):
     return {
         "_kor_flash_crash_aggressive_limit_price": _kor_flash_crash_aggressive_limit_price,
         "_usa_flash_crash_aggressive_limit_price": _usa_flash_crash_aggressive_limit_price,
         "_decision_engine_exit_reason_for_request": _decision_engine_exit_reason_for_request,
         "_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace),
+        "_decision_engine_clear_stale_sell_pending": _decision_engine_clear_stale_sell_pending,
     }
