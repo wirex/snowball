@@ -2134,6 +2134,48 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                         ).strip(),
                         "legacy": True,
                     }
+            if restored_usa_structure is None:
+                # Some prior versions persisted the confirmed SOXX direction
+                # without the separate structure-notice snapshot. Accept it
+                # only when it is explicitly SOXX-sourced and passed the
+                # same confidence + two-distinct-5m-sample confirmation gate.
+                confirmed_direction = str(
+                    saved_market.get("last_confirmed_direction") or ""
+                ).upper().strip()
+                confirmed_source = str(
+                    saved_market.get("last_confirmed_direction_source") or ""
+                ).upper().strip()
+                confirmed_confidence = _safe_float(
+                    saved_market.get("last_confirmed_confidence"), 0.0
+                )
+                confirmed_samples = int(
+                    _safe_float(saved_market.get("last_confirmed_sample_count"), 0) or 0
+                )
+                confirmed_bucket = _safe_float(
+                    saved_market.get("last_confirmed_sample_bucket"), None
+                )
+                if (
+                    confirmed_direction in ("BULLISH", "BEARISH")
+                    and confirmed_source == "SOXX_STRUCTURE"
+                    and confirmed_confidence >= 60.0
+                    and confirmed_samples >= int(USA_TIMING_CONFIRM_BARS)
+                    and confirmed_bucket is not None
+                ):
+                    restored_usa_structure = {
+                        "direction": confirmed_direction,
+                        "pattern": (
+                            "HH_HL" if confirmed_direction == "BULLISH" else "LH_LL"
+                        ),
+                        "high": None,
+                        "low": None,
+                        "confirmed_at": str(
+                            saved_market.get("last_confirmed_at") or ""
+                        ).strip(),
+                        "structure_key": str(
+                            saved_market.get("last_confirmed_source_key") or ""
+                        ).strip(),
+                        "legacy": True,
+                    }
         except Exception as restore_error:
             log_to_file(
                 f"⚠️ [USA] 재시작 마지막 SOXX 구조 복원 실패 "
