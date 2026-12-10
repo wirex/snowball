@@ -181,6 +181,9 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         apply_source = self.runtime[apply_start:apply_end]
         self.assertIn("pending_initial_direction", apply_source)
         self.assertIn("dispatch_trade_event(", apply_source)
+        self.assertIn('globals().get("send_telegram_message")', apply_source)
+        self.assertIn("last_vertex_entry_alert_key", apply_source)
+        self.assertIn("last_vertex_unheld_sell_telegram_key", apply_source)
         self.assertIn("last_vertex_unheld_sell_sheet_key", apply_source)
         self.assertIn("telegram_sender=None", apply_source)
         self.assertIn("last_vertex_entry_sheet_key", apply_source)
@@ -273,7 +276,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.11.04")
+        self.assertEqual(version, "12.11.05")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
