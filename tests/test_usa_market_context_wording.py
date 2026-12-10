@@ -109,7 +109,7 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
     def test_vertex_trade_alerts_are_deduplicated_by_direction_not_each_new_pivot(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         adapter_start = runtime.index("def _market_regime_apply_usa_vertex_detection(")
-        adapter_end = runtime.index("\\ndef _market_regime_usa_tick(", adapter_start)
+        adapter_end = runtime.index("\ndef _market_regime_usa_tick(", adapter_start)
         adapter = runtime[adapter_start:adapter_end]
         self.assertIn('market_state.get("last_vertex_entry_alert_direction")', adapter)
         self.assertIn('market_state.get("last_vertex_entry_sheet_direction")', adapter)
