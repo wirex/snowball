@@ -147,7 +147,7 @@ class UsaStructureNoticeTests(unittest.TestCase):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
         send_start = server.index("def send_telegram_message(")
         filter_start = server.index(
-            "if (\\n        not _manual_command_output", send_start
+            "if (\n        not _manual_command_output", send_start
         )
         filter_end = server.index("# USA NY 20:00", filter_start)
         inverse_filter = server[filter_start:filter_end]
