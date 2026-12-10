@@ -71,6 +71,8 @@ class VertexDetectionV2Tests(unittest.TestCase):
             [10, 11, 15, 12, 10, 11, 16, 13, 12] + [12] * 6,
             [9, 8, 7, 6, 8, 9, 10, 7, 8] + [8] * 6,
         )
+        for bar in recent:
+            bar["timestamp"] += 2 * 60
         result = analyze_vertex_detection_v2(prefix + recent, 12)
         self.assertEqual(result["bar_count"], 15)
         self.assertEqual(result["direction"], "BULLISH")
