@@ -7,6 +7,7 @@ from kor_flash_crash_guard import evaluate_kor_flash_crash
 from vertex_detection import (
     STRATEGY_ID as USA_VERTEX_DETECTION_STRATEGY_ID,
     analyze_usa_vertex_detection,
+    format_daily_pivot_low_sequence,
 )
 from trade_signal_contract import (
     dispatch_trade_event,
@@ -4303,6 +4304,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         pass
 
     light = "🟢" if direction == "BULLISH" else "🔴"
+    try:
+        session_date_kst = _as_kst_datetime().date().isoformat()
+        pivot_low_sequence = format_daily_pivot_low_sequence(
+            vertex.get("pivot_lows"), session_date_kst
+        )
+    except Exception:
+        pivot_low_sequence = ""
     message = "\n".join([
         f"{light} [USA] [VERTEX DETECTION] {direction}",
         (
@@ -4333,6 +4341,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             "• 구조 돌파: 미확정 — 2개 연속 완료 1분봉 종가 확인 대기"
         ),
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
+        *([f"• 당일 저점 순번: {pivot_low_sequence}"] if pivot_low_sequence else []),
     ])
     sender = globals().get("send_telegram_message")
     try:

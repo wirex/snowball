@@ -7,6 +7,7 @@ from vertex_detection import (
     analyze_usa_vertex_detection,
     confirmed_inverse_pivot_highs,
     confirmed_inverse_pivot_lows,
+    format_daily_pivot_low_sequence,
 )
 
 
@@ -204,6 +205,32 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertTrue(result["new_vertex"])
         self.assertFalse(result["direction_changed"])
         self.assertEqual(result["entry_direction"], "")
+
+    def test_daily_pivot_low_sequence_uses_kst_date_and_compact_numbering(self):
+        from datetime import datetime, timezone, timedelta
+
+        kst = timezone(timedelta(hours=9))
+        session_date = datetime.fromtimestamp(
+            BASE_TS, tz=timezone.utc
+        ).astimezone(kst).date().isoformat()
+        pivots = [
+            pivot(BASE_TS + index * 60, index, 10.0 - index * 0.1)
+            for index in range(10)
+        ]
+        pivots.append(pivot(BASE_TS - 86400, 99, 9.0))
+        self.assertEqual(
+            format_daily_pivot_low_sequence(pivots, session_date),
+            "P1 → P2 → P3 → … → P8 → P9 → P10",
+        )
+
+    def test_daily_pivot_low_sequence_returns_empty_without_same_day_lows(self):
+        self.assertEqual(
+            format_daily_pivot_low_sequence(
+                [pivot(BASE_TS - 86400, 1, 10.0)],
+                "2099-01-01",
+            ),
+            "",
+        )
 
     def test_inverse_pivot_lows_are_detected(self):
         bars = make_bars(
