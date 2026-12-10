@@ -1957,6 +1957,23 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
     message = "\n".join(lines)
 
+    if is_usa_vertex_direction:
+        # The official direction/timing update is diagnostic. Only the
+        # actionable BUY/SELL event emitted by the Vertex trade adapter is
+        # allowed to reach Telegram or the TRADING worksheet.
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            logger("📁 [USA] [DIRECTION TIMING — FILE LOG ONLY]\\n" + message)
+        previous.update({
+            "last_timing_action": action,
+            "last_timing_direction": direction,
+            "last_timing_source_key": source_key,
+            "last_timing_at": now_kst.isoformat(timespec="seconds"),
+        })
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return True
+
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:
@@ -2102,6 +2119,28 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
 
     now_kst = _as_kst_datetime(now_kst)
     result = result if isinstance(result, dict) else {}
+    if mode == "USA":
+        # USA Vertex startup/restoration is context, not a trade decision.
+        # Keep it in the file log and consume the one-time startup latch.
+        status_builder = globals().get("_market_regime_status_message")
+        try:
+            startup_message = (
+                status_builder("USA", result, now_kst=now_kst)
+                if callable(status_builder) else
+                f"[USA] [STARTUP DIRECTION] 현재 방향={result.get('direction') or 'WAIT'} "
+                f"| 상태={result.get('status') or 'INITIALIZING'}"
+            )
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger("📁 [USA] [STARTUP DIRECTION — FILE LOG ONLY]\\n" + str(startup_message or ""))
+        except Exception as exc:
+            log_to_file(
+                "⚠️ [USA] 시작 방향 파일 로그 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}"
+            )
+        pending.discard("USA")
+        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        return True
     status = str(result.get("status") or "INITIALIZING").upper().strip()
     direction = str(result.get("direction") or "WAIT").upper().strip()
     source = str(result.get("direction_source") or "").upper().strip()
