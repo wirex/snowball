@@ -32,7 +32,7 @@ USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
 
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
-    """Build the eligible completed 5m sample bucket from SOXX alone."""
+    """Build the eligible completed 5m sample bucket from SOXL alone."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     details = {}
     buckets = {}
@@ -400,7 +400,12 @@ def _market_regime_market_state(mode, session_date):
         previous_vertex_notice_key = str(
             market.get("last_vertex_notice_key") or ""
         ).strip()
-        if previous_vertex_notice_key:
+        if (
+            previous_vertex_notice_key
+            and isinstance(previous_vertex_snapshot, dict)
+            and str(previous_vertex_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+            and str(previous_vertex_snapshot.get("symbol") or "").upper() == "SOXL"
+        ):
             previous_vertex_state["last_vertex_notice_key"] = (
                 previous_vertex_notice_key
             )
@@ -423,7 +428,13 @@ def _market_regime_market_state(mode, session_date):
         previous_direction_source = str(
             market.get("last_confirmed_direction_source") or ""
         ).upper().strip()
-        if mode == "USA" and previous_direction_source != "VERTEX_DETECTION_V1":
+        if mode == "USA" and (
+            previous_direction_source != "VERTEX_DETECTION_V1"
+            or not isinstance(previous_vertex_snapshot, dict)
+            or str(previous_vertex_snapshot.get("algorithm") or "") != "VERTEX_DETECTION_V1"
+            or str(previous_vertex_snapshot.get("symbol") or "").upper() != "SOXL"
+        ):
+            # A former SOXX-derived Vertex direction is not valid SOXL state.
             previous_direction = ""
         previous_direction_snapshot = {}
         if previous_direction in ("BULLISH", "BEARISH"):
@@ -3967,7 +3978,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
 def _market_regime_usa_soxl_reference_quote():
     """Read the live SOXL quote used for non-structure USA price displays.
 
-    SOXX remains the sole source of 역피봇 고점 상승 and 역피봇 고점 하락 structure decisions.
+    SOXL is the sole source of 역피봇 고점 상승 and 역피봇 고점 하락 structure decisions.
     This helper only reads the existing KIS quote path and never affects signals.
     """
     fetcher = globals().get("fetch_current_price")
