@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.08
+# Version: 12.11.09
+# 12.11.09: Use completed SOXL 15m pivots for direction and aligned 1m pivots for entry timing.
 # 12.11.08: Send one Telegram startup notice restoring the saved SOXL Vertex V2 direction.
 # 12.11.07: Deduplicate Vertex BUY/SELL notifications by direction across new same-direction pivot pairs.
 # 12.11.06: Hide internal signal IDs from trade notifications while retaining internal deduplication keys.
@@ -181,7 +182,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.08"
+VERSION = "12.11.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

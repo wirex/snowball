@@ -1,7 +1,8 @@
-"""Vertex Detection V1: inverse-pivot highs plus confirmed SOXL structure breaks.
+"""SOXL Vertex Detection helpers.
 
-Two completed 1-minute closes beyond the last confirmed resistance/support can
-reverse a stale direction before a new inverse-pivot high is confirmed.
+V2 compares confirmed HH/HL and LH/LL pivot pairs. The USA runtime uses completed
+15-minute bars for official direction and aligned completed 1-minute bars for
+entry timing. Legacy V1 helpers remain available for compatibility.
 """
 from __future__ import annotations
 
@@ -51,6 +52,102 @@ def _clean_bars(bars):
             "close": close,
         }
     return [selected[key] for key in sorted(selected)]
+
+
+def aggregate_completed_15m_bars(minute_bars, *, now_ts=None):
+    """Aggregate only fully populated, completed 15-minute buckets from 1m bars.
+
+    A bucket is accepted only when all 15 minute timestamps are present. This
+    deliberately fails closed rather than manufacturing prices for missing bars.
+    """
+    rows = _clean_bars(minute_bars)
+    buckets = {}
+    for row in rows:
+        stamp = _finite(row.get("timestamp"))
+        if stamp is None:
+            continue
+        bucket_start = int(stamp // 900) * 900
+        minute_index = int((stamp - bucket_start) // 60)
+        expected_stamp = bucket_start + minute_index * 60
+        if minute_index < 0 or minute_index >= 15:
+            continue
+        if abs(stamp - expected_stamp) > 2.0:
+            continue
+        buckets.setdefault(bucket_start, {})[minute_index] = row
+
+    completed = []
+    for bucket_start in sorted(buckets):
+        if now_ts is not None and bucket_start + 900 > float(now_ts):
+            continue
+        minutes = buckets[bucket_start]
+        if len(minutes) != 15 or any(index not in minutes for index in range(15)):
+            continue
+        ordered = [minutes[index] for index in range(15)]
+        completed.append({
+            "timestamp": float(bucket_start),
+            "open": float(ordered[0]["close"]),
+            "high": max(float(item["high"]) for item in ordered),
+            "low": min(float(item["low"]) for item in ordered),
+            "close": float(ordered[-1]["close"]),
+        })
+    return completed
+
+
+def resolve_vertex_timeframe_alignment(
+    direction_15m, direction_1m, previous_direction="", pending_direction=""
+):
+    """Require 15m/1m agreement and latch an accepted reversal until confirmed back."""
+    candidate = str(direction_15m or "WAIT").upper().strip()
+    entry = str(direction_1m or "WAIT").upper().strip()
+    previous = str(previous_direction or "").upper().strip()
+    pending = str(pending_direction or "").upper().strip()
+    if candidate not in {"BULLISH", "BEARISH"}:
+        candidate = "WAIT"
+    if entry not in {"BULLISH", "BEARISH"}:
+        entry = "WAIT"
+    if previous not in {"BULLISH", "BEARISH"}:
+        previous = ""
+    if pending not in {"BULLISH", "BEARISH"} or pending == previous:
+        pending = ""
+
+    if pending:
+        # Once a reversal has passed both timeframes, do not let a temporary
+        # 1m counter-signal cancel it. Clear the latch only after both frames
+        # independently confirm a return to the previous direction.
+        if candidate == previous and entry == previous:
+            pending = ""
+            accepted = previous
+            aligned = True
+        else:
+            accepted = pending
+            aligned = bool(candidate == pending and entry == pending)
+    else:
+        aligned = bool(candidate in {"BULLISH", "BEARISH"} and entry == candidate)
+        accepted = (
+            candidate if aligned
+            else previous if previous in {"BULLISH", "BEARISH"}
+            else "WAIT"
+        )
+        if (
+            previous in {"BULLISH", "BEARISH"}
+            and accepted in {"BULLISH", "BEARISH"}
+            and accepted != previous
+        ):
+            pending = accepted
+
+    direction_changed = bool(
+        previous in {"BULLISH", "BEARISH"}
+        and accepted in {"BULLISH", "BEARISH"}
+        and accepted != previous
+    )
+    return {
+        "aligned": aligned,
+        "direction": accepted,
+        "pending_direction": pending,
+        "bootstrap": bool(not previous and not pending and accepted in {"BULLISH", "BEARISH"}),
+        "direction_changed": direction_changed,
+        "pending_reversal": bool(pending and direction_changed),
+    }
 
 
 def confirmed_inverse_pivot_highs(
