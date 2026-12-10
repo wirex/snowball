@@ -2040,8 +2040,94 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     restored_sample_bucket = None
     confidence = 0.0
     restored_usa_structure = None
+    if mode == "USA":
+        # Prefer the exact last full Decision Engine status captured by the prior
+        # process. This is the historical final message the user expects on restart.
+        try:
+            saved_status_state = _market_regime_state_load()
+            saved_status_messages = (
+                saved_status_state.get("last_status_messages")
+                if isinstance(saved_status_state, dict)
+                and not bool(saved_status_state.get("state_load_error"))
+                else {}
+            )
+            saved_status = (
+                saved_status_messages.get("USA")
+                if isinstance(saved_status_messages, dict) else {}
+            )
+            saved_status = saved_status if isinstance(saved_status, dict) else {}
+            saved_message = str(saved_status.get("message") or "").strip()
+            saved_message_at = str(saved_status.get("created_at") or "").strip()
+            if (
+                saved_message
+                and "[USA] [DIRECTION] [DECISION ENGINE]" in saved_message.splitlines()[0]
+                and "[SOXX STRUCTURE]" in saved_message.splitlines()[0]
+            ):
+                saved_lines = saved_message.splitlines()
+                saved_title = saved_lines[0].strip()
+                saved_body = "\n".join(saved_lines[1:]).strip()
+                restore_header = (
+                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 최종 상태 복원"
+                )
+                restore_intro = (
+                    f"• 원본 최종 메시지 제목: {saved_title}\n"
+                    f"• 원본 평가 시각: {saved_message_at or '기록 없음'} KST\n"
+                    "• 아래 본문은 재시작 직전 마지막 Decision Engine 최종 평가를 저장된 그대로 복원한 내용입니다.\n"
+                )
+                restore_footer = (
+                    "\n• 이 알림은 저장된 이전 평가 메시지 복원입니다. 신규 방향 판정·매수·매도 주문 지시가 아닙니다.\n"
+                    "• 최신 SOXX 완료봉 평가는 복원 메시지 다음부터 새로 진행합니다."
+                )
+                restore_message = "\n".join(
+                    part for part in (restore_header, restore_intro + saved_body + restore_footer)
+                    if part
+                )
+                # Stay below Telegram's message limit while preserving the leading
+                # decision, structure, ETF scores, and trade-basis details.
+                if len(restore_message) > 3900:
+                    available = max(500, 3900 - len(restore_header) - len(restore_intro) - len(restore_footer) - 80)
+                    saved_body = saved_body[:available].rstrip()
+                    saved_body += "\n• 긴 참고 진단의 후반부는 Telegram 메시지 길이 제한으로 생략했습니다."
+                    restore_message = "\n".join(
+                        part for part in (
+                            restore_header,
+                            restore_intro + saved_body + restore_footer,
+                        ) if part
+                    )
+                sent = False
+                try:
+                    sent = bool(send_telegram_message(
+                        restore_message, apply_direction_light=False
+                    ))
+                except Exception as exc:
+                    log_event_keepalive(
+                        "STARTUP_USA_FULL_STATUS_RESTORE_ERROR",
+                        "⚠️ [USA] 이전 최종 메시지 복원 전송 실패 "
+                        f"| {type(exc).__name__}: {str(exc)[:140]}",
+                        interval_sec=60,
+                    )
+                    return False
+                if not sent:
+                    log_to_file(
+                        "⚠️ [USA] 이전 최종 메시지 복원 미전송 — 시작 알림 대기 상태 유지"
+                    )
+                    return False
+                pending.discard("USA")
+                LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+                log_to_file(
+                    "✅ [USA] 이전 최종 Decision Engine 메시지 복원 전송 완료 "
+                    f"| direction={saved_status.get('direction') or 'WAIT'} "
+                    f"| evaluated_at={saved_message_at or 'UNKNOWN'}"
+                )
+                return True
+        except Exception as saved_status_error:
+            log_to_file(
+                "⚠️ [USA] 이전 최종 메시지 복원 경로 오류 — 저장된 피벗 복원으로 전환 "
+                f"| {type(saved_status_error).__name__}: {str(saved_status_error)[:140]}"
+            )
+
     if mode == "USA" and not has_current_direction:
-        # Restore only the persisted SOXX HH/HL or LH/LL structure snapshot.
+        # Backward-compatible fallback: restore the persisted SOXX HH/HL or LH/LL structure.
         # Do not use the separate ETF-score direction snapshot as a substitute.
         try:
             saved_state = _market_regime_state_load()
@@ -3037,6 +3123,41 @@ def _market_regime_publish_status(mode, result, now_kst=None):
 
     _market_regime_notify_structure_break(mode, result, now_kst=now_kst)
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
+    if mode == "USA":
+        # Keep the exact last full Decision Engine message for the next process
+        # restart. The compact pivot snapshot remains a backward-compatible fallback.
+        try:
+            state = _market_regime_state_load()
+            if isinstance(state, dict) and not bool(state.get("state_load_error")):
+                saved_messages = state.setdefault("last_status_messages", {})
+                if not isinstance(saved_messages, dict):
+                    saved_messages = {}
+                    state["last_status_messages"] = saved_messages
+                swing = (
+                    result.get("swing_structure_trade")
+                    if isinstance(result.get("swing_structure_trade"), dict) else {}
+                )
+                saved_messages["USA"] = {
+                    "message": str(message or ""),
+                    "created_at": now_kst.isoformat(timespec="seconds"),
+                    "direction": str(result.get("direction") or "WAIT").upper(),
+                    "status": str(result.get("status") or "DATA_WAIT").upper(),
+                    "source_key": str(swing.get("source_key") or ""),
+                    "direction_source": str(result.get("direction_source") or ""),
+                }
+                if not _market_regime_state_save():
+                    log_event_keepalive(
+                        "USA_LAST_STATUS_SNAPSHOT_SAVE_FAILED",
+                        "⚠️ [USA] 마지막 최종 상태 메시지 저장 실패 — 구조 피벗 스냅샷 복원은 유지",
+                        interval_sec=300,
+                    )
+        except Exception as snapshot_error:
+            log_event_keepalive(
+                "USA_LAST_STATUS_SNAPSHOT_SAVE_ERROR",
+                "⚠️ [USA] 마지막 최종 상태 메시지 저장 오류 "
+                f"| {type(snapshot_error).__name__}: {str(snapshot_error)[:120]}",
+                interval_sec=300,
+            )
     log_to_all(
         COL_SUMM,
         message,
