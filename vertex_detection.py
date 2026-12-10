@@ -808,22 +808,45 @@ def analyze_usa_vertex_detection(
 
 # Symmetric two-pivot structure strategy (V2).
 STRATEGY_ID_V2 = "VERTEX_DETECTION_V2"
-STRUCTURE_WINDOW_BARS = 15
+STRUCTURE_HISTORY_MAX_PIVOTS = 2000
+
+
+def _merge_confirmed_pivot_history(history, detected, *, max_items=STRUCTURE_HISTORY_MAX_PIVOTS):
+    """Merge newly confirmed pivots into a timestamp-ordered, de-duplicated history."""
+    merged = {}
+    for pivot in list(history or []) + list(detected or []):
+        if not isinstance(pivot, dict):
+            continue
+        timestamp = _finite(pivot.get("timestamp"), None)
+        price = _finite(pivot.get("price"), None)
+        index = _finite(pivot.get("index"), -1)
+        if timestamp is None or price is None or price <= 0:
+            continue
+        # Timestamp + price remains stable when the SQLite rolling window shifts.
+        key = f"{int(timestamp)}:{price:.8f}"
+        merged.setdefault(key, {
+            "timestamp": float(timestamp),
+            "price": float(price),
+            "index": int(index) if index is not None else -1,
+        })
+    ordered = sorted(merged.values(), key=lambda item: (item["timestamp"], item["price"]))
+    return ordered[-max(1, int(max_items)):]
 
 
 def analyze_vertex_detection_v2(
     candles, current_price, *, previous_direction="",
     previous_pivot_high=None, previous_pivot_low=None,
     last_entry_direction="", left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
-    min_reversal_pct=None,
+    min_reversal_pct=None, pivot_high_history=None, pivot_low_history=None,
 ):
-    """Compare the latest two confirmed highs and lows in the latest 15 completed 1m bars.
+    """Compare the latest two confirmed pivots accumulated across the current USA cycle.
 
     Both pivot types use the same strict 2-left/1-right local-extreme rule.
-    Higher highs + higher lows => BULLISH; lower highs + lower lows => BEARISH.
-    Mixed, equal, or insufficient structures => WAIT.
+    Confirmed pivots are retained by timestamp across rolling candle windows and
+    process restarts. Higher highs + higher lows => BULLISH; lower highs + lower
+    lows => BEARISH. Mixed, equal, or insufficient structures => WAIT.
     """
-    rows = _clean_bars(candles)[-STRUCTURE_WINDOW_BARS:]
+    rows = _clean_bars(candles)
     left = max(1, int(_finite(left_bars, LEFT_BARS)))
     right = max(1, int(_finite(right_bars, RIGHT_BARS)))
     price = _finite(current_price)
@@ -831,8 +854,10 @@ def analyze_vertex_detection_v2(
     if saved_direction not in {"BULLISH", "BEARISH"}:
         saved_direction = ""
     saved_entry = str(last_entry_direction or "").upper().strip()
-    highs = confirmed_pivot_highs(rows, left_bars=left, right_bars=right)
-    lows = confirmed_pivot_lows(rows, left_bars=left, right_bars=right)
+    detected_highs = confirmed_pivot_highs(rows, left_bars=left, right_bars=right)
+    detected_lows = confirmed_pivot_lows(rows, left_bars=left, right_bars=right)
+    highs = _merge_confirmed_pivot_history(pivot_high_history, detected_highs)
+    lows = _merge_confirmed_pivot_history(pivot_low_history, detected_lows)
     high_pair = highs[-2:] if len(highs) >= 2 else []
     low_pair = lows[-2:] if len(lows) >= 2 else []
 
@@ -945,7 +970,7 @@ def analyze_usa_vertex_detection_v2(
     soxl_bars, *, soxl_price, source_key="", previous_direction="",
     previous_pivot_high=None, previous_pivot_low=None,
     last_entry_direction="", left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
-    min_reversal_pct=None,
+    min_reversal_pct=None, pivot_high_history=None, pivot_low_history=None,
 ):
     """Create the USA trade signal from symmetric two-pivot structure V2."""
     vertex = analyze_vertex_detection_v2(
@@ -955,6 +980,8 @@ def analyze_usa_vertex_detection_v2(
         last_entry_direction=last_entry_direction,
         left_bars=left_bars, right_bars=right_bars,
         min_reversal_pct=min_reversal_pct,
+        pivot_high_history=pivot_high_history,
+        pivot_low_history=pivot_low_history,
     )
     direction = str(vertex.get("direction") or "WAIT").upper()
     entry_direction = str(vertex.get("entry_direction") or "").upper()
