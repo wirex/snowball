@@ -5456,7 +5456,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
-    result = _market_regime_usa_structure_direction_result(result)
+    result = _market_regime_usa_vertex_direction_result(result)
     publish_started = time.perf_counter()
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
@@ -5504,13 +5504,13 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXX HH/HL·LH/LL 구조 "
+        "| 공식 방향=SOXX Vertex Detection V1 역피봇 고점 "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
     last_window_active = None
-    last_structure_signal = None
+    last_vertex_signal = None
     while True:
         try:
             now_kst = _as_kst_datetime()
@@ -5534,23 +5534,9 @@ def usa_market_regime_thread():
                 if isinstance(tick_result, dict):
                     candidate_signal = tick_result.get("vertex_detection")
                     if isinstance(candidate_signal, dict):
-                        last_structure_signal = candidate_signal
+                        last_vertex_signal = candidate_signal
                 last_minute_key = minute_key
 
-            # The quote cache is refreshed by the existing USA data worker.
-            # Read it every loop; unchanged quote timestamps are ignored by the observer.
-            if isinstance(last_structure_signal, dict):
-                try:
-                    _market_regime_notify_live_swing_levels(
-                        "USA", last_structure_signal, now_kst=now_kst
-                    )
-                except Exception as monitor_exc:
-                    log_event_keepalive(
-                        "USA_LIVE_SWING_MONITOR_ERROR",
-                        f"⚠️ [SOXX LIVE STRUCTURE] 감시 오류 — 다음 가격 표본에서 재시도: "
-                        f"{type(monitor_exc).__name__}: {str(monitor_exc)[:120]}",
-                        interval_sec=60,
-                    )
             time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
@@ -5577,7 +5563,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_record_confirmed_direction", "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
-        "_market_regime_usa_structure_direction_result",
+        "_market_regime_usa_vertex_direction_result",
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
@@ -5588,12 +5574,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_status_message", "_market_regime_read_last_usa_status_message_from_log",
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
-        "_market_regime_notify_structure_break",
-        "_market_regime_swing_level_crossings",
-        "_market_regime_notify_live_swing_levels",
         "_market_regime_usa_vertex_detection_snapshot",
         "_market_regime_usa_vertex_detection_basis_line",
-        "_market_regime_usa_swing_exit_details",
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
         "_market_regime_notify_usa_vertex_detection",
@@ -5623,9 +5605,6 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
         "USA_VERTEX_SOXX_MAX_BAR_AGE_SEC": USA_VERTEX_SOXX_MAX_BAR_AGE_SEC,
-        "USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC": USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC,
-        "USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC": USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC,
-        "USA_SWING_PAIR_MAX_BAR_GAP_SEC": USA_SWING_PAIR_MAX_BAR_GAP_SEC,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
         "analyze_usa_vertex_detection": analyze_usa_vertex_detection,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
