@@ -7,6 +7,7 @@ from kor_flash_crash_guard import evaluate_kor_flash_crash
 from vertex_detection import (
     STRATEGY_ID_V2 as USA_VERTEX_DETECTION_STRATEGY_ID,
     aggregate_completed_15m_bars,
+    resolve_vertex_timeframe_alignment,
     analyze_usa_vertex_detection_v2 as analyze_usa_vertex_detection,
     format_daily_pivot_low_sequence,
 )
@@ -4127,21 +4128,13 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if entry_candidate_direction not in {"BULLISH", "BEARISH"}:
         entry_candidate_direction = "WAIT"
 
-    aligned = bool(
-        candidate_direction in {"BULLISH", "BEARISH"}
-        and entry_candidate_direction == candidate_direction
+    alignment = resolve_vertex_timeframe_alignment(
+        candidate_direction, entry_candidate_direction, previous_direction
     )
-    accepted_direction = (
-        candidate_direction if aligned
-        else previous_direction if previous_direction in {"BULLISH", "BEARISH"}
-        else "WAIT"
-    )
-    bootstrap = bool(not previous_direction and accepted_direction in {"BULLISH", "BEARISH"})
-    direction_changed = bool(
-        previous_direction in {"BULLISH", "BEARISH"}
-        and accepted_direction in {"BULLISH", "BEARISH"}
-        and accepted_direction != previous_direction
-    )
+    aligned = bool(alignment.get("aligned"))
+    accepted_direction = str(alignment.get("direction") or "WAIT")
+    bootstrap = bool(alignment.get("bootstrap"))
+    direction_changed = bool(alignment.get("direction_changed"))
     entry_direction = ""
     entry = (
         entry_signal.get("trade_signal", {}).get("entry", {})
