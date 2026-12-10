@@ -562,14 +562,16 @@ def _market_regime_local_clock(mode, now_kst):
 def _market_regime_position_direction(position):
     if not isinstance(position, dict):
         return ""
-    direction = str(position.get("direction") or "").upper().strip()
-    if direction in ("BULLISH", "BEARISH"):
-        return direction
+    # The held instrument is authoritative. A stale direction field must never
+    # make an actual SOXL holding look like SOXS/BEARISH (or vice versa).
     ticker = str(position.get("ticker") or "").upper().strip()
     if ticker in (KOR_LEV, USA_LEV):
         return "BULLISH"
     if ticker in (KOR_INV, USA_INV):
         return "BEARISH"
+    direction = str(position.get("direction") or "").upper().strip()
+    if direction in ("BULLISH", "BEARISH"):
+        return direction
     return ""
 
 
@@ -4351,14 +4353,14 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
 
 
 def _market_regime_usa_vertex_is_direction_reversal(vertex):
-    """Only a newly confirmed vertex that changes direction may reverse a holding."""
+    """Only a two-close opposite-structure break may reverse a holding."""
     if not isinstance(vertex, dict):
         return False
     return bool(vertex.get("new_vertex")) and bool(vertex.get("direction_changed"))
 
 
 def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
-    """Trade immediately on each new confirmed SOXX inverse-pivot highs pivot pair."""
+    """Trade only on a newly confirmed opposite structure break or first entry."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -4617,6 +4619,34 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             )
         )
         if not should_exit:
+            # Cancel only an obsolete Vertex reversal request when the real held
+            # ticker already matches the official direction. Never clear risk,
+            # stop-loss, or unrelated strategy exits.
+            official_direction = str(signal.get("market_direction") or "").upper().strip()
+            held_ticker = str(position.get("ticker") or "").upper().strip()
+            expected_held_ticker = _market_regime_direction_ticker("USA", official_direction)
+            stale_exit_reason = str(position.get("exit_reason") or "")
+            if (
+                official_direction in {"BULLISH", "BEARISH"}
+                and held_ticker
+                and held_ticker == expected_held_ticker
+                and bool(position.get("exit_requested"))
+                and stale_exit_reason.startswith("USA_VERTEX_DETECTION:")
+            ):
+                position["exit_requested"] = False
+                position["exit_reason"] = ""
+                position.pop("exit_source", None)
+                fast_state.setdefault("positions", {})["USA"] = position
+                _decision_engine_trade_state_save()
+                market_state["vertex_exit_requested_reason"] = ""
+                market_state["pending_flip_direction"] = ""
+                market_state["pending_flip_reason"] = ""
+                if callable(file_logger):
+                    file_logger(
+                        "🛡️ [USA VERTEX EXIT CANCELLED] 실제 보유 종목과 공식 방향 일치 "
+                        f"| ticker={held_ticker} | direction={official_direction} "
+                        f"| stale_reason={stale_exit_reason}"
+                    )
             # If the account already holds the newly confirmed target side,
             # adopt that fact as completed execution and advance the baseline.
             if (
@@ -4754,7 +4784,13 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             refreshed_state["last_vertex_entry_alert_key"] = setup_key
             _market_regime_state_save()
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
-            pattern = "역피봇 고점 상승" if entry_direction == "BULLISH" else "역피봇 고점 하락"
+            pattern = (
+                "저항선 2개 완료봉 종가 상향 돌파"
+                if vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
+                else "지지선 2개 완료봉 종가 하향 이탈"
+                if vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+                else "초기 방향 설정"
+            )
             event = make_trade_event(
                 trade_signal,
                 action="BUY",

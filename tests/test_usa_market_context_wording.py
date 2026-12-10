@@ -22,6 +22,17 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         ):
             self.assertTrue(callable(installed.get(name)), name)
 
+    def test_position_ticker_overrides_stale_saved_direction(self):
+        installed = install_market_regime_runtime({
+            "KOR_LEV": "KOR_LEV",
+            "KOR_INV": "KOR_INV",
+            "USA_LEV": "SOXL",
+            "USA_INV": "SOXS",
+        })
+        resolve = installed["_market_regime_position_direction"]
+        self.assertEqual(resolve({"ticker": "SOXL", "direction": "BEARISH"}), "BULLISH")
+        self.assertEqual(resolve({"ticker": "SOXS", "direction": "BULLISH"}), "BEARISH")
+
     def test_restored_or_same_direction_vertex_cannot_trigger_position_exit(self):
         installed = install_market_regime_runtime({})
         is_reversal = installed["_market_regime_usa_vertex_is_direction_reversal"]
@@ -63,6 +74,8 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         self.assertIn("VERTEX_DETECTION_V1", source)
         self.assertIn("latest_price > previous_price", source)
         self.assertIn("latest_price < previous_price", source)
+        self.assertIn("direction = saved_direction or", source)
+        self.assertIn("direction_changed = False", source)
         self.assertNotIn("VIXY", source)
         self.assertIn("confirmed_inverse_pivot_lows", source)
         self.assertIn("breakout_confirmed", source)
@@ -101,6 +114,8 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         self.assertIn("복원된 BULLISH 방향의 첫 진입 신호", runtime)
         self.assertIn("target_side_accepted", adapter)
         self.assertIn("if target_side_accepted:", adapter)
+        self.assertIn('stale_exit_reason.startswith("USA_VERTEX_DETECTION:")', adapter)
+        self.assertIn("[USA VERTEX EXIT CANCELLED]", adapter)
         self.assertIn('_market_regime_apply_direction("USA", trade_result', adapter)
 
         snapshot_start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")

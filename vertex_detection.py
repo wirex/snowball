@@ -148,12 +148,12 @@ def analyze_vertex_detection(
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
 ):
-    """Compare a newly confirmed inverse-pivot high with the prior vertex.
+    """Track inverse-pivot highs and reverse only on confirmed opposite structure breaks.
 
-    If no persisted vertex exists, the latest two historical vertices seed the
-    direction only. Seeding never emits a BUY/SELL event. Thereafter only a new
-    confirmed vertex can change the direction or create a directional event.
-    """
+    Historical pivots seed the initial direction. After initialization, a new
+    pivot high updates the comparison baseline but cannot reverse direction by
+    itself; two completed closes beyond the opposite support/resistance are
+    required.
     rows = _clean_bars(candles)
     price = _finite(current_price)
     saved_direction = str(previous_direction or "").upper().strip()
@@ -370,22 +370,37 @@ def analyze_vertex_detection(
     change = latest_price - previous_price
     change_pct = (latest_price / previous_price - 1.0) * 100.0
     if latest_price > previous_price:
-        direction = "BULLISH"
         pattern = "HIGHER_VERTEX"
-        reason = "새 역피봇 고점 상승 — BULLISH"
     elif latest_price < previous_price:
-        direction = "BEARISH"
         pattern = "LOWER_VERTEX"
-        reason = "새 역피봇 고점 하락 — BEARISH"
     else:
-        direction = saved_direction or "WAIT"
         pattern = "EQUAL_VERTEX"
-        reason = "새 역피봇 고점 동일 — 기존 방향 유지"
 
-    direction_changed = bool(
-        direction in {"BULLISH", "BEARISH"}
-        and direction != saved_direction
+    # A new inverse-pivot high is an observation, not an automatic reversal.
+    # Once a direction is established, only the opposite two-completed-close
+    # structure break above may reverse it: resistance for BEARISH -> BULLISH,
+    # support for BULLISH -> BEARISH. This prevents a lower high from cancelling
+    # a confirmed bullish resistance breakout while price remains above support.
+    direction = saved_direction or (
+        "BULLISH" if change > 0
+        else "BEARISH" if change < 0 else "WAIT"
     )
+    direction_changed = False
+    if saved_direction == "BULLISH":
+        reason = (
+            "새 역피봇 고점 하락 관찰 — BULLISH 유지, 지지선 2봉 이탈 대기"
+            if pattern == "LOWER_VERTEX"
+            else "새 역피봇 고점 확인 — BULLISH 유지"
+        )
+    elif saved_direction == "BEARISH":
+        reason = (
+            "새 역피봇 고점 상승 관찰 — BEARISH 유지, 저항선 2봉 돌파 대기"
+            if pattern == "HIGHER_VERTEX"
+            else "새 역피봇 고점 확인 — BEARISH 유지"
+        )
+    else:
+        reason = "저장된 방향 없음 — 역피봇 비교로 초기 방향 설정"
+
     # Startup bootstrap restores direction without replaying a historical trade.
     # The first new vertex in that direction may still create its first BUY.
     # Once the adapter records an accepted/adopted entry for this direction,
@@ -393,7 +408,7 @@ def analyze_vertex_detection(
     entry_direction = (
         direction
         if direction in {"BULLISH", "BEARISH"}
-        and (direction_changed or saved_entry_direction != direction)
+        and saved_entry_direction != direction
         else ""
     )
     pivot_key = _pivot_key(previous_pivot, latest_pivot)
@@ -466,16 +481,17 @@ def analyze_usa_vertex_detection(
             "signal_direction": entry_direction if triggered else "",
             "signal_key": signal_key if triggered else "",
             "reason_code": (
-                "VERTEX_HIGH_LOWER"
-                if triggered and entry_direction == "BEARISH"
-                else "VERTEX_HIGH_HIGHER" if triggered and entry_direction == "BULLISH"
+                "VERTEX_SUPPORT_BREAKDOWN"
+                if triggered and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+                else "VERTEX_RESISTANCE_BREAKOUT"
+                if triggered and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
                 else ""
             ),
             "reason": (
-                "새 역피봇 고점이 직전보다 낮아짐"
-                if triggered and entry_direction == "BEARISH"
-                else "새 역피봇 고점이 직전보다 높아짐"
-                if triggered and entry_direction == "BULLISH"
+                "확정 지지선 2개 완료봉 종가 하향 이탈"
+                if triggered and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+                else "확정 저항선 2개 완료봉 종가 상향 돌파"
+                if triggered and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
                 else ""
             ),
         }
@@ -488,10 +504,12 @@ def analyze_usa_vertex_detection(
         else f"SOXL 역피봇 데이터 대기: {vertex.get('reason')}"
     )
     entry_reason = (
-        "새 역피봇 고점 상승 — SOXL BULLISH, SOXL 매수"
-        if entry_direction == "BULLISH"
-        else "새 역피봇 고점 하락 — SOXL BEARISH, SOXS 매수"
-        if entry_direction == "BEARISH" else ""
+        "저항선 2개 완료봉 종가 상향 돌파 — SOXL BULLISH, SOXL 매수"
+        if entry_direction == "BULLISH" and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
+        else "지지선 2개 완료봉 종가 하향 이탈 — SOXL BEARISH, SOXS 매수"
+        if entry_direction == "BEARISH" and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+        else "초기 방향 설정 — " + ("SOXL" if entry_direction == "BULLISH" else "SOXS") + " 매수"
+        if entry_direction in {"BULLISH", "BEARISH"} else ""
     )
     trade_signal = make_strategy_signal(
         market="USA",
@@ -503,8 +521,12 @@ def analyze_usa_vertex_detection(
             "ticker": "SOXL" if entry_direction == "BULLISH" else "SOXS",
             "signal_key": signal_key,
             "reason_code": (
-                "VERTEX_HIGH_RISE" if entry_direction == "BULLISH"
-                else "VERTEX_HIGH_FALL" if entry_direction == "BEARISH" else ""
+                "VERTEX_RESISTANCE_BREAKOUT"
+                if entry_direction == "BULLISH" and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
+                else "VERTEX_SUPPORT_BREAKDOWN"
+                if entry_direction == "BEARISH" and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+                else "VERTEX_INITIAL_DIRECTION"
+                if entry_direction in {"BULLISH", "BEARISH"} else ""
             ),
             "reason": entry_reason,
         },
