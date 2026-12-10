@@ -3974,7 +3974,37 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "soxl_completed_bar_close": _safe_float(latest.get("close"), 0.0),
     })
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
+    # Record each newly confirmed inverse pivot as a file-log event independently
+    # of Telegram delivery. Deduplicate by pivot identity across polling cycles.
+    if bool(vertex.get("new_vertex")):
+        detected_key = str(vertex.get("pivot_key") or "").strip()
+        last_logged_key = str(market_state.get("last_vertex_detected_log_key") or "")
+        if detected_key and detected_key != last_logged_key:
+            previous = vertex.get("previous_pivot_high")
+            latest = vertex.get("latest_pivot_high")
+            previous_price = _safe_float((previous or {}).get("price"), None)
+            latest_price = _safe_float((latest or {}).get("price"), None)
+            direction = str(signal.get("market_direction") or "WAIT").upper().strip()
+            comparison = (
+                "상승" if previous_price is not None and latest_price is not None and latest_price > previous_price
+                else "하락" if previous_price is not None and latest_price is not None and latest_price < previous_price
+                else "동일/비교불가"
+            )
+            file_logger = globals().get("log_to_file")
+            if callable(file_logger):
+                file_logger(
+                    "🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] "
+                    f"| symbol=SOXL | direction={direction} | comparison={comparison} "
+                    f"| previous={previous_price if previous_price is not None else 'N/A'} "
+                    f"| latest={latest_price if latest_price is not None else 'N/A'} "
+                    f"| key={detected_key} | {vertex.get('diagnostic') or ''}"
+                )
+            market_state["last_vertex_detected_log_key"] = detected_key
+            saver = globals().get("_market_regime_state_save")
+            if callable(saver):
+                saver()
     # Baseline persistence belongs to the trade adapter. This allows failed
+    # observer notices to retry without losing the newly confirmed vertex. This allows failed
     # observer notices to retry without losing the newly confirmed vertex.
     return signal
 
