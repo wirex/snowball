@@ -12893,14 +12893,14 @@ if __name__ == "__main__":
             LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
         ).upper().strip()
 
-    # After restart, independently arm one fresh direction notice for every
-    # market enabled by the current KOR/USA selection. In AUTO + dual-monitor
-    # mode this includes both markets; explicit KOR/USA remains single-market.
-    # USA restart status is intentionally silent: the SOXL SIGNAL path is
-    # the sole user-facing USA direction authority. Keep KOR startup notices.
+    # After restart, independently restore the last saved direction/structure
+    # for every market enabled by the current KOR/USA selection. In AUTO +
+    # dual-monitor mode this includes both markets; explicit KOR/USA remains
+    # single-market. USA restores the SOXX HH/HL or LH/LL structure before
+    # fresh candles arrive; the notice is informational and never submits an order.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
-        if mode == "KOR" and _market_regime_mode_selected(mode)
+        if _market_regime_mode_selected(mode)
     }
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = set(
         _startup_direction_markets
