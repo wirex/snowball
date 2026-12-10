@@ -2008,7 +2008,7 @@ def _market_regime_read_last_usa_status_message_from_log():
                 (
                     os.path.join(log_dir, name)
                     for name in os.listdir(log_dir)
-                    if re.fullmatch(r"server_\\d{8}\\.log", name)
+                    if re.fullmatch(r"server_\d{8}\.log", name)
                 ),
                 reverse=True,
             )
@@ -2016,7 +2016,7 @@ def _market_regime_read_last_usa_status_message_from_log():
         except OSError:
             pass
 
-    timestamp_pattern = re.compile(r"^\\[(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\]\\s*(.*)$")
+    timestamp_pattern = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s*(.*)$")
     title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE]"
     matches = []
     for path in paths:
@@ -2047,9 +2047,9 @@ def _market_regime_read_last_usa_status_message_from_log():
                 if timestamp_pattern.match(following):
                     break
                 message_lines.append(following)
-            message = "\\n".join(message_lines).strip()
+            message = "\n".join(message_lines).strip()
             evaluation_match = re.search(
-                r"평가 시각:\\s*(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) KST",
+                r"평가 시각:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) KST",
                 message,
             )
             evaluated_at = (
@@ -2058,10 +2058,10 @@ def _market_regime_read_last_usa_status_message_from_log():
                 if current_log_time else ""
             )
             direction_match = re.search(
-                r"최종 방향:\\s*(BULLISH|BEARISH|WAIT)",
+                r"최종 방향:\s*(BULLISH|BEARISH|WAIT)",
                 clean_line,
             )
-            status_match = re.search(r"구조 판정:\\s*([A-Z_]+)", message)
+            status_match = re.search(r"구조 판정:\s*([A-Z_]+)", message)
             matches.append({
                 "message": message,
                 "created_at": evaluated_at,
