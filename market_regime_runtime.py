@@ -2120,7 +2120,7 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Restore the prior Vertex status or send one neutral startup readiness notice."""
+    """Send one startup notice, restoring the last saved USA Vertex V2 status when available."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending:
@@ -2130,28 +2130,6 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
 
     now_kst = _as_kst_datetime(now_kst)
     result = result if isinstance(result, dict) else {}
-    if mode == "USA":
-        # USA Vertex startup/restoration is context, not a trade decision.
-        # Keep it in the file log and consume the one-time startup latch.
-        status_builder = globals().get("_market_regime_status_message")
-        try:
-            startup_message = (
-                status_builder("USA", result, now_kst=now_kst)
-                if callable(status_builder) else
-                f"[USA] [STARTUP DIRECTION] 현재 방향={result.get('direction') or 'WAIT'} "
-                f"| 상태={result.get('status') or 'INITIALIZING'}"
-            )
-            logger = globals().get("log_to_file")
-            if callable(logger):
-                logger("📁 [USA] [STARTUP DIRECTION — FILE LOG ONLY]\n" + str(startup_message or ""))
-        except Exception as exc:
-            log_to_file(
-                "⚠️ [USA] 시작 방향 파일 로그 실패 "
-                f"| {type(exc).__name__}: {str(exc)[:120]}"
-            )
-        pending.discard("USA")
-        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
-        return True
     status = str(result.get("status") or "INITIALIZING").upper().strip()
     direction = str(result.get("direction") or "WAIT").upper().strip()
     source = str(result.get("direction_source") or "").upper().strip()
@@ -2163,7 +2141,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         else "CLOSED"
     )
 
-    # USA restores only a full status explicitly produced by Vertex Detection V1.
+    # USA restores only a full status explicitly produced by SOXL Vertex Detection V2.
     # Old SOXX 역피봇 고점 상승 and 역피봇 고점 하락 snapshots/messages are never migrated.
     if mode == "USA":
         try:
@@ -2200,10 +2178,10 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 restore_message = "\n".join([
                     "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
                     f"• 원본 평가 시각: {saved_at or '기록 없음'} KST",
-                    "• 아래 본문은 Vertex Detection V1의 마지막 공식 방향 상태입니다.",
+                    "• 아래 본문은 SOXL Vertex Detection V2의 마지막 공식 방향 상태입니다.",
                     "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
                     saved_message,
-                    "• 다음 새 SOXL 역피봇 고점이 직전보다 높으면 BULLISH, 낮으면 BEARISH로 판정합니다.",
+                    "• 공식 방향은 SOXL 확정 피봇의 HH+HL=BULLISH, LH+LL=BEARISH 구조로 판정합니다.",
                 ])
                 if len(restore_message) > 3900:
                     restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
@@ -2333,7 +2311,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
         restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
         guidance = (
-            "• 공식 기준: SOXL Vertex Detection V1 — 직전 역피봇 고점 대비 새 역피봇 고점의 상승/하락\n"
+            "• 공식 기준: SOXL Vertex Detection V2 — 확정 피봇 HH+HL=BULLISH, LH+LL=BEARISH\n"
             "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
             if mode == "USA"
             else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
