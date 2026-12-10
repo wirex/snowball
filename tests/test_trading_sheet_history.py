@@ -184,6 +184,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("last_vertex_unheld_sell_sheet_key", apply_source)
         self.assertIn("telegram_sender=None", apply_source)
         self.assertIn("last_vertex_entry_sheet_key", apply_source)
+        audit_start = apply_source.index("# Audit confirmed strategy actions before any KIS balance")
+        reconcile_start = apply_source.index("fast_state = _decision_engine_trade_state_load()", audit_start)
+        self.assertLess(audit_start, reconcile_start)
+        self.assertIn('sheet_column=globals().get("COL_DECI")', apply_source[audit_start:reconcile_start])
+        self.assertIn('action="BUY"', apply_source[audit_start:reconcile_start])
+        self.assertIn('action="SELL"', apply_source[audit_start:reconcile_start])
         self.assertIn("last_vertex_exit_sheet_key", apply_source)
         self.assertIn("exit_sheet_written", apply_source)
         self.assertIn("sheet-only", apply_source)
@@ -267,7 +273,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.11.02")
+        self.assertEqual(version, "12.11.04")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
