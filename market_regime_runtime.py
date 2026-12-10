@@ -3898,9 +3898,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         )
     except Exception as exc:
         return _wait(f"SOXX 완료 1분봉 조회 오류({type(exc).__name__})")
-    if not isinstance(bars, list) or len(bars) < 12:
+    if not isinstance(bars, list) or len(bars) < 6:
         count = len(bars) if isinstance(bars, list) else 0
-        return _wait(f"SOXX 완료 1분봉 부족({count}/12)")
+        return _wait(f"SOXX 완료 1분봉 부족({count}/6)")
     latest = bars[-1] if isinstance(bars[-1], dict) else {}
     stamp = _safe_float(latest.get("timestamp"), 0.0)
     age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
@@ -4328,6 +4328,16 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             )
         )
         if not should_exit:
+            # If the account already holds the newly confirmed target side,
+            # adopt that fact as completed execution and advance the baseline.
+            if (
+                entry_direction in {"BULLISH", "BEARISH"}
+                and held_direction == entry_direction
+                and is_new_vertex
+                and bool(vertex.get("direction_changed"))
+            ):
+                market_state["last_vertex_entry_direction"] = entry_direction
+                persist_vertex_baseline()
             market_state["vertex_entry_candidate_direction"] = ""
             market_state["vertex_entry_candidate_count"] = 0
             market_state["vertex_entry_candidate_key"] = ""
@@ -4390,8 +4400,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             "USA", str(position.get("ticker") or "").upper().strip(),
             reason, now_kst,
         )
-        if is_new_vertex and bool(vertex.get("direction_changed")):
-            persist_vertex_baseline()
+        # Do not advance the pivot baseline on the SELL leg of a reversal.
+        # The same pivot remains the active signal until SELL -> verified flat
+        # -> target-side BUY is accepted or a matching position is adopted.
         _market_regime_state_save()
         return True
 
@@ -4476,7 +4487,24 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 if callable(file_logger):
                     file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
     if is_new_vertex and bool(vertex.get("direction_changed")):
-        persist_vertex_baseline()
+        latest_market_state = _market_regime_market_state("USA", session_date) or {}
+        latest_trade_state = _decision_engine_trade_state_load()
+        latest_position = (
+            (latest_trade_state.get("positions") or {}).get("USA")
+            if isinstance(latest_trade_state, dict) else None
+        )
+        latest_pending_order = (
+            (latest_trade_state.get("pending_orders") or {}).get("USA")
+            if isinstance(latest_trade_state, dict) else None
+        )
+        target_side_accepted = bool(
+            str(latest_market_state.get("last_trade_direction") or "").upper()
+                == entry_direction
+            or _market_regime_position_direction(latest_position) == entry_direction
+            or isinstance(latest_pending_order, dict)
+        )
+        if target_side_accepted:
+            persist_vertex_baseline()
     return bool(confirmed)
 
 
