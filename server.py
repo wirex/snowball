@@ -5,28 +5,28 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.20
-# 12.10.20: Use SOXX Vertex Detection V1 inverse-pivot highs as the USA direction authority.
-# 12.10.20: Restore the last saved Vertex Detection direction on restart.
+# Version: 12.10.21
+# 12.10.21: Use SOXX Vertex Detection V1 inverse-pivot highs as the USA direction authority.
+# 12.10.21: Restore the last saved Vertex Detection direction on restart.
 # 12.10.15: AUTO ON/OFF gates only automatic KIS order submission; all monitoring, signals, alerts, sheets and reconciliation continue.
-# 12.10.20: Trade only when a new inverse-pivot high changes the Vertex direction.
-# 12.10.20: Deliver observer-only Vertex Detection notices and Vertex trade-event titles.
+# 12.10.21: Trade only when a new inverse-pivot high changes the Vertex direction.
+# 12.10.21: Deliver observer-only Vertex Detection notices and Vertex trade-event titles.
 # 12.10.11: Fix unterminated USA session schedule string in the startup banner.
 # 12.10.10: Add USA AFTER pre-GAP sell-only liquidation window; retain verified close supervisor safeguards.
 
 # 12.10.09: Log six-ETF USA reference and quality diagnostics to file every five minutes; never use them for orders.
 # 12.10.04: Use nearby green/orange shades for non-trade direction status lights.
-# 12.10.20: Display USA Vertex Detection trade events with SOXL reference pricing.
-# 12.10.20: Publish confirmed USA inverse-pivot vertex changes to Telegram.
+# 12.10.21: Display USA Vertex Detection trade events with SOXL reference pricing.
+# 12.10.21: Publish confirmed USA inverse-pivot vertex changes to Telegram.
 # 12.09.22: Keep KOR/USA session notices file-log-only; never route them to TRADING.
 # 12.09.22: Write only the first confirmed restart direction snapshot per selected market.
 # 12.09.21: Bump the application build after SnowBall branding and version-isolation fixes.
 # 12.09.20: Record only the existing startup version banner as the worksheet SYSTEM row.
-# 12.09.16: Retired USA SOXX swing-structure algorithm (superseded by 12.10.20).
+# 12.09.16: Retired USA SOXX swing-structure algorithm (superseded by 12.10.21).
 
 # 12.09.14: Confirm SOXX LH reclaim with two completed 1m closes; clarify SOXS direction.
 # 12.09.12: Historical VIXY cache policy; retired from the Vertex direction algorithm.
-# 12.09.11: Retired SOXX/VIXY direction model (superseded by 12.10.20).
+# 12.09.11: Retired SOXX/VIXY direction model (superseded by 12.10.21).
 
 # 12.09.09: Standardize strategy signals and publish confirmed trade events to Telegram and TRADING sheet.
 # 12.09.08: Add KOR crash-risk early warning; alert-only, isolated from orders.
@@ -158,7 +158,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.20"
+VERSION = "12.10.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
