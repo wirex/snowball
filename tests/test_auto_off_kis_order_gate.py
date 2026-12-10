@@ -30,15 +30,9 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
     def test_auto_off_does_not_skip_decision_preflight_or_read_only_queries(self):
         self.assertIn("preflight_trade(", ORDER)
         self.assertIn("account_balance(mode=mode, force=True)", ORDER)
-        observer_start = ORDER.index(
-            "# AUTO OFF still runs the complete decision, PRE-FLIGHT, balance and position"
-        )
-        observer_end = ORDER.index(
-            "# 10.13.09: KOR/USA 모두 Entry Filter WAIT이면", observer_start
-        )
-        observer_block = ORDER[observer_start:observer_end]
-        self.assertIn('update_trading_status(state="OBSERVATION"', observer_block)
-        self.assertNotIn("return True", observer_block)
+        self.assertIn("execute_order(", ORDER)
+        self.assertNotIn("record_usa_observation_virtual_signal(", ORDER)
+        self.assertNotIn('update_trading_status(state="OBSERVATION"', ORDER)
 
     def test_market_session_and_direction_analysis_are_not_auto_gated(self):
         session = _function(SERVER, "is_regular_auto_trade_session")
