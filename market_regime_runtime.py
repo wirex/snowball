@@ -22,17 +22,17 @@ USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction uses SOXX Vertex Detection V1.
+# USA official direction uses SOXL Vertex Detection V1.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
-USA_VERTEX_SOXX_MAX_BAR_AGE_SEC = 180.0
+USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
 
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
-    """Build the eligible completed 5m sample bucket from SOXX alone."""
+    """Build the eligible completed 5m sample bucket from the six-ETF diagnostic context."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     details = {}
     buckets = {}
@@ -371,12 +371,19 @@ def _market_regime_market_state(mode, session_date):
         # A Vertex direction cycle may span the NY session-date boundary. Keep the
         # last entry direction so a continuing trend cannot trigger a second
         # BUY merely because the daily direction snapshot was rolled over.
-        previous_vertex_entry_direction = str(
-            market.get("last_vertex_entry_direction") or ""
-        ).upper().strip()
+        previous_vertex_entry_direction = ""
+        previous_vertex_snapshot = market.get("last_vertex_pivot_snapshot")
+        if (
+            isinstance(previous_vertex_snapshot, dict)
+            and str(previous_vertex_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+            and str(previous_vertex_snapshot.get("symbol") or "").upper() == "SOXL"
+        ):
+            previous_vertex_entry_direction = str(
+                market.get("last_vertex_entry_direction") or ""
+            ).upper().strip()
         if previous_vertex_entry_direction not in ("BULLISH", "BEARISH"):
             previous_vertex_entry_direction = ""
-        # Preserve the latest confirmed SOXX inverse-pivot highs snapshot across
+        # Preserve the latest confirmed SOXL inverse-pivot highs snapshot across
         # market-date resets so a process restart can report the true last
         # structure state before fresh candles arrive.
         previous_vertex_state = {}
@@ -385,6 +392,7 @@ def _market_regime_market_state(mode, session_date):
             isinstance(previous_vertex_snapshot, dict)
             and str(previous_vertex_snapshot.get("algorithm") or "")
                 == "VERTEX_DETECTION_V1"
+            and str(previous_vertex_snapshot.get("symbol") or "").upper() == "SOXL"
         ):
             previous_vertex_state["last_vertex_pivot_snapshot"] = dict(
                 previous_vertex_snapshot
@@ -392,7 +400,12 @@ def _market_regime_market_state(mode, session_date):
         previous_vertex_notice_key = str(
             market.get("last_vertex_notice_key") or ""
         ).strip()
-        if previous_vertex_notice_key:
+        if (
+            previous_vertex_notice_key
+            and isinstance(previous_vertex_snapshot, dict)
+            and str(previous_vertex_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+            and str(previous_vertex_snapshot.get("symbol") or "").upper() == "SOXL"
+        ):
             previous_vertex_state["last_vertex_notice_key"] = (
                 previous_vertex_notice_key
             )
@@ -404,6 +417,7 @@ def _market_regime_market_state(mode, session_date):
             and isinstance(previous_vertex_snapshot, dict)
             and str(previous_vertex_snapshot.get("algorithm") or "")
                 == "VERTEX_DETECTION_V1"
+            and str(previous_vertex_snapshot.get("symbol") or "").upper() == "SOXL"
         ):
             previous_vertex_state["last_vertex_direction"] = (
                 previous_vertex_direction
@@ -414,7 +428,13 @@ def _market_regime_market_state(mode, session_date):
         previous_direction_source = str(
             market.get("last_confirmed_direction_source") or ""
         ).upper().strip()
-        if mode == "USA" and previous_direction_source != "VERTEX_DETECTION_V1":
+        if mode == "USA" and (
+            previous_direction_source != "VERTEX_DETECTION_V1"
+            or not isinstance(previous_vertex_snapshot, dict)
+            or str(previous_vertex_snapshot.get("algorithm") or "") != "VERTEX_DETECTION_V1"
+            or str(previous_vertex_snapshot.get("symbol") or "").upper() != "SOXL"
+        ):
+            # A former SOXX-derived Vertex direction is not valid SOXL state.
             previous_direction = ""
         previous_direction_snapshot = {}
         if previous_direction in ("BULLISH", "BEARISH"):
@@ -824,7 +844,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
 
 
 def _market_regime_usa_vertex_direction_result(result):
-    """Use SOXX Vertex Detection V1 as the sole official USA direction authority."""
+    """Use SOXL Vertex Detection V1 as the sole official USA direction authority."""
     output = dict(result) if isinstance(result, dict) else {}
     vertex_signal = (
         output.get("vertex_detection")
@@ -856,7 +876,7 @@ def _market_regime_usa_vertex_direction_result(result):
     output["reason"] = str(
         vertex_signal.get("market_direction_reason")
         or vertex_signal.get("reason")
-        or "SOXX 역피봇 고점 비교 대기"
+        or "SOXL 역피봇 고점 비교 대기"
     )
     return output
 
@@ -2076,6 +2096,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 and "[USA] [DIRECTION] [DECISION ENGINE]" in first_line
                 and "[VERTEX DETECTION]" in first_line
                 and (not saved_source or saved_source == "VERTEX_DETECTION_V1")
+                and "SOXL" in saved_message
+                and "SOXX" not in saved_message
             ):
                 restore_message = "\n".join([
                     "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
@@ -2083,7 +2105,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                     "• 아래 본문은 Vertex Detection V1의 마지막 공식 방향 상태입니다.",
                     "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
                     saved_message,
-                    "• 다음 새 SOXX 역피봇 고점이 직전보다 높으면 BULLISH, 낮으면 BEARISH로 판정합니다.",
+                    "• 다음 새 SOXL 역피봇 고점이 직전보다 높으면 BULLISH, 낮으면 BEARISH로 판정합니다.",
                 ])
                 if len(restore_message) > 3900:
                     restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
@@ -2213,7 +2235,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
         restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
         guidance = (
-            "• 공식 기준: SOXX Vertex Detection V1 — 직전 역피봇 고점 대비 새 역피봇 고점의 상승/하락\n"
+            "• 공식 기준: SOXL Vertex Detection V1 — 직전 역피봇 고점 대비 새 역피봇 고점의 상승/하락\n"
             "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
             if mode == "USA"
             else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
@@ -3112,7 +3134,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         )
 
     # Ordinary Decision Engine entries need two completed samples. A newly
-    # confirmed SOXX Vertex Detection is already the trigger and bypasses that delay.
+    # confirmed SOXL Vertex Detection is already the trigger and bypasses that delay.
     if not structure_immediate and not _market_regime_initial_entry_confirmation(
         market_state, direction, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
     ):
@@ -3791,7 +3813,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
             f"• 급변 감지 변화(SOXX): 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
             f"| 3분 {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
             f"| 5분 {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%",
-            f"• 공식 방향(SOXX 역피봇): {direction_light} {official_direction}",
+            f"• 공식 방향(SOXL 역피봇): {direction_light} {official_direction}",
             f"• 6개 ETF 참고 점수: {official_score_text} (방향·주문 판정에 미반영)",
             f"• 감지 근거: {reason}",
             "• 처리: 급변 경고 전용 — 공식 방향과 2회 확인 카운터를 변경하지 않습니다.",
@@ -3823,7 +3845,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
-    """Read completed SOXX 1m candles and compare successive inverse-pivot highs."""
+    """Read completed SOXL 1m candles and compare successive inverse-pivot highs."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     session = get_usa_session(now_kst)
@@ -3835,18 +3857,19 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     saved_snapshot = market_state.get("last_vertex_pivot_snapshot")
     saved_snapshot = (
         saved_snapshot
-        if isinstance(saved_snapshot, dict)
-        and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+        if (
+            isinstance(saved_snapshot, dict)
+            and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+            and str(saved_snapshot.get("symbol") or "").upper() == "SOXL"
+        )
         else {}
     )
     previous_direction = str(saved_snapshot.get("direction") or "").upper().strip()
     previous_pivot = saved_snapshot.get("high")
     previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
     last_entry_direction = str(
-        market_state.get("last_vertex_entry_direction")
-        or market_state.get("last_trade_direction")
-        or ""
-    ).upper().strip()
+        market_state.get("last_vertex_entry_direction") or ""
+    ).upper().strip() if saved_snapshot else ""
     if last_entry_direction not in {"BULLISH", "BEARISH"}:
         last_entry_direction = ""
 
@@ -3876,7 +3899,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             reason=reason,
             evidence={
                 "summary": reason,
-                "observations": [{"symbol": "SOXX", "structure": "VERTEX_WAIT"}],
+                "observations": [{"symbol": "SOXL", "structure": "VERTEX_WAIT"}],
                 "confirmation": vertex["diagnostic"],
             },
         )
@@ -3890,7 +3913,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             "setup_key": "",
             "source_key": source_key,
             "vertex": vertex,
-            "soxx": {"reason": reason, "diagnostic": vertex["diagnostic"]},
+            "soxl": {"reason": reason, "diagnostic": vertex["diagnostic"]},
             "reason": reason,
             "session": session,
             "trade_signal": trade_signal,
@@ -3902,7 +3925,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         return _wait(f"미국장 Vertex 감시 가능 세션 아님({session})")
     bar_reader = globals().get("_symbol_market_db_get_bars")
     if not callable(bar_reader):
-        return _wait("SOXX SQLite 1분봉 조회기 미설치")
+        return _wait("SOXL SQLite 1분봉 조회기 미설치")
     try:
         from market_regime_strategy import usa_market_cycle_key
         cycle_key = usa_market_cycle_key(now_ts) or None
@@ -3912,30 +3935,30 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         return _wait("미국 거래 사이클 키 확인 불가 — 이전 거래일 데이터 재사용 차단")
     try:
         bars = bar_reader(
-            "SOXX", 1, max_bars=600, now_ts=now_ts, cycle_key=cycle_key
+            "SOXL", 1, max_bars=600, now_ts=now_ts, cycle_key=cycle_key
         )
     except Exception as exc:
-        return _wait(f"SOXX 완료 1분봉 조회 오류({type(exc).__name__})")
+        return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
     if not isinstance(bars, list) or len(bars) < 6:
         count = len(bars) if isinstance(bars, list) else 0
-        return _wait(f"SOXX 완료 1분봉 부족({count}/6)")
+        return _wait(f"SOXL 완료 1분봉 부족({count}/6)")
     latest = bars[-1] if isinstance(bars[-1], dict) else {}
     stamp = _safe_float(latest.get("timestamp"), 0.0)
     age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
-    if stamp <= 0.0 or age > USA_VERTEX_SOXX_MAX_BAR_AGE_SEC:
-        return _wait(f"SOXX 완료 1분봉 지연({age:.0f}s)")
-    quote = snapshot.get("SOXX") if isinstance(snapshot, dict) else {}
+    if stamp <= 0.0 or age > USA_VERTEX_SOXL_MAX_BAR_AGE_SEC:
+        return _wait(f"SOXL 완료 1분봉 지연({age:.0f}s)")
+    quote = snapshot.get("SOXL") if isinstance(snapshot, dict) else {}
     quote = quote if isinstance(quote, dict) else {}
     price = _safe_float(quote.get("last"), 0.0)
     if price <= 0.0:
         price = _safe_float(latest.get("close"), 0.0)
     if price <= 0.0:
-        return _wait("SOXX 현재가 조회 불가")
+        return _wait("SOXL 현재가 조회 불가")
 
-    source_key = f"SOXX:{int(stamp)}"
+    source_key = f"SOXL:{int(stamp)}"
     signal = analyze_usa_vertex_detection(
         bars,
-        soxx_price=price,
+        soxl_price=price,
         source_key=source_key,
         previous_direction=previous_direction,
         previous_pivot_high=previous_pivot,
@@ -3945,10 +3968,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "session": session,
         "cycle_key": str(cycle_key),
         "source_key": source_key,
-        "soxx_age_sec": age,
-        "soxx_source_timestamp": stamp,
-        "soxx_completed_bar_timestamp": _safe_float(latest.get("timestamp"), 0.0),
-        "soxx_completed_bar_close": _safe_float(latest.get("close"), 0.0),
+        "soxl_age_sec": age,
+        "soxl_source_timestamp": stamp,
+        "soxl_completed_bar_timestamp": _safe_float(latest.get("timestamp"), 0.0),
+        "soxl_completed_bar_close": _safe_float(latest.get("close"), 0.0),
     })
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
     # Baseline persistence belongs to the trade adapter. This allows failed
@@ -3958,7 +3981,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
 def _market_regime_usa_soxl_reference_quote():
     """Read the live SOXL quote used for non-structure USA price displays.
 
-    SOXX remains the sole source of 역피봇 고점 상승 and 역피봇 고점 하락 structure decisions.
+    SOXL is the sole source of 역피봇 고점 상승 and 역피봇 고점 하락 structure decisions.
     This helper only reads the existing KIS quote path and never affects signals.
     """
     fetcher = globals().get("fetch_current_price")
@@ -4116,7 +4139,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
     message = "\n".join([
         f"{light} [USA] [VERTEX DETECTION] {direction}",
         "• 알고리즘: VERTEX_DETECTION_V1",
-        "• 기준: SOXX 완료 1분봉의 역피봇 고점 2개만 비교",
+        "• 기준: SOXL 완료 1분봉의 역피봇 고점 2개만 비교",
         f"• 이전 역피봇 고점: {previous_price:,.4f}",
         f"• 새 역피봇 고점: {latest_price:,.4f}",
         f"• 비교 결과: {comparison} ({change_pct:+.4f}%)",
@@ -4247,6 +4270,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             return
         market_state["last_vertex_pivot_snapshot"] = {
             "algorithm": "VERTEX_DETECTION_V1",
+            "symbol": "SOXL",
             "version": 1,
             "direction": str(signal.get("market_direction") or "WAIT").upper(),
             "pattern": "VERTEX",
@@ -4704,7 +4728,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXX Vertex Detection V1 역피봇 고점 "
+        "| 공식 방향=SOXL Vertex Detection V1 역피봇 고점 "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )

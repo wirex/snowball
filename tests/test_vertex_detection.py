@@ -186,17 +186,17 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         bearish_bars = make_bars([1, 2, 6, 3, 1, 2, 5, 3, 1])
         bullish = analyze_usa_vertex_detection(
             bullish_bars,
-            soxx_price=6.2,
+            soxl_price=6.2,
             previous_direction="BEARISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
-            source_key="SOXX:1800000480",
+            source_key="SOXL:1800000480",
         )
         bearish = analyze_usa_vertex_detection(
             bearish_bars,
-            soxx_price=5.1,
+            soxl_price=5.1,
             previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 6),
-            source_key="SOXX:1800000480",
+            source_key="SOXL:1800000480",
         )
         self.assertEqual(STRATEGY_ID, "VERTEX_DETECTION_V1")
         self.assertEqual(bullish["trade_signal"]["strategy_id"], STRATEGY_ID)

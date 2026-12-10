@@ -121,7 +121,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         saved_message = (
             "🟢 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: BULLISH\n"
             "• 역피봇 고점 비교: 이전 100.00 → 최신 101.00\n"
-            "• 공식 기준: SOXX Vertex Detection V1"
+            "• 공식 기준: SOXL Vertex Detection V1"
         )
         self.state["last_status_messages"] = {
             "USA": {
@@ -146,6 +146,31 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("신규 매수·매도 주문 지시가 아닙니다.", self.messages[0])
         self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
 
+    def test_usa_startup_does_not_restore_legacy_soxx_vertex_status(self):
+        saved_message = (
+            "🟢 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: BULLISH\\n"
+            "• 공식 기준: SOXX Vertex Detection V1"
+        )
+        self.state["last_status_messages"] = {
+            "USA": {
+                "message": saved_message,
+                "created_at": "2026-12-10T17:40:00+09:00",
+                "direction": "BULLISH",
+                "status": "READY",
+                "direction_source": "VERTEX_DETECTION_V1",
+            }
+        }
+        result = {
+            "evaluated": False,
+            "duplicate_bar": True,
+            "status": "DATA_WAIT",
+            "direction": "WAIT",
+        }
+        self.assertTrue(self.startup_notice("USA", result, self.now))
+        self.assertIn("재시작 후 방향 확인 대기", self.messages[0])
+        self.assertNotIn("이전 Vertex Detection 최종 상태 복원", self.messages[0])
+        self.assertNotIn("BULLISH", self.messages[0])
+
     def test_new_live_vertex_direction_is_reported_but_not_as_an_order(self):
         result = {
             "evaluated": True,
@@ -155,7 +180,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
             "direction_source": "VERTEX_DETECTION_V1",
             "score": 29.98,
             "confidence": 100.0,
-            "data_key": "SOXX:1800000000",
+            "data_key": "SOXL:1800000000",
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
