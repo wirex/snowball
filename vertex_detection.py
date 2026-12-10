@@ -1,7 +1,8 @@
-"""Vertex Detection V1: inverse-pivot highs plus confirmed SOXL structure breaks.
+"""SOXL Vertex Detection helpers.
 
-Two completed 1-minute closes beyond the last confirmed resistance/support can
-reverse a stale direction before a new inverse-pivot high is confirmed.
+V2 compares confirmed HH/HL and LH/LL pivot pairs. The USA runtime uses completed
+15-minute bars for official direction and aligned completed 1-minute bars for
+entry timing. Legacy V1 helpers remain available for compatibility.
 """
 from __future__ import annotations
 
