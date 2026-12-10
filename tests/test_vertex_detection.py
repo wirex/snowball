@@ -64,11 +64,11 @@ class VertexDirectionComparisonTests(unittest.TestCase):
             previous_direction="BEARISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
         )
-        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["new_vertex"])
-        self.assertTrue(result["direction_changed"])
-        self.assertEqual(result["entry_direction"], "BULLISH")
-        self.assertTrue(result["bullish_setup"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+        self.assertFalse(result["bullish_setup"])
         self.assertFalse(result["bearish_setup"])
 
     def test_lower_new_inverse_pivot_high_sets_bearish(self):
@@ -79,11 +79,11 @@ class VertexDirectionComparisonTests(unittest.TestCase):
             previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 6),
         )
-        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["new_vertex"])
-        self.assertTrue(result["direction_changed"])
-        self.assertEqual(result["entry_direction"], "BEARISH")
-        self.assertTrue(result["bearish_setup"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+        self.assertFalse(result["bearish_setup"])
         self.assertFalse(result["bullish_setup"])
 
     def test_first_new_higher_vertex_after_bullish_bootstrap_creates_first_buy_candidate(self):
@@ -184,6 +184,39 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertEqual(result["trigger_type"], "SUPPORT_BREAKDOWN")
         self.assertEqual(result["entry_direction"], "BEARISH")
 
+    def test_lower_vertex_cannot_reverse_bullish_without_two_close_support_break(self):
+        bars = make_bars(
+            [1, 2, 6, 3, 1, 2, 5, 3, 1],
+            [0.8, 1.0, 2.0, 1.5, 0.9, 1.0, 1.5, 1.2, 1.0],
+        )
+        result = analyze_vertex_detection(
+            bars, 5.0, previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 6),
+            previous_pivot_low=pivot(BASE_TS + 4 * 60, 4, 0.9),
+            last_entry_direction="BULLISH",
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["structure_pattern"], "LOWER_VERTEX")
+        self.assertFalse(result["direction_changed"])
+        self.assertFalse(result["breakout_confirmed"])
+        self.assertEqual(result["entry_direction"], "")
+
+    def test_higher_vertex_cannot_reverse_bearish_without_two_close_resistance_break(self):
+        bars = make_bars(
+            [1, 2, 5, 3, 1, 2, 6, 3, 1],
+            [0.8, 1.0, 2.0, 1.5, 0.9, 1.0, 1.5, 1.2, 1.0],
+        )
+        result = analyze_vertex_detection(
+            bars, 5.0, previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+            last_entry_direction="BEARISH",
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["structure_pattern"], "HIGHER_VERTEX")
+        self.assertFalse(result["direction_changed"])
+        self.assertFalse(result["breakout_confirmed"])
+        self.assertEqual(result["entry_direction"], "")
+
     def test_no_new_vertex_keeps_the_previous_direction(self):
         bars = make_bars([1, 2, 5, 3, 2, 2, 1, 1, 0.9])
         result = analyze_vertex_detection(
@@ -224,13 +257,13 @@ class VertexDirectionComparisonTests(unittest.TestCase):
             previous_direction="BEARISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
         )
-        self.assertEqual(first["direction"], "BULLISH")
+        self.assertEqual(first["direction"], "BEARISH")
         self.assertEqual(first["latest_pivot_high"]["price"], 6.0)
 
         second = analyze_vertex_detection(
             bars,
             4.1,
-            previous_direction="BULLISH",
+            previous_direction="BEARISH",
             previous_pivot_high=first["latest_pivot_high"],
         )
         self.assertEqual(second["direction"], "BEARISH")
@@ -238,19 +271,25 @@ class VertexDirectionComparisonTests(unittest.TestCase):
 
     def test_usa_trade_signal_maps_bullish_to_soxl_and_bearish_to_soxs(self):
         bullish_bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
-        bearish_bars = make_bars([1, 2, 6, 3, 1, 2, 5, 3, 1])
+        bullish_bars[-2]["close"], bullish_bars[-1]["close"] = 5.2, 5.4
+        bearish_bars = make_bars(
+            [6, 5, 4, 5, 6, 5, 4, 3, 2],
+            [5, 4, 3, 4, 5, 4, 2, 1, 0.8],
+        )
+        bearish_bars[-2]["close"], bearish_bars[-1]["close"] = 2.5, 2.2
         bullish = analyze_usa_vertex_detection(
             bullish_bars,
-            soxl_price=6.2,
+            soxl_price=5.4,
             previous_direction="BEARISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
             source_key="SOXL:1800000480",
         )
         bearish = analyze_usa_vertex_detection(
             bearish_bars,
-            soxl_price=5.1,
+            soxl_price=2.2,
             previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 6),
+            previous_pivot_low=pivot(BASE_TS + 4 * 60, 4, 3),
             source_key="SOXL:1800000480",
         )
         self.assertEqual(STRATEGY_ID, "VERTEX_DETECTION_V1")
