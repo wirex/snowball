@@ -2134,6 +2134,13 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     restored_at = ""
     saved_score = _safe_float(result.get("score"), None)
     saved_confidence = _safe_float(result.get("confidence"), 0.0)
+    if mode == "USA":
+        reference = (
+            result.get("composite_reference")
+            if isinstance(result.get("composite_reference"), dict) else {}
+        )
+        saved_score = _safe_float(reference.get("score"), saved_score)
+        saved_confidence = _safe_float(reference.get("confidence"), saved_confidence)
     if mode == "KOR" and direction not in {"BULLISH", "BEARISH"}:
         try:
             state = _market_regime_state_load()
