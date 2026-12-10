@@ -94,33 +94,59 @@ def aggregate_completed_15m_bars(minute_bars, *, now_ts=None):
 
 
 def resolve_vertex_timeframe_alignment(
-    direction_15m, direction_1m, previous_direction=""
+    direction_15m, direction_1m, previous_direction="", pending_direction=""
 ):
-    """Accept a direction only when completed 15m and 1m structures agree."""
+    """Require 15m/1m agreement and latch an accepted reversal until confirmed back."""
     candidate = str(direction_15m or "WAIT").upper().strip()
     entry = str(direction_1m or "WAIT").upper().strip()
     previous = str(previous_direction or "").upper().strip()
+    pending = str(pending_direction or "").upper().strip()
     if candidate not in {"BULLISH", "BEARISH"}:
         candidate = "WAIT"
     if entry not in {"BULLISH", "BEARISH"}:
         entry = "WAIT"
     if previous not in {"BULLISH", "BEARISH"}:
         previous = ""
-    aligned = bool(candidate in {"BULLISH", "BEARISH"} and entry == candidate)
-    accepted = (
-        candidate if aligned
-        else previous if previous in {"BULLISH", "BEARISH"}
-        else "WAIT"
+    if pending not in {"BULLISH", "BEARISH"} or pending == previous:
+        pending = ""
+
+    if pending:
+        # Once a reversal has passed both timeframes, do not let a temporary
+        # 1m counter-signal cancel it. Clear the latch only after both frames
+        # independently confirm a return to the previous direction.
+        if candidate == previous and entry == previous:
+            pending = ""
+            accepted = previous
+            aligned = True
+        else:
+            accepted = pending
+            aligned = bool(candidate == pending and entry == pending)
+    else:
+        aligned = bool(candidate in {"BULLISH", "BEARISH"} and entry == candidate)
+        accepted = (
+            candidate if aligned
+            else previous if previous in {"BULLISH", "BEARISH"}
+            else "WAIT"
+        )
+        if (
+            previous in {"BULLISH", "BEARISH"}
+            and accepted in {"BULLISH", "BEARISH"}
+            and accepted != previous
+        ):
+            pending = accepted
+
+    direction_changed = bool(
+        previous in {"BULLISH", "BEARISH"}
+        and accepted in {"BULLISH", "BEARISH"}
+        and accepted != previous
     )
     return {
         "aligned": aligned,
         "direction": accepted,
-        "bootstrap": bool(not previous and accepted in {"BULLISH", "BEARISH"}),
-        "direction_changed": bool(
-            previous in {"BULLISH", "BEARISH"}
-            and accepted in {"BULLISH", "BEARISH"}
-            and accepted != previous
-        ),
+        "pending_direction": pending,
+        "bootstrap": bool(not previous and not pending and accepted in {"BULLISH", "BEARISH"}),
+        "direction_changed": direction_changed,
+        "pending_reversal": bool(pending and direction_changed),
     }
 
 
