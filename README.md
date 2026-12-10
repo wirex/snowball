@@ -571,7 +571,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.10.35 — verified in server.py as VERSION = "12.10.35".
+12.10.36 — verified in server.py as VERSION = "12.10.36".
 
 
 ## Legacy market-tag compatibility — 11.30.01
