@@ -76,7 +76,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
             "trade_signal": {
                 "status": "READY",
                 "strategy_id": STRATEGY_ID,
-                "source_key": f"SOXX:{latest['timestamp'] + 60}",
+                "source_key": f"SOXL:{latest['timestamp'] + 60}",
             },
             "vertex": {
                 "new_vertex": True,
@@ -113,7 +113,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertNotIn("LH/LL", message)
         self.assertNotIn("BOS", message)
         self.assertNotIn("VIXY", message)
-        self.assertNotIn("SOXX 현재가", message)
+        self.assertNotIn("SOXL 현재가", message)
 
         self.assertFalse(notify(signal, state))
         self.assertEqual(len(messages), 1)
