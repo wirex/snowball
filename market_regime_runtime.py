@@ -4471,10 +4471,10 @@ def _market_regime_usa_swing_exit_details(signal, held_direction):
 
 
 def _market_regime_notify_usa_swing_structure(signal, market_state):
-    """Send one Telegram-only notice for each newly confirmed SOXX pivot pair.
+    """Send one Telegram structure notice for each newly confirmed SOXX pivot pair.
 
-    This observer path does not create a trade event, sheet row, order, or exit.
-    BOS and completed-bar confirmation remain unchanged.
+    Structure notices are distinct from BUY/SELL trade events. The pivot pair
+    itself is the directional signal; this notifier never submits an order.
     """
     signal = signal if isinstance(signal, dict) else {}
     market_state = market_state if isinstance(market_state, dict) else {}
