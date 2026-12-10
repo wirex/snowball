@@ -155,7 +155,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertIn("🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH", result["message"])
         self.assertIn("• 이벤트: 보유 BEARISH 포지션 청산 (SELL)", result["message"])
         self.assertIn("• 전환 방향: BULLISH", result["message"])
-        self.assertIn("주문 종목: SOXS (SELL)", result["message"])
+        self.assertIn("주문 종목: SOXS — 매도 (SELL)", result["message"])
         self.assertIn("SOXX: HH_HL", result["message"])
         self.assertIn("SOXX: HH_HL", result["message"])
         self.assertIn("• SOXX 순방향: 🟢 매수 방향 (BULLISH)", result["message"])
