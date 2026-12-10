@@ -1,6 +1,6 @@
-"""Vertex Detection V1: SOXX direction from successive confirmed inverse-pivot highs.
+"""Vertex Detection V1: SOXL direction from successive confirmed inverse-pivot highs.
 
-Only completed SOXX 1-minute candles are used. A higher confirmed inverse-pivot
+Only completed SOXL 1-minute candles are used. A higher confirmed inverse-pivot
 high means BULLISH; a lower one means BEARISH. An equal high keeps the previous
 direction. Pivot lows, HH/HL or LH/LL combinations, BOS, and VIXY are excluded.
 """
@@ -172,7 +172,7 @@ def analyze_vertex_detection(
         result["ready"] = bool(saved_direction)
         return result
     if price is None or price <= 0:
-        result["reason"] = "SOXX 현재가 없음"
+        result["reason"] = "SOXL 현재가 없음"
         result["diagnostic"] = "VERTEX_WAIT price=N/A"
         result["ready"] = bool(saved_direction)
         return result
@@ -328,9 +328,9 @@ def analyze_vertex_detection(
 
 
 def analyze_usa_vertex_detection(
-    soxx_bars,
+    soxl_bars,
     *,
-    soxx_price,
+    soxl_price,
     source_key="",
     previous_direction="",
     previous_pivot_high=None,
@@ -338,10 +338,10 @@ def analyze_usa_vertex_detection(
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
 ):
-    """Build the shared platform-neutral trade signal from SOXX vertices."""
+    """Build the shared platform-neutral trade signal from SOXL vertices."""
     vertex = analyze_vertex_detection(
-        soxx_bars,
-        soxx_price,
+        soxl_bars,
+        soxl_price,
         previous_direction=previous_direction,
         previous_pivot_high=previous_pivot_high,
         last_entry_direction=last_entry_direction,
@@ -380,14 +380,14 @@ def analyze_usa_vertex_detection(
     previous = vertex.get("previous_pivot_high") or {}
     latest = vertex.get("latest_pivot_high") or {}
     strategy_reason = (
-        f"SOXX {vertex.get('reason')}"
+        f"SOXL {vertex.get('reason')}"
         if vertex.get("ready")
-        else f"SOXX 역피봇 데이터 대기: {vertex.get('reason')}"
+        else f"SOXL 역피봇 데이터 대기: {vertex.get('reason')}"
     )
     entry_reason = (
-        "새 역피봇 고점 상승 — SOXX BULLISH, SOXL 매수"
+        "새 역피봇 고점 상승 — SOXL BULLISH, SOXL 매수"
         if entry_direction == "BULLISH"
-        else "새 역피봇 고점 하락 — SOXX BEARISH, SOXS 매수"
+        else "새 역피봇 고점 하락 — SOXL BEARISH, SOXS 매수"
         if entry_direction == "BEARISH" else ""
     )
     trade_signal = make_strategy_signal(
@@ -412,7 +412,7 @@ def analyze_usa_vertex_detection(
         evidence={
             "summary": strategy_reason,
             "observations": [{
-                "symbol": "SOXX",
+                "symbol": "SOXL",
                 "structure": vertex.get("structure_pattern") or "UNCONFIRMED",
                 "price": _finite(vertex.get("current_price")),
                 "currency": "$",
@@ -437,7 +437,7 @@ def analyze_usa_vertex_detection(
         "setup_key": signal_key or str(vertex.get("pivot_key") or ""),
         "source_key": source_key,
         "vertex": vertex,
-        "soxx": {
+        "soxl": {
             "ready": bool(vertex.get("ready")),
             "structure_pattern": vertex.get("structure_pattern") or "UNCONFIRMED",
             "bullish_setup": bool(vertex.get("bullish_setup")),
