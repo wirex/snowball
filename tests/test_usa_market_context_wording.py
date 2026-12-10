@@ -53,6 +53,18 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         self.assertIn("다음 역피봇 고점이 낮아질 때까지 유지", runtime)
         self.assertIn("추가 매수 없음", runtime)
 
+    def test_reversal_keeps_the_pivot_active_until_the_opposite_buy_is_accepted(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        adapter_start = runtime.index("def _market_regime_apply_usa_vertex_detection(")
+        adapter_end = runtime.index("\ndef _market_regime_usa_tick(", adapter_start)
+        adapter = runtime[adapter_start:adapter_end]
+        sell_start = adapter.index("# Do not advance the pivot baseline on the SELL leg")
+        sell_end = adapter.index("if not entry_direction:", sell_start)
+        self.assertNotIn("persist_vertex_baseline()", adapter[sell_start:sell_end])
+        self.assertIn("target_side_accepted", adapter)
+        self.assertIn("if target_side_accepted:", adapter)
+        self.assertIn('_market_regime_apply_direction("USA", trade_result', adapter)
+
 
 if __name__ == "__main__":
     unittest.main()
