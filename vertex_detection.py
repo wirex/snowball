@@ -73,6 +73,8 @@ def confirmed_inverse_pivot_highs(
     pivots = []
     candidate_high = None
     trough_close = None
+    trough_index = None
+    rebound_high = None
     seeking_high = True
 
     for index, row in enumerate(rows):
@@ -94,17 +96,31 @@ def confirmed_inverse_pivot_highs(
                 pivots.append(dict(candidate_high))
                 seeking_high = False
                 trough_close = close
+                trough_index = index
+                rebound_high = None
                 candidate_high = None
         else:
-            trough_close = min(trough_close, close)
+            if close < trough_close:
+                trough_close = close
+                trough_index = index
+                rebound_high = None
+            elif index > trough_index:
+                if rebound_high is None or row["high"] > rebound_high["price"]:
+                    rebound_high = {
+                        "index": index,
+                        "timestamp": row["timestamp"],
+                        "price": row["high"],
+                    }
             if close >= trough_close * (1.0 + reversal):
                 seeking_high = True
-                candidate_high = {
+                candidate_high = dict(rebound_high) if rebound_high else {
                     "index": index,
                     "timestamp": row["timestamp"],
                     "price": row["high"],
                 }
                 trough_close = None
+                trough_index = None
+                rebound_high = None
 
     return pivots
 
@@ -329,10 +345,17 @@ def analyze_vertex_detection(
             breakout_direction, breakout_level, trigger_type = "BEARISH", support, "SUPPORT_BREAKDOWN"
 
     if breakout_direction:
-        last_stamp = rows[-1]["timestamp"]
+        # Keep one stable identity for the same structural break. Using the
+        # latest candle timestamp here made a sustained breakout look like a
+        # fresh signal every minute.
+        breakout_anchor = (
+            _pivot_identity(saved_pivot)
+            if breakout_direction == "BULLISH"
+            else _pivot_identity(saved_pivot_low)
+        )
         pivot_key = (
             f"VERTEX_BREAKOUT:{'UP' if breakout_direction == 'BULLISH' else 'DOWN'}:"
-            f"{int(last_stamp)}:{breakout_level:.8f}"
+            f"{breakout_anchor}:{breakout_level:.8f}"
         )
         result.update({
             "ready": True,
