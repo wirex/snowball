@@ -381,6 +381,29 @@ def _market_regime_market_state(mode, session_date):
         ).upper().strip()
         if previous_swing_entry_direction not in ("BULLISH", "BEARISH"):
             previous_swing_entry_direction = ""
+        # Preserve the latest confirmed SOXX HH/HL or LH/LL snapshot across
+        # market-date resets so a process restart can report the true last
+        # structure state before fresh candles arrive.
+        previous_swing_structure_state = {}
+        previous_swing_structure_snapshot = market.get("last_swing_structure_snapshot")
+        if isinstance(previous_swing_structure_snapshot, dict):
+            previous_swing_structure_state["last_swing_structure_snapshot"] = dict(
+                previous_swing_structure_snapshot
+            )
+        previous_swing_structure_notice_key = str(
+            market.get("last_swing_structure_notice_key") or ""
+        ).strip()
+        if previous_swing_structure_notice_key:
+            previous_swing_structure_state["last_swing_structure_notice_key"] = (
+                previous_swing_structure_notice_key
+            )
+        previous_swing_structure_notice_direction = str(
+            market.get("last_swing_structure_notice_direction") or ""
+        ).upper().strip()
+        if previous_swing_structure_notice_direction in ("BULLISH", "BEARISH"):
+            previous_swing_structure_state["last_swing_structure_notice_direction"] = (
+                previous_swing_structure_notice_direction
+            )
         previous_direction = str(
             market.get("last_confirmed_direction") or ""
         ).upper().strip()
@@ -449,6 +472,7 @@ def _market_regime_market_state(mode, session_date):
             "pending_flip_reason": "",
             "last_buy_attempt_ts": 0.0,
             "last_swing_entry_direction": previous_swing_entry_direction,
+            **previous_swing_structure_state,
             "last_notified_direction": "",
             "last_notified_status": "",
             "premarket_direction": "WAIT",
@@ -2015,8 +2039,151 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     restored_sample_count = 0
     restored_sample_bucket = None
     confidence = 0.0
-    # USA never promotes a persisted direction to the current direction.
-    # Wait for the live SOXX structure result instead of replaying stale state.
+    restored_usa_structure = None
+    if mode == "USA" and not has_current_direction:
+        # Restore only the persisted SOXX HH/HL or LH/LL structure snapshot.
+        # Do not use the separate ETF-score direction snapshot as a substitute.
+        try:
+            saved_state = _market_regime_state_load()
+            saved_markets = (
+                saved_state.get("markets")
+                if isinstance(saved_state, dict)
+                and not bool(saved_state.get("state_load_error"))
+                else {}
+            )
+            saved_market = (
+                saved_markets.get("USA")
+                if isinstance(saved_markets, dict) else {}
+            )
+            saved_market = saved_market if isinstance(saved_market, dict) else {}
+            saved_snapshot = saved_market.get("last_swing_structure_snapshot")
+            if isinstance(saved_snapshot, dict):
+                saved_direction = str(
+                    saved_snapshot.get("direction") or ""
+                ).upper().strip()
+                saved_pattern = str(
+                    saved_snapshot.get("pattern") or ""
+                ).upper().strip()
+                expected_pattern = (
+                    "HH_HL" if saved_direction == "BULLISH"
+                    else "LH_LL" if saved_direction == "BEARISH"
+                    else ""
+                )
+
+                def _startup_pivot(raw, expected_label):
+                    if not isinstance(raw, dict):
+                        return None
+                    price = _safe_float(raw.get("price"), None)
+                    index = _safe_float(raw.get("index"), None)
+                    timestamp = _safe_float(raw.get("timestamp"), None)
+                    if (
+                        price is None or price <= 0.0
+                        or index is None or index < 0.0
+                        or timestamp is None or timestamp <= 0.0
+                    ):
+                        return None
+                    return {
+                        "label": expected_label,
+                        "index": int(index),
+                        "timestamp": timestamp,
+                        "price": price,
+                    }
+
+                high_label, low_label = (
+                    ("HH", "HL") if saved_direction == "BULLISH"
+                    else ("LH", "LL")
+                )
+                saved_high = _startup_pivot(saved_snapshot.get("high"), high_label)
+                saved_low = _startup_pivot(saved_snapshot.get("low"), low_label)
+                if (
+                    saved_direction in ("BULLISH", "BEARISH")
+                    and saved_pattern == expected_pattern
+                    and saved_high is not None
+                    and saved_low is not None
+                ):
+                    restored_usa_structure = {
+                        "direction": saved_direction,
+                        "pattern": saved_pattern,
+                        "high": saved_high,
+                        "low": saved_low,
+                        "confirmed_at": str(
+                            saved_snapshot.get("confirmed_at") or ""
+                        ).strip(),
+                        "structure_key": str(
+                            saved_snapshot.get("structure_key") or ""
+                        ).strip(),
+                        "legacy": False,
+                    }
+            if restored_usa_structure is None:
+                # Upgrade compatibility: older builds saved the last
+                # delivered structure direction/key but not its pivot values.
+                legacy_direction = str(
+                    saved_market.get("last_swing_structure_notice_direction") or ""
+                ).upper().strip()
+                if legacy_direction in ("BULLISH", "BEARISH"):
+                    restored_usa_structure = {
+                        "direction": legacy_direction,
+                        "pattern": (
+                            "HH_HL" if legacy_direction == "BULLISH" else "LH_LL"
+                        ),
+                        "high": None,
+                        "low": None,
+                        "confirmed_at": "",
+                        "structure_key": str(
+                            saved_market.get("last_swing_structure_notice_key") or ""
+                        ).strip(),
+                        "legacy": True,
+                    }
+            if restored_usa_structure is None:
+                # Some prior versions persisted the confirmed SOXX direction
+                # without the separate structure-notice snapshot. Accept it
+                # only when it is explicitly SOXX-sourced and passed the
+                # same confidence + two-distinct-5m-sample confirmation gate.
+                confirmed_direction = str(
+                    saved_market.get("last_confirmed_direction") or ""
+                ).upper().strip()
+                confirmed_source = str(
+                    saved_market.get("last_confirmed_direction_source") or ""
+                ).upper().strip()
+                confirmed_confidence = _safe_float(
+                    saved_market.get("last_confirmed_confidence"), 0.0
+                )
+                confirmed_samples = int(
+                    _safe_float(saved_market.get("last_confirmed_sample_count"), 0) or 0
+                )
+                confirmed_bucket = _safe_float(
+                    saved_market.get("last_confirmed_sample_bucket"), None
+                )
+                if (
+                    confirmed_direction in ("BULLISH", "BEARISH")
+                    and confirmed_source == "SOXX_STRUCTURE"
+                    and confirmed_confidence >= 60.0
+                    and confirmed_samples >= int(USA_TIMING_CONFIRM_BARS)
+                    and confirmed_bucket is not None
+                ):
+                    restored_usa_structure = {
+                        "direction": confirmed_direction,
+                        "pattern": (
+                            "HH_HL" if confirmed_direction == "BULLISH" else "LH_LL"
+                        ),
+                        "high": None,
+                        "low": None,
+                        "confirmed_at": str(
+                            saved_market.get("last_confirmed_at") or ""
+                        ).strip(),
+                        "structure_key": str(
+                            saved_market.get("last_confirmed_source_key") or ""
+                        ).strip(),
+                        "legacy": True,
+                    }
+        except Exception as restore_error:
+            log_to_file(
+                f"⚠️ [USA] 재시작 마지막 SOXX 구조 복원 실패 "
+                f"| {type(restore_error).__name__}: {restore_error}"
+            )
+
+    # The generic last-confirmed direction remains KOR-only. USA uses the
+    # dedicated SOXX structure snapshot above, never the ETF-score direction.
     if not has_current_direction and mode != "USA":
         try:
             saved_state = _market_regime_state_load()
@@ -2100,6 +2267,80 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         else "CLOSED"
     )
 
+    if restored_usa_structure is not None:
+        saved_direction = restored_usa_structure["direction"]
+        saved_pattern = restored_usa_structure["pattern"]
+        if saved_direction == "BULLISH":
+            light = "🟢"
+            direction_label = "BULLISH (상승)"
+            structure_label = "HH/HL 상승 구조"
+            prior_action = "SOXL 매수(BUY) / SOXS 보유 시 매도(SELL)"
+        else:
+            light = "🔴"
+            direction_label = "BEARISH (하락)"
+            structure_label = "LH/LL 하락 구조"
+            prior_action = "SOXS 매수(BUY) / SOXL 보유 시 매도(SELL)"
+
+        high = restored_usa_structure.get("high")
+        low = restored_usa_structure.get("low")
+        if isinstance(high, dict) and isinstance(low, dict):
+            pivot_line = (
+                "• 마지막 SOXX 피벗: {} #{} {}{} | {} #{} {}{}".format(
+                    high["label"], high["index"], "$", format(high["price"], ",.4f"),
+                    low["label"], low["index"], "$", format(low["price"], ",.4f"),
+                )
+            )
+        else:
+            pivot_line = "• 피벗 가격: 이전 버전에서 상세 피벗은 저장되지 않았습니다."
+
+        confirmed_at = restored_usa_structure.get("confirmed_at") or "기록 없음"
+        quote = {}
+        quote_loader = globals().get("_market_regime_usa_soxl_reference_quote")
+        quote_formatter = globals().get("_market_regime_usa_soxl_quote_text")
+        try:
+            if callable(quote_loader):
+                quote = quote_loader()
+            quote_text = (
+                quote_formatter(quote)
+                if callable(quote_formatter) else "N/A"
+            )
+        except Exception:
+            quote_text = "N/A"
+
+        message = (
+            f"{light} [USA] [DIRECTION] [STARTUP STRUCTURE] 재시작 후 마지막 구조 상태 복원\n"
+            f"• 이전 마지막 확정 방향: {direction_label}\n"
+            f"• 이전 마지막 SOXX 구조: {structure_label}\n"
+            f"{pivot_line}\n"
+            f"• 마지막 구조 확정 시각: {confirmed_at} KST\n"
+            f"• SOXL 현재가: {quote_text}\n"
+            f"• 과거 구조의 매매 방향: {prior_action}\n"
+            f"• 세션: {session} | 복원 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
+            "• 이 알림은 저장된 과거 상태 복원입니다. 신규 매매 신호나 주문 지시가 아닙니다.\n"
+            "• 최신 SOXX 완료봉을 다시 확인하기 전까지 새 진입 판단은 대기합니다."
+        )
+        try:
+            sent = bool(send_telegram_message(message, apply_direction_light=False))
+        except Exception as exc:
+            log_event_keepalive(
+                "STARTUP_USA_STRUCTURE_RESTORE_ERROR",
+                f"⚠️ [USA] 재시작 마지막 구조 알림 전송 실패 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            return False
+        if not sent:
+            return False
+
+        pending.discard("USA")
+        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        log_to_file(
+            "✅ [USA] 재시작 마지막 SOXX 구조 상태 복원 알림 전송 완료 "
+            f"| direction={saved_direction} | pattern={saved_pattern} "
+            f"| legacy={restored_usa_structure.get('legacy', False)}"
+        )
+        return True
+
     if not has_direction:
         # No saved direction is available: send one immediate WAIT notice.
         # A successful delivery below consumes this process's startup latch.
@@ -2154,16 +2395,13 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         wait_sent.add(mode)
         LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
 
-        # KOR keeps its one-shot WAIT behavior. USA keeps the startup latch
-        # until a live SOXX HH/HL or LH/LL direction is available, so a WAIT
-        # notice cannot consume the later BULLISH/BEARISH startup signal.
-        if mode != "USA":
-            pending.discard(mode)
-            LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        # The one-shot startup message (restored state or WAIT) is not a
+        # trade signal. Normal new-structure alerts remain independent.
+        pending.discard(mode)
+        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
         log_to_file(
             f"✅ [{mode}] 재시작 방향 확인 대기 텔레그램 전송 완료 "
-            f"| startup_notice_pending={'YES' if mode == 'USA' else 'NO'} "
-            f"| reason={'WAITING_FOR_LIVE_SOXX_DIRECTION' if mode == 'USA' else 'WAIT_NOTICE_SENT'}"
+            f"| startup_notice_pending=NO | reason=WAIT_NOTICE_SENT"
         )
         return True
 
@@ -2670,12 +2908,15 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
             status_line = "• 상태: 실시간 관측 없이 완료 1분봉 종가에서 기준선 통과 감지"
 
         level_name = event["level_name"]
-        message_price = f"USD {event['current_price']:,.4f}"
+        soxx_structure_price = f"USD {event['current_price']:,.4f}"
         level_price = f"USD {event['level_price']:,.4f}"
+        soxl_quote = _market_regime_usa_soxl_reference_quote()
+        soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
         message = "\n".join([
             f"{light} {title}",
-            f"• 구조: {pattern_label} | 기준선: {level_name} {level_price}",
-            f"• SOXX 가격: {message_price}",
+            f"• SOXX 구조: {pattern_label} | 기준선: {level_name} {level_price}",
+            f"• SOXX 구조 확인 가격: {soxx_structure_price}",
+            f"• SOXL 현재가: {soxl_quote_text}",
             f"• 감지: {event['description']}",
             status_line,
             f"• 세션: {session} | 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
@@ -2841,11 +3082,6 @@ def _market_regime_try_buy(
         return False
     if not _market_regime_engine_window_active(mode, now_kst):
         return False
-    if is_observation_mode():
-        market_state["pending_initial_direction"] = direction
-        market_state["last_signal_only_direction"] = direction
-        _market_regime_state_save()
-        return False
     if (
         BUY_DISABLED
         or TRADING_SHUTDOWN_TODAY
@@ -2915,10 +3151,6 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     pending_modes = LIVE_CONFIG.get(pending_key)
     if not isinstance(pending_modes, dict) or not pending_modes.get(mode):
         return False
-    if is_observation_mode():
-        # /auto off always wins over a previously armed one-time reconciliation.
-        return True
-
     direction = str(direction or "").upper().strip()
     status = str((result or {}).get("status") or "DATA_WAIT").upper().strip()
     confidence = _safe_float((result or {}).get("confidence"), 0.0)
@@ -3336,7 +3568,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         mode == "USA"
         and not isinstance(position, dict)
         and direction in ("BULLISH", "BEARISH")
-        and not is_observation_mode()
         and _daily_single_trade_adopt_opposite_account_holding(
             mode, fast_state, direction, now_kst
         )
@@ -3568,16 +3799,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     _market_regime_state_save()
 
 
-    # First entry after two distinct completed samples. AUTO OFF records the signal only.
-    if is_observation_mode():
-        # The independent timing notifier already sent the confirmed BULLISH/
-        # BEARISH market timing. Observation mode records the target only;
-        # it does not emit a second legacy status message or submit an order.
-        market_state["pending_initial_direction"] = direction
-        market_state["last_notified_direction"] = direction
-        _market_regime_state_save()
-        return False
-
+    # AUTO state does not change direction confirmation or signal processing.
+    # The downstream broker executor alone decides whether a KIS order is sent.
     if mode == "KOR" and local_clock < entry_start:
         _market_regime_state_save()
         return False
@@ -4229,10 +4452,12 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
             risk.get("reason_up" if active_direction == "UP" else "reason_down")
             or risk.get("reason") or "SOXX 급변 확정"
         )
+        soxl_quote = _market_regime_usa_soxl_reference_quote()
+        soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
         message = "\n".join([
             f"⚠️ [USA] [FLASH WARNING] SOXX {movement} 위험 확정",
-            f"• 단기 위험 방향: {active_direction} | SOXX 가격: USD {_safe_float(risk.get('price'), 0.0):,.2f}",
-            f"• 단기 변화: 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
+            f"• 단기 위험 방향: {active_direction} | SOXL 현재가: {soxl_quote_text}",
+            f"• 급변 감지 변화(SOXX): 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
             f"| 3분 {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
             f"| 5분 {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%",
             f"• 공식 방향(SOXX 구조): {direction_light} {official_direction}",
@@ -4468,6 +4693,102 @@ def _market_regime_usa_swing_exit_details(signal, held_direction):
 
 
 
+def _market_regime_usa_soxl_reference_quote():
+    """Read the live SOXL quote used for non-structure USA price displays.
+
+    SOXX remains the sole source of HH/HL and LH/LL structure decisions.
+    This helper only reads the existing KIS quote path and never affects signals.
+    """
+    fetcher = globals().get("fetch_current_price")
+    fetched_price = 0.0
+    if callable(fetcher):
+        try:
+            fetched_price = float(fetcher("SOXL", mode="USA") or 0.0)
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    "⚠️ [SOXL REFERENCE QUOTE] KIS 조회 실패 "
+                    "| {}: {}".format(type(exc).__name__, str(exc)[:120])
+                )
+
+    quote_cache = globals().get("USA_LIVE_QUOTE")
+    snapshot = quote_cache.get("SOXL") if isinstance(quote_cache, dict) else None
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    try:
+        cached_price = float(snapshot.get("price") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        cached_price = 0.0
+    try:
+        quote_ts = float(snapshot.get("ts") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        quote_ts = 0.0
+    clock = globals().get("time")
+    now_ts = float(clock.time()) if callable(getattr(clock, "time", None)) else 0.0
+    quote_age = (
+        max(0.0, now_ts - quote_ts)
+        if quote_ts > 0 and now_ts > 0 else None
+    )
+
+    if fetched_price > 0.0:
+        price = fetched_price
+        # fetch_current_price returns a live quote or its sub-second quote cache.
+        quote_age = 0.0
+    elif cached_price > 0.0 and quote_age is not None and quote_age <= 120.0:
+        price = cached_price
+    else:
+        price = 0.0
+
+    try:
+        previous_close = float(snapshot.get("prior_close") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        previous_close = 0.0
+    try:
+        day_change_pct = float(snapshot.get("day_change_pct"))
+        if not (day_change_pct == day_change_pct and abs(day_change_pct) < float("inf")):
+            day_change_pct = None
+    except (TypeError, ValueError, OverflowError):
+        day_change_pct = None
+    if day_change_pct is None and price > 0.0 and previous_close > 0.0:
+        day_change_pct = ((price / previous_close) - 1.0) * 100.0
+
+    return {
+        "symbol": "SOXL",
+        "price": price if price > 0.0 else None,
+        "currency": "$",
+        "previous_close": previous_close if previous_close > 0.0 else None,
+        "day_change_pct": day_change_pct,
+        "quote_age_sec": quote_age,
+    }
+
+
+def _market_regime_usa_soxl_quote_text(quote):
+    """Format the SOXL reference quote without relabelling SOXX."""
+    quote = quote if isinstance(quote, dict) else {}
+    try:
+        price = float(quote.get("price"))
+    except (TypeError, ValueError, OverflowError):
+        price = 0.0
+    if not (price > 0.0 and price < float("inf")):
+        return "가격 N/A | 전일 대비 N/A"
+    text = "$" + format(price, ",.2f")
+    try:
+        change = float(quote.get("day_change_pct"))
+        if change == change and abs(change) < float("inf"):
+            text += " | 전일 대비 {:+.2f}%".format(change)
+        else:
+            text += " | 전일 대비 N/A"
+    except (TypeError, ValueError, OverflowError):
+        text += " | 전일 대비 N/A"
+    try:
+        age = float(quote.get("quote_age_sec"))
+        if age >= 5.0 and age < float("inf"):
+            text += " | 시세 {:.0f}초 전".format(age)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return text
+
+
 def _market_regime_notify_usa_swing_structure(signal, market_state):
     """Send one Telegram structure notice for each newly confirmed SOXX pivot pair.
 
@@ -4533,23 +4854,20 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
     if str(market_state.get("last_swing_structure_notice_key") or "") == structure_key:
         return False
 
-    try:
-        current_price = float(soxx.get("current_price"))
-    except (TypeError, ValueError, OverflowError):
-        current_price = None
-    current_text = "$" + format(current_price, ",.4f") if current_price and current_price > 0 else "가격 N/A"
+    soxl_quote = _market_regime_usa_soxl_reference_quote()
+    soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
     lines = [
         "{} [USA] [SOXX STRUCTURE CONFIRMED] {}".format(light, direction),
         "• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
-        "• 구조 확정: SOXX {} 구조".format(
+        "• 구조 판정: SOXX {} 구조".format(
             "HH/HL 상승" if direction == "BULLISH" else "LH/LL 하락"
         ),
         "• 확정 조건: {}".format(pair_detail),
-        "• 피벗 가격: {} #{} {}{} | {} #{} {}{}".format(
+        "• SOXX 피벗 가격: {} #{} {}{} | {} #{} {}{}".format(
             high_name, high_fields[0], "$", format(high_fields[2], ",.4f"),
             low_name, low_fields[0], "$", format(low_fields[2], ",.4f"),
         ),
-        "• SOXX 현재가: {}".format(current_text),
+        "• SOXL 현재가: {}".format(soxl_quote_text),
         "• 매매 방향: {}".format(next_step),
         "• 이 메시지는 새 구조 확정 알림입니다. 실제 주문·체결은 /auto·거래시간·잔고·미체결 주문·리스크 확인을 통과해야 합니다.",
     ]
@@ -4579,6 +4897,33 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
 
     market_state["last_swing_structure_notice_key"] = structure_key
     market_state["last_swing_structure_notice_direction"] = direction
+    confirmed_at = ""
+    current_time_builder = globals().get("_as_kst_datetime")
+    try:
+        if callable(current_time_builder):
+            confirmed_at = current_time_builder().isoformat(timespec="seconds")
+    except Exception:
+        confirmed_at = ""
+    market_state["last_swing_structure_snapshot"] = {
+        "version": 1,
+        "direction": direction,
+        "pattern": pattern,
+        "high": {
+            "label": high_name,
+            "index": high_fields[0],
+            "timestamp": high_fields[1],
+            "price": high_fields[2],
+        },
+        "low": {
+            "label": low_name,
+            "index": low_fields[0],
+            "timestamp": low_fields[1],
+            "price": low_fields[2],
+        },
+        "structure_key": structure_key,
+        "source_key": str(trade_signal.get("source_key") or ""),
+        "confirmed_at": confirmed_at,
+    }
     saver = globals().get("_market_regime_state_save")
     if callable(saver):
         saver()
@@ -4786,6 +5131,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                     if event_direction == "BEARISH"
                     else "새 SOXX HH/HL 구조 확정 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
+                reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
             delivery = dispatch_trade_event(
                 event,
@@ -4870,6 +5216,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
                 signal_key=setup_key,
                 confirmation=f"새 SOXX {pattern} 구조 확정 — 구조 확인 즉시 매매 신호",
+                reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
             delivery = dispatch_trade_event(
                 event,

@@ -29,8 +29,20 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertIn("is_start_direction_row", writer)
         self.assertIn("is_final_direction_row", writer)
         self.assertIn('sheet_trend_direction in ("BULLISH", "BEARISH")', writer)
-        self.assertIn('USA_LEV if sheet_trend_direction == "BULLISH" else USA_INV', writer)
+        direction_start = writer.index('elif sheet_trend_direction in ("BULLISH", "BEARISH"):')
+        direction_end = writer.index("# Preserve a price embedded in the event message", direction_start)
+        usa_direction_price = writer[direction_start:direction_end]
+        self.assertIn("sheet_price_ticker = USA_LEV", usa_direction_price)
+        self.assertNotIn("USA_INV", usa_direction_price)
         self.assertIn('KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV', writer)
+
+    def test_usa_soxx_structure_rows_always_record_soxl_reference_quote(self):
+        writer = self.functions["log_to_sheet_col"]
+        self.assertIn("is_usa_soxx_structure_trade_row", writer)
+        self.assertIn('and "[SOXX STRUCTURE SIGNAL]" in log_msg.upper()', writer)
+        self.assertIn("sheet_price_ticker = USA_LEV", writer)
+        self.assertIn(r'r"(?m)^\s*•\s*SOXL 현재가:', writer)
+        self.assertIn("sheet_event_price_snapshot = quoted_price", writer)
 
     def test_async_writer_records_price_without_blocking_quant_thread(self):
         writer = self.functions["log_to_sheet_col"]
@@ -45,10 +57,12 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertIn('new_row_data[4] = event_price if event_price > 0 else ""', worker_source)
         self.assertIn("sheet_price_market_mode, sheet_price_ticker", writer)
 
-    def test_readme_documents_direction_price_mapping(self):
+    def test_readme_documents_structure_and_reference_price_separately(self):
         self.assertIn('`SYMBOL` and `PRICE`', self.readme)
-        self.assertIn("BULLISH → SOXL (USA) / 069500 (KOR)", self.readme)
-        self.assertIn("BEARISH → SOXS (USA) / 114800 (KOR)", self.readme)
+        self.assertIn("SOXX is used only to determine the official USA HH/HL and LH/LL structure", self.readme)
+        self.assertIn("display the live SOXL reference price", self.readme)
+        self.assertIn("actual order ticker remains SOXL for BULLISH and SOXS for BEARISH", self.readme)
+        self.assertIn("KOR rows retain BULLISH → 069500 and BEARISH → 114800", self.readme)
 
 if __name__ == "__main__":
     unittest.main()

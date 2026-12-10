@@ -1,4 +1,5 @@
 """Telegram notices for newly confirmed SOXX swing structures in both directions."""
+import time
 import unittest
 
 from market_regime_runtime import install_market_regime_runtime
@@ -21,6 +22,15 @@ class UsaStructureNoticeTests(unittest.TestCase):
             "send_telegram_message": sender,
             "log_to_file": logs.append,
             "_market_regime_state_save": lambda: True,
+            "fetch_current_price": lambda ticker, mode=None: 45.67 if ticker == "SOXL" and mode == "USA" else 0.0,
+            "USA_LIVE_QUOTE": {
+                "SOXL": {
+                    "price": 45.67,
+                    "prior_close": 44.55,
+                    "day_change_pct": 2.51,
+                    "ts": time.time(),
+                }
+            },
         }
         installed = install_market_regime_runtime(namespace)
         return installed["_market_regime_notify_usa_swing_structure"], messages, logs
@@ -87,6 +97,9 @@ class UsaStructureNoticeTests(unittest.TestCase):
         self.assertIn("[USA] [SOXX STRUCTURE CONFIRMED] BEARISH", message)
         self.assertIn("LH/LL 하락 구조", message)
         self.assertIn("고점 LH + 저점 LL 동시 확정", message)
+        self.assertIn("SOXX 피벗 가격:", message)
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", message)
+        self.assertNotIn("SOXX 현재가:", message)
         self.assertNotIn("피벗 순서", message)
         self.assertIn("순방향 매매 신호: SOXS 매수 (BUY)", message)
         self.assertIn("새 구조 확정 알림", message)
@@ -112,6 +125,8 @@ class UsaStructureNoticeTests(unittest.TestCase):
         self.assertIn("[USA] [SOXX STRUCTURE CONFIRMED] BULLISH", message)
         self.assertIn("HH/HL 상승 구조", message)
         self.assertIn("고점 HH + 저점 HL 동시 확정", message)
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", message)
+        self.assertNotIn("SOXX 현재가:", message)
         self.assertNotIn("피벗 순서", message)
         self.assertIn("순방향 매매 신호: SOXL 매수 (BUY)", message)
         self.assertIn("새 구조 확정 알림", message)

@@ -120,15 +120,18 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertFalse(self.is_trade_signal_row(message))
         self.assertIn("_telegram_usa_structure_notice", self.server)
 
-    def test_usa_soxx_signal_is_a_sheet_trade_row_and_keeps_strategy_id(self):
+    def test_usa_soxx_signal_is_a_sheet_trade_row_and_keeps_soxl_reference_price(self):
         message = (
-            "🟢 [USA] [SOXL SIGNAL] BULLISH\n"
+            "🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH\n"
             "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
-            "• SOXL 순방향: 🟢 매수 방향 (BULLISH)\n"
-            "• 이벤트: 보유 BEARISH 포지션 청산 (SELL)\n"
-            "• 전환 방향: BULLISH"
+            "• SOXX 구조 방향: 🟢 매수 방향 (BULLISH)\n"
+            "• SOXL 현재가: $45.67 | 전일 대비 +1.23%\n"
+            "• 주문 종목: SOXL — 매수 (BUY)\n"
+            "• 이벤트: 신규 매수 신호 — SOXL 매수 (BUY)"
         )
         self.assertTrue(self.is_trade_signal_row(message))
+        self.assertIn("SOXL 현재가: $45.67", message)
+        self.assertIn('is_usa_soxx_structure_trade_row', self.server)
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)", self.sheet_logger)
         self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
@@ -174,9 +177,9 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         buy_start = self.runtime.index("def _market_regime_try_buy(")
         buy_end = self.runtime.find("\ndef ", buy_start + 1)
         buy_source = self.runtime[buy_start:buy_end]
-        self.assertIn("if is_observation_mode():", buy_source)
-        self.assertIn('market_state["pending_initial_direction"] = direction', buy_source)
-        self.assertIn("return False", buy_source)
+        self.assertNotIn("is_observation_mode()", buy_source)
+        self.assertIn("_daily_single_trade_submit_buy(", buy_source)
+        self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', buy_source)
 
     def test_only_exact_startup_banner_is_allowed_as_a_system_row(self):
         accepted = "🚀 [SYSTEM] Starting SnowBall Engine Control System (12.09.25)..."
@@ -225,7 +228,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.10.13")
+        self.assertEqual(version, "12.10.17")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
