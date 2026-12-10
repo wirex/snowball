@@ -25,12 +25,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         helper_namespace = {"re": re}
         exec(compile(helper_source, "server.py::_is_trade_signal_sheet_row", "exec"), helper_namespace)
         cls.is_trade_signal_row = staticmethod(helper_namespace["_is_trade_signal_sheet_row"])
-        structure_helper_start = cls.server.index("def _is_telegram_usa_structure_notice(")
+        structure_helper_start = cls.server.index("def _is_telegram_usa_vertex_notice(")
         structure_helper_end = cls.server.find("\ndef ", structure_helper_start + 1)
         structure_helper_source = cls.server[structure_helper_start:structure_helper_end if structure_helper_end >= 0 else None]
         structure_namespace = {"re": re}
-        exec(compile(structure_helper_source, "server.py::_is_telegram_usa_structure_notice", "exec"), structure_namespace)
-        cls.is_telegram_structure_notice = staticmethod(structure_namespace["_is_telegram_usa_structure_notice"])
+        exec(compile(structure_helper_source, "server.py::_is_telegram_usa_vertex_notice", "exec"), structure_namespace)
+        cls.is_telegram_structure_notice = staticmethod(structure_namespace["_is_telegram_usa_vertex_notice"])
         telegram_helper_start = cls.server.index("def _is_telegram_strategy_trade_signal(")
         telegram_helper_end = cls.server.find("\ndef ", telegram_helper_start + 1)
         telegram_helper_source = cls.server[telegram_helper_start:telegram_helper_end if telegram_helper_end >= 0 else None]
@@ -50,9 +50,9 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         accepted = (
             "🟢 [USA] [매매] BUY SOXL",
             "🔴 [USA] [매매] SELL SOXS",
-            "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n• 이벤트: 신규 진입 신호 (BUY)",
-            "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
-            "🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n• 이벤트: 신규 매수 신호 (BUY)",
+            "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V1\n• 이벤트: 신규 진입 신호 (BUY)",
+            "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: VERTEX_DETECTION_V1\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
+            "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V1\n• 이벤트: 신규 매수 신호 (BUY)",
             "🟢 [KOR] [매매] BUY 069500",
             "🔴 [KOR] [매매] SELL 114800",
         )
@@ -71,8 +71,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🟡 [USA] [매매] WAIT SOXL",
             "🟢 [USA] [매매] BUY",
             "🟢 [USA] [SOXL SIGNAL] BULLISH",
-            "🟢 [USA] [SOXX STRUCTURE CONFIRMED] BULLISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n• 구조 확정: SOXX HH/HL 상승 구조",
-            "🟢 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
+            "🟢 [USA] [VERTEX DETECTION] BULLISH\n• 알고리즘: VERTEX_DETECTION_V1\n• 구조 확정: SOXX 역피봇 고점 상승",
+            "🟢 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: VERTEX_DETECTION_V1",
         )
         for message in accepted:
             with self.subTest(message=message):
@@ -84,24 +84,24 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_only_confirmed_usa_soxx_strategy_events_pass_telegram_filter(self):
         accepted = (
             "🟢 [USA] [SOXL SIGNAL] BULLISH\n"
-            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
+            "• 알고리즘: VERTEX_DETECTION_V1\n"
             "• SOXL 순방향: 🟢 매수 방향 (BULLISH)\n"
             "• 이벤트: 보유 BEARISH 포지션 청산 (SELL)\n"
             "• 전환 방향: BULLISH",
             "🔴 [USA] [SOXL SIGNAL] BEARISH\n"
-            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
+            "• 알고리즘: VERTEX_DETECTION_V1\n"
             "• 이벤트: 신규 진입 신호 (BUY)",
-            "🔴 [USA] [SOXX STRUCTURE SIGNAL] BEARISH\n"
-            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
+            "🔴 [USA] [VERTEX DETECTION SIGNAL] BEARISH\n"
+            "• 알고리즘: VERTEX_DETECTION_V1\n"
             "• 이벤트: 신규 매수 신호 (BUY)",
             "🟢 [USA] [매매] BUY SOXL\n"
-            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
+            "• 알고리즘: VERTEX_DETECTION_V1",
         )
         rejected = (
-            "🟡 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
+            "🟡 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: VERTEX_DETECTION_V1",
             "🟢 [USA] [SOXL SIGNAL] BULLISH",
-            "🟢 [USA] [SOXL SIGNAL] NEUTRAL\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
-            "🟢 [USA] [DIRECTION] BULLISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
+            "🟢 [USA] [SOXL SIGNAL] NEUTRAL\n• 알고리즘: VERTEX_DETECTION_V1",
+            "🟢 [USA] [DIRECTION] BULLISH\n• 알고리즘: VERTEX_DETECTION_V1",
         )
         for message in accepted:
             with self.subTest(message=message):
@@ -112,26 +112,26 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_confirmed_structure_notice_is_telegram_only_not_a_trade_sheet_row(self):
         message = (
-            "🔴 [USA] [SOXX STRUCTURE CONFIRMED] BEARISH\n"
-            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
-            "• 구조 확정: SOXX LH/LL 하락 구조"
+            "🔴 [USA] [VERTEX DETECTION] BEARISH\n"
+            "• 알고리즘: VERTEX_DETECTION_V1\n"
+            "• 구조 확정: SOXX 역피봇 고점 하락"
         )
         self.assertTrue(self.is_telegram_structure_notice(message))
         self.assertFalse(self.is_trade_signal_row(message))
-        self.assertIn("_telegram_usa_structure_notice", self.server)
+        self.assertIn("_telegram_usa_vertex_notice", self.server)
 
     def test_usa_soxx_signal_is_a_sheet_trade_row_and_keeps_soxl_reference_price(self):
         message = (
-            "🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH\n"
-            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
-            "• SOXX 구조 방향: 🟢 매수 방향 (BULLISH)\n"
+            "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH\n"
+            "• 알고리즘: VERTEX_DETECTION_V1\n"
+            "• SOXX Vertex Detection 방향: 🟢 매수 방향 (BULLISH)\n"
             "• SOXL 현재가: $45.67 | 전일 대비 +1.23%\n"
             "• 주문 종목: SOXL — 매수 (BUY)\n"
             "• 이벤트: 신규 매수 신호 — SOXL 매수 (BUY)"
         )
         self.assertTrue(self.is_trade_signal_row(message))
         self.assertIn("SOXL 현재가: $45.67", message)
-        self.assertIn('is_usa_soxx_structure_trade_row', self.server)
+        self.assertIn('is_usa_vertex_trade_row', self.server)
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)", self.sheet_logger)
         self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
@@ -168,7 +168,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertNotIn("is_observation_mode", dispatch)
         self.assertIn('sheet_writer=globals().get("log_to_sheet_col")', self.runtime)
 
-        apply_start = self.runtime.index("def _market_regime_apply_usa_swing_structure(")
+        apply_start = self.runtime.index("def _market_regime_apply_usa_vertex_detection(")
         apply_end = self.runtime.find("\ndef _market_regime_usa_tick(", apply_start + 1)
         apply_source = self.runtime[apply_start:apply_end]
         self.assertIn("pending_initial_direction", apply_source)
