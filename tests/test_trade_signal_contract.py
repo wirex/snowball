@@ -97,18 +97,27 @@ class TradeSignalContractTests(unittest.TestCase):
             reason=signal["entry"]["reason"],
             signal_key=signal["entry"]["signal_key"],
             confirmation="서로 다른 완료 1분 표본 2개",
+            reference_quote={
+                "symbol": "SOXL",
+                "price": 45.67,
+                "day_change_pct": 1.23,
+                "quote_age_sec": 0.2,
+            },
         )
         message = format_trade_event(event)
         self.assertIn("[USA] [SOXX STRUCTURE SIGNAL] BULLISH", message)
         self.assertIn("SOXX: HH_HL", message)
-        self.assertIn("SOXX 순방향:", message)
+        self.assertIn("SOXX 구조 방향:", message)
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +1.23%", message)
+        self.assertNotIn("SOXX 현재가:", message)
         self.assertIn("주문 종목:", message)
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", message)
         self.assertIn("🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH", message)
         self.assertIn("• SOXX 순방향: 🟢 매수 방향 (BULLISH)", message)
         self.assertNotIn("기초시장 방향", message)
         self.assertNotIn("종목 방향", message)
-        self.assertIn("SOXX: HH_HL", message)
+        self.assertIn("SOXX 구조: HH_HL", message)
+        self.assertNotIn("SOXX: HH_HL | 현재가", message)
         self.assertNotIn("VIXY", message)
         self.assertIn("서로 다른 완료 1분 표본 2개", message)
         self.assertNotIn("SnowBall 버전:", message)
@@ -126,6 +135,12 @@ class TradeSignalContractTests(unittest.TestCase):
             reason="SOXX HH/HL 상승 구조 전환",
             signal_key="BULLISH:HH_HL:1800000000:105.20000000",
             confirmation="SOXX HH/HL 상승 구조 전환 확인",
+            reference_quote={
+                "symbol": "SOXL",
+                "price": 45.67,
+                "day_change_pct": 1.23,
+                "quote_age_sec": 0.2,
+            },
         )
         telegram_rows = []
         sheet_rows = []
@@ -156,9 +171,10 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertIn("• 이벤트: 보유 BEARISH 포지션 청산 — SOXS 매도 (SELL)", result["message"])
         self.assertIn("• 전환 방향: BULLISH", result["message"])
         self.assertIn("주문 종목: SOXS — 매도 (SELL)", result["message"])
-        self.assertIn("SOXX: HH_HL", result["message"])
-        self.assertIn("SOXX: HH_HL", result["message"])
-        self.assertIn("• SOXX 순방향: 🟢 매수 방향 (BULLISH)", result["message"])
+        self.assertIn("SOXX 구조: HH_HL", result["message"])
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +1.23%", result["message"])
+        self.assertIn("• SOXX 구조 방향: 🟢 매수 방향 (BULLISH)", result["message"])
+        self.assertNotIn("SOXX 현재가:", result["message"])
         self.assertNotIn("기초시장 방향", result["message"])
         self.assertNotIn("종목 방향", result["message"])
         self.assertNotIn("다음 진입 후보", result["message"])
@@ -185,11 +201,17 @@ class TradeSignalContractTests(unittest.TestCase):
                     ticker=ticker,
                     direction=direction,
                     reason_code="TEST_MAPPING",
+                    reference_quote={
+                        "symbol": "SOXL",
+                        "price": 45.67,
+                        "day_change_pct": 1.23,
+                    },
                 )
                 message = format_trade_event(event)
                 self.assertIn(expected, message)
                 self.assertIn("SOXX: HH_HL", message)
-                self.assertIn("SOXX 순방향:", message)
+                self.assertIn("SOXX 구조 방향:", message)
+                self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +1.23%", message)
                 self.assertIn("주문 종목:", message)
                 self.assertNotIn("VIXY", message)
                 self.assertNotIn("종목 방향", message)
