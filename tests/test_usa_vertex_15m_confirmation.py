@@ -2,7 +2,10 @@
 import unittest
 from pathlib import Path
 
-from vertex_detection import aggregate_completed_15m_bars
+from vertex_detection import (
+    aggregate_completed_15m_bars,
+    resolve_vertex_timeframe_alignment,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,6 +63,30 @@ class Completed15mAggregationTests(unittest.TestCase):
 
 
 class VertexTimeframeWiringTests(unittest.TestCase):
+    def test_opposite_1m_candidate_cannot_flip_confirmed_15m_direction(self):
+        result = resolve_vertex_timeframe_alignment(
+            "BEARISH", "BULLISH", "BULLISH"
+        )
+        self.assertFalse(result["aligned"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["direction_changed"])
+
+    def test_reversal_requires_both_timeframes_to_agree(self):
+        result = resolve_vertex_timeframe_alignment(
+            "BEARISH", "BEARISH", "BULLISH"
+        )
+        self.assertTrue(result["aligned"])
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["direction_changed"])
+
+    def test_initial_direction_waits_until_both_timeframes_agree(self):
+        waiting = resolve_vertex_timeframe_alignment("BULLISH", "WAIT", "")
+        self.assertEqual(waiting["direction"], "WAIT")
+        self.assertFalse(waiting["bootstrap"])
+        accepted = resolve_vertex_timeframe_alignment("BULLISH", "BULLISH", "")
+        self.assertEqual(accepted["direction"], "BULLISH")
+        self.assertTrue(accepted["bootstrap"])
+
     def test_15m_is_direction_authority_and_1m_only_confirms_entry(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = source.index("def _market_regime_usa_vertex_detection_snapshot(")
