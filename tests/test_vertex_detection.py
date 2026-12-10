@@ -47,6 +47,26 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
         pivots = confirmed_inverse_pivot_highs(bars)
         self.assertEqual([round(item["price"], 2) for item in pivots], [35.20])
 
+    def test_reversal_percent_setting_controls_zigzag_sensitivity(self):
+        bars = make_bars([98.0, 99.0, 100.0, 99.6, 99.4])
+        for bar in bars:
+            bar["close"] = bar["high"]
+
+        fast = confirmed_inverse_pivot_highs(bars, min_reversal_pct=0.3)
+        slower = confirmed_inverse_pivot_highs(bars, min_reversal_pct=0.5)
+
+        self.assertEqual(len(fast), 1)
+        self.assertEqual(len(slower), 1)
+        self.assertEqual(fast[0]["timestamp"], BASE_TS + 2 * 60)
+        self.assertEqual(slower[0]["timestamp"], BASE_TS + 3 * 60)
+
+    def test_analysis_reports_configured_reversal_percent(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
+        result = analyze_vertex_detection(
+            bars, 6.2, min_reversal_pct=0.5
+        )
+        self.assertEqual(result["min_reversal_pct"], 0.5)
+
     def test_descending_market_minor_bounces_do_not_create_multiple_vertices(self):
         bars = make_bars(
             [35.70, 35.40, 35.20, 35.28, 35.22, 35.30, 35.18, 35.24, 35.10, 35.16, 34.95],
