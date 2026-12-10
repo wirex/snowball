@@ -859,16 +859,16 @@ def _market_regime_status_message(
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("direction") or "NEUTRAL").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
-    is_usa_structure_direction = (
+    is_usa_vertex_direction = (
         mode == "USA"
-        and str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
+        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V1"
     )
     reference = (
         result.get("composite_reference")
         if isinstance(result.get("composite_reference"), dict) else {}
     )
     score = _safe_float(
-        reference.get("score") if is_usa_structure_direction else result.get("score"),
+        reference.get("score") if is_usa_vertex_direction else result.get("score"),
         None,
     )
     now_kst = _as_kst_datetime(now_kst)
@@ -878,18 +878,16 @@ def _market_regime_status_message(
         session = "REGULAR" if trading_day and dtime(9, 0) <= local_clock < dtime(15, 30) else "CLOSED"
     else:
         session = get_usa_session(now_kst)
-
     labels = {
         "BULLISH": "BULLISH 🟢", "BEARISH": "BEARISH 🔴",
         "NEUTRAL": "NEUTRAL 🟡", "WAIT": "WAIT ⏳",
     }
     direction_light = {
-        "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡",
-        "WAIT": "🟡",
+        "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "WAIT": "🟡",
     }.get(direction, "🟡")
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     confidence = _safe_float(
-        reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
+        reference.get("confidence") if is_usa_vertex_direction else result.get("confidence"),
         None,
     )
     confidence_text = (
@@ -897,47 +895,50 @@ def _market_regime_status_message(
         if status in {"READY", "PARTIAL"} and confidence is not None
         else "산출 보류"
     )
-    if is_usa_structure_direction:
+    if is_usa_vertex_direction:
         reference_direction = str(reference.get("direction") or "NEUTRAL").upper()
         reference_confidence = _safe_float(reference.get("confidence"), 0.0)
         reference_confidence_text = (
             f"{reference_confidence:.0f}%"
             if reference.get("status") in {"READY", "PARTIAL"} else "산출 보류"
         )
-        swing = (
+        vertex_signal = (
             result.get("vertex_detection")
             if isinstance(result.get("vertex_detection"), dict) else {}
         )
-        entry_direction = str(swing.get("entry_direction") or "").upper()
+        vertex = vertex_signal.get("vertex") if isinstance(vertex_signal.get("vertex"), dict) else {}
+        entry_direction = str(vertex_signal.get("entry_direction") or "").upper()
         if direction == "BULLISH":
-            structure_progress = (
-                "• 진입 단계: 새 HH/HL 구조 확정 — SOXL 매수 방향 신호"
+            progress = (
+                "• 진입 단계: 새 역피봇 고점 상승 — BULLISH 전환, SOXL 매수 신호"
                 if entry_direction == "BULLISH"
-                else "• 진입 단계: SOXX HH/HL 구조 확정 대기"
+                else "• 진입 단계: BULLISH 유지 — 다음 역피봇 고점이 낮아질 때까지 유지 (추가 매수 없음)"
             )
         elif direction == "BEARISH":
-            structure_progress = (
-                "• 진입 단계: 새 LH/LL 구조 확정 — SOXS 매수 방향 신호"
+            progress = (
+                "• 진입 단계: 새 역피봇 고점 하락 — BEARISH 전환, SOXS 매수 신호"
                 if entry_direction == "BEARISH"
-                else "• 진입 단계: SOXX LH/LL 구조 확정 대기"
+                else "• 진입 단계: BEARISH 유지 — 다음 역피봇 고점이 높아질 때까지 유지 (추가 매수 없음)"
             )
         else:
-            soxx_detail_item = swing.get("soxx")
-            soxx_detail_item = (
-                soxx_detail_item if isinstance(soxx_detail_item, dict) else {}
+            progress = (
+                "• 진입 단계: 역피봇 감시 대기 — "
+                + str(vertex.get("reason") or "역피봇 고점 두 개 비교 대기")
             )
-            soxx_detail = str(soxx_detail_item.get("reason") or "").strip()
-            structure_progress = (
-                f"• 진입 단계: SOXX 구조 대기 — {soxx_detail}"
-                if soxx_detail
-                else "• 진입 단계: SOXX 구조 불일치·미확정 대기"
-            )
+        previous_pivot = vertex.get("previous_pivot_high")
+        latest_pivot = vertex.get("latest_pivot_high")
+        previous_price = _safe_float((previous_pivot or {}).get("price"), None)
+        latest_price = _safe_float((latest_pivot or {}).get("price"), None)
+        previous_text = f"{previous_price:,.4f}" if previous_price is not None else "N/A"
+        latest_text = f"{latest_price:,.4f}" if latest_price is not None else "N/A"
         lines = [
-            f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: {labels.get(direction, direction)}",
-            f"• 구조 판정: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-            structure_progress,
-            f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 실제 방향·주문 판정에는 미반영",
-            "• 공식 방향 기준: SOXX HH/HL = BULLISH | SOXX LH/LL = BEARISH | MIXED·불일치·미확정 = WAIT",
+            f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: {labels.get(direction, direction)}",
+            f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            progress,
+            f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
+            f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
+            "• 공식 기준: 새 역피봇 고점 > 직전 고점 = BULLISH | 새 역피봇 고점 < 직전 고점 = BEARISH | 새 고점 미확정 시 마지막 방향 유지",
+            "• 비교 대상: SOXX 확정 역피봇 고점 2개만 사용 (저점 조합·BOS·VIXY 제외)",
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
         ]
@@ -1561,11 +1562,11 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
 
-    is_usa_soxx_structure_direction = (
+    is_usa_vertex_direction = (
         mode == "USA"
-        and str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
+        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V1"
     )
-    if mode == "USA" and not is_usa_soxx_structure_direction:
+    if mode == "USA" and not is_usa_vertex_direction:
         fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
             result, previous, source_key, now_kst
         )
@@ -1629,7 +1630,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     }
 
     if mode == "USA":
-        score_qualifies = is_usa_soxx_structure_direction or (
+        score_qualifies = is_usa_vertex_direction or (
             score is not None
             and (
                 (direction == "BULLISH" and score >= USA_TIMING_MIN_SCORE)
@@ -1824,21 +1825,21 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    if is_usa_soxx_structure_direction:
+    if is_usa_vertex_direction:
         structure_label = (
-            "SOXX HH/HL = BULLISH"
+            "역피봇 고점 상승 = BULLISH"
             if direction == "BULLISH"
-            else "SOXX LH/LL = BEARISH"
+            else "역피봇 고점 하락 = BEARISH"
         )
         lines = [
             (
                 f"{action_icon} [USA] [DIRECTION] [DECISION ENGINE] "
-                f"[매매 타이밍] [SOXX STRUCTURE] {direction} 방향 확정"
+                f"[매매 타이밍] [VERTEX DETECTION] {direction} 방향 확정"
             ),
             f"• 공식 방향: {structure_label}",
             f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/{USA_TIMING_CONFIRM_BARS} 완료 "
             "(서로 다른 연속 완료 5분봉 기준)",
-            "• 판정 기준: SOXX HH/HL·LH/LL 구조만 공식 방향으로 사용합니다.",
+            "• 판정 기준: SOXX 확정 역피봇 고점 2개만 공식 방향 판정에 사용합니다.",
             "• 신규 진입: SOXX BOS 및 서로 다른 완료 1분봉 2회 확인 후 별도 진행",
             f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
             "• 이 메시지는 방향 상태 알림이며 신규 매수·매도 주문 지시가 아닙니다.",
@@ -1900,7 +1901,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    if not is_usa_soxx_structure_direction:
+    if not is_usa_vertex_direction:
         _market_regime_log_confirmed_timing_sheet(mode, direction, message)
     previous.update({
         "last_timing_action": action,
@@ -1949,7 +1950,7 @@ def _market_regime_read_last_usa_status_message_from_log():
             pass
 
     timestamp_pattern = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s*(.*)$")
-    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE]"
+    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION]"
     matches = []
     for path in paths:
         try:
@@ -2000,7 +2001,7 @@ def _market_regime_read_last_usa_status_message_from_log():
                 "direction": direction_match.group(1) if direction_match else "WAIT",
                 "status": status_match.group(1) if status_match else "UNKNOWN",
                 "source_key": "",
-                "direction_source": "SOXX_STRUCTURE",
+                "direction_source": "VERTEX_DETECTION_V1",
                 "recovered_from_log": True,
             })
 
@@ -2023,16 +2024,16 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     result = result if isinstance(result, dict) else {}
     status = str(result.get("status") or "").upper().strip()
     direction = str(result.get("direction") or "").upper().strip()
-    is_usa_structure_direction = (
+    is_usa_vertex_direction = (
         mode == "USA"
-        and str(result.get("direction_source") or "") == "SOXX_STRUCTURE"
+        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V1"
     )
     reference = (
         result.get("composite_reference")
         if isinstance(result.get("composite_reference"), dict) else {}
     )
     score = _safe_float(
-        reference.get("score") if is_usa_structure_direction else result.get("score"),
+        reference.get("score") if is_usa_vertex_direction else result.get("score"),
         None,
     )
     if mode == "USA":
@@ -2042,7 +2043,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         has_current_direction = bool(
             result.get("evaluated")
             and not result.get("duplicate_bar")
-            and is_usa_structure_direction
+            and is_usa_vertex_direction
             and status == "READY"
             and direction in {"BULLISH", "BEARISH"}
         )
@@ -2092,7 +2093,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if (
                 saved_message
                 and "[USA] [DIRECTION] [DECISION ENGINE]" in saved_message.splitlines()[0]
-                and "[SOXX STRUCTURE]" in saved_message.splitlines()[0]
+                and "[VERTEX DETECTION]" in saved_message.splitlines()[0]
             ):
                 saved_lines = saved_message.splitlines()
                 saved_title = saved_lines[0].strip()
@@ -2192,7 +2193,10 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             )
             saved_market = saved_market if isinstance(saved_market, dict) else {}
             saved_snapshot = saved_market.get("last_swing_structure_snapshot")
-            if isinstance(saved_snapshot, dict):
+            if (
+                isinstance(saved_snapshot, dict)
+                and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+            ):
                 saved_direction = str(
                     saved_snapshot.get("direction") or ""
                 ).upper().strip()
@@ -2291,7 +2295,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 )
                 if (
                     confirmed_direction in ("BULLISH", "BEARISH")
-                    and confirmed_source == "SOXX_STRUCTURE"
+                    and confirmed_source == "VERTEX_DETECTION_V1"
                     and confirmed_confidence >= 60.0
                     and confirmed_samples >= int(USA_TIMING_CONFIRM_BARS)
                     and confirmed_bucket is not None
@@ -2355,7 +2359,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             )
             if mode == "USA" and saved_direction in ("BULLISH", "BEARISH"):
                 saved_usa_direction_is_confirmed = bool(
-                    saved_source == "SOXX_STRUCTURE"
+                    saved_source == "VERTEX_DETECTION_V1"
                     and saved_confidence >= 60.0
                     and saved_sample_count >= int(USA_TIMING_CONFIRM_BARS)
                     and saved_sample_bucket is not None
@@ -2377,8 +2381,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 restored_last_status = str(
                     saved_market.get("last_confirmed_status") or "LEGACY"
                 ).upper().strip()
-                is_usa_structure_direction = (
-                    mode == "USA" and saved_source == "SOXX_STRUCTURE"
+                is_usa_vertex_direction = (
+                    mode == "USA" and saved_source == "VERTEX_DETECTION_V1"
                 )
                 score = _safe_float(
                     saved_market.get("last_confirmed_score"), None
@@ -2489,18 +2493,18 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         status_text = status if status else "INITIALIZING"
         if (
             mode == "USA"
-            and is_usa_structure_direction
+            and is_usa_vertex_direction
             and direction in ("BULLISH", "BEARISH")
         ):
             status_text = "최신 SOXX 완료봉 재평가 대기"
         startup_wait_guidance = (
-            "• SOXX HH/HL·LH/LL 구조 확인 전까지 공식 방향은 WAIT입니다.\n"
-            "• 신규 진입: BOS 및 완료 1분봉 2회 확인 후 진행\n"
+            "• 역피봇 고점 두 개 비교 전까지 공식 방향은 WAIT입니다.\n"
+            "• 신규 진입: 새 역피봇 고점 방향 전환이 확인될 때만 진행\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
         startup_label = "[DECISION ENGINE]"
-        score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "총점 참고"
+        score_label = "6개 ETF 참고 점수" if is_usa_vertex_direction else "총점 참고"
         score_text = (
             f" | {score_label}: {score:+.2f}/100"
             if score is not None else ""
@@ -2544,7 +2548,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence
         if restored_direction
         else _safe_float(
-            reference.get("confidence") if is_usa_structure_direction else result.get("confidence"),
+            reference.get("confidence") if is_usa_vertex_direction else result.get("confidence"),
             0.0,
         )
     )
@@ -2552,10 +2556,10 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confirmation_progress = (
             "• 진입 조건: 새 완료봉 데이터로 최신 구조 방향 재확인 중"
         )
-    elif is_usa_structure_direction:
+    elif is_usa_vertex_direction:
         confirmation_progress = (
-            "• 진입 조건: SOXX 구조 방향 확정 후 BOS 및 "
-            "완료 1분봉 2회 확인을 통과해야 진입"
+            "• 진입 조건: 새 역피봇 고점 방향 전환 후 "
+            "기존 AUTO·세션·잔고·미체결·리스크 검증 후 진입"
         )
     else:
         confirmation_progress = _market_regime_confirmation_progress(
@@ -2566,14 +2570,14 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
     confidence_text = (
         f" | 6개 ETF 참고 합의도: {confidence:.0f}%"
-        if is_usa_structure_direction and confidence > 0
+        if is_usa_vertex_direction and confidence > 0
         else (
             f" | 방향 합의도: {confidence:.0f}%"
             if status == "READY" or confidence > 0 else ""
         )
     )
     startup_label = "[DECISION ENGINE]"
-    score_label = "6개 ETF 참고 점수" if is_usa_structure_direction else "종합 점수"
+    score_label = "6개 ETF 참고 점수" if is_usa_vertex_direction else "종합 점수"
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     status_text = (
         f"저장 복원 (마지막 판정 {restored_last_status or '확정'})"
@@ -2604,7 +2608,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"{confirmation_progress}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
         f"{restored_note}"
-        "\n• 공식 방향은 SOXX HH/HL·LH/LL 구조로만 판정합니다."
+        "\n• 공식 방향은 SOXX Vertex Detection V1 역피봇 고점 비교로만 판정합니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
