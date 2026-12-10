@@ -223,7 +223,7 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("HL #19 $45.1000", message)
         self.assertIn("마지막 구조 확정 시각: 2026-12-10T13:45:00+09:00 KST", message)
         self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", message)
-        self.assertIn("과거 구조의 매매 방향: SOXL 매수 방향", message)
+        self.assertIn("과거 구조의 매매 방향: SOXL 매수(BUY) / SOXS 보유 시 매도(SELL)", message)
         self.assertIn("신규 매매 신호나 주문 지시가 아닙니다.", message)
         self.assertNotIn("현재 방향: BULLISH", message)
         self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
@@ -248,7 +248,7 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("이전 마지막 확정 방향: BEARISH (하락)", message)
         self.assertIn("이전 마지막 SOXX 구조: LH/LL 하락 구조", message)
         self.assertIn("피벗 가격: 이전 버전에서 상세 피벗은 저장되지 않았습니다.", message)
-        self.assertIn("과거 구조의 매매 방향: SOXS 매수 방향", message)
+        self.assertIn("과거 구조의 매매 방향: SOXS 매수(BUY) / SOXL 보유 시 매도(SELL)", message)
         self.assertNotIn("BULLISH", message)
         self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
 
