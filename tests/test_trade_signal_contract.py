@@ -9,7 +9,7 @@ from trade_signal_contract import (
 )
 
 
-STRATEGY_ID = "SOXX_STRUCTURE_EDGE_V1"
+STRATEGY_ID = "VERTEX_DETECTION_V1"
 
 
 class TradeSignalContractTests(unittest.TestCase):
@@ -105,14 +105,14 @@ class TradeSignalContractTests(unittest.TestCase):
             },
         )
         message = format_trade_event(event)
-        self.assertIn("[USA] [SOXX STRUCTURE SIGNAL] BULLISH", message)
+        self.assertIn("[USA] [VERTEX DETECTION SIGNAL] BULLISH", message)
         self.assertIn("SOXX 구조: HH_HL", message)
         self.assertIn("SOXX 구조 방향:", message)
         self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +1.23%", message)
         self.assertNotIn("SOXX 현재가:", message)
         self.assertIn("주문 종목:", message)
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", message)
-        self.assertIn("🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH", message)
+        self.assertIn("🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH", message)
         self.assertIn("• SOXX 구조 방향: 🟢 매수 방향 (BULLISH)", message)
         self.assertNotIn("기초시장 방향", message)
         self.assertNotIn("종목 방향", message)
@@ -167,7 +167,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(sheet_rows[0][2]["dedup_sec"], 0)
         self.assertEqual(sheet_rows[0][2]["trend_direction"], "BULLISH")
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", result["message"])
-        self.assertIn("🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH", result["message"])
+        self.assertIn("🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH", result["message"])
         self.assertIn("• 이벤트: 보유 BEARISH 포지션 청산 — SOXS 매도 (SELL)", result["message"])
         self.assertIn("• 전환 방향: BULLISH", result["message"])
         self.assertIn("주문 종목: SOXS — 매도 (SELL)", result["message"])
@@ -188,10 +188,10 @@ class TradeSignalContractTests(unittest.TestCase):
     def test_inverse_ticker_orders_are_always_described_in_soxx_direction(self):
         signal = self.make_signal()
         cases = (
-            ("BUY", "SOXL", "BULLISH", "🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH"),
-            ("SELL", "SOXS", "BULLISH", "🟢 [USA] [SOXX STRUCTURE SIGNAL] BULLISH"),
-            ("BUY", "SOXS", "BEARISH", "🔴 [USA] [SOXX STRUCTURE SIGNAL] BEARISH"),
-            ("SELL", "SOXL", "BEARISH", "🔴 [USA] [SOXX STRUCTURE SIGNAL] BEARISH"),
+            ("BUY", "SOXL", "BULLISH", "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH"),
+            ("SELL", "SOXS", "BULLISH", "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH"),
+            ("BUY", "SOXS", "BEARISH", "🔴 [USA] [VERTEX DETECTION SIGNAL] BEARISH"),
+            ("SELL", "SOXL", "BEARISH", "🔴 [USA] [VERTEX DETECTION SIGNAL] BEARISH"),
         )
         for action, ticker, direction, expected in cases:
             with self.subTest(action=action, ticker=ticker):
