@@ -63,6 +63,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
             6.2,
             previous_direction="BEARISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+            last_entry_direction="BEARISH",
         )
         self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["new_vertex"])
@@ -78,6 +79,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
             5.1,
             previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 6),
+            last_entry_direction="BULLISH",
         )
         self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["new_vertex"])
@@ -173,7 +175,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
             [35, 34, 33, 34, 35, 34, 33, 32, 31],
             [34, 33, 32, 33, 34, 33, 31, 30, 29],
         )
-        bars[-2]["close"], bars[-1]["close"] = 31.8, 31.5
+        bars[-2]["close"], bars[-1]["close"] = 31.0, 30.8
         result = analyze_vertex_detection(
             bars, 31.5, previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 35.0),
