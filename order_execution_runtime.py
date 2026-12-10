@@ -1421,6 +1421,19 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
     mode = str(mode or "").upper().strip()
 
+    def _auto_off_blocks_kis_submit(stage):
+        if is_observation_mode() and not is_manual:
+            LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                "status": "BLOCKED",
+                "reason": "AUTO_OFF",
+            })
+            log_to_file(
+                f"⛔ [AUTO ORDER GATE] AUTO OFF — KIS 자동 {side} 주문 차단 "
+                f"| stage={stage} | {ticker}"
+            )
+            return True
+        return False
+
     if side == "BUY" and not is_manual and not bool(is_daily_strategy):
         blocked_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
         blocked_result.update({
@@ -1548,19 +1561,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         )
         return False
 
-    # AUTO OFF is the final automatic-KIS-order gate. All analysis,
-    # market/session checks, KIS read-only queries and risk checks have run.
-    # Manual Telegram orders retain their existing independent permission.
-    if is_observation_mode() and not is_manual:
-        LIVE_CONFIG["LAST_ORDER_RESULT"].update({
-            "status": "BLOCKED",
-            "reason": "AUTO_OFF",
-        })
-        log_to_file(
-            f"⛔ [AUTO ORDER GATE] AUTO OFF — KIS 자동 {side} 주문만 차단: {ticker}"
-        )
-        return False
-
     # 손절 진행 중 / 쿨다운 중 신규 매수 차단 (수동 주문 제외)
     if side == "BUY" and not is_manual:
         if STOP_LOSS_IN_PROGRESS:
@@ -1664,17 +1664,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         ):
             log_to_file(
                 f"🛑 [EXECUTE] 락 획득 후 장마감 청산 중 자동 주문 차단: {ticker} {side}"
-            )
-            return False
-
-        # 락 획득 후 재검사: /auto off가 대기 중 주문과 경합해도 자동 실주문은 차단한다.
-        if is_observation_mode() and not is_manual:
-            LIVE_CONFIG["LAST_ORDER_RESULT"].update({
-                "status": "BLOCKED",
-                "reason": "AUTO_OFF_AFTER_ORDER_LOCK",
-            })
-            log_to_file(
-                f"⛔ [AUTO ORDER GATE] 락 획득 후 AUTO OFF 재확인 — KIS 자동 {side} 주문 차단: {ticker}"
             )
             return False
 
@@ -1857,11 +1846,21 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                 )
                 return False
 
+        # AUTO OFF is checked only after session, balance, price, risk and final
+        # PRE-FLIGHT validation; it prevents the KIS order request itself.
+        if _auto_off_blocks_kis_submit("after-preflight"):
+            return False
+
         max_retries = 1 if single_attempt else 3
         usa_funds_retry_done = False
 
         for attempt in range(1, max_retries + 1):
             try:
+                # Recheck immediately before recording/sending the KIS request so
+                # a concurrent /auto off cannot pass an earlier check.
+                if _auto_off_blocks_kis_submit("before-kis-post"):
+                    return False
+
                 # 11.12.19: This is written only after all safety/preflight gates pass,
                 # immediately before a real KIS order POST. Failed/blocked signals are
                 # not misrepresented as broker-submitted orders.
