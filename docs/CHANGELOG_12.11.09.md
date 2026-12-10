@@ -8,7 +8,7 @@
   - LH + LL = BEARISH
   - Mixed or insufficient pivots = WAIT
 - Use the independent completed 1m SOXL pivot structure only for entry timing and reversal corroboration.
-- Accept a new direction or reversal only when 15m and 1m structures agree. When they disagree, retain the previous accepted direction and block new entries/reversals.
+- Accept a new direction or reversal only when 15m and 1m structures agree. When they disagree before acceptance, retain the previous direction and block new entries/reversals. After a reversal is accepted, persist a pending-direction latch through temporary 1m counter-signals; clear it only when both timeframes confirm a return.
 - Persist 15m direction pivots and 1m entry pivots independently across restarts within the USA trading cycle.
 - Preserve /auto, KIS order submission, session windows, account/balance verification, pending-order reconciliation, manual-position protections, and existing risk controls.
 - Update source versions to `12.11.09`.
