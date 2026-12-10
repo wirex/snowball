@@ -128,6 +128,8 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         snapshot = runtime[snapshot_start:snapshot_end]
         self.assertIn('market_state["last_vertex_pivot_snapshot"] = history_snapshot', snapshot)
         self.assertIn("Persist every confirmed pivot for the active USA trading cycle", snapshot)
+        self.assertIn('history_snapshot["high"] = None', snapshot)
+        self.assertNotIn('history_snapshot["direction"] = str(signal.get("market_direction"))', snapshot)
 
 
 if __name__ == "__main__":
