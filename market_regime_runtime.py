@@ -4328,6 +4328,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         or history_snapshot.get("pivot_lows") != accumulated_lows
         or history_snapshot.get("pivot_highs_1m") != accumulated_entry_highs
         or history_snapshot.get("pivot_lows_1m") != accumulated_entry_lows
+        or str(history_snapshot.get("pending_direction") or "") != pending_direction
         or str(history_snapshot.get("cycle_key") or "") != str(cycle_key)
     )
     history_snapshot.update({
