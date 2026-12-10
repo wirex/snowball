@@ -4588,15 +4588,15 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
     if callable(logger):
         logger(
             "✅ [USA STRUCTURE NOTICE] SOXX {} Telegram 전송 "
-            "| direction={} | structure={} | BOS={}".format(
-                pattern, direction, structure_key, "READY" if bos_confirmed else "WAIT"
+            "| direction={} | structure={}".format(
+                pattern, direction, structure_key
             )
         )
     return True
 
 
 def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
-    """Use SOXX structure only to time USA ETF entries and exits."""
+    """Trade immediately on each new confirmed SOXX HH/HL or LH/LL pivot pair."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -4656,8 +4656,8 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
     if callable(file_logger):
         file_logger(format_strategy_snapshot(trade_signal))
 
-    # Notify once for each correctly ordered SOXX structure, even while BOS is pending.
-    # This observer precedes account/order gates and never authorizes or submits a trade.
+    # Record and notify each newly confirmed SOXX pivot pair before account/order gates.
+    # BUY/SELL dispatch and actual order execution are handled separately below.
     structure_notifier = globals().get("_market_regime_notify_usa_swing_structure")
     if callable(structure_notifier):
         structure_notifier(signal, market_state)
