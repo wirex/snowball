@@ -61,9 +61,17 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         sell_start = adapter.index("# Do not advance the pivot baseline on the SELL leg")
         sell_end = adapter.index("if not entry_direction:", sell_start)
         self.assertNotIn("persist_vertex_baseline()", adapter[sell_start:sell_end])
+        self.assertIn("notice_delivered = not callable(structure_notifier)", adapter)
+        self.assertIn("and notice_delivered", adapter)
         self.assertIn("target_side_accepted", adapter)
         self.assertIn("if target_side_accepted:", adapter)
         self.assertIn('_market_regime_apply_direction("USA", trade_result', adapter)
+
+        snapshot_start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")
+        snapshot_end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", snapshot_start)
+        snapshot = runtime[snapshot_start:snapshot_end]
+        self.assertNotIn('market_state["last_vertex_pivot_snapshot"] =', snapshot)
+        self.assertIn("Baseline persistence belongs to the trade adapter", snapshot)
 
 
 if __name__ == "__main__":
