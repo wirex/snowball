@@ -125,6 +125,41 @@ def confirmed_inverse_pivot_highs(
     return pivots
 
 
+def format_daily_pivot_low_sequence(pivots, session_date):
+    """Format KST-session pivot lows as compact P1..Pn labels."""
+    target_date = str(session_date or "").strip()
+    if not target_date:
+        return ""
+    kst = timezone(timedelta(hours=9))
+    daily = []
+    seen = set()
+    for pivot in list(pivots or []):
+        if not isinstance(pivot, dict):
+            continue
+        timestamp = _finite(pivot.get("timestamp"))
+        if timestamp is None:
+            continue
+        try:
+            local_date = datetime.fromtimestamp(
+                timestamp, tz=timezone.utc
+            ).astimezone(kst).date().isoformat()
+        except (OverflowError, OSError, ValueError):
+            continue
+        if local_date != target_date:
+            continue
+        identity = _pivot_identity(pivot)
+        if identity and identity not in seen:
+            seen.add(identity)
+            daily.append(pivot)
+    count = len(daily)
+    if not count:
+        return ""
+    labels = [f"P{index}" for index in range(1, count + 1)]
+    if count > 8:
+        labels = labels[:3] + ["…"] + labels[-3:]
+    return " → ".join(labels)
+
+
 def confirmed_inverse_pivot_lows(
     candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS
 ):
@@ -268,7 +303,8 @@ def analyze_vertex_detection(
         rows, left_bars=left, right_bars=right
     )
     latest_low_pivot = low_pivots[-1] if low_pivots else saved_pivot_low
-    result["pivot_lows"] = low_pivots[-8:]
+    result["pivot_lows"] = low_pivots
+    result["pivot_low_count"] = len(low_pivots)
     result["latest_pivot_low"] = dict(latest_low_pivot) if latest_low_pivot else None
     result["bar_count"] = len(rows)
     result["last_bar_timestamp"] = rows[-1]["timestamp"]
