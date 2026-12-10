@@ -11806,7 +11806,11 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         session["outcome"] = outcome
         session["finished_at_kst"] = now_kst.isoformat()
         session["remaining"] = dict(remaining)
-        if mode == "USA" and outcome == "SOLD":
+        if (
+            mode == "USA"
+            and outcome == "SOLD"
+            and str(session.get("window_id") or "") == "USA_AFTER_CLOSE_2"
+        ):
             usa_trade_date = now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
             session["usa_trade_date"] = usa_trade_date
             LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = usa_trade_date
@@ -12929,8 +12933,9 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # Reset USA daily counters only after AFTER has ended (NY 20:00),
-            # and only after the fixed 05:50~06:00 KST liquidation was verified flat.
+            # Reset USA daily counters only after AFTER has ended (NY 20:00)
+            # and the second close-only interval immediately before GAP was
+            # verified flat. The first 05:50~06:00 liquidation alone is not enough.
             now_kst_us = now_kr
             kst_hm = now_kst_us.strftime("%H%M")
             _usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"
@@ -12954,6 +12959,7 @@ if __name__ == "__main__":
                     if (
                         bool(_usa_close_state.get("completed"))
                         and str(_usa_close_state.get("outcome") or "").upper() == "SOLD"
+                        and str(_usa_close_state.get("window_id") or "") == "USA_AFTER_CLOSE_2"
                     ):
                         after_liquidation_done_date = str(
                             _usa_close_state.get("usa_trade_date") or ""
@@ -12974,7 +12980,7 @@ if __name__ == "__main__":
                 log_to_all(
                     COL_SUMM,
                     f"🇺🇸 [SYSTEM] 미국 AFTER 종료({_usa_after_end_hm[:2]}:{_usa_after_end_hm[2:]} KST) "
-                    "및 05:50~06:00 전량 청산 확인 후 일일 변수 초기화 "
+                    "및 AFTER 청산전용2 전량 청산 확인 후 일일 변수 초기화 "
                     f"(처리 완료 {now_kst_us.strftime('%H:%M')})"
                 )
                 _active_mode_for_usa_reset = str(
