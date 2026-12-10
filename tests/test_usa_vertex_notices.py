@@ -10,6 +10,16 @@ BASE_TS = 1_800_000_000
 
 
 class UsaVertexNoticeTests(unittest.TestCase):
+    def test_runtime_installer_exports_soxl_bar_age_setting(self):
+        import market_regime_runtime as runtime
+
+        installed = runtime.install_market_regime_runtime({})
+        self.assertEqual(
+            installed["USA_VERTEX_SOXL_MAX_BAR_AGE_SEC"],
+            runtime.USA_VERTEX_SOXL_MAX_BAR_AGE_SEC,
+        )
+        self.assertNotIn("USA_VERTEX_SOXX_MAX_BAR_AGE_SEC", installed)
+
     def _runtime(self):
         messages = []
         logs = []
