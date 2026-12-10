@@ -4,9 +4,9 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
-from swing_structure_trade import (
-    STRATEGY_ID as USA_SWING_STRATEGY_ID,
-    analyze_usa_swing_trade_structure,
+from vertex_detection import (
+    STRATEGY_ID as USA_VERTEX_DETECTION_STRATEGY_ID,
+    analyze_usa_vertex_detection,
 )
 from trade_signal_contract import (
     dispatch_trade_event,
@@ -22,18 +22,13 @@ USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction and timing use the SOXX structure anchor.
+# USA official direction uses SOXX Vertex Detection V1.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
-
-# SOXX is the sole official direction/timing anchor. VIXY is optional diagnostic context.
-USA_SWING_SOXX_MAX_BAR_AGE_SEC = 180.0
-USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC = 180.0
-USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC = 300.0
-USA_SWING_PAIR_MAX_BAR_GAP_SEC = 300.0
+USA_VERTEX_SOXX_MAX_BAR_AGE_SEC = 180.0
 
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
@@ -232,7 +227,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         eligible = bool(
             status == "READY"
             and direction in ("BULLISH", "BEARISH")
-            and direction_source == "SOXX_STRUCTURE"
+            and direction_source == "VERTEX_DETECTION_V1"
             and confidence >= 60.0
         )
     else:
@@ -325,8 +320,8 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
             return False
 
     now_kst = _as_kst_datetime(now_kst)
-    swing = result.get("swing_structure_trade")
-    swing = swing if isinstance(swing, dict) else {}
+    vertex_signal = result.get("vertex_detection")
+    vertex_signal = vertex_signal if isinstance(vertex_signal, dict) else {}
     update = {
         "last_confirmed_direction": direction,
         "last_confirmed_status": status,
@@ -335,7 +330,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         "last_confirmed_at": now_kst.isoformat(timespec="seconds"),
         "last_confirmed_direction_source": direction_source,
         "last_confirmed_source_key": str(
-            result.get("data_key") or result.get("bar_key") or swing.get("source_key") or ""
+            result.get("data_key") or result.get("bar_key") or vertex_signal.get("source_key") or ""
         ),
     }
     if mode == "USA":
@@ -386,7 +381,11 @@ def _market_regime_market_state(mode, session_date):
         # structure state before fresh candles arrive.
         previous_swing_structure_state = {}
         previous_swing_structure_snapshot = market.get("last_swing_structure_snapshot")
-        if isinstance(previous_swing_structure_snapshot, dict):
+        if (
+            isinstance(previous_swing_structure_snapshot, dict)
+            and str(previous_swing_structure_snapshot.get("algorithm") or "")
+                == "VERTEX_DETECTION_V1"
+        ):
             previous_swing_structure_state["last_swing_structure_snapshot"] = dict(
                 previous_swing_structure_snapshot
             )
@@ -400,7 +399,12 @@ def _market_regime_market_state(mode, session_date):
         previous_swing_structure_notice_direction = str(
             market.get("last_swing_structure_notice_direction") or ""
         ).upper().strip()
-        if previous_swing_structure_notice_direction in ("BULLISH", "BEARISH"):
+        if (
+            previous_swing_structure_notice_direction in ("BULLISH", "BEARISH")
+            and isinstance(previous_swing_structure_snapshot, dict)
+            and str(previous_swing_structure_snapshot.get("algorithm") or "")
+                == "VERTEX_DETECTION_V1"
+        ):
             previous_swing_structure_state["last_swing_structure_notice_direction"] = (
                 previous_swing_structure_notice_direction
             )
@@ -425,7 +429,7 @@ def _market_regime_market_state(mode, session_date):
                 ),
                 "last_confirmed_direction_source": str(
                     market.get("last_confirmed_direction_source")
-                    or ("SOXX_STRUCTURE" if mode == "USA" else "KOR_DECISION_ENGINE")
+                    or ("VERTEX_DETECTION_V1" if mode == "USA" else "KOR_DECISION_ENGINE")
                 ),
                 "last_confirmed_source_key": str(
                     market.get("last_confirmed_source_key") or ""
@@ -450,7 +454,7 @@ def _market_regime_market_state(mode, session_date):
                     "last_confirmed_confidence": 0.0,
                     "last_confirmed_at": "",
                     "last_confirmed_direction_source": (
-                        "SOXX_STRUCTURE" if mode == "USA" else "KOR_DECISION_ENGINE"
+                        "VERTEX_DETECTION_V1" if mode == "USA" else "KOR_DECISION_ENGINE"
                     ),
                     "last_confirmed_source_key": "",
                     "last_confirmed_sample_count": 0,
@@ -771,136 +775,66 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
         return "• 진입 확인: 상태 조회 대기"
 
 
-def _market_regime_usa_swing_trade_basis_line(signal):
-    """Explain SOXX-only official direction and retain VIXY as diagnostics."""
-    if not isinstance(signal, dict):
-        return "• 최종 방향: 🟡 WAIT (SOXX 구조 데이터 대기) | 구조 분석 대기"
-    market_direction = str(signal.get("market_direction") or "WAIT").upper()
-    direction_label = {
-        "BULLISH": "🟢 BULLISH (SOXX HH/HL)",
-        "BEARISH": "🔴 BEARISH (SOXX LH/LL)",
-    }.get(market_direction, "🟡 WAIT (SOXX 구조 불일치 또는 미확정)")
-    prefix = f"• 최종 방향: {direction_label} | 매매 근거: "
-    soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
-    vixy = signal.get("vixy") if isinstance(signal.get("vixy"), dict) else {}
-    trade_signal = signal.get("trade_signal") if isinstance(signal.get("trade_signal"), dict) else {}
-    entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
-    entry_direction = str(
-        signal.get("entry_direction") or entry.get("direction") or ""
-    ).upper().strip()
-    if entry_direction not in {"BULLISH", "BEARISH"}:
-        entry_direction = ""
-    def _pattern(item):
-        value = str(item.get("structure_pattern") or "UNCONFIRMED").upper()
-        return {
-            "HH_HL": "HH/HL", "LH_LL": "LH/LL",
-            "MIXED": "MIXED", "UNCONFIRMED": "미확정",
-        }.get(value, value.replace("_", "/"))
-    def _level_price(item, key):
-        level = item.get(key)
-        if not isinstance(level, dict):
-            return ""
-        try:
-            price = float(level.get("price"))
-        except (TypeError, ValueError, OverflowError):
-            return ""
-        if not (0.0 < price < float("inf")):
-            return ""
-        return f"${price:,.2f}"
-    if not soxx:
-        reason = str(signal.get("reason") or "SOXX 완료 1분봉 데이터 대기").strip()
-        return prefix + f"구조 분석 대기 — {reason[:110]}"
-    analysis_direction = entry_direction
-    if not analysis_direction:
-        if bool(soxx.get("bullish_setup")):
-            analysis_direction = "BULLISH"
-        elif bool(soxx.get("bearish_setup")):
-            analysis_direction = "BEARISH"
-    soxx_pattern = _pattern(soxx)
-    if analysis_direction == "BULLISH" and bool(soxx.get("bullish_setup")):
-        level = _level_price(soxx, "latest_hh")
-        level_text = f"HH {level} " if level else "HH "
-        soxx_text = f"SOXX=HH/HL({level_text}구조 확정)"
-    elif analysis_direction == "BEARISH" and bool(soxx.get("bearish_setup")):
-        level = _level_price(soxx, "latest_ll")
-        level_text = f"LL {level} " if level else "LL "
-        soxx_text = f"SOXX=LH/LL({level_text}구조 확정)"
+
+def _market_regime_usa_vertex_detection_basis_line(signal):
+    """Explain the latest SOXX inverse-pivot-high comparison."""
+    signal = signal if isinstance(signal, dict) else {}
+    direction = str(signal.get("market_direction") or "WAIT").upper().strip()
+    vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
+    previous = vertex.get("previous_pivot_high")
+    latest = vertex.get("latest_pivot_high")
+    entry_direction = str(signal.get("entry_direction") or "").upper().strip()
+
+    def _price(item):
+        if not isinstance(item, dict):
+            return "N/A"
+        value = _safe_float(item.get("price"), None)
+        return f"{value:,.4f}" if value is not None and value > 0 else "N/A"
+
+    label = {
+        "BULLISH": "BULLISH — 역피봇 고점 상승",
+        "BEARISH": "BEARISH — 역피봇 고점 하락",
+    }.get(direction, "WAIT — 역피봇 고점 비교 대기")
+    change = _safe_float(vertex.get("high_change_pct"), None)
+    change_text = f"{change:+.4f}%" if change is not None else "N/A"
+    if entry_direction == "BULLISH":
+        action = "방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL)"
+    elif entry_direction == "BEARISH":
+        action = "방향 전환: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
+    elif direction in {"BULLISH", "BEARISH"}:
+        action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
     else:
-        soxx_reason = str(soxx.get("reason") or "구조 확정 조건 미충족").strip()
-        soxx_text = f"SOXX={soxx_pattern}(공식 방향 구조 미확정: {soxx_reason})"
-    vixy_pattern = _pattern(vixy)
-    vixy_mode = str(signal.get("vixy_data_mode") or "LIVE").upper()
-    if vixy_mode == "MISSING":
-        vixy_state = "참고 데이터 미수신"
-    elif vixy_mode == "CACHED":
-        try:
-            cache_age = max(0.0, float(signal.get("vixy_cache_age_sec") or 0.0))
-        except (TypeError, ValueError, OverflowError):
-            cache_age = 0.0
-        vixy_state = f"참고 데이터 캐시 {cache_age:.0f}s"
-    elif vixy.get("bullish_setup"):
-        vixy_state = "참고 HH/HL 구조"
-    elif vixy.get("bearish_setup"):
-        vixy_state = "참고 LH/LL 구조"
-    else:
-        vixy_state = "참고 구조 미확정"
-    vixy_text = f"VIXY={vixy_pattern}({vixy_state}·방향 판정 미반영)"
-    if entry_direction:
-        ticker = str(entry.get("ticker") or ("SOXL" if entry_direction == "BULLISH" else "SOXS")).upper()
-        soxx_signal = "매수" if entry_direction == "BULLISH" else "매도"
-        decision_text = (
-            f"SOXX 순방향 신호={soxx_signal} ({entry_direction}) "
-            f"| 매수 대상 ETF={ticker} (새 구조 확정 즉시 신호)"
-        )
-    elif analysis_direction:
-        decision_text = "구조 확정 대기"
-    else:
-        decision_text = "신규 진입 대기(SOXX 구조 미확정)"
-    exit_details = trade_signal.get("exit_by_direction") if isinstance(trade_signal.get("exit_by_direction"), dict) else {}
-    exit_items = []
-    for direction, ticker, flag in (
-        ("BULLISH", "SOXL", "exit_bullish_position"),
-        ("BEARISH", "SOXS", "exit_bearish_position"),
-    ):
-        if not bool(signal.get(flag)):
-            continue
-        spec = exit_details.get(direction) if isinstance(exit_details.get(direction), dict) else {}
-        reason = str(spec.get("reason") or "SOXX 구조 무효화").strip()
-        exit_items.append(f"{ticker} 청산조건={reason[:75]}")
-    line = prefix + f"{soxx_text} | {vixy_text} → {decision_text}"
-    soxx_diagnostic = str(soxx.get("diagnostic") or "").strip()
-    if soxx_diagnostic and not entry_direction:
-        line += f" | 피벗 상세: {soxx_diagnostic}"
-    if exit_items:
-        line += " | " + " / ".join(exit_items)
-    return line
+        action = "역피봇 고점 두 개 비교 대기"
+    detail = str(vertex.get("diagnostic") or signal.get("reason") or "").strip()
+    return (
+        f"• 공식 방향: {label} | 이전 역피봇 고점={_price(previous)} "
+        f"→ 새 역피봇 고점={_price(latest)} | 변화={change_text} | {action}"
+        + (f" | 진단: {detail}" if detail else "")
+    )
 
 
-
-def _market_regime_usa_structure_direction_result(result):
-    """Use SOXX structure as the single official USA direction authority.
-
-    The six-ETF composite, including VIXY, remains diagnostic only.
-    """
-    source = result if isinstance(result, dict) else {}
-    output = dict(source)
-    swing = output.get("swing_structure_trade")
-    swing = swing if isinstance(swing, dict) else {}
+def _market_regime_usa_vertex_direction_result(result):
+    """Use SOXX Vertex Detection V1 as the sole official USA direction authority."""
+    output = dict(result) if isinstance(result, dict) else {}
+    vertex_signal = (
+        output.get("vertex_detection")
+        if isinstance(output.get("vertex_detection"), dict) else {}
+    )
     reference = {
         "direction": str(output.get("direction") or "NEUTRAL").upper(),
         "status": str(output.get("status") or "DATA_WAIT").upper(),
         "score": _safe_float(output.get("score"), None),
         "confidence": _safe_float(output.get("confidence"), 0.0),
     }
-    direction = str(swing.get("market_direction") or "WAIT").upper().strip()
+    direction = str(vertex_signal.get("market_direction") or "WAIT").upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
         direction = "WAIT"
     output["composite_reference"] = reference
-    output["direction_source"] = "SOXX_STRUCTURE"
+    output["direction_source"] = "VERTEX_DETECTION_V1"
     output["direction"] = direction
     output["status"] = "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT"
     output["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
-    source_key = str(swing.get("source_key") or "").strip()
+    source_key = str(vertex_signal.get("source_key") or "").strip()
     if source_key:
         output["data_key"] = source_key
         output["bar_key"] = source_key
@@ -910,13 +844,11 @@ def _market_regime_usa_structure_direction_result(result):
         output["evaluated"] = False
         output["duplicate_bar"] = False
     output["reason"] = str(
-        swing.get("market_direction_reason")
-        or swing.get("reason")
-        or "SOXX 구조 방향 확인 대기"
+        vertex_signal.get("market_direction_reason")
+        or vertex_signal.get("reason")
+        or "SOXX 역피봇 고점 비교 대기"
     )
     return output
-
-
 
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
@@ -973,8 +905,8 @@ def _market_regime_status_message(
             if reference.get("status") in {"READY", "PARTIAL"} else "산출 보류"
         )
         swing = (
-            result.get("swing_structure_trade")
-            if isinstance(result.get("swing_structure_trade"), dict) else {}
+            result.get("vertex_detection")
+            if isinstance(result.get("vertex_detection"), dict) else {}
         )
         entry_direction = str(swing.get("entry_direction") or "").upper()
         if direction == "BULLISH":
@@ -1420,8 +1352,8 @@ def _market_regime_status_message(
     lines.append("• 판단 근거: " + str(result.get("reason") or "없음"))
     if mode == "USA":
         lines.append(
-            _market_regime_usa_swing_trade_basis_line(
-                result.get("swing_structure_trade")
+            _market_regime_usa_vertex_detection_basis_line(
+                result.get("vertex_detection")
             )
         )
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
@@ -2938,7 +2870,7 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
     if source_bar_ts is None or source_bar_ts <= 0.0:
         return False
     source_bar_age = max(0.0, now_ts - (source_bar_ts + 60.0))
-    if source_bar_age > float(USA_SWING_SOXX_MAX_BAR_AGE_SEC):
+    if source_bar_age > float(USA_VERTEX_SOXX_MAX_BAR_AGE_SEC):
         return False
 
     quote_store = globals().get("USA_LIVE_QUOTE")
@@ -3162,8 +3094,8 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     # data is missing or stale, while suppressing repeated identical status lines.
     if mode == "USA":
         swing = (
-            result.get("swing_structure_trade")
-            if isinstance(result.get("swing_structure_trade"), dict) else {}
+            result.get("vertex_detection")
+            if isinstance(result.get("vertex_detection"), dict) else {}
         )
         swing_source_key = str(swing.get("source_key") or "").strip()
         session = str(swing.get("session") or get_usa_session(now_kst))
@@ -3251,8 +3183,8 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     saved_messages = {}
                     state["last_status_messages"] = saved_messages
                 swing = (
-                    result.get("swing_structure_trade")
-                    if isinstance(result.get("swing_structure_trade"), dict) else {}
+                    result.get("vertex_detection")
+                    if isinstance(result.get("vertex_detection"), dict) else {}
                 )
                 saved_messages["USA"] = {
                     "message": str(message or ""),
@@ -4728,7 +4660,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 
-def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
+def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Read strict SOXX bars and optional same-cycle VIXY diagnostic bars."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
@@ -4742,7 +4674,7 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
             "reason": wait_reason, "session": session,
             "trade_signal": make_strategy_signal(
                 market="USA",
-                strategy_id=USA_SWING_STRATEGY_ID,
+                strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
                 status="WAIT",
                 reason=wait_reason,
             ),
@@ -4795,7 +4727,7 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
             latest = bars[-1] if isinstance(bars[-1], dict) else {}
             stamp = _safe_float(latest.get("timestamp"), 0.0)
             age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
-            if stamp <= 0.0 or age > USA_SWING_SOXX_MAX_BAR_AGE_SEC:
+            if stamp <= 0.0 or age > USA_VERTEX_SOXX_MAX_BAR_AGE_SEC:
                 return _wait(
                     f"SOXX 완료 1분봉 지연({age:.0f}s)",
                     symbol=ticker, age_sec=age,
@@ -4853,7 +4785,7 @@ def _market_regime_usa_swing_structure_snapshot(snapshot, now_kst=None):
     # Only SOXX completed bars advance trade/direction confirmation.
     source_key = f"SOXX:{int(stamps['SOXX'])}"
     vixy_price_is_fresh = vixy_data_mode == "LIVE"
-    signal = analyze_usa_swing_trade_structure(
+    signal = analyze_usa_vertex_detection(
         rows["SOXX"], rows.get("VIXY", []),
         soxx_price=prices["SOXX"],
         vixy_price=prices.get("VIXY"),
@@ -5027,7 +4959,7 @@ def _market_regime_usa_soxl_quote_text(quote):
     return text
 
 
-def _market_regime_notify_usa_swing_structure(signal, market_state):
+def _market_regime_notify_usa_vertex_detection(signal, market_state):
     """Send one Telegram structure notice for each newly confirmed SOXX pivot pair.
 
     Structure notices are distinct from BUY/SELL trade events. The pivot pair
@@ -5176,7 +5108,7 @@ def _market_regime_notify_usa_swing_structure(signal, market_state):
     return True
 
 
-def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
+def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     """Trade immediately on each new confirmed SOXX HH/HL or LH/LL pivot pair."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
@@ -5239,7 +5171,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
 
     # Record and notify each newly confirmed SOXX pivot pair before account/order gates.
     # BUY/SELL dispatch and actual order execution are handled separately below.
-    structure_notifier = globals().get("_market_regime_notify_usa_swing_structure")
+    structure_notifier = globals().get("_market_regime_notify_usa_vertex_detection")
     if callable(structure_notifier):
         structure_notifier(signal, market_state)
 
@@ -5515,7 +5447,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         )
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
-    result["swing_structure_trade"] = _market_regime_usa_swing_structure_snapshot(
+    result["vertex_detection"] = _market_regime_usa_vertex_detection_snapshot(
         snapshot, now_kst=now_kst
     )
     score_elapsed = time.perf_counter() - score_started
@@ -5591,8 +5523,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
     apply_started = time.perf_counter()
     if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
-        _market_regime_apply_usa_swing_structure(
-            result.get("swing_structure_trade"), now_kst=now_kst
+        _market_regime_apply_usa_vertex_detection(
+            result.get("vertex_detection"), now_kst=now_kst
         )
     apply_elapsed = time.perf_counter() - apply_started
 
@@ -5659,7 +5591,7 @@ def usa_market_regime_thread():
                     allow_fetch=True,
                 )
                 if isinstance(tick_result, dict):
-                    candidate_signal = tick_result.get("swing_structure_trade")
+                    candidate_signal = tick_result.get("vertex_detection")
                     if isinstance(candidate_signal, dict):
                         last_structure_signal = candidate_signal
                 last_minute_key = minute_key
@@ -5718,13 +5650,13 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_structure_break",
         "_market_regime_swing_level_crossings",
         "_market_regime_notify_live_swing_levels",
-        "_market_regime_usa_swing_structure_snapshot",
-        "_market_regime_usa_swing_trade_basis_line",
+        "_market_regime_usa_vertex_detection_snapshot",
+        "_market_regime_usa_vertex_detection_basis_line",
         "_market_regime_usa_swing_exit_details",
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
-        "_market_regime_notify_usa_swing_structure",
-        "_market_regime_apply_usa_swing_structure",
+        "_market_regime_notify_usa_vertex_detection",
+        "_market_regime_apply_usa_vertex_detection",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
@@ -5749,12 +5681,12 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
-        "USA_SWING_SOXX_MAX_BAR_AGE_SEC": USA_SWING_SOXX_MAX_BAR_AGE_SEC,
+        "USA_VERTEX_SOXX_MAX_BAR_AGE_SEC": USA_VERTEX_SOXX_MAX_BAR_AGE_SEC,
         "USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC": USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC,
         "USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC": USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC,
         "USA_SWING_PAIR_MAX_BAR_GAP_SEC": USA_SWING_PAIR_MAX_BAR_GAP_SEC,
-        "USA_SWING_STRATEGY_ID": USA_SWING_STRATEGY_ID,
-        "analyze_usa_swing_trade_structure": analyze_usa_swing_trade_structure,
+        "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
+        "analyze_usa_vertex_detection": analyze_usa_vertex_detection,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         "dispatch_trade_event": dispatch_trade_event,
         "format_strategy_snapshot": format_strategy_snapshot,
