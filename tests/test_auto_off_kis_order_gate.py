@@ -12,7 +12,7 @@ EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 def _function(source, name):
     marker = f"def {name}("
     start = source.index(marker)
-    end = source.find("\\ndef ", start + len(marker))
+    end = source.find("\ndef ", start + len(marker))
     return source[start:] if end < 0 else source[start:end]
 
 
@@ -63,13 +63,13 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         adoption = _function(SERVER, "_daily_single_trade_adopt_opposite_account_holding")
         daily_buy_start = SERVER.index("def _daily_single_trade_submit_buy(")
         daily_buy_end = SERVER.index(
-            "# ==============================================================================\\n# 11.30.12",
+            "# ==============================================================================\n# 11.30.12",
             daily_buy_start,
         )
         daily_buy = SERVER[daily_buy_start:daily_buy_end]
         self.assertNotIn("is_observation_mode()", adoption)
         self.assertNotIn(
-            'if is_observation_mode():\\n        log_event_keepalive(', daily_buy
+            'if is_observation_mode():\n        log_event_keepalive(', daily_buy
         )
         self.assertIn("_decision_engine_market_holdings(mode)", daily_buy)
         self.assertIn("AUTO_OFF", daily_buy)
