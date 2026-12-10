@@ -94,7 +94,7 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         self.assertIn("pivot_high_history=pivot_high_history", snapshot)
         self.assertIn("pivot_low_history=pivot_low_history", snapshot)
         self.assertIn("aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)", snapshot)
-        self.assertIn("entry_candidate_direction == candidate_direction", snapshot)
+        self.assertIn("resolve_vertex_timeframe_alignment(", snapshot)
         self.assertIn('"15M_DIRECTION_1M_ENTRY"', snapshot)
         self.assertNotIn('"SOXX"', snapshot)
         self.assertNotIn('"VIXY"', snapshot)
