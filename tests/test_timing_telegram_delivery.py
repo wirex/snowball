@@ -568,7 +568,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         start = source.index("def send_telegram_message(")
         end = source.index("def kis_request(", start)
         sender = source[start:end]
-        inverse_start = sender.index("if (\\n        not _manual_command_output")
+        inverse_start = sender.index("if (\n        not _manual_command_output")
         inverse_end = sender.index("# USA NY 20:00", inverse_start)
         inverse_filter = sender[inverse_start:inverse_end]
         self.assertIn("_telegram_usa_startup_restore = bool(", sender)
