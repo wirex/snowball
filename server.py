@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.07
+# Version: 12.11.08
+# 12.11.08: Send one Telegram startup notice restoring the saved SOXL Vertex V2 direction.
 # 12.11.07: Deduplicate Vertex BUY/SELL notifications by direction across new same-direction pivot pairs.
 # 12.11.06: Hide internal signal IDs from trade notifications while retaining internal deduplication keys.
 # 12.11.05: Publish only confirmed Vertex trade events to Telegram and TRADING; keep pivot/status notices in file logs.
