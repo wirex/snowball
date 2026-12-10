@@ -52,7 +52,11 @@ class UsaVertexNoticeTests(unittest.TestCase):
         latest = {
             "index": 22 + pivot_number,
             "timestamp": BASE_TS + (22 + pivot_number) * 60,
-            "price": 132.90 - (pivot_number * 0.05),
+            "price": (
+                132.90 - (pivot_number * 0.05)
+                if direction == "BEARISH"
+                else 134.10 + (pivot_number * 0.05)
+            ),
         }
         key = (
             f"VERTEX:{previous['timestamp']}:{previous['price']:.8f}>"
