@@ -12607,6 +12607,24 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         order = {"status": "SUBMISSION_UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"}
 
     refreshed = _decision_engine_market_holdings(mode)
+    status = str(order.get("status") or "").upper()
+    if (
+        status == "BLOCKED"
+        and "AUTO_OFF" in str(order.get("reason") or "").upper()
+    ):
+        # AUTO OFF guarantees this strategy did not submit an order. Do not
+        # interpret an independently changed account balance as this order's fill.
+        state["pending_orders"][mode] = None
+        state["positions"][mode] = None
+        _decision_engine_trade_state_save()
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_AUTO_OFF_{mode}_{ticker}",
+            f"🟡 [DAILY SINGLE TRADE] {mode} {ticker} 매수 신호·수량·잔고 검증 완료 — "
+            "AUTO OFF로 KIS 주문만 미전송, 가짜 미체결 상태는 저장하지 않음",
+            interval_sec=300,
+        )
+        return False
+
     if refreshed is not None:
         after_qty = _decision_engine_holding_qty(mode, refreshed, ticker)
         if after_qty > 0:
@@ -12627,22 +12645,6 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
                 "• 매도: Decision Engine 추세 반전 또는 장마감 강제청산"
             )
             return True
-
-    status = str(order.get("status") or "").upper()
-    if (
-        status == "BLOCKED"
-        and "AUTO_OFF" in str(order.get("reason") or "").upper()
-    ):
-        state["pending_orders"][mode] = None
-        state["positions"][mode] = None
-        _decision_engine_trade_state_save()
-        log_event_keepalive(
-            f"DAILY_SINGLE_TRADE_AUTO_OFF_{mode}_{ticker}",
-            f"🟡 [DAILY SINGLE TRADE] {mode} {ticker} 매수 신호·수량·잔고 검증 완료 — "
-            "AUTO OFF로 KIS 주문만 미전송, 가짜 미체결 상태는 저장하지 않음",
-            interval_sec=300,
-        )
-        return False
 
     if (
         refreshed is None
