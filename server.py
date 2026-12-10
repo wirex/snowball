@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.03
+# Version: 12.11.04
+# 12.11.04: Record confirmed Vertex BUY/SELL decisions before broker reconciliation and order gates.
 # 12.11.03: Accumulate confirmed SOXL V2 pivots across the USA trading cycle and restore history after restart.
 # 12.11.02: Align startup diagnostics with active SOXL Vertex Detection V2 and correct source version labels.
 # 12.10.42: Audit reversal SELL actions in TRADING independently of AUTO and retry failed sheet delivery.
