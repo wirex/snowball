@@ -87,6 +87,25 @@ class VertexTimeframeWiringTests(unittest.TestCase):
         self.assertEqual(accepted["direction"], "BULLISH")
         self.assertTrue(accepted["bootstrap"])
 
+    def test_confirmed_reversal_is_latched_through_temporary_1m_counter_signal(self):
+        first = resolve_vertex_timeframe_alignment(
+            "BEARISH", "BEARISH", "BULLISH"
+        )
+        self.assertEqual(first["pending_direction"], "BEARISH")
+        held = resolve_vertex_timeframe_alignment(
+            "BEARISH", "BULLISH", "BULLISH", first["pending_direction"]
+        )
+        self.assertEqual(held["direction"], "BEARISH")
+        self.assertTrue(held["direction_changed"])
+        self.assertTrue(held["pending_reversal"])
+        self.assertFalse(held["aligned"])
+        cleared = resolve_vertex_timeframe_alignment(
+            "BULLISH", "BULLISH", "BULLISH", first["pending_direction"]
+        )
+        self.assertEqual(cleared["direction"], "BULLISH")
+        self.assertEqual(cleared["pending_direction"], "")
+        self.assertFalse(cleared["direction_changed"])
+
     def test_15m_is_direction_authority_and_1m_only_confirms_entry(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = source.index("def _market_regime_usa_vertex_detection_snapshot(")
