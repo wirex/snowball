@@ -18,14 +18,17 @@ def _function(source, name):
 
 class AutoOffKisOrderGateTests(unittest.TestCase):
     def test_auto_off_is_checked_at_the_kis_order_boundary(self):
-        # Keep both the pre-submit and post-lock checks to cover command races.
-        self.assertGreaterEqual(
-            ORDER.count("if is_observation_mode() and not is_manual:"),
-            2,
-        )
+        # Check once after every validation, and again immediately before KIS POST.
+        self.assertGreaterEqual(ORDER.count("_auto_off_blocks_kis_submit("), 3)
+        self.assertIn('_auto_off_blocks_kis_submit("after-preflight")', ORDER)
+        self.assertIn('_auto_off_blocks_kis_submit("before-kis-post")', ORDER)
         self.assertIn('"reason": "AUTO_OFF"', ORDER)
-        self.assertIn('"reason": "AUTO_OFF_AFTER_ORDER_LOCK"', ORDER)
         self.assertIn("if is_observation_mode() and is_manual:", ORDER)
+        gate = ORDER.index('_auto_off_blocks_kis_submit("before-kis-post")')
+        sheet_request = ORDER.index("_order_request_message =")
+        kis_post = ORDER.index('kis_request("POST", url')
+        self.assertLess(gate, sheet_request)
+        self.assertLess(sheet_request, kis_post)
 
     def test_auto_off_does_not_skip_decision_preflight_or_read_only_queries(self):
         self.assertIn("preflight_trade(", ORDER)
