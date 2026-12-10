@@ -181,6 +181,10 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         apply_source = self.runtime[apply_start:apply_end]
         self.assertIn("pending_initial_direction", apply_source)
         self.assertIn("dispatch_trade_event(", apply_source)
+        self.assertIn("last_vertex_unheld_sell_sheet_key", apply_source)
+        self.assertIn("telegram_sender=None", apply_source)
+        self.assertIn("last_vertex_entry_sheet_key", apply_source)
+        self.assertIn("sheet-only", apply_source)
 
         buy_start = self.runtime.index("def _market_regime_try_buy(")
         buy_end = self.runtime.find("\ndef ", buy_start + 1)
@@ -261,7 +265,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.10.41")
+        self.assertEqual(version, "12.10.42")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
