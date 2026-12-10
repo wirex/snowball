@@ -4336,6 +4336,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 and held_direction == entry_direction
                 and is_new_vertex
                 and bool(vertex.get("direction_changed"))
+                and notice_delivered
             ):
                 market_state["last_vertex_entry_direction"] = entry_direction
                 persist_vertex_baseline()
@@ -4450,7 +4451,11 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 f"| direction={entry_direction} | setup={setup_key} "
                 "| 추가 진입 신호 차단"
             )
-        if is_new_vertex and bool(vertex.get("direction_changed")):
+        if (
+            is_new_vertex
+            and bool(vertex.get("direction_changed"))
+            and notice_delivered
+        ):
             persist_vertex_baseline()
         return True
     if confirmed and last_cycle_entry_direction != entry_direction:
@@ -4487,7 +4492,11 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             for delivery_error in delivery.get("errors") or []:
                 if callable(file_logger):
                     file_logger(f"⚠️ [TRADE SIGNAL DELIVERY] {delivery_error}")
-    if is_new_vertex and bool(vertex.get("direction_changed")):
+    if (
+        is_new_vertex
+        and bool(vertex.get("direction_changed"))
+        and notice_delivered
+    ):
         latest_market_state = _market_regime_market_state("USA", session_date) or {}
         latest_trade_state = _decision_engine_trade_state_load()
         latest_position = (
