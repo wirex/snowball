@@ -6,6 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.11.09
+# 12.11.09: Use completed SOXL 15m pivots for direction and aligned 1m pivots for entry timing.
 # 12.11.08: Send one Telegram startup notice restoring the saved SOXL Vertex V2 direction.
 # 12.11.07: Deduplicate Vertex BUY/SELL notifications by direction across new same-direction pivot pairs.
 # 12.11.06: Hide internal signal IDs from trade notifications while retaining internal deduplication keys.
