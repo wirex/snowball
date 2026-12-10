@@ -1,5 +1,7 @@
 """Persist USA directions only after consecutive SOXX 5m samples."""
 import unittest
+import tempfile
+from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -174,6 +176,103 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(
             self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], set()
         )
+
+    def test_legacy_startup_recovers_last_full_status_from_server_log(self):
+        earlier = (
+            "🟢 [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: BULLISH 🟢\n"
+            "• 구조 판정: READY | 평가 시각: 2026-12-10 14:00:00 KST\n"
+            "• 최종 방향: BULLISH (SOXX HH/HL)"
+        )
+        latest = (
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: BEARISH 🔴\n"
+            "• 구조 판정: READY | 평가 시각: 2026-12-10 14:10:00 KST\n"
+            "• 최종 방향: BEARISH (SOXX LH/LL)\n"
+            "• 추세 품질 진단: SOXX trend_ready=Y"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            log_path = Path(folder) / "server.log"
+            log_path.write_text(
+                "[2026-12-10 14:00:01] previous status\n"
+                + earlier
+                + "\n[2026-12-10 14:10:01] latest status\n"
+                + latest
+                + "\n[2026-12-10 14:11:00] process stopping\n",
+                encoding="utf-8",
+            )
+            self.namespace["LOG_ACTIVE_FILE"] = str(log_path)
+            self.namespace["LOG_DIR"] = folder
+            self.namespace["_market_regime_read_last_usa_status_message_from_log"] = (
+                self.installed["_market_regime_read_last_usa_status_message_from_log"]
+            )
+            self.state["markets"]["USA"] = {
+                "last_swing_structure_notice_direction": "BULLISH",
+                "last_swing_structure_notice_key": "HH_HL:old",
+            }
+
+            result = {
+                "evaluated": False,
+                "duplicate_bar": True,
+                "status": "DATA_WAIT",
+                "direction": "WAIT",
+            }
+            self.assertTrue(self.startup_notice("USA", result, self.now))
+
+        self.assertEqual(len(self.messages), 1)
+        message = self.messages[0]
+        self.assertIn("[STARTUP DIRECTION] 이전 최종 상태 복원", message)
+        self.assertIn("원본 평가 시각: 2026-12-10T14:10:00+09:00 KST", message)
+        self.assertIn("• 최종 방향: BEARISH (SOXX LH/LL)", message)
+        self.assertIn("• 추세 품질 진단: SOXX trend_ready=Y", message)
+        self.assertNotIn("BULLISH (상승)", message)
+        self.assertIn("USA", self.state["last_status_messages"])
+        self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
+
+    def test_full_last_usa_status_message_is_restored_before_compact_structure_snapshot(self):
+        self.state["last_status_messages"] = {
+            "USA": {
+                "message": (
+                    "🟢 [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: BULLISH 🟢\n"
+                    "• 구조 판정: READY | 세션: REGULAR | 평가 시각: 2026-12-10 15:55:00 KST\n"
+                    "• 6개 ETF 통합 점수(참고용): +28.50/100\n"
+                    "• 추세 품질 진단: SOXX trend_ready=Y\n"
+                    "• 최종 방향: BULLISH (SOXX HH/HL)\n"
+                    "• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용"
+                ),
+                "created_at": "2026-12-10T15:55:00+09:00",
+                "direction": "BULLISH",
+                "status": "READY",
+                "source_key": "SOXX:1796885700",
+                "direction_source": "SOXX_STRUCTURE",
+            }
+        }
+        # A compact pivot snapshot also exists; the complete previous message wins.
+        self.state["markets"]["USA"] = {
+            "last_swing_structure_snapshot": {
+                "direction": "BEARISH",
+                "pattern": "LH_LL",
+                "high": {"label": "LH", "index": 20, "timestamp": 1796885500, "price": 47.0},
+                "low": {"label": "LL", "index": 21, "timestamp": 1796885560, "price": 46.5},
+            }
+        }
+        result = {
+            "evaluated": False,
+            "duplicate_bar": True,
+            "status": "DATA_WAIT",
+            "direction": "WAIT",
+        }
+
+        self.assertTrue(self.startup_notice("USA", result, self.now))
+        self.assertEqual(len(self.messages), 1)
+        message = self.messages[0]
+        self.assertIn("[STARTUP DIRECTION] 이전 최종 상태 복원", message)
+        self.assertIn("원본 평가 시각: 2026-12-10T15:55:00+09:00 KST", message)
+        self.assertIn("• 6개 ETF 통합 점수(참고용): +28.50/100", message)
+        self.assertIn("• 추세 품질 진단: SOXX trend_ready=Y", message)
+        self.assertIn("• 최종 방향: BULLISH (SOXX HH/HL)", message)
+        self.assertIn("저장된 이전 평가 메시지 복원입니다.", message)
+        self.assertNotIn("이전 마지막 확정 방향: BEARISH", message)
+        self.assertNotIn("[STARTUP STRUCTURE]", message)
+        self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
 
     def test_saved_soxx_structure_snapshot_is_restored_first_on_restart(self):
         self.state["markets"]["USA"] = {
