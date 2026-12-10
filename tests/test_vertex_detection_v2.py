@@ -55,12 +55,32 @@ class VertexDetectionV2Tests(unittest.TestCase):
         self.assertEqual(result["structure_pattern"], "MIXED_STRUCTURE")
         self.assertFalse(result["entry_direction"])
 
-    def test_requires_ten_bars_and_two_confirmed_pivots_of_each_type(self):
-        rows = bars([10, 11, 15, 12, 10, 11, 16, 13, 11, 12],
-                    [9, 8, 7, 6, 8, 9, 10, 8, 7, 9])
-        self.assertEqual(analyze_vertex_detection_v2(rows[:9], 12)["direction"], "WAIT")
-        flat = bars([10] * 10, [9] * 10)
-        self.assertEqual(analyze_vertex_detection_v2(flat, 10)["direction"], "WAIT")
+    def test_accepts_confirmed_two_pivot_structure_before_15_bars(self):
+        rows = bars(
+            [10, 11, 15, 12, 10, 11, 16, 13, 12],
+            [9, 8, 7, 6, 8, 9, 10, 7, 8],
+        )
+        result = analyze_vertex_detection_v2(rows, 12)
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["structure_pattern"], "HH_HL")
+        self.assertEqual(result["bar_count"], 9)
+
+    def test_scans_only_latest_15_bars_without_waiting_for_more(self):
+        prefix = bars([50, 60], [1, 2])
+        recent = bars(
+            [10, 11, 15, 12, 10, 11, 16, 13, 12] + [12] * 6,
+            [9, 8, 7, 6, 8, 9, 10, 7, 8] + [8] * 6,
+        )
+        result = analyze_vertex_detection_v2(prefix + recent, 12)
+        self.assertEqual(result["bar_count"], 15)
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(all(p["timestamp"] >= recent[0]["timestamp"] for p in result["pivot_highs"]))
+        self.assertTrue(all(p["timestamp"] >= recent[0]["timestamp"] for p in result["pivot_lows"]))
+
+    def test_flat_bars_wait_for_two_confirmed_pivots(self):
+        flat = bars([10] * 15, [9] * 15)
+        result = analyze_vertex_detection_v2(flat, 10)
+        self.assertEqual(result["direction"], "WAIT")
 
     def test_reversal_creates_opposite_direction_entry(self):
         rows = bars(
