@@ -1,0 +1,212 @@
+"""Regression tests for Vertex Detection V1 inverse-pivot-high direction rules."""
+import unittest
+
+from vertex_detection import (
+    STRATEGY_ID,
+    analyze_vertex_detection,
+    analyze_usa_vertex_detection,
+    confirmed_inverse_pivot_highs,
+)
+
+
+BASE_TS = 1_800_000_000
+
+
+def make_bars(highs, lows=None):
+    """Build completed 1-minute OHLC rows; lows intentionally vary independently."""
+    lows = lows or [value - 0.5 for value in highs]
+    return [
+        {
+            "timestamp": BASE_TS + index * 60,
+            "open": float(high) - 0.2,
+            "high": float(high),
+            "low": float(low),
+            "close": float(high) - 0.1,
+            "volume": 1000,
+        }
+        for index, (high, low) in enumerate(zip(highs, lows))
+    ]
+
+
+def pivot(timestamp, index, price):
+    return {
+        "timestamp": timestamp,
+        "index": index,
+        "price": float(price),
+    }
+
+
+class ConfirmedInversePivotDetectionTests(unittest.TestCase):
+    def test_only_completed_right_side_bars_confirm_a_pivot_high(self):
+        bars = make_bars([1, 2, 5])
+        self.assertEqual(confirmed_inverse_pivot_highs(bars), [])
+        bars.append(make_bars([2])[0] | {"timestamp": BASE_TS + 5 * 60})
+        self.assertEqual(len(confirmed_inverse_pivot_highs(bars)), 1)
+        self.assertEqual(confirmed_inverse_pivot_highs(bars)[0]["price"], 5.0)
+
+    def test_pivot_high_detection_does_not_use_low_pivots(self):
+        highs = [1, 2, 5, 3, 1, 2, 6, 3, 1]
+        bars_a = make_bars(highs, [0, 0, 0, 0, 0, 0, 0, 0, 0])
+        bars_b = make_bars(highs, [8, 1, 7, 0, 9, 1, 8, 0, 9])
+        self.assertEqual(
+            confirmed_inverse_pivot_highs(bars_a),
+            confirmed_inverse_pivot_highs(bars_b),
+        )
+
+
+class VertexDirectionComparisonTests(unittest.TestCase):
+    def test_higher_new_inverse_pivot_high_sets_bullish(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
+        result = analyze_vertex_detection(
+            bars,
+            6.2,
+            previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["new_vertex"])
+        self.assertTrue(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "BULLISH")
+        self.assertTrue(result["bullish_setup"])
+        self.assertFalse(result["bearish_setup"])
+
+    def test_lower_new_inverse_pivot_high_sets_bearish(self):
+        bars = make_bars([1, 2, 6, 3, 1, 2, 5, 3, 1])
+        result = analyze_vertex_detection(
+            bars,
+            5.1,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 6),
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["new_vertex"])
+        self.assertTrue(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "BEARISH")
+        self.assertTrue(result["bearish_setup"])
+        self.assertFalse(result["bullish_setup"])
+
+    def test_first_new_higher_vertex_after_bullish_bootstrap_creates_first_buy_candidate(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
+        result = analyze_vertex_detection(
+            bars,
+            6.2,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["new_vertex"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "BULLISH")
+        self.assertTrue(result["bullish_setup"])
+        self.assertFalse(result["bearish_setup"])
+
+    def test_higher_vertex_after_bullish_entry_does_not_create_another_buy(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
+        result = analyze_vertex_detection(
+            bars,
+            6.2,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+            last_entry_direction="BULLISH",
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["new_vertex"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+        self.assertFalse(result["bullish_setup"])
+        self.assertFalse(result["bearish_setup"])
+
+    def test_equal_new_vertex_retains_previous_direction_without_buy(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2, 5, 3, 1])
+        result = analyze_vertex_detection(
+            bars,
+            5.1,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["new_vertex"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+
+    def test_no_new_vertex_keeps_the_previous_direction(self):
+        bars = make_bars([1, 2, 5, 3, 2, 2, 1, 1, 0.9])
+        result = analyze_vertex_detection(
+            bars,
+            3.9,
+            previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["new_vertex"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+
+    def test_first_run_seeds_direction_without_replaying_trade(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
+        result = analyze_vertex_detection(bars, 6.2)
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["bootstrap"])
+        self.assertFalse(result["new_vertex"])
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+
+    def test_first_run_with_one_vertex_waits_for_the_next_vertex(self):
+        bars = make_bars([1, 2, 5, 3, 1, 2])
+        result = analyze_vertex_detection(bars, 2.0)
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertTrue(result["bootstrap"])
+        self.assertFalse(result["direction_changed"])
+        self.assertIsNotNone(result["latest_pivot_high"])
+
+    def test_multiple_new_vertices_are_processed_one_at_a_time(self):
+        bars = make_bars([
+            1, 2, 5, 3, 1, 2, 6, 3, 1, 2, 4, 3, 1, 2
+        ])
+        first = analyze_vertex_detection(
+            bars,
+            6.1,
+            previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+        )
+        self.assertEqual(first["direction"], "BULLISH")
+        self.assertEqual(first["latest_pivot_high"]["price"], 6.0)
+
+        second = analyze_vertex_detection(
+            bars,
+            4.1,
+            previous_direction="BULLISH",
+            previous_pivot_high=first["latest_pivot_high"],
+        )
+        self.assertEqual(second["direction"], "BEARISH")
+        self.assertEqual(second["latest_pivot_high"]["price"], 4.0)
+
+    def test_usa_trade_signal_maps_bullish_to_soxl_and_bearish_to_soxs(self):
+        bullish_bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
+        bearish_bars = make_bars([1, 2, 6, 3, 1, 2, 5, 3, 1])
+        bullish = analyze_usa_vertex_detection(
+            bullish_bars,
+            soxx_price=6.2,
+            previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+            source_key="SOXX:1800000480",
+        )
+        bearish = analyze_usa_vertex_detection(
+            bearish_bars,
+            soxx_price=5.1,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 6),
+            source_key="SOXX:1800000480",
+        )
+        self.assertEqual(STRATEGY_ID, "VERTEX_DETECTION_V1")
+        self.assertEqual(bullish["trade_signal"]["strategy_id"], STRATEGY_ID)
+        self.assertEqual(bullish["trade_signal"]["entry"]["ticker"], "SOXL")
+        self.assertEqual(bullish["trade_signal"]["entry"]["direction"], "BULLISH")
+        self.assertEqual(bearish["trade_signal"]["entry"]["ticker"], "SOXS")
+        self.assertEqual(bearish["trade_signal"]["entry"]["direction"], "BEARISH")
+        self.assertTrue(bearish["trade_signal"]["exit_by_direction"]["BULLISH"]["triggered"])
+        self.assertTrue(bullish["trade_signal"]["exit_by_direction"]["BEARISH"]["triggered"])
+
+
+if __name__ == "__main__":
+    unittest.main()

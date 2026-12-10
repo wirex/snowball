@@ -1,0 +1,155 @@
+"""Telegram-only notices for confirmed Vertex Detection V1 inverse-pivot highs."""
+import time
+import unittest
+
+from market_regime_runtime import install_market_regime_runtime
+
+
+STRATEGY_ID = "VERTEX_DETECTION_V1"
+BASE_TS = 1_800_000_000
+
+
+class UsaVertexNoticeTests(unittest.TestCase):
+    def _runtime(self):
+        messages = []
+        logs = []
+
+        def sender(message, **kwargs):
+            messages.append((message, kwargs))
+            return True
+
+        namespace = {
+            "send_telegram_message": sender,
+            "log_to_file": logs.append,
+            "_market_regime_state_save": lambda: True,
+            "fetch_current_price": (
+                lambda ticker, mode=None: 45.67
+                if ticker == "SOXL" and mode == "USA" else 0.0
+            ),
+            "USA_LIVE_QUOTE": {
+                "SOXL": {
+                    "price": 45.67,
+                    "prior_close": 44.55,
+                    "day_change_pct": 2.51,
+                    "ts": time.time(),
+                }
+            },
+        }
+        installed = install_market_regime_runtime(namespace)
+        return (
+            installed["_market_regime_notify_usa_vertex_detection"],
+            messages,
+            logs,
+        )
+
+    @staticmethod
+    def _signal(
+        *,
+        direction="BEARISH",
+        direction_changed=True,
+        entry_direction=None,
+        pivot_number=1,
+    ):
+        previous = {
+            "index": 12,
+            "timestamp": BASE_TS + 12 * 60,
+            "price": 133.54,
+        }
+        latest = {
+            "index": 22 + pivot_number,
+            "timestamp": BASE_TS + (22 + pivot_number) * 60,
+            "price": (
+                132.90 - (pivot_number * 0.05)
+                if direction == "BEARISH"
+                else 134.10 + (pivot_number * 0.05)
+            ),
+        }
+        key = (
+            f"VERTEX:{previous['timestamp']}:{previous['price']:.8f}>"
+            f"{latest['timestamp']}:{latest['price']:.8f}"
+        )
+        if entry_direction is None:
+            entry_direction = direction if direction_changed else ""
+        return {
+            "market_direction": direction,
+            "entry_direction": entry_direction,
+            "trade_signal": {
+                "status": "READY",
+                "strategy_id": STRATEGY_ID,
+                "source_key": f"SOXX:{latest['timestamp'] + 60}",
+            },
+            "vertex": {
+                "new_vertex": True,
+                "direction_changed": direction_changed,
+                "entry_direction": entry_direction,
+                "previous_pivot_high": previous,
+                "latest_pivot_high": latest,
+                "pivot_key": key,
+                "high_change_pct": (
+                    (latest["price"] / previous["price"] - 1.0) * 100.0
+                ),
+                "diagnostic": (
+                    f"INVERSE PIVOT {previous['price']:.4f} -> "
+                    f"{latest['price']:.4f}"
+                ),
+            },
+        }
+
+    def test_new_lower_vertex_announces_bearish_and_deduplicates(self):
+        notify, messages, logs = self._runtime()
+        state = {}
+        signal = self._signal()
+
+        self.assertTrue(notify(signal, state))
+        self.assertEqual(len(messages), 1)
+        message, kwargs = messages[0]
+        self.assertFalse(kwargs["apply_direction_light"])
+        self.assertIn("[USA] [VERTEX DETECTION] BEARISH", message)
+        self.assertIn("VERTEX_DETECTION_V1", message)
+        self.assertIn("이전 역피봇 고점: 133.5400", message)
+        self.assertIn("새 역피봇 고점: 132.8500", message)
+        self.assertIn("SOXS 매수(BUY)", message)
+        self.assertNotIn("HH/HL", message)
+        self.assertNotIn("LH/LL", message)
+        self.assertNotIn("BOS", message)
+        self.assertNotIn("VIXY", message)
+        self.assertNotIn("SOXX 현재가", message)
+
+        self.assertFalse(notify(signal, state))
+        self.assertEqual(len(messages), 1)
+        self.assertTrue(logs)
+
+    def test_first_new_bullish_vertex_after_bootstrap_announces_first_soxl_buy(self):
+        notify, messages, _logs = self._runtime()
+        state = {}
+        signal = self._signal(
+            direction="BULLISH",
+            direction_changed=False,
+            entry_direction="BULLISH",
+        )
+        self.assertTrue(notify(signal, state))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("복원된 BULLISH 방향의 첫 진입 신호", messages[0][0])
+        self.assertIn("SOXL 매수(BUY)", messages[0][0])
+
+    def test_same_direction_new_vertex_notifies_without_another_buy(self):
+        notify, messages, _logs = self._runtime()
+        state = {}
+        first = self._signal(direction="BULLISH", direction_changed=True)
+        self.assertTrue(notify(first, state))
+
+        second = self._signal(
+            direction="BULLISH",
+            direction_changed=False,
+            entry_direction="",
+            pivot_number=2,
+        )
+        self.assertTrue(notify(second, state))
+        self.assertEqual(len(messages), 2)
+        self.assertIn("BULLISH 유지", messages[1][0])
+        self.assertIn("같은 방향 추가 매수 없음", messages[1][0])
+        self.assertNotIn("SOXL 매수(BUY)", messages[1][0])
+
+
+if __name__ == "__main__":
+    unittest.main()

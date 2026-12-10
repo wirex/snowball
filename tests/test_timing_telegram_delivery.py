@@ -172,18 +172,18 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "data_key": f"bull-{index}",
                 "status": "READY",
                 "direction": "BULLISH",
-                "direction_source": "SOXX_STRUCTURE",
+                "direction_source": "VERTEX_DETECTION_V1",
                 "confidence": 70.0,
                 "score": 25.0,
                 "usa_timing_5m_bucket": 100 + index,
-                "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
+                "usa_timing_5m_diagnostic": "SOXX_VERTEX_5M",
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
-        self.assertIn("[SOXX STRUCTURE] BULLISH 방향 확정", messages[0])
-        self.assertIn("SOXX HH/HL·LH/LL 구조만 공식 방향", messages[0])
+        self.assertIn("[VERTEX DETECTION] BULLISH 방향 확정", messages[0])
+        self.assertIn("SOXX 확정 역피봇 고점 2개만 공식 방향", messages[0])
         self.assertIn("BULLISH 2/2 완료", messages[0])
-        self.assertIn("SOXX BOS 및 서로 다른 완료 1분봉 2회 확인", messages[0])
+        self.assertIn("새 역피봇 고점으로 방향 전환이 확정되면", messages[0])
         self.assertEqual(state["sheet_rows"], [])
 
     def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
@@ -192,10 +192,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V1",
             "confidence": 82.0,
             "score": -35.52,
-            "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
+            "usa_timing_5m_diagnostic": "SOXX_VERTEX_5M",
         }
         self.assertFalse(notify("USA", {
             **base, "data_key": "bearish-5m-100", "usa_timing_5m_bucket": 100,
@@ -209,7 +209,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("BEARISH 2/2 완료", messages[0])
-        self.assertIn("[SOXX STRUCTURE] BEARISH 방향 확정", messages[0])
+        self.assertIn("[VERTEX DETECTION] BEARISH 방향 확정", messages[0])
         self.assertEqual(state["sheet_rows"], [])
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
@@ -225,7 +225,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "confidence": 75.0,
                 "score": 18.68,
                 "usa_timing_5m_bucket": 200 + index,
-                "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
+                "usa_timing_5m_diagnostic": "SOXX_VERTEX_5M",
             }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertEqual(state["sheet_rows"], [])
@@ -261,7 +261,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     if mode == "USA":
                         payload.update({
                             "usa_timing_5m_bucket": 300 + index,
-                            "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
+                            "usa_timing_5m_diagnostic": "SOXX_VERTEX_5M",
                         })
                     sent = notify(mode, payload, now_kst=now)
                     self.assertEqual(sent, index == 2)
@@ -421,7 +421,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "confidence": 85.0,
                 "score": 24.0,
                 "usa_timing_5m_bucket": 400 + index,
-                "usa_timing_5m_diagnostic": "ALIGNED_SOXX_VIXY",
+                "usa_timing_5m_diagnostic": "SOXX_VERTEX_5M",
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
 
@@ -449,7 +449,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "state_load_error": False,
             "markets": {"USA": {}},
             "notifications": {
-                "USA": {"usa_structure_status_key": "SOXX:1796783520"}
+                "USA": {"usa_vertex_status_key": "SOXX:1796783520"}
             },
         }
 
@@ -500,9 +500,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         result = {
             "evaluated": True,
             "direction": "WAIT",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V1",
             "status": "WAIT",
-            "swing_structure_trade": {
+            "vertex_detection": {
                 "source_key": "SOXX:1796783520",
                 "session": "AFTER",
                 "reason": "SOXX 구조 불일치·미확정 대기",
@@ -692,7 +692,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         # Boot sends one wait notice per selected market before market data is ready.
         self.assertTrue(notice("KOR", None, now_kst=fixed_now))
         self.assertIn("[KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[0])
+        self.assertIn("현재 방향: WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, {"KOR", "USA"})
         self.assertEqual(sheet_rows, [])  # WAIT notice is never written.
@@ -713,16 +713,16 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # The initial USA WAIT notice must not consume the startup latch.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", messages[1])
+        self.assertIn("현재 방향: WAIT", messages[1])
         self.assertNotIn("BEARISH", messages[1])
         self.assertEqual(pending, {"USA"})
 
-        # USA's current direction must come from SOXX structure. The
+        # USA's current direction must come from Vertex Detection V1. The
         # reference-model confidence and the 5m persistence counter do not
         # suppress the structure direction; entry checks remain independent.
         usa_first = {
             "evaluated": True, "duplicate_bar": False, "status": "READY",
-            "direction": "BULLISH", "direction_source": "SOXX_STRUCTURE",
+            "direction": "BULLISH", "direction_source": "VERTEX_DETECTION_V1",
             "composite_reference": {"score": 29.98, "confidence": 45.0},
             "usa_direction_confirmation_count": 1,
             "usa_direction_confirmed": False,
@@ -735,8 +735,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("6개 ETF 참고 점수: +29.98/100", messages[2])
         self.assertIn("판정: READY", messages[2])
         self.assertIn("6개 ETF 참고 합의도: 45%", messages[2])
-        self.assertIn("BOS", messages[2])
-        self.assertIn("완료 1분봉 2회", messages[2])
+        self.assertIn("Vertex Detection V1", messages[2])
+        self.assertIn("역피봇 고점", messages[2])
         self.assertNotIn("판정 품질 미충족", messages[2])
         self.assertNotIn("KOR", messages[2])
         self.assertEqual(pending, set())
@@ -772,7 +772,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     "last_confirmed_score": -13.95,
                     "last_confirmed_confidence": 77.0,
                     "last_confirmed_at": "2026-12-09T19:35:00+09:00",
-                    "last_confirmed_direction_source": "SOXX_STRUCTURE",
+                    "last_confirmed_direction_source": "VERTEX_DETECTION_V1",
                     "last_confirmed_sample_count": 2,
                     "last_confirmed_sample_bucket": 401,
                 },
@@ -833,20 +833,20 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # USA must not present a saved BEARISH snapshot as the current direction.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("현재 방향 확인 대기", messages[1])
+        self.assertIn("재시작 후 방향 확인 대기", messages[1])
         self.assertNotIn("BEARISH", messages[1])
         self.assertNotIn("저장된 마지막 확정 방향", messages[1])
         self.assertEqual(pending, {"USA"})
         self.assertEqual(sheet_rows, [])
 
-        # A live SOXX BULLISH structure overrides the persisted BEARISH snapshot,
+        # A live Vertex BULLISH direction overrides the persisted BEARISH snapshot,
         # even while reference consensus is weak and 5m persistence is 1/2.
         live_bullish = {
             "evaluated": True,
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V1",
             "composite_reference": {"score": -13.95, "confidence": 45.0},
             "usa_direction_confirmation_count": 1,
             "usa_direction_confirmed": False,
@@ -903,7 +903,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V1",
             "bar_key": "soxx-20261209-2005",
             "usa_timing_5m_bucket": 400,
             "composite_reference": {"score": -9.43, "confidence": 77.0},
@@ -916,7 +916,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         saved = persisted["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
         self.assertEqual(saved["last_confirmed_score"], -9.43)
-        self.assertEqual(saved["last_confirmed_direction_source"], "SOXX_STRUCTURE")
+        self.assertEqual(saved["last_confirmed_direction_source"], "VERTEX_DETECTION_V1")
         self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
         self.assertEqual(saved["last_confirmed_sample_count"], 2)
         self.assertEqual(saved["last_confirmed_sample_bucket"], 401)
@@ -925,7 +925,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(rolled["last_direction"], "WAIT")
         self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
         self.assertEqual(rolled["last_confirmed_score"], -9.43)
-        self.assertEqual(rolled["last_confirmed_direction_source"], "SOXX_STRUCTURE")
+        self.assertEqual(rolled["last_confirmed_direction_source"], "VERTEX_DETECTION_V1")
         self.assertEqual(rolled["last_confirmed_sample_count"], 2)
         self.assertEqual(rolled["last_confirmed_sample_bucket"], 401)
 
@@ -937,7 +937,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         persisted = {
             "state_load_error": False,
             "markets": {"USA": {}},
-            "notifications": {"USA": {"usa_structure_status_key": "same-structure-key"}},
+            "notifications": {"USA": {"usa_vertex_status_key": "same-structure-key"}},
         }
         namespace = {
             "__builtins__": __builtins__,
@@ -976,9 +976,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V1",
             "composite_reference": {"score": 12.5, "confidence": 82.0},
-            "swing_structure_trade": {
+            "vertex_detection": {
                 "source_key": "same-structure-key",
                 "session": "DAY",
             },
