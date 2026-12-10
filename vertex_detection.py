@@ -191,6 +191,7 @@ def analyze_vertex_detection(
     last_entry_direction="",
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
+    min_reversal_pct=MIN_REVERSAL_PCT,
 ):
     """Track inverse-pivot highs and reverse only on confirmed opposite structure breaks.
 
@@ -245,6 +246,7 @@ def analyze_vertex_detection(
         "bearish_setup": False,
         "diagnostic": "VERTEX_DETECTION_V1=WAIT",
         "reason": "",
+        "min_reversal_pct": round(max(0.0, _finite(min_reversal_pct, MIN_REVERSAL_PCT)), 4),
     }
     required_bars = max(MIN_BARS, left + right + 2)
     if len(rows) < required_bars:
@@ -259,7 +261,8 @@ def analyze_vertex_detection(
         return result
 
     pivots = confirmed_inverse_pivot_highs(
-        rows, left_bars=left, right_bars=right
+        rows, left_bars=left, right_bars=right,
+        min_reversal_pct=min_reversal_pct,
     )
     low_pivots = confirmed_inverse_pivot_lows(
         rows, left_bars=left, right_bars=right
@@ -506,6 +509,7 @@ def analyze_usa_vertex_detection(
     last_entry_direction="",
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
+    min_reversal_pct=MIN_REVERSAL_PCT,
 ):
     """Build the shared platform-neutral trade signal from SOXL vertices."""
     vertex = analyze_vertex_detection(
@@ -517,6 +521,7 @@ def analyze_usa_vertex_detection(
         last_entry_direction=last_entry_direction,
         left_bars=left_bars,
         right_bars=right_bars,
+        min_reversal_pct=min_reversal_pct,
     )
     direction = str(vertex.get("direction") or "WAIT").upper()
     entry_direction = str(vertex.get("entry_direction") or "").upper()
