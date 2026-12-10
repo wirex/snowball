@@ -93,6 +93,9 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         self.assertIn('"SOXL", 1, max_bars=1600', snapshot)
         self.assertIn("pivot_high_history=pivot_high_history", snapshot)
         self.assertIn("pivot_low_history=pivot_low_history", snapshot)
+        self.assertIn("aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)", snapshot)
+        self.assertIn("entry_candidate_direction == candidate_direction", snapshot)
+        self.assertIn('"15M_DIRECTION_1M_ENTRY"', snapshot)
         self.assertNotIn('"SOXX"', snapshot)
         self.assertNotIn('"VIXY"', snapshot)
 
@@ -102,6 +105,8 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         self.assertIn("당일 누적 확정 SOXL 피봇", runtime)
         self.assertIn("HH+HL=BULLISH", runtime)
         self.assertIn("LH+LL=BEARISH", runtime)
+        self.assertIn("완료 15분봉", runtime)
+        self.assertIn("완료 1분봉", runtime)
         self.assertNotIn("구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기", runtime)
         self.assertIn("VERTEX_DETECTION_V2", runtime)
         self.assertIn("추가 매수 없음", runtime)
