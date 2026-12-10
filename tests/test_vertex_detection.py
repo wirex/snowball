@@ -42,6 +42,8 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
         bars = make_bars(
             [35.00, 35.10, 35.06, 35.08, 35.02, 35.20, 35.15, 35.00, 34.90],
         )
+        for bar in bars:
+            bar["close"] = bar["high"]
         pivots = confirmed_inverse_pivot_highs(bars)
         self.assertEqual([round(item["price"], 2) for item in pivots], [35.20])
 
@@ -49,6 +51,8 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
         bars = make_bars(
             [35.70, 35.40, 35.20, 35.28, 35.22, 35.30, 35.18, 35.24, 35.10, 35.16, 34.95],
         )
+        for bar in bars:
+            bar["close"] = bar["high"]
         pivots = confirmed_inverse_pivot_highs(bars)
         self.assertLessEqual(len(pivots), 1)
 
