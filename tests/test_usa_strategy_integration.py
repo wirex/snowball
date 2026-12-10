@@ -26,6 +26,9 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         self.assertIn("analyze_completed_close_points as analyze_market_trend", self.server)
         self.assertNotIn("from market_regime_strategy import analyze_trend", self.server)
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.regime)
+        self.assertIn('"PIVOT_EARLY_EXIT"', self.regime)
+        self.assertIn("vertex_pivot_exit_latch", self.regime)
+        self.assertIn("PIVOT_EARLY_EXIT_ATR_MULTIPLIER = 0.1", (ROOT / "vertex_detection.py").read_text(encoding="utf-8"))
         self.assertNotIn("from runtime_loop import", self.server)
         self.assertNotIn("t_data.start()", self.server)
 
