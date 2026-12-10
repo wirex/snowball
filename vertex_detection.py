@@ -182,6 +182,7 @@ def analyze_vertex_detection(
     pivot high updates the comparison baseline but cannot reverse direction by
     itself; two completed closes beyond the opposite support/resistance are
     required.
+    """
     rows = _clean_bars(candles)
     price = _finite(current_price)
     saved_direction = str(previous_direction or "").upper().strip()
