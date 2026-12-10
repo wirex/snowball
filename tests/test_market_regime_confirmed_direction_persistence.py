@@ -160,9 +160,17 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
             "direction": "WAIT",
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
-        self.assertIn("현재 방향: 최신 완료봉 데이터 확인 중", self.messages[0])
-        self.assertNotIn("BULLISH", self.messages[0])
-        self.assertNotIn("저장된 마지막 확정 방향", self.messages[0])
+        message = self.messages[0]
+        # The prior SOXX-confirmed direction is restored as historical status,
+        # never as a new live direction or order instruction.
+        self.assertIn("이전 마지막 확정 방향: BULLISH (상승)", message)
+        self.assertIn("이전 마지막 SOXX 구조: HH/HL 상승 구조", message)
+        self.assertIn(
+            "피벗 가격: 이전 버전에서 상세 피벗은 저장되지 않았습니다.",
+            message,
+        )
+        self.assertNotIn("현재 방향: BULLISH", message)
+        self.assertIn("신규 매매 신호나 주문 지시가 아닙니다.", message)
         self.assertEqual(
             self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], set()
         )
