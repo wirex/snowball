@@ -24,15 +24,17 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn('_auto_off_blocks_kis_submit("before-kis-post")', ORDER)
         self.assertIn('"reason": "AUTO_OFF"', ORDER)
         self.assertIn("if is_observation_mode() and is_manual:", ORDER)
+        preflight = ORDER.index("pf = preflight_trade(")
         gate = ORDER.index('_auto_off_blocks_kis_submit("before-kis-post")')
         sheet_request = ORDER.index("_order_request_message =")
         kis_post = ORDER.index('kis_request("POST", url')
+        self.assertLess(preflight, gate)
         self.assertLess(gate, sheet_request)
         self.assertLess(sheet_request, kis_post)
 
     def test_auto_off_does_not_skip_decision_preflight_or_read_only_queries(self):
         self.assertIn("preflight_trade(", ORDER)
-        self.assertIn("account_balance(mode=mode, force=True)", ORDER)
+        self.assertIn("account_balance(mode=mode,force=True)", ORDER)
         self.assertIn("execute_order(", ORDER)
         self.assertNotIn("record_usa_observation_virtual_signal(", ORDER)
         self.assertNotIn('update_trading_status(state="OBSERVATION"', ORDER)
