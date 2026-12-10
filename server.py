@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.11
+# Version: 12.10.12
+# 12.10.12: Deliver confirmed SOXX structure notices and accept current SOXX strategy trade-event titles.
 # 12.10.11: Fix unterminated USA session schedule string in the startup banner.
 # 12.10.10: Add USA AFTER pre-GAP sell-only liquidation window; retain verified close supervisor safeguards.
 # 12.10.09: Rename the SOXX swing-structure strategy identifier to SOXX_STRUCTURE_EDGE_V1; trading logic unchanged.
@@ -153,7 +154,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.11"
+VERSION = "12.10.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1860,6 +1861,7 @@ def send_telegram_message(
     # Standard confirmed strategy events are the one platform-owned trade message
     # format shared by every algorithm and are distinct from generic market chatter.
     _telegram_strategy_trade_signal = _is_telegram_strategy_trade_signal(msg)
+    _telegram_usa_structure_notice = _is_telegram_usa_structure_notice(msg)
     # Market-state chatter remains silent except for confirmed timing, execution,
     # startup, risk, or a standard strategy event delivered by the platform adapter.
     if not (
@@ -1869,6 +1871,7 @@ def send_telegram_message(
         or _telegram_startup_direction
         or _telegram_kor_crash_warning
         or _telegram_strategy_trade_signal
+        or _telegram_usa_structure_notice
     ):
         return False
 
@@ -4309,6 +4312,28 @@ def sync_sheet_settings():
         socket.setdefaulttimeout(default_timeout)
 
 
+
+def _is_telegram_usa_structure_notice(message):
+    """Allow only explicitly confirmed, observer-only SOXX structure notices."""
+    text = str(message or "")
+    title_is_structure_notice = bool(
+        re.search(
+            r"(?m)^\s*(?:🟢|🔴)\s+\[USA\]\s+"
+            r"\[SOXX STRUCTURE CONFIRMED\]\s+(?:BULLISH|BEARISH)\s*$",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+    has_strategy_id = bool(
+        re.search(
+            r"(?m)^\s*•\s*알고리즘\s*:\s*SOXX_STRUCTURE_EDGE_V1\s*$",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+    return title_is_structure_notice and has_strategy_id
+
+
 def _is_telegram_strategy_trade_signal(message):
     """Accept only confirmed platform trade events, including USA SOXL-labeled signals."""
     text = str(message or "")
@@ -4316,6 +4341,14 @@ def _is_telegram_strategy_trade_signal(message):
         re.search(
             r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[(?:KOR|USA)\]\s+"
             r"\[매매\]\s+(?:BUY|SELL)\b",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+    title_is_usa_soxx_structure = bool(
+        re.search(
+            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
+            r"\[SOXX STRUCTURE SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
@@ -4335,7 +4368,7 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    return (title_is_standard or title_is_usa_soxl) and has_strategy_id
+    return (title_is_standard or title_is_usa_soxx_structure or title_is_usa_soxl) and has_strategy_id
 
 
 def _is_trade_signal_sheet_row(message):
@@ -4346,6 +4379,13 @@ def _is_trade_signal_sheet_row(message):
     is_standard_trade_event = bool(
         re.search(
             r"\[(?:KOR|USA)\]\s+\[매매\]\s+(?:BUY|SELL)\s+[A-Z0-9][A-Z0-9._-]*\s*$",
+            title_line,
+            flags=re.IGNORECASE,
+        )
+    )
+    is_usa_soxx_structure_trade_event = bool(
+        re.search(
+            r"\[USA\]\s+\[SOXX STRUCTURE SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -4366,7 +4406,7 @@ def _is_trade_signal_sheet_row(message):
     )
     # Preserve the established KOR/legacy BUY-SELL rule. The new USA SOXL
     # title must also carry a strategy ID so generic direction chatter cannot pass.
-    return is_standard_trade_event or (is_usa_soxl_trade_event and has_strategy_id)
+    return is_standard_trade_event or ((is_usa_soxx_structure_trade_event or is_usa_soxl_trade_event) and has_strategy_id)
 
 
 def _is_system_version_sheet_row(message):
