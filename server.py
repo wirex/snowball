@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.33
+# Version: 12.10.36
+# 12.10.36: Read the SOXL Vertex ZigZag reversal percentage from the Google SETTING worksheet.
 # 12.10.33: Fix unterminated analyze_vertex_detection docstring; restore startup import.
 # 12.10.31: Prevent restored/same-direction Vertex states from liquidating opposite holdings; require a fresh confirmed direction reversal.
 # 12.10.28: Send Vertex bootstrap/restart notices from the data path and log Telegram false returns.
@@ -165,7 +166,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.35"
+VERSION = "12.10.36"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -603,6 +604,7 @@ LIVE_CONFIG = {
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
+    "VERTEX_REVERSAL_PERCENT": 0.3,   # USA SOXL 역피봇 ZigZag 반전 기준 (%)
     "HARD_STOP_PERCENT": 1.50,          # 국장 하드스탑 (%)
     "HARD_STOP_PERCENT_USA": 3.00,      # 미장 비상 하드스탑 (%)
     "MAX_DAILY_TRADES": 6,
@@ -4194,6 +4196,24 @@ def sync_sheet_settings():
                     f"⚠️ [SETTING] PROFIT_PCT 값 오류({row.get('PROFIT_PCT')!r}) — 0.1~100 범위의 양수가 필요",
                     interval_sec=300,
                 )
+
+        # 12.10.36: USA SOXL inverse-pivot ZigZag reversal threshold from SETTING.
+        # Accept 0.05~5.0%; blank/missing/invalid values preserve the last valid value.
+        if "VERTEX_REVERSAL_PERCENT" in row:
+            _raw_vertex_reversal_pct = row.get("VERTEX_REVERSAL_PERCENT")
+            if _raw_vertex_reversal_pct is not None and str(_raw_vertex_reversal_pct).strip():
+                _vertex_reversal_pct = parse_num(_raw_vertex_reversal_pct, float("nan"))
+                if math.isfinite(_vertex_reversal_pct) and 0.05 <= _vertex_reversal_pct <= 5.0:
+                    if float(LIVE_CONFIG.get("VERTEX_REVERSAL_PERCENT", 0.3) or 0.0) != _vertex_reversal_pct:
+                        LIVE_CONFIG["VERTEX_REVERSAL_PERCENT"] = float(_vertex_reversal_pct)
+                        updated_keys.append(f"VertexReversal={_vertex_reversal_pct:g}%")
+                else:
+                    log_event_keepalive(
+                        "SETTING_INVALID_VERTEX_REVERSAL_PERCENT",
+                        f"⚠️ [SETTING] VERTEX_REVERSAL_PERCENT 값 오류({_raw_vertex_reversal_pct!r}) "
+                        "— 0.05~5.0 범위 필요, 마지막 정상값 유지",
+                        interval_sec=300,
+                    )
 
         # HARD_STOP_PERCENT (국장)
         if "HARD_STOP_PERCENT" in row:
