@@ -38,7 +38,7 @@ def pivot(timestamp, index, price):
 
 class ConfirmedInversePivotDetectionTests(unittest.TestCase):
     def test_only_completed_right_side_bars_confirm_a_pivot_high(self):
-        bars = make_bars([1, 2, 5, 3, 1])
+        bars = make_bars([1, 2, 5])
         self.assertEqual(confirmed_inverse_pivot_highs(bars), [])
         bars.append(make_bars([2])[0] | {"timestamp": BASE_TS + 5 * 60})
         self.assertEqual(len(confirmed_inverse_pivot_highs(bars)), 1)
@@ -114,7 +114,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertEqual(result["entry_direction"], "")
 
     def test_no_new_vertex_keeps_the_previous_direction(self):
-        bars = make_bars([1, 2, 5, 3, 2, 3, 4, 4.5, 4.2])
+        bars = make_bars([1, 2, 5, 3, 2, 2, 1, 1, 0.9])
         result = analyze_vertex_detection(
             bars,
             3.9,
