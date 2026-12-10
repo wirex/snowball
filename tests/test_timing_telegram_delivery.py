@@ -438,6 +438,113 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("log_to_all(", publisher)
         self.assertNotIn("send_telegram_message(", publisher)
 
+    def test_usa_reference_diagnostics_are_file_logged_every_five_minutes_when_status_is_deduped(self):
+        fixed_now = datetime(
+            2026, 12, 10, 9, 3, 4, tzinfo=timezone(timedelta(hours=9))
+        )
+        file_logs = []
+        sheet_rows = []
+        diagnostic_calls = []
+        persisted = {
+            "state_load_error": False,
+            "markets": {"USA": {}},
+            "notifications": {
+                "USA": {"usa_structure_status_key": "SOXX:1796783520"}
+            },
+        }
+
+        namespace = {
+            "__builtins__": __builtins__,
+            "LIVE_CONFIG": {},
+            "_as_kst_datetime": lambda value=None: value or fixed_now,
+            "_market_regime_state_load": lambda: persisted,
+            "_market_regime_state_save": lambda: True,
+            "_market_regime_record_confirmed_direction": lambda *args, **kwargs: False,
+            "_market_regime_startup_direction_notice": lambda *args, **kwargs: False,
+            "_market_regime_notify_direction_change": lambda *args, **kwargs: False,
+            "_market_regime_notify_structure_break": lambda *args, **kwargs: False,
+            "_market_regime_status_message": (
+                lambda mode, result, now_kst=None, include_quality_diagnostics=False: (
+                    diagnostic_calls.append(
+                        (mode, include_quality_diagnostics, now_kst)
+                    )
+                    or "REFERENCE DIAGNOSTICS\\n• 추세 품질 진단: SOXX:READY"
+                )
+            ),
+            "get_usa_session": lambda _now=None: "AFTER",
+            "log_to_file": lambda message: file_logs.append(str(message)),
+            "log_to_all": lambda *args, **kwargs: sheet_rows.append(args),
+            "COL_SUMM": 14,
+            "log_event_keepalive": lambda *args, **kwargs: None,
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        # Rebind callbacks after installation so the publisher uses the test
+        # harness and never touches persisted state, Telegram, or real Sheets.
+        namespace["_market_regime_state_load"] = lambda: persisted
+        namespace["_market_regime_state_save"] = lambda: True
+        namespace["_market_regime_record_confirmed_direction"] = lambda *args, **kwargs: False
+        namespace["_market_regime_startup_direction_notice"] = lambda *args, **kwargs: False
+        namespace["_market_regime_notify_direction_change"] = lambda *args, **kwargs: False
+        namespace["_market_regime_notify_structure_break"] = lambda *args, **kwargs: False
+        namespace["_market_regime_status_message"] = (
+            lambda mode, result, now_kst=None, include_quality_diagnostics=False: (
+                diagnostic_calls.append(
+                    (mode, include_quality_diagnostics, now_kst)
+                )
+                or "REFERENCE DIAGNOSTICS\\n• 추세 품질 진단: SOXX:READY"
+            )
+        )
+
+        publish = namespace["_market_regime_publish_status"]
+        result = {
+            "evaluated": True,
+            "direction": "WAIT",
+            "direction_source": "SOXX_STRUCTURE",
+            "status": "WAIT",
+            "swing_structure_trade": {
+                "source_key": "SOXX:1796783520",
+                "session": "AFTER",
+                "reason": "SOXX 구조 불일치·미확정 대기",
+            },
+        }
+
+        # The official status key is already persisted, so the normal status
+        # and worksheet publication is suppressed. File-only diagnostics must
+        # still appear, including the full ETF quality section.
+        self.assertFalse(publish("USA", result, now_kst=fixed_now))
+        self.assertEqual(len(file_logs), 1)
+        self.assertIn("[REFERENCE DIAGNOSTICS]", file_logs[0])
+        self.assertIn("REFERENCE DIAGNOSTICS", file_logs[0])
+        self.assertIn("파일 로그 전용", file_logs[0])
+        self.assertEqual(diagnostic_calls[0][0:2], ("USA", True))
+        self.assertEqual(sheet_rows, [])
+
+        # No duplicate diagnostic is written inside the same five-minute bucket.
+        self.assertFalse(
+            publish(
+                "USA",
+                result,
+                now_kst=fixed_now + timedelta(minutes=1),
+            )
+        )
+        self.assertEqual(len(file_logs), 1)
+        self.assertEqual(sheet_rows, [])
+
+        # The next bucket records another read-only reference snapshot even
+        # though SOXX structure and the ordinary status key remain unchanged.
+        self.assertFalse(
+            publish(
+                "USA",
+                result,
+                now_kst=fixed_now + timedelta(minutes=2),
+            )
+        )
+        self.assertEqual(len(file_logs), 2)
+        self.assertEqual(len(diagnostic_calls), 2)
+        self.assertTrue(all(call[1] for call in diagnostic_calls))
+        self.assertEqual(sheet_rows, [])
+
     def test_telegram_gate_does_not_allow_session_or_full_status_messages(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
         source = path.read_text(encoding="utf-8")
