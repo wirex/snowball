@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.23
+# Version: 12.10.24
+# 12.10.24: Send Telegram immediately for each newly confirmed SOXL inverse pivot, independent of trade adapter gates.
 # 12.10.23: Log each newly confirmed SOXL inverse pivot independently of Telegram delivery.
 # 12.10.22: Use SOXL Vertex Detection V1 inverse-pivot highs as the USA direction authority.
 # 12.10.22: Restore the last saved Vertex Detection direction on restart.
@@ -159,7 +160,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.22"
+VERSION = "12.10.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
