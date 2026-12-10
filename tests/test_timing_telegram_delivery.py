@@ -468,7 +468,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     diagnostic_calls.append(
                         (mode, include_quality_diagnostics, now_kst)
                     )
-                    or "REFERENCE DIAGNOSTICS\\n• 추세 품질 진단: SOXX:READY"
+                    or "REFERENCE DIAGNOSTICS\n• 추세 품질 진단: SOXX:READY"
                 )
             ),
             "get_usa_session": lambda _now=None: "AFTER",
@@ -492,7 +492,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 diagnostic_calls.append(
                     (mode, include_quality_diagnostics, now_kst)
                 )
-                or "REFERENCE DIAGNOSTICS\\n• 추세 품질 진단: SOXX:READY"
+                or "REFERENCE DIAGNOSTICS\n• 추세 품질 진단: SOXX:READY"
             )
         )
 
