@@ -103,13 +103,6 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 
     if not bool(position.get("exit_requested", False)):
         return False
-    if is_observation_mode():
-        log_event_keepalive(
-            f"DECISION_EXIT_AUTO_OFF_{mode}_{ticker}",
-            f"👁️ [추세 청산 보류] [{mode}] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.",
-            interval_sec=180,
-        )
-        return False
     if not is_regular_auto_trade_session(mode, "SELL", now_kst):
         log_event_keepalive(
             f"DECISION_EXIT_SESSION_BLOCK_{mode}_{ticker}",
@@ -272,6 +265,24 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         order = {"status": "SUBMISSION_UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"}
 
     after_holdings = _decision_engine_market_holdings(mode)
+    if (
+        str(order.get("status") or "").upper() == "BLOCKED"
+        and "AUTO_OFF" in str(order.get("reason") or "").upper()
+    ):
+        # Keep the exit request and verified account snapshot, but never leave
+        # a fake pending broker order when AUTO OFF prevented submission.
+        state["pending_orders"][mode] = None
+        position["last_order_attempt_ts"] = 0.0
+        state["positions"][mode] = position
+        _decision_engine_trade_state_save()
+        log_event_keepalive(
+            f"DECISION_EXIT_AUTO_OFF_{mode}_{ticker}",
+            f"🟡 [추세 청산 신호 유지] [{mode}] {ticker} | "
+            "AUTO OFF — KIS 주문만 미전송, 방향·잔고·수동보호 확인은 정상 수행",
+            interval_sec=180,
+        )
+        return False
+
     if after_holdings is None:
         state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
         _decision_engine_trade_state_save()
