@@ -1,11 +1,13 @@
 """Telegram notices for newly confirmed SOXX swing structures in both directions."""
 import time
 import unittest
+from pathlib import Path
 
 from market_regime_runtime import install_market_regime_runtime
 
 
 STRATEGY_ID = "SOXX_STRUCTURE_EDGE_V1"
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class UsaStructureNoticeTests(unittest.TestCase):
@@ -117,10 +119,11 @@ class UsaStructureNoticeTests(unittest.TestCase):
         self.assertTrue(notify(changed, state))
         self.assertEqual(len(messages), 3)
 
-    def test_hh_hl_notice_announces_soxl_direction(self):
-        notify, messages, _logs = self._runtime([True])
+    def test_hh_hl_notice_announces_soxl_direction_and_every_new_pivot_pair(self):
+        notify, messages, _logs = self._runtime([True, True])
         state = {}
-        self.assertTrue(notify(self._signal("HH_HL"), state))
+        first = self._signal("HH_HL")
+        self.assertTrue(notify(first, state))
         message = messages[0][0]
         self.assertIn("[USA] [SOXX STRUCTURE CONFIRMED] BULLISH", message)
         self.assertIn("HH/HL 상승 구조", message)
@@ -131,6 +134,24 @@ class UsaStructureNoticeTests(unittest.TestCase):
         self.assertIn("순방향 매매 신호: SOXL 매수 (BUY)", message)
         self.assertIn("새 구조 확정 알림", message)
         self.assertNotIn("BOS", message)
+
+        # A newly confirmed HL pivot is a new structure pair and must notify again.
+        changed = self._signal("HH_HL")
+        changed["soxx"]["latest_hl"]["index"] += 1
+        changed["soxx"]["latest_hl"]["timestamp"] += 60
+        changed["soxx"]["latest_hl"]["price"] = 133.50
+        self.assertTrue(notify(changed, state))
+        self.assertEqual(len(messages), 2)
+
+    def test_confirmed_bearish_structure_notice_bypasses_inverse_trade_filter(self):
+        server = (ROOT / "server.py").read_text(encoding="utf-8")
+        send_start = server.index("def send_telegram_message(")
+        filter_start = server.index(
+            "if (\\n        not _manual_command_output", send_start
+        )
+        filter_end = server.index("# USA NY 20:00", filter_start)
+        inverse_filter = server[filter_start:filter_end]
+        self.assertIn("and not _telegram_usa_structure_notice", inverse_filter)
 
 
 if __name__ == "__main__":
