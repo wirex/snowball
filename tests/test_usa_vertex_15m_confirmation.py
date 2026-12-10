@@ -63,7 +63,7 @@ class VertexTimeframeWiringTests(unittest.TestCase):
     def test_15m_is_direction_authority_and_1m_only_confirms_entry(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = source.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = source.index("\\ndef _market_regime_usa_soxl_reference_quote(", start)
+        end = source.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
         snapshot = source[start:end]
         self.assertIn("aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)", snapshot)
         self.assertIn("direction_signal = analyze_usa_vertex_detection(", snapshot)
