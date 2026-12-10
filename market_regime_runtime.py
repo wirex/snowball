@@ -2074,6 +2074,7 @@ def _market_regime_read_last_usa_status_message_from_log():
 
     if not matches:
         return None
+    matches.sort(key=lambda item: str(item.get("created_at") or ""))
     return matches[-1]
 
 
