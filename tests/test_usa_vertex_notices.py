@@ -1,11 +1,11 @@
-"""Telegram-only notices for confirmed Vertex Detection V1 inverse-pivot highs."""
+"""Telegram-only notices for confirmed Vertex Detection V2 inverse-pivot highs."""
 import time
 import unittest
 
 from market_regime_runtime import install_market_regime_runtime
 
 
-STRATEGY_ID = "VERTEX_DETECTION_V1"
+STRATEGY_ID = "VERTEX_DETECTION_V2"
 BASE_TS = 1_800_000_000
 
 
@@ -182,7 +182,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         message, kwargs = messages[0]
         self.assertFalse(kwargs["apply_direction_light"])
         self.assertIn("[USA] [VERTEX DETECTION] BEARISH", message)
-        self.assertIn("VERTEX_DETECTION_V1", message)
+        self.assertIn("VERTEX_DETECTION_V2", message)
         self.assertIn("이전 역피봇 고점: 133.5400", message)
         self.assertIn("새 역피봇 고점: 132.8500", message)
         self.assertIn("SOXS 매수(BUY)", message)
