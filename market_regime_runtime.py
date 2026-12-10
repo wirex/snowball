@@ -4606,7 +4606,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         market_state["last_vertex_pivot_snapshot"] = {
             "algorithm": "VERTEX_DETECTION_V2",
             "symbol": "SOXL",
-            "version": 1,
+            "version": 2,
             "direction": str(signal.get("market_direction") or "WAIT").upper(),
             "pattern": "VERTEX",
             "high": dict(latest_vertex),
