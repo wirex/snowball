@@ -4485,7 +4485,12 @@ def _market_regime_usa_soxl_reference_quote():
         quote_ts = float(snapshot.get("ts") or 0.0)
     except (TypeError, ValueError, OverflowError):
         quote_ts = 0.0
-    quote_age = max(0.0, time.time() - quote_ts) if quote_ts > 0 else None
+    clock = globals().get("time")
+    now_ts = float(clock.time()) if callable(getattr(clock, "time", None)) else 0.0
+    quote_age = (
+        max(0.0, now_ts - quote_ts)
+        if quote_ts > 0 and now_ts > 0 else None
+    )
 
     if fetched_price > 0.0:
         price = fetched_price
@@ -4501,7 +4506,7 @@ def _market_regime_usa_soxl_reference_quote():
         previous_close = 0.0
     try:
         day_change_pct = float(snapshot.get("day_change_pct"))
-        if not math.isfinite(day_change_pct):
+        if not (day_change_pct == day_change_pct and abs(day_change_pct) < float("inf")):
             day_change_pct = None
     except (TypeError, ValueError, OverflowError):
         day_change_pct = None
@@ -4530,7 +4535,7 @@ def _market_regime_usa_soxl_quote_text(quote):
     text = "$" + format(price, ",.2f")
     try:
         change = float(quote.get("day_change_pct"))
-        if math.isfinite(change):
+        if change == change and abs(change) < float("inf"):
             text += " | 전일 대비 {:+.2f}%".format(change)
         else:
             text += " | 전일 대비 N/A"
