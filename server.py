@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.17
+# Version: 12.10.19
 # 12.10.16: Keep SOXX for structure decisions; display SOXL KIS price/change in Telegram and worksheet.
 # 12.10.17: Restore the last saved SOXX HH/HL or LH/LL structure state on restart.
 # 12.10.15: AUTO ON/OFF gates only automatic KIS order submission; all monitoring, signals, alerts, sheets and reconciliation continue.
@@ -158,7 +158,7 @@ are installed from focused runtime modules.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.18"
+VERSION = "12.10.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1863,6 +1863,10 @@ def send_telegram_message(
     # format shared by every algorithm and are distinct from generic market chatter.
     _telegram_strategy_trade_signal = _is_telegram_strategy_trade_signal(msg)
     _telegram_usa_structure_notice = _is_telegram_usa_structure_notice(msg)
+    _telegram_usa_startup_restore = bool(
+        "[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 최종 상태 복원" in str(msg)
+        and "이 알림은 저장된 이전 평가 메시지 복원입니다." in str(msg)
+    )
     # Market-state chatter remains silent except for confirmed timing, execution,
     # startup, risk, or a standard strategy event delivered by the platform adapter.
     if not (
@@ -1883,6 +1887,7 @@ def send_telegram_message(
         and not _verified_trade_fill
         and not _telegram_strategy_trade_signal
         and not _telegram_usa_structure_notice
+        and not _telegram_usa_startup_restore
     ):
         _filtered_telegram_msg, _inverse_telegram_message = (
             _filter_inverse_etf_telegram_message(msg)
