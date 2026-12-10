@@ -373,6 +373,14 @@ def _market_regime_market_state(mode, session_date):
                 "usa_flash_crash_cooldown_until",
             )
         }
+        # A structure cycle may span the NY session-date boundary. Keep the
+        # last entry direction so a continuing trend cannot trigger a second
+        # BUY merely because the daily direction snapshot was rolled over.
+        previous_swing_entry_direction = str(
+            market.get("last_swing_entry_direction") or ""
+        ).upper().strip()
+        if previous_swing_entry_direction not in ("BULLISH", "BEARISH"):
+            previous_swing_entry_direction = ""
         previous_direction = str(
             market.get("last_confirmed_direction") or ""
         ).upper().strip()
@@ -440,6 +448,7 @@ def _market_regime_market_state(mode, session_date):
             "pending_flip_direction": "",
             "pending_flip_reason": "",
             "last_buy_attempt_ts": 0.0,
+            "last_swing_entry_direction": previous_swing_entry_direction,
             "last_notified_direction": "",
             "last_notified_status": "",
             "premarket_direction": "WAIT",
@@ -4455,6 +4464,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         market_state["last_source_key"] = ""
         market_state["last_strategy_source_key"] = ""
         market_state["last_swing_entry_alert_key"] = ""
+        market_state["last_swing_entry_direction"] = ""
         market_state["swing_entry_candidate_direction"] = ""
         market_state["swing_entry_candidate_count"] = 0
         market_state["swing_entry_candidate_key"] = ""
@@ -4737,7 +4747,21 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
         or str(refreshed_state.get("pending_flip_direction") or "").upper() == entry_direction
     )
     setup_key = str(entry.get("signal_key") or source_key)
-    if confirmed and str(refreshed_state.get("last_swing_entry_alert_key") or "") != setup_key:
+    last_cycle_entry_direction = str(
+        refreshed_state.get("last_swing_entry_direction") or ""
+    ).upper().strip()
+    if confirmed and last_cycle_entry_direction == entry_direction:
+        if callable(file_logger):
+            file_logger(
+                f"⏭️ [USA SOXX CYCLE GUARD] 동일 방향 사이클의 최초 매수/진입은 이미 처리됨 "
+                f"| direction={entry_direction} | setup={setup_key} "
+                "| 추가 진입 신호 차단"
+            )
+        return True
+    if confirmed and last_cycle_entry_direction != entry_direction:
+        # One entry per directional cycle. A new opposite-direction cycle is
+        # eligible only after the previous position has been exited.
+        refreshed_state["last_swing_entry_direction"] = entry_direction
         refreshed_state["last_swing_entry_alert_key"] = setup_key
         _market_regime_state_save()
         ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
