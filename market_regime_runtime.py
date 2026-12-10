@@ -2670,12 +2670,15 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
             status_line = "• 상태: 실시간 관측 없이 완료 1분봉 종가에서 기준선 통과 감지"
 
         level_name = event["level_name"]
-        message_price = f"USD {event['current_price']:,.4f}"
+        soxx_structure_price = f"USD {event['current_price']:,.4f}"
         level_price = f"USD {event['level_price']:,.4f}"
+        soxl_quote = _market_regime_usa_soxl_reference_quote()
+        soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
         message = "\n".join([
             f"{light} {title}",
-            f"• 구조: {pattern_label} | 기준선: {level_name} {level_price}",
-            f"• SOXX 가격: {message_price}",
+            f"• SOXX 구조: {pattern_label} | 기준선: {level_name} {level_price}",
+            f"• SOXX 구조 확인 가격: {soxx_structure_price}",
+            f"• SOXL 현재가: {soxl_quote_text}",
             f"• 감지: {event['description']}",
             status_line,
             f"• 세션: {session} | 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
@@ -4211,10 +4214,12 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
             risk.get("reason_up" if active_direction == "UP" else "reason_down")
             or risk.get("reason") or "SOXX 급변 확정"
         )
+        soxl_quote = _market_regime_usa_soxl_reference_quote()
+        soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
         message = "\n".join([
             f"⚠️ [USA] [FLASH WARNING] SOXX {movement} 위험 확정",
-            f"• 단기 위험 방향: {active_direction} | SOXX 가격: USD {_safe_float(risk.get('price'), 0.0):,.2f}",
-            f"• 단기 변화: 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
+            f"• 단기 위험 방향: {active_direction} | SOXL 현재가: {soxl_quote_text}",
+            f"• 급변 감지 변화(SOXX): 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
             f"| 3분 {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
             f"| 5분 {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%",
             f"• 공식 방향(SOXX 구조): {direction_light} {official_direction}",
