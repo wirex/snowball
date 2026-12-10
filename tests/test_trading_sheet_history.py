@@ -14,6 +14,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         cls.forecast_engine = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         cls.trade_contract = (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        cls.telegram_commands = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
 
         start = cls.server.index("def log_to_sheet_col(")
         end = cls.server.find("\ndef ", start + 1)
@@ -187,6 +188,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertNotIn("is_observation_mode()", buy_source)
         self.assertIn("_daily_single_trade_submit_buy(", buy_source)
         self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', buy_source)
+
+    def test_auto_toggle_commands_are_audited_but_status_queries_are_not(self):
+        self.assertIn("_auto_toggle_command = (", self.telegram_commands)
+        self.assertIn('cmd not in ("/auto", "/at") or _auto_toggle_command', self.telegram_commands)
+        self.assertIn("AUTO ON — 자동 KIS 주문 허용 요청", self.telegram_commands)
+        self.assertIn("AUTO OFF — 자동 KIS 주문 차단 요청", self.telegram_commands)
 
     def test_explicit_telegram_trading_commands_are_allowed_as_sheet_rows(self):
         accepted = (
