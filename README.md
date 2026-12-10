@@ -1,3 +1,5 @@
+**USA full Decision Engine restart restoration — 12.10.19:** Persist the exact latest complete USA `[DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE]` status message with its original evaluation time, direction, status and SOXX source key. On process restart, send that saved full message first, before live candle evaluation, using a clearly marked `[STARTUP DIRECTION]` historical-restoration header. Do not substitute the shorter pivot-only summary when a saved full message exists. Preserve the compact SOXX pivot snapshot as a backward-compatible fallback. Explicitly allow only this saved-status restoration through the Telegram inverse-ETF filter; it remains informational, creates no worksheet trade row and never submits or authorizes an order. Align all source VERSION declarations at `12.10.19`.
+
 **USA structure Telegram refresh repair — 12.10.18:** Export the SOXL reference-quote helpers into the shared runtime namespace so confirmed SOXX pivot updates can build and send their Telegram notices after restart. Exempt only the strict [USA] [SOXX STRUCTURE CONFIRMED] observer notice from the generic inverse-ETF trade filter, allowing confirmed LH/LL notices that describe the SOXS direction. Send one notice for each distinct confirmed HH/HL or LH/LL pivot pair; keep pivot-pair deduplication, no worksheet row for observer notices, and no order side effects. Add regression coverage for repeated HH/HL updates and bearish-notice filtering. All source VERSION declarations are 12.10.18.
 
 **SOXX structure / SOXL reference display — 12.10.17:** SOXX is used only to determine the official USA HH/HL and LH/LL structure and its pivot levels. Telegram structure/trade alerts, live structure-crossing alerts, and USA flash-warning price fields display the live SOXL reference price and KIS day-change percentage. SOXX is retained only for the structural pivot/crossing evidence and the explicitly labeled SOXX rapid-move warning measurements. TRADING worksheet D/E (`SYMBOL`/`PRICE`) also use SOXL for both BULLISH and BEARISH SOXX structure events and direction-price rows. `TREND_DIRECTION` remains the SOXX structure direction. Actual order routing is unchanged: BULLISH buys SOXL and closes SOXS if held; BEARISH buys SOXS and closes SOXL if held. No direction, structure, entry, exit, or risk calculation is changed.
@@ -567,7 +569,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.10.18 — verified in server.py as VERSION = "12.10.18".
+12.10.19 — verified in server.py as VERSION = "12.10.19".
 
 
 ## Legacy market-tag compatibility — 11.30.01
