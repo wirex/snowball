@@ -4337,7 +4337,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         config.get("_USA_VERTEX_STARTUP_NOTICE_SENT")
         if isinstance(config, dict) else False
     )
-    if is_bootstrap_vertex or (is_new_vertex and notice_delivered):
+    if (is_bootstrap_vertex or is_new_vertex) and notice_delivered:
         if isinstance(config, dict):
             config["_USA_VERTEX_STARTUP_NOTICE_SENT"] = True
     elif (
