@@ -4843,7 +4843,17 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     if is_market_timing_row and _sheet_event_market_code in ("KOR", "USA"):
         sheet_price_market_mode = _sheet_event_market_code
 
-    if (
+    is_usa_soxx_structure_trade_row = bool(
+        is_trade_signal_row
+        and _sheet_event_market_code == "USA"
+        and "[SOXX STRUCTURE SIGNAL]" in log_msg.upper()
+    )
+    if is_usa_soxx_structure_trade_row:
+        # Direction is decided by SOXX, but the displayed worksheet quote is SOXL
+        # for both BULLISH and BEARISH structure events.
+        sheet_price_market_mode = "USA"
+        sheet_price_ticker = USA_LEV
+    elif (
         (_is_direction_price_row or is_market_timing_row)
         and sheet_price_market_mode in ("KOR", "USA")
     ):
@@ -4857,7 +4867,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             else:
                 sheet_price_ticker = KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV
 
-    # Preserve the quote embedded in the confirmed Telegram message as the event-time PRICE.
+    # Preserve a price embedded in the event message as the event-time PRICE.
     sheet_event_price_snapshot = None
     if is_market_timing_row and sheet_price_ticker:
         timing_quote_match = re.search(
@@ -4875,6 +4885,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                         sheet_event_price_snapshot = quoted_price
                 except (TypeError, ValueError, OverflowError):
                     sheet_event_price_snapshot = None
+    elif is_usa_soxx_structure_trade_row:
+        soxl_quote_match = re.search(
+            r"(?m)^\s*•\s*SOXL 현재가:\s*\$(?P<price>[\d,]+(?:\.[\d]+)?)",
+            log_msg,
+        )
+        if soxl_quote_match:
+            try:
+                quoted_price = float(soxl_quote_match.group("price").replace(",", ""))
+                if quoted_price > 0:
+                    sheet_event_price_snapshot = quoted_price
+            except (TypeError, ValueError, OverflowError):
+                sheet_event_price_snapshot = None
 
     try:
         ttl = float(
