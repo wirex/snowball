@@ -371,42 +371,42 @@ def _market_regime_market_state(mode, session_date):
         # A structure cycle may span the NY session-date boundary. Keep the
         # last entry direction so a continuing trend cannot trigger a second
         # BUY merely because the daily direction snapshot was rolled over.
-        previous_swing_entry_direction = str(
-            market.get("last_swing_entry_direction") or ""
+        previous_vertex_entry_direction = str(
+            market.get("last_vertex_entry_direction") or ""
         ).upper().strip()
-        if previous_swing_entry_direction not in ("BULLISH", "BEARISH"):
-            previous_swing_entry_direction = ""
-        # Preserve the latest confirmed SOXX HH/HL or LH/LL snapshot across
+        if previous_vertex_entry_direction not in ("BULLISH", "BEARISH"):
+            previous_vertex_entry_direction = ""
+        # Preserve the latest confirmed SOXX inverse-pivot highs snapshot across
         # market-date resets so a process restart can report the true last
         # structure state before fresh candles arrive.
-        previous_swing_structure_state = {}
-        previous_swing_structure_snapshot = market.get("last_swing_structure_snapshot")
+        previous_vertex_state = {}
+        previous_vertex_snapshot = market.get("last_vertex_pivot_snapshot")
         if (
-            isinstance(previous_swing_structure_snapshot, dict)
-            and str(previous_swing_structure_snapshot.get("algorithm") or "")
+            isinstance(previous_vertex_snapshot, dict)
+            and str(previous_vertex_snapshot.get("algorithm") or "")
                 == "VERTEX_DETECTION_V1"
         ):
-            previous_swing_structure_state["last_swing_structure_snapshot"] = dict(
-                previous_swing_structure_snapshot
+            previous_vertex_state["last_vertex_pivot_snapshot"] = dict(
+                previous_vertex_snapshot
             )
-        previous_swing_structure_notice_key = str(
-            market.get("last_swing_structure_notice_key") or ""
+        previous_vertex_notice_key = str(
+            market.get("last_vertex_notice_key") or ""
         ).strip()
-        if previous_swing_structure_notice_key:
-            previous_swing_structure_state["last_swing_structure_notice_key"] = (
-                previous_swing_structure_notice_key
+        if previous_vertex_notice_key:
+            previous_vertex_state["last_vertex_notice_key"] = (
+                previous_vertex_notice_key
             )
-        previous_swing_structure_notice_direction = str(
-            market.get("last_swing_structure_notice_direction") or ""
+        previous_vertex_direction = str(
+            market.get("last_vertex_direction") or ""
         ).upper().strip()
         if (
-            previous_swing_structure_notice_direction in ("BULLISH", "BEARISH")
-            and isinstance(previous_swing_structure_snapshot, dict)
-            and str(previous_swing_structure_snapshot.get("algorithm") or "")
+            previous_vertex_direction in ("BULLISH", "BEARISH")
+            and isinstance(previous_vertex_snapshot, dict)
+            and str(previous_vertex_snapshot.get("algorithm") or "")
                 == "VERTEX_DETECTION_V1"
         ):
-            previous_swing_structure_state["last_swing_structure_notice_direction"] = (
-                previous_swing_structure_notice_direction
+            previous_vertex_state["last_vertex_direction"] = (
+                previous_vertex_direction
             )
         previous_direction = str(
             market.get("last_confirmed_direction") or ""
@@ -475,8 +475,8 @@ def _market_regime_market_state(mode, session_date):
             "pending_flip_direction": "",
             "pending_flip_reason": "",
             "last_buy_attempt_ts": 0.0,
-            "last_swing_entry_direction": previous_swing_entry_direction,
-            **previous_swing_structure_state,
+            "last_vertex_entry_direction": previous_vertex_entry_direction,
+            **previous_vertex_state,
             "last_notified_direction": "",
             "last_notified_status": "",
             "premarket_direction": "WAIT",
@@ -2034,7 +2034,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
 
     # USA restores only a full status explicitly produced by Vertex Detection V1.
-    # Old SOXX HH/HL and LH/LL snapshots/messages are never migrated.
+    # Old SOXX 역피봇 고점 상승 and 역피봇 고점 하락 snapshots/messages are never migrated.
     if mode == "USA":
         try:
             state = _market_regime_state_load()
@@ -2230,447 +2230,6 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"| source={'RESTORED' if restored else 'CURRENT'}"
     )
     return True
-
-def _market_regime_notify_structure_break(mode, result, now_kst=None):
-    """Publish fresh USA QQQ/SOXX BOS/CHoCH events; never changes trading state."""
-    mode = str(mode or "").upper().strip()
-    result = result if isinstance(result, dict) else {}
-    if (
-        mode != "USA"
-        or result.get("evaluated") is False
-        or bool(result.get("duplicate_bar"))
-    ):
-        return False
-
-    details = result.get("details")
-    details = details if isinstance(details, dict) else {}
-    factor_rows = details.get("factor_rows")
-    factor_rows = factor_rows if isinstance(factor_rows, dict) else {}
-    now_kst = _as_kst_datetime(now_kst)
-    now_ts = now_kst.timestamp()
-    events = []
-
-    # HH/HL and LH/LL swing-pivot structure is authoritative only on the two
-    # liquid USA anchors. Supporting ETFs remain score inputs, not BOS anchors.
-    for ticker in ("QQQ", "SOXX"):
-        row = factor_rows.get(ticker)
-        row = row if isinstance(row, dict) else {}
-        event = row.get("structure_event")
-        if not isinstance(event, dict):
-            continue
-        event_type = str(event.get("type") or "").upper().strip()
-        direction = str(event.get("direction") or "").upper().strip()
-        event_ts = _safe_float(event.get("timestamp"), None)
-        level = _safe_float(event.get("level"), None)
-        close = _safe_float(event.get("close"), None)
-        if (
-            event_type not in {"BOS", "CHOCH"}
-            or direction not in {"BULLISH", "BEARISH"}
-            or event_ts is None
-            or level is None
-            or close is None
-            or event_ts <= 0.0
-            or level <= 0.0
-            or close <= 0.0
-        ):
-            continue
-
-        # Source timestamps mark the opening of the completed 5-minute bar.
-        # Reject old/replayed breaks during startup or market-data gaps.
-        completed_bar_age = now_ts - (event_ts + 300.0)
-        if completed_bar_age < -30.0 or completed_bar_age > 600.0:
-            continue
-
-        pattern = str(
-            event.get("structure_pattern") or row.get("structure_pattern") or ""
-        ).upper().strip()
-        event_key = str(event.get("key") or "").strip() or (
-            f"{event_ts:.3f}:{event_type}:{direction}:{level:.8f}"
-        )
-        events.append({
-            "ticker": ticker,
-            "type": event_type,
-            "direction": direction,
-            "level": level,
-            "close": close,
-            "timestamp": event_ts,
-            "pattern": pattern,
-            "key": f"{ticker}:{event_key}",
-        })
-
-    if not events:
-        return False
-
-    state = _market_regime_state_load()
-    if not isinstance(state, dict) or bool(state.get("state_load_error")):
-        return False
-    notifications = state.setdefault("notifications", {"KOR": None, "USA": None})
-    if not isinstance(notifications, dict):
-        notifications = {}
-        state["notifications"] = notifications
-    previous = notifications.get(mode)
-    previous = previous if isinstance(previous, dict) else {}
-    sent_keys = previous.get("structure_break_event_keys")
-    sent_keys = [str(item) for item in sent_keys] if isinstance(sent_keys, list) else []
-    sent_key_set = set(sent_keys)
-    new_events = [event for event in events if event["key"] not in sent_key_set]
-    if not new_events:
-        return False
-
-    lines = ["📐 [USA] [STRUCTURE BREAK] 완료 5분봉 구조 돌파 확정"]
-    for event in new_events:
-        bullish = event["direction"] == "BULLISH"
-        light = "🟢" if bullish else "🔴"
-        if event["type"] == "BOS":
-            event_label = "상승 BOS 상향 돌파" if bullish else "하락 BOS 하향 이탈"
-        else:
-            event_label = "상승 CHoCH 전환" if bullish else "하락 CHoCH 전환"
-        pattern_label = (
-            "HH/HL" if event["pattern"] == "HH_HL"
-            else "LH/LL" if event["pattern"] == "LH_LL"
-            else event["pattern"] or "미확인"
-        )
-        bar_time = datetime.fromtimestamp(
-            event["timestamp"], tz=timezone.utc
-        ).astimezone(ZoneInfo("Asia/Seoul"))
-        lines.extend([
-            f"{light} {event['ticker']} | {event_label}",
-            f"• 기존 구조: {pattern_label}",
-            f"• 기준 스윙 가격: ${event['level']:,.2f} | 완료봉 종가: ${event['close']:,.2f}",
-            f"• 완료봉 시각: {bar_time:%Y-%m-%d %H:%M:%S} KST",
-        ])
-    lines.append("• 판정: 완료 5분봉 종가가 확정 스윙 기준선을 교차한 경우만 알림")
-    lines.append("• 관찰 전용: 공식 방향·매수·매도·청산 주문은 변경하지 않습니다.")
-    message = "\n".join(lines)
-
-    # BOS/CHoCH is retained as a file-only diagnostic; it is not an
-    # independent USA order signal and does not send Telegram.
-    file_logger = globals().get("log_to_file")
-    if callable(file_logger):
-        file_logger(message)
-
-    previous["structure_break_event_keys"] = (sent_keys + [
-        event["key"] for event in new_events
-    ])[-100:]
-    notifications[mode] = previous
-    _market_regime_state_save()
-    if callable(file_logger):
-        file_logger(
-            "📝 [USA STRUCTURE DIAGNOSTIC] 파일 로그 기록 "
-            + " | ".join(
-                f"{event['ticker']}:{event['type']}:{event['direction']}"
-                f"@{event['level']:.2f}"
-                for event in new_events
-            )
-        )
-    return True
-
-
-
-
-
-def _market_regime_swing_level_crossings(previous_price, current_price, levels):
-    """Return strict price-cross events for the active HH/HL/LH/LL levels."""
-    previous = _safe_float(previous_price, None)
-    current = _safe_float(current_price, None)
-    if previous is None or current is None or previous <= 0.0 or current <= 0.0:
-        return []
-
-    labels = {
-        ("HH", "UP"): ("BULLISH", "HH 상향 통과 — 상승 돌파 시도"),
-        ("HH", "DOWN"): ("BEARISH", "HH 아래 재진입 — 상향 돌파 유지 실패"),
-        ("HL", "DOWN"): ("BEARISH", "HL 하향 통과 — 상승 지지 이탈 시도"),
-        ("HL", "UP"): ("BULLISH", "HL 상향 회복 — 지지선 재탈환"),
-        ("LH", "UP"): ("BULLISH", "LH 상향 통과 — 하락 저항 돌파 시도"),
-        ("LH", "DOWN"): ("BEARISH", "LH 아래 복귀 — 하락 저항 유지"),
-        ("LL", "DOWN"): ("BEARISH", "LL 하향 통과 — 하락 지속 시도"),
-        ("LL", "UP"): ("BULLISH", "LL 상향 회복 — 하락 이탈 실패 가능성"),
-    }
-    events = []
-    for name in ("HH", "HL", "LH", "LL"):
-        level_item = levels.get(name) if isinstance(levels, dict) else None
-        if not isinstance(level_item, dict):
-            continue
-        level_price = _safe_float(level_item.get("price"), None)
-        if level_price is None or level_price <= 0.0:
-            continue
-        cross = ""
-        if previous <= level_price < current:
-            cross = "UP"
-        elif previous >= level_price > current:
-            cross = "DOWN"
-        if not cross:
-            continue
-        direction, description = labels[(name, cross)]
-        events.append({
-            "level_name": name,
-            "level_price": level_price,
-            "level_timestamp": _safe_float(level_item.get("timestamp"), 0.0),
-            "cross": cross,
-            "direction": direction,
-            "description": description,
-        })
-    return events
-
-
-def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
-    """Observe live SOXX crossings and confirm each attempt on the next completed 1m close.
-
-    This is observation-only: it never calls the order engine, changes the
-    official direction, or writes a TRADING worksheet row. Live prices come
-    from the already-refreshed USA quote cache; no extra KIS quote request.
-    """
-    mode = str(mode or "").upper().strip()
-    if mode != "USA":
-        return False
-    signal = signal if isinstance(signal, dict) else {}
-    now_kst = _as_kst_datetime(now_kst)
-    now_ts = now_kst.timestamp()
-
-    session = str(signal.get("session") or "").upper().strip()
-    session_reader = globals().get("get_usa_session")
-    if callable(session_reader):
-        try:
-            session = str(session_reader(now_kst) or "").upper().strip()
-        except Exception:
-            return False
-    if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
-        return False
-
-    soxx = signal.get("soxx")
-    soxx = soxx if isinstance(soxx, dict) else {}
-    pattern = str(soxx.get("structure_pattern") or "").upper().strip()
-    if pattern not in {"HH_HL", "LH_LL"} or not bool(soxx.get("ready")):
-        return False
-
-    level_names = ("HH", "HL") if pattern == "HH_HL" else ("LH", "LL")
-    key_by_name = {
-        "HH": "latest_hh", "HL": "latest_hl",
-        "LH": "latest_lh", "LL": "latest_ll",
-    }
-    levels = {}
-    signature_parts = [pattern]
-    for name in level_names:
-        item = soxx.get(key_by_name[name])
-        if not isinstance(item, dict):
-            return False
-        level_price = _safe_float(item.get("price"), None)
-        if level_price is None or level_price <= 0.0:
-            return False
-        levels[name] = item
-        signature_parts.append(
-            f"{name}:{_safe_float(item.get('timestamp'), 0.0):.3f}:{level_price:.8f}"
-        )
-    level_signature = "|".join(signature_parts)
-
-    source_bar_ts = _safe_float(signal.get("soxx_source_timestamp"), None)
-    if source_bar_ts is None or source_bar_ts <= 0.0:
-        return False
-    source_bar_age = max(0.0, now_ts - (source_bar_ts + 60.0))
-    if source_bar_age > float(USA_VERTEX_SOXX_MAX_BAR_AGE_SEC):
-        return False
-
-    quote_store = globals().get("USA_LIVE_QUOTE")
-    quote = quote_store.get("SOXX") if isinstance(quote_store, dict) else None
-    if not isinstance(quote, dict):
-        return False
-    quote_price = _safe_float(quote.get("price"), None)
-    quote_ts = _safe_float(quote.get("ts"), None)
-    if quote_price is None or quote_price <= 0.0 or quote_ts is None or quote_ts <= 0.0:
-        return False
-    quote_age = now_ts - quote_ts
-    if quote_age < -2.0 or quote_age > 8.0:
-        return False
-
-    completed_close = _safe_float(signal.get("soxx_completed_bar_close"), None)
-    completed_bar_ts = _safe_float(signal.get("soxx_completed_bar_timestamp"), None)
-    if completed_close is not None and completed_close <= 0.0:
-        completed_close = None
-    if completed_bar_ts is not None and completed_bar_ts <= 0.0:
-        completed_bar_ts = None
-
-    config = globals().get("LIVE_CONFIG")
-    if not isinstance(config, dict):
-        config = {}
-        globals()["LIVE_CONFIG"] = config
-    monitor = config.get("_USA_LIVE_SWING_MONITOR")
-    if not isinstance(monitor, dict) or monitor.get("level_signature") != level_signature:
-        # Seed silently after startup or a confirmed pivot change.
-        config["_USA_LIVE_SWING_MONITOR"] = {
-            "level_signature": level_signature,
-            "previous_price": quote_price,
-            "last_quote_ts": quote_ts,
-            "previous_close": completed_close,
-            "last_completed_bar_ts": completed_bar_ts,
-            "pending_close_confirmations": [],
-        }
-        return False
-
-    pending = []
-    pending_close = monitor.get("pending_close_confirmations")
-    if not isinstance(pending_close, list):
-        pending_close = []
-    monitor["pending_close_confirmations"] = pending_close
-    previous_bar_ts = _safe_float(monitor.get("last_completed_bar_ts"), 0.0)
-    previous_close = _safe_float(monitor.get("previous_close"), None)
-
-    # Resolve live crossings first on the next newly completed 1-minute candle.
-    # A close on the expected side confirms the break; a close back through the
-    # level explicitly confirms that the intrabar attempt failed.
-    if (
-        completed_bar_ts is not None
-        and completed_close is not None
-        and completed_bar_ts > previous_bar_ts
-    ):
-        resolved_crosses = set()
-        remaining_pending = []
-        for item in pending_close:
-            if not isinstance(item, dict):
-                continue
-            base_bar_ts = _safe_float(item.get("base_bar_ts"), previous_bar_ts)
-            if completed_bar_ts <= base_bar_ts:
-                remaining_pending.append(item)
-                continue
-            level_price = _safe_float(item.get("level_price"), None)
-            cross = str(item.get("cross") or "").upper().strip()
-            if level_price is None or cross not in {"UP", "DOWN"}:
-                continue
-            held_beyond = (
-                completed_close > level_price
-                if cross == "UP"
-                else completed_close < level_price
-            )
-            event = dict(item)
-            event.update({
-                "confirmation": "CONFIRMED" if held_beyond else "FAILED",
-                "event_timestamp": completed_bar_ts + 60.0,
-                "current_price": completed_close,
-            })
-            event["description"] = (
-                f"{str(event.get('description') or '').strip()} — "
-                + (
-                    "완료 1분봉 종가가 기준선 통과 방향을 유지"
-                    if held_beyond
-                    else "완료 1분봉 종가가 기준선 반대편으로 복귀"
-                )
-            )
-            pending.append(event)
-            resolved_crosses.add((
-                str(event.get("level_name") or ""),
-                cross,
-            ))
-        monitor["pending_close_confirmations"] = remaining_pending
-
-        # Also catch a close-only crossing when the live quote sampler missed it.
-        if previous_close is not None:
-            for event in _market_regime_swing_level_crossings(
-                previous_close, completed_close, levels
-            ):
-                event_key = (event["level_name"], event["cross"])
-                if event_key in resolved_crosses:
-                    continue
-                event.update({
-                    "confirmation": "CLOSE",
-                    "event_timestamp": completed_bar_ts + 60.0,
-                    "current_price": completed_close,
-                })
-                event["description"] = (
-                    f"{event['description']} — 완료 1분봉 종가 기준 통과"
-                )
-                pending.append(event)
-
-        monitor["previous_close"] = completed_close
-        monitor["last_completed_bar_ts"] = completed_bar_ts
-
-    # Process the latest cached quote after resolving the previous candle.
-    # A quote gap over 8 seconds only re-seeds the price baseline; it cannot
-    # fabricate a late "live" crossing across a period we did not observe.
-    previous_quote_ts = _safe_float(monitor.get("last_quote_ts"), 0.0)
-    previous_price = _safe_float(monitor.get("previous_price"), None)
-    if quote_ts > previous_quote_ts and previous_price is not None:
-        if quote_ts - previous_quote_ts <= 8.0:
-            live_crossings = _market_regime_swing_level_crossings(
-                previous_price, quote_price, levels
-            )
-            for event in live_crossings:
-                event.update({
-                    "confirmation": "LIVE",
-                    "event_timestamp": quote_ts,
-                    "current_price": quote_price,
-                })
-                pending.append(event)
-                monitor["pending_close_confirmations"].append({
-                    "level_name": event["level_name"],
-                    "level_price": event["level_price"],
-                    "level_timestamp": event["level_timestamp"],
-                    "cross": event["cross"],
-                    "direction": event["direction"],
-                    "description": event["description"],
-                    "base_bar_ts": _safe_float(
-                        monitor.get("last_completed_bar_ts"), 0.0
-                    ),
-                })
-        monitor["previous_price"] = quote_price
-        monitor["last_quote_ts"] = quote_ts
-
-    if not pending:
-        return False
-
-    sender = globals().get("send_telegram_message")
-    file_logger = globals().get("log_to_file")
-    delivered_any = False
-    pattern_label = "HH/HL" if pattern == "HH_HL" else "LH/LL"
-    for event in pending:
-        confirmation = str(event.get("confirmation") or "")
-        if confirmation == "FAILED":
-            light = "🟡"
-            title = "⚠️ [USA] [SOXX STRUCTURE FAILED] 1분봉 돌파 실패 확정"
-            status_line = "• 판정: 완료 1분봉 종가가 기준선 반대편으로 복귀 — 돌파 시도 실패"
-        elif confirmation == "CONFIRMED":
-            light = "🟢" if event["cross"] == "UP" else "🔴"
-            title = "🧾 [USA] [SOXX STRUCTURE CONFIRMED] 1분봉 돌파 유지 확정"
-            status_line = "• 판정: 완료 1분봉 종가가 기준선 통과 방향을 유지"
-        elif confirmation == "LIVE":
-            light = "🟢" if event["direction"] == "BULLISH" else "🔴"
-            title = "📡 [USA] [SOXX LIVE STRUCTURE] 실시간 기준선 통과"
-            status_line = "• 상태: 실시간 통과 감지 — 완료 1분봉 종가 미확정"
-        else:
-            light = "🟢" if event["direction"] == "BULLISH" else "🔴"
-            title = "🧾 [USA] [SOXX STRUCTURE CONFIRMED] 완료 1분봉 종가 통과"
-            status_line = "• 상태: 실시간 관측 없이 완료 1분봉 종가에서 기준선 통과 감지"
-
-        level_name = event["level_name"]
-        soxx_structure_price = f"USD {event['current_price']:,.4f}"
-        level_price = f"USD {event['level_price']:,.4f}"
-        soxl_quote = _market_regime_usa_soxl_reference_quote()
-        soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
-        message = "\n".join([
-            f"{light} {title}",
-            f"• SOXX 구조: {pattern_label} | 기준선: {level_name} {level_price}",
-            f"• SOXX 구조 확인 가격: {soxx_structure_price}",
-            f"• SOXL 현재가: {soxl_quote_text}",
-            f"• 감지: {event['description']}",
-            status_line,
-            f"• 세션: {session} | 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-            "• 처리: 구조 관찰 전용 — 공식 방향·Decision Engine·SOXL/SOXS 주문에는 직접 영향 없음",
-        ])
-        try:
-            sent = bool(sender(message, apply_direction_light=False)) if callable(sender) else False
-        except Exception as exc:
-            sent = False
-            event_logger = globals().get("log_event_keepalive")
-            if callable(event_logger):
-                event_logger(
-                    "USA_LIVE_SWING_TELEGRAM_ERROR",
-                    f"⚠️ [SOXX LIVE STRUCTURE] Telegram 전송 실패: {type(exc).__name__}: {str(exc)[:120]}",
-                    interval_sec=60,
-                )
-        if callable(file_logger):
-            file_logger(
-                f"{message}\n• Telegram 전송: {'성공' if sent else '실패/미설정'}"
-            )
-        delivered_any = delivered_any or sent
-    return delivered_any
 
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Publish KOR/USA status and persist the latest full USA Vertex status."""
@@ -3534,7 +3093,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         )
 
     # Ordinary Decision Engine entries need two completed samples. A newly
-    # confirmed SOXX structure is already the trigger and bypasses that delay.
+    # confirmed SOXX Vertex Detection is already the trigger and bypasses that delay.
     if not structure_immediate and not _market_regime_initial_entry_confirmation(
         market_state, direction, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
     ):
@@ -4213,7 +3772,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
             f"• 급변 감지 변화(SOXX): 1분 {_safe_float(risk.get('change_1m_pct'), 0.0):+.2f}% "
             f"| 3분 {_safe_float(risk.get('change_3m_pct'), 0.0):+.2f}% "
             f"| 5분 {_safe_float(risk.get('change_5m_pct'), 0.0):+.2f}%",
-            f"• 공식 방향(SOXX 구조): {direction_light} {official_direction}",
+            f"• 공식 방향(SOXX 역피봇): {direction_light} {official_direction}",
             f"• 6개 ETF 참고 점수: {official_score_text} (방향·주문 판정에 미반영)",
             f"• 감지 근거: {reason}",
             "• 처리: 급변 경고 전용 — 공식 방향과 2회 확인 카운터를 변경하지 않습니다.",
@@ -4251,7 +3810,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     session = get_usa_session(now_kst)
     _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
     market_state = _market_regime_market_state("USA", session_date) or {}
-    saved_snapshot = market_state.get("last_swing_structure_snapshot")
+    saved_snapshot = market_state.get("last_vertex_pivot_snapshot")
     saved_snapshot = (
         saved_snapshot
         if isinstance(saved_snapshot, dict)
@@ -4368,7 +3927,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     ):
         seeded_pivot = vertex.get("latest_pivot_high")
         if isinstance(seeded_pivot, dict):
-            market_state["last_swing_structure_snapshot"] = {
+            market_state["last_vertex_pivot_snapshot"] = {
                 "algorithm": "VERTEX_DETECTION_V1",
                 "version": 1,
                 "direction": str(vertex.get("direction") or previous_direction or "WAIT").upper(),
@@ -4382,25 +3941,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             _market_regime_state_save()
     return signal
 
-def _market_regime_usa_swing_exit_details(signal, held_direction):
-    """Describe SOXX-only structure failures that exit an existing position."""
-    signal = signal if isinstance(signal, dict) else {}
-    soxx = signal.get("soxx") if isinstance(signal.get("soxx"), dict) else {}
-    held = str(held_direction or "").upper().strip()
-    if held == "BULLISH":
-        if soxx.get("bearish_setup"):
-            return "SOXX_OPPOSITE_STRUCTURE", "SOXX LH/LL 하락 구조 확정"
-    elif held == "BEARISH":
-        if soxx.get("bullish_setup"):
-            return "SOXX_OPPOSITE_STRUCTURE", "SOXX HH/HL 상승 구조 확정"
-    return "", ""
-
-
-
 def _market_regime_usa_soxl_reference_quote():
     """Read the live SOXL quote used for non-structure USA price displays.
 
-    SOXX remains the sole source of HH/HL and LH/LL structure decisions.
+    SOXX remains the sole source of 역피봇 고점 상승 and 역피봇 고점 하락 structure decisions.
     This helper only reads the existing KIS quote path and never affects signals.
     """
     fetcher = globals().get("fetch_current_price")
@@ -4525,7 +4069,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
     vertex_key = str(vertex.get("pivot_key") or "")
     if (
         not vertex_key
-        or str(market_state.get("last_swing_structure_notice_key") or "") == vertex_key
+        or str(market_state.get("last_vertex_notice_key") or "") == vertex_key
     ):
         return False
 
@@ -4579,8 +4123,8 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
 
     # This is notification de-duplication only. The official pivot baseline is
     # advanced by the trade adapter after it has safely processed the vertex.
-    market_state["last_swing_structure_notice_key"] = vertex_key
-    market_state["last_swing_structure_notice_direction"] = direction
+    market_state["last_vertex_notice_key"] = vertex_key
+    market_state["last_vertex_direction"] = direction
     saver = globals().get("_market_regime_state_save")
     if callable(saver):
         saver()
@@ -4594,7 +4138,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
 
 
 def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
-    """Trade immediately on each new confirmed SOXX HH/HL or LH/LL pivot pair."""
+    """Trade immediately on each new confirmed SOXX inverse-pivot highs pivot pair."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -4611,9 +4155,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     if not is_strategy_signal(trade_signal) or trade_signal.get("market") != "USA":
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        market_state["swing_entry_candidate_direction"] = ""
-        market_state["swing_entry_candidate_count"] = 0
-        market_state["swing_entry_candidate_key"] = ""
+        market_state["vertex_entry_candidate_direction"] = ""
+        market_state["vertex_entry_candidate_count"] = 0
+        market_state["vertex_entry_candidate_key"] = ""
         _market_regime_state_save()
         if callable(globals().get("log_to_file")):
             log_to_file("⚠️ [USA TRADE ADAPTER] invalid strategy signal contract — fail closed")
@@ -4628,11 +4172,11 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         market_state["candidate_count"] = 0
         market_state["last_source_key"] = ""
         market_state["last_strategy_source_key"] = ""
-        market_state["last_swing_entry_alert_key"] = ""
-        market_state["last_swing_entry_direction"] = ""
-        market_state["swing_entry_candidate_direction"] = ""
-        market_state["swing_entry_candidate_count"] = 0
-        market_state["swing_entry_candidate_key"] = ""
+        market_state["last_vertex_entry_alert_key"] = ""
+        market_state["last_vertex_entry_direction"] = ""
+        market_state["vertex_entry_candidate_direction"] = ""
+        market_state["vertex_entry_candidate_count"] = 0
+        market_state["vertex_entry_candidate_key"] = ""
         _market_regime_state_save()
 
     source_key = str(trade_signal.get("source_key") or "").strip()
@@ -4641,9 +4185,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         if str(trade_signal.get("status") or "").upper() != "READY":
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
-            market_state["swing_entry_candidate_direction"] = ""
-            market_state["swing_entry_candidate_count"] = 0
-            market_state["swing_entry_candidate_key"] = ""
+            market_state["vertex_entry_candidate_direction"] = ""
+            market_state["vertex_entry_candidate_count"] = 0
+            market_state["vertex_entry_candidate_key"] = ""
             _market_regime_state_save()
         return False
     if str(market_state.get("last_strategy_source_key") or "") == source_key:
@@ -4666,7 +4210,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         latest_vertex = vertex.get("latest_pivot_high")
         if not isinstance(latest_vertex, dict):
             return
-        market_state["last_swing_structure_snapshot"] = {
+        market_state["last_vertex_pivot_snapshot"] = {
             "algorithm": "VERTEX_DETECTION_V1",
             "version": 1,
             "direction": str(signal.get("market_direction") or "WAIT").upper(),
@@ -4677,10 +4221,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             "source_key": str(trade_signal.get("source_key") or ""),
             "confirmed_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
         }
-        market_state["last_swing_structure_notice_direction"] = str(
+        market_state["last_vertex_direction"] = str(
             signal.get("market_direction") or ""
         ).upper()
-        market_state["last_swing_structure_notice_key"] = str(
+        market_state["last_vertex_notice_key"] = str(
             vertex.get("pivot_key") or ""
         )
         _market_regime_state_save()
@@ -4695,9 +4239,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     if str(trade_signal.get("status") or "").upper() != "READY":
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        market_state["swing_entry_candidate_direction"] = ""
-        market_state["swing_entry_candidate_count"] = 0
-        market_state["swing_entry_candidate_key"] = ""
+        market_state["vertex_entry_candidate_direction"] = ""
+        market_state["vertex_entry_candidate_count"] = 0
+        market_state["vertex_entry_candidate_key"] = ""
         _market_regime_state_save()
         return False
 
@@ -4771,9 +4315,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             )
         )
         if not should_exit:
-            market_state["swing_entry_candidate_direction"] = ""
-            market_state["swing_entry_candidate_count"] = 0
-            market_state["swing_entry_candidate_key"] = ""
+            market_state["vertex_entry_candidate_direction"] = ""
+            market_state["vertex_entry_candidate_count"] = 0
+            market_state["vertex_entry_candidate_key"] = ""
             _market_regime_state_save()
             return False
 
@@ -4792,10 +4336,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             or source_key
         )
         reason = f"USA_VERTEX_DETECTION:{exit_code}:{exit_event_key}"
-        previous_reason = str(market_state.get("swing_exit_requested_reason") or "")
+        previous_reason = str(market_state.get("vertex_exit_requested_reason") or "")
         if previous_reason != reason:
             ticker = str(position.get("ticker") or "").upper().strip()
-            market_state["swing_exit_requested_reason"] = reason
+            market_state["vertex_exit_requested_reason"] = reason
             if entry_direction and entry_direction != held_direction:
                 market_state["pending_flip_direction"] = entry_direction
                 market_state["pending_flip_reason"] = reason
@@ -4839,9 +4383,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         return True
 
     if not entry_direction:
-        market_state["swing_entry_candidate_direction"] = ""
-        market_state["swing_entry_candidate_count"] = 0
-        market_state["swing_entry_candidate_key"] = ""
+        market_state["vertex_entry_candidate_direction"] = ""
+        market_state["vertex_entry_candidate_count"] = 0
+        market_state["vertex_entry_candidate_key"] = ""
         _market_regime_state_save()
         return False
 
@@ -4872,7 +4416,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     )
     setup_key = str(entry.get("signal_key") or source_key)
     last_cycle_entry_direction = str(
-        refreshed_state.get("last_swing_entry_direction") or ""
+        refreshed_state.get("last_vertex_entry_direction") or ""
     ).upper().strip()
     if confirmed and last_cycle_entry_direction == entry_direction:
         if callable(file_logger):
@@ -4889,12 +4433,12 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         # directional cycle as traded only after the order is accepted/pending;
         # AUTO OFF and temporary order gates can therefore retry on later ticks.
         signal_already_sent = (
-            str(refreshed_state.get("last_swing_entry_alert_key") or "") == setup_key
+            str(refreshed_state.get("last_vertex_entry_alert_key") or "") == setup_key
         )
         if str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction:
-            refreshed_state["last_swing_entry_direction"] = entry_direction
+            refreshed_state["last_vertex_entry_direction"] = entry_direction
         if not signal_already_sent:
-            refreshed_state["last_swing_entry_alert_key"] = setup_key
+            refreshed_state["last_vertex_entry_alert_key"] = setup_key
             _market_regime_state_save()
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
             pattern = "역피봇 고점 상승" if entry_direction == "BULLISH" else "역피봇 고점 하락"
