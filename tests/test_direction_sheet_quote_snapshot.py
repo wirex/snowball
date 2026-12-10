@@ -32,6 +32,14 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertIn('USA_LEV if sheet_trend_direction == "BULLISH" else USA_INV', writer)
         self.assertIn('KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV', writer)
 
+    def test_usa_soxx_structure_rows_always_record_soxl_reference_quote(self):
+        writer = self.functions["log_to_sheet_col"]
+        self.assertIn("is_usa_soxx_structure_trade_row", writer)
+        self.assertIn('and "[SOXX STRUCTURE SIGNAL]" in log_msg.upper()', writer)
+        self.assertIn("sheet_price_ticker = USA_LEV", writer)
+        self.assertIn('r"(?m)^\\s*•\\s*SOXL 현재가:', writer)
+        self.assertIn("sheet_event_price_snapshot = quoted_price", writer)
+
     def test_async_writer_records_price_without_blocking_quant_thread(self):
         writer = self.functions["log_to_sheet_col"]
         outer = ast.parse(writer).body[0]
