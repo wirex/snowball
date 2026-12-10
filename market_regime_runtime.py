@@ -3893,7 +3893,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
-    """Read completed SOXL 1m candles and compare successive inverse-pivot highs."""
+    """Accumulate completed SOXL 1m pivots and compare the latest two highs/lows per USA cycle."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     try:
