@@ -955,17 +955,15 @@ def _market_regime_status_message(
         entry_direction = str(swing.get("entry_direction") or "").upper()
         if direction == "BULLISH":
             structure_progress = (
-                "• 진입 단계: SOXX 상향 BOS 확인 완료 — "
-                "서로 다른 완료 1분봉 2회 확인 후 SOXL 진입"
+                "• 진입 단계: 새 HH/HL 구조 확정 — SOXL 매수 방향 신호"
                 if entry_direction == "BULLISH"
-                else "• 진입 단계: BULLISH 구조 확인 — SOXX HH 상향 BOS 대기"
+                else "• 진입 단계: SOXX HH/HL 구조 확정 대기"
             )
         elif direction == "BEARISH":
             structure_progress = (
-                "• 진입 단계: SOXX 하향 BOS 확인 완료 — "
-                "서로 다른 완료 1분봉 2회 확인 후 SOXS 진입"
+                "• 진입 단계: 새 LH/LL 구조 확정 — SOXS 매수 방향 신호"
                 if entry_direction == "BEARISH"
-                else "• 진입 단계: BEARISH 구조 확인 — SOXX LL 하향 BOS 대기"
+                else "• 진입 단계: SOXX LH/LL 구조 확정 대기"
             )
         else:
             soxx_detail_item = swing.get("soxx")
