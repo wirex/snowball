@@ -6,6 +6,7 @@ from vertex_detection import (
     analyze_vertex_detection,
     analyze_usa_vertex_detection,
     confirmed_inverse_pivot_highs,
+    confirmed_inverse_pivot_lows,
 )
 
 
@@ -128,6 +129,60 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertTrue(result["new_vertex"])
         self.assertFalse(result["direction_changed"])
         self.assertEqual(result["entry_direction"], "")
+
+    def test_inverse_pivot_lows_are_detected(self):
+        bars = make_bars(
+            [5, 4, 3, 4, 5, 4, 2, 4, 5],
+            [5, 4, 1, 3, 4, 3, 0.5, 3, 4],
+        )
+        self.assertEqual(
+            [item["price"] for item in confirmed_inverse_pivot_lows(bars)],
+            [1.0, 0.5],
+        )
+
+    def test_two_completed_closes_above_resistance_flip_bearish_to_bullish(self):
+        bars = make_bars(
+            [33, 34, 35, 34, 33, 34, 35, 36, 37],
+            [32, 33, 34, 33, 32, 33, 34, 35, 36],
+        )
+        bars[-2]["close"], bars[-1]["close"] = 35.1, 35.4
+        result = analyze_vertex_detection(
+            bars, 35.4, previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 35.0),
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["breakout_confirmed"])
+        self.assertEqual(result["trigger_type"], "RESISTANCE_BREAKOUT")
+        self.assertEqual(result["entry_direction"], "BULLISH")
+
+    def test_one_close_above_resistance_does_not_flip_direction(self):
+        bars = make_bars(
+            [33, 34, 35, 34, 33, 34, 35, 36, 37],
+            [32, 33, 34, 33, 32, 33, 34, 35, 36],
+        )
+        bars[-2]["close"], bars[-1]["close"] = 34.9, 35.4
+        result = analyze_vertex_detection(
+            bars, 35.4, previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 35.0),
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["breakout_confirmed"])
+
+    def test_two_completed_closes_below_support_flip_bullish_to_bearish(self):
+        bars = make_bars(
+            [35, 34, 33, 34, 35, 34, 33, 32, 31],
+            [34, 33, 32, 33, 34, 33, 31, 30, 29],
+        )
+        bars[-2]["close"], bars[-1]["close"] = 31.8, 31.5
+        result = analyze_vertex_detection(
+            bars, 31.5, previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 35.0),
+            previous_pivot_low=pivot(BASE_TS + 4 * 60, 4, 34.0),
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["breakout_confirmed"])
+        self.assertEqual(result["trigger_type"], "SUPPORT_BREAKDOWN")
+        self.assertEqual(result["entry_direction"], "BEARISH")
 
     def test_no_new_vertex_keeps_the_previous_direction(self):
         bars = make_bars([1, 2, 5, 3, 2, 2, 1, 1, 0.9])

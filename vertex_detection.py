@@ -1,8 +1,7 @@
-"""Vertex Detection V1: SOXL direction from successive confirmed inverse-pivot highs.
+"""Vertex Detection V1: inverse-pivot highs plus confirmed SOXL structure breaks.
 
-Only completed SOXL 1-minute candles are used. A higher confirmed inverse-pivot
-high means BULLISH; a lower one means BEARISH. An equal high keeps the previous
-direction. Pivot lows, HH/HL or LH/LL combinations, BOS, and VIXY are excluded.
+Two completed 1-minute closes beyond the last confirmed resistance/support can
+reverse a stale direction before a new inverse-pivot high is confirmed.
 """
 from __future__ import annotations
 
@@ -40,9 +39,13 @@ def _clean_bars(bars):
             continue
         if high is None or high <= 0:
             continue
+        low = _finite(item.get("low"), close)
+        if low is None or low <= 0:
+            low = close
         selected[stamp] = {
             "timestamp": stamp,
             "high": max(high, close),
+            "low": min(low, close),
             "close": close,
         }
     return [selected[key] for key in sorted(selected)]
@@ -74,6 +77,28 @@ def confirmed_inverse_pivot_highs(
                 "index": index,
                 "timestamp": rows[index]["timestamp"],
                 "price": high,
+            })
+    return pivots
+
+
+def confirmed_inverse_pivot_lows(
+    candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS
+):
+    """Find strict local lows after the configured right-side bars complete."""
+    rows = _clean_bars(candles)
+    left = max(1, int(_finite(left_bars, LEFT_BARS)))
+    right = max(1, int(_finite(right_bars, RIGHT_BARS)))
+    pivots = []
+    stop = len(rows) - right
+    for index in range(left, max(left, stop)):
+        low = rows[index]["low"]
+        left_values = [rows[pos]["low"] for pos in range(index - left, index)]
+        right_values = [rows[pos]["low"] for pos in range(index + 1, index + right + 1)]
+        if left_values and right_values and low < min(left_values) and low < min(right_values):
+            pivots.append({
+                "index": index,
+                "timestamp": rows[index]["timestamp"],
+                "price": low,
             })
     return pivots
 
@@ -118,6 +143,7 @@ def analyze_vertex_detection(
     *,
     previous_direction="",
     previous_pivot_high=None,
+    previous_pivot_low=None,
     last_entry_direction="",
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
@@ -140,6 +166,10 @@ def analyze_vertex_detection(
         dict(previous_pivot_high)
         if isinstance(previous_pivot_high, dict) else None
     )
+    saved_pivot_low = (
+        dict(previous_pivot_low)
+        if isinstance(previous_pivot_low, dict) else None
+    )
     saved_timestamp = _finite((saved_pivot or {}).get("timestamp"), 0.0) or 0.0
     left = max(1, int(_finite(left_bars, LEFT_BARS)))
     right = max(1, int(_finite(right_bars, RIGHT_BARS)))
@@ -151,8 +181,14 @@ def analyze_vertex_detection(
         "structure_pattern": "UNCONFIRMED",
         "current_price": price,
         "pivot_highs": [],
+        "pivot_lows": [],
         "previous_pivot_high": saved_pivot,
         "latest_pivot_high": saved_pivot,
+        "previous_pivot_low": saved_pivot_low,
+        "latest_pivot_low": saved_pivot_low,
+        "breakout_confirmed": False,
+        "breakout_level": None,
+        "trigger_type": "PIVOT",
         "high_change": None,
         "high_change_pct": None,
         "pivot_key": "",
@@ -180,6 +216,12 @@ def analyze_vertex_detection(
     pivots = confirmed_inverse_pivot_highs(
         rows, left_bars=left, right_bars=right
     )
+    low_pivots = confirmed_inverse_pivot_lows(
+        rows, left_bars=left, right_bars=right
+    )
+    latest_low_pivot = low_pivots[-1] if low_pivots else saved_pivot_low
+    result["pivot_lows"] = low_pivots[-8:]
+    result["latest_pivot_low"] = dict(latest_low_pivot) if latest_low_pivot else None
     result["bar_count"] = len(rows)
     result["last_bar_timestamp"] = rows[-1]["timestamp"]
     result["pivot_highs"] = pivots[-8:]
@@ -206,6 +248,8 @@ def analyze_vertex_detection(
                 ),
                 "previous_pivot_high": dict(previous_pivot),
                 "latest_pivot_high": dict(latest_pivot),
+                "previous_pivot_low": saved_pivot_low,
+                "latest_pivot_low": dict(latest_low_pivot) if latest_low_pivot else None,
                 "high_change": round(change, 8),
                 "high_change_pct": round(change_pct, 6),
                 "pivot_key": _pivot_key(previous_pivot, latest_pivot),
@@ -227,6 +271,7 @@ def analyze_vertex_detection(
         if len(pivots) == 1:
             result.update({
                 "latest_pivot_high": dict(pivots[-1]),
+                "latest_pivot_low": dict(latest_low_pivot) if latest_low_pivot else None,
                 "bootstrap": True,
                 "reason": "첫 역피봇 고점 저장 — 다음 역피봇과 비교 대기",
                 "diagnostic": (
@@ -239,6 +284,58 @@ def analyze_vertex_detection(
             result["diagnostic"] = "VERTEX_WAIT confirmed_high=0"
         return result
 
+    # Two completed 1m closes beyond the last confirmed structure level
+    # override a stale direction. Intrabar wicks do not trigger a reversal.
+    recent_closes = [row["close"] for row in rows[-2:]]
+    breakout_direction = ""
+    breakout_level = None
+    trigger_type = ""
+    if saved_direction == "BEARISH" and saved_pivot is not None:
+        resistance = _finite(saved_pivot.get("price"), None)
+        if resistance is not None and len(recent_closes) == 2 and all(c > resistance for c in recent_closes):
+            breakout_direction, breakout_level, trigger_type = "BULLISH", resistance, "RESISTANCE_BREAKOUT"
+    elif saved_direction == "BULLISH" and saved_pivot_low is not None:
+        support = _finite(saved_pivot_low.get("price"), None)
+        if support is not None and len(recent_closes) == 2 and all(c < support for c in recent_closes):
+            breakout_direction, breakout_level, trigger_type = "BEARISH", support, "SUPPORT_BREAKDOWN"
+
+    if breakout_direction:
+        last_stamp = rows[-1]["timestamp"]
+        pivot_key = (
+            f"VERTEX_BREAKOUT:{'UP' if breakout_direction == 'BULLISH' else 'DOWN'}:"
+            f"{int(last_stamp)}:{breakout_level:.8f}"
+        )
+        result.update({
+            "ready": True,
+            "direction": breakout_direction,
+            "previous_direction": saved_direction,
+            "structure_pattern": trigger_type,
+            "previous_pivot_high": dict(saved_pivot) if saved_pivot else None,
+            "latest_pivot_high": dict(saved_pivot) if saved_pivot else None,
+            "previous_pivot_low": dict(saved_pivot_low) if saved_pivot_low else None,
+            "latest_pivot_low": dict(latest_low_pivot) if latest_low_pivot else None,
+            "pivot_key": pivot_key,
+            "new_vertex": True,
+            "direction_changed": True,
+            "breakout_confirmed": True,
+            "breakout_level": breakout_level,
+            "trigger_type": trigger_type,
+            "entry_direction": breakout_direction,
+            "bullish_setup": breakout_direction == "BULLISH",
+            "bearish_setup": breakout_direction == "BEARISH",
+            "reason": (
+                f"2개 완료 1분봉 종가가 역피봇 고점 {breakout_level:.4f} 상향 돌파 — BULLISH"
+                if breakout_direction == "BULLISH"
+                else f"2개 완료 1분봉 종가가 역피봇 저점 {breakout_level:.4f} 하향 이탈 — BEARISH"
+            ),
+            "diagnostic": (
+                f"VERTEX_DETECTION_V1 | {trigger_type} | 기준={breakout_level:.4f} "
+                f"| 완료봉 종가={recent_closes[0]:.4f},{recent_closes[1]:.4f} "
+                f"| 방향={breakout_direction} | 방향전환=Y"
+            ),
+        })
+        return result
+
     new_pivots = [
         pivot for pivot in pivots
         if (_finite(pivot.get("timestamp"), 0.0) or 0.0) > saved_timestamp
@@ -249,7 +346,9 @@ def analyze_vertex_detection(
             "direction": saved_direction or "WAIT",
             "previous_direction": saved_direction or "WAIT",
             "latest_pivot_high": dict(saved_pivot),
-            "reason": "새 역피봇 미확정 — 마지막 방향 유지",
+            "previous_pivot_low": saved_pivot_low,
+            "latest_pivot_low": dict(latest_low_pivot) if latest_low_pivot else None,
+            "reason": "새 역피봇 미확정 — 마지막 방향 유지(구조 돌파 2봉 확인 대기)",
             "diagnostic": (
                 f"VERTEX_DETECTION_V1 | 마지막 고점={_pivot_label(saved_pivot)} "
                 f"| 방향={saved_direction or 'WAIT'} | 신규역피봇 대기"
@@ -305,6 +404,8 @@ def analyze_vertex_detection(
         "structure_pattern": pattern,
         "previous_pivot_high": dict(previous_pivot),
         "latest_pivot_high": dict(latest_pivot),
+        "previous_pivot_low": saved_pivot_low,
+        "latest_pivot_low": dict(latest_low_pivot) if latest_low_pivot else None,
         "high_change": round(change, 8),
         "high_change_pct": round(change_pct, 6),
         "pivot_key": pivot_key,
@@ -334,6 +435,7 @@ def analyze_usa_vertex_detection(
     source_key="",
     previous_direction="",
     previous_pivot_high=None,
+    previous_pivot_low=None,
     last_entry_direction="",
     left_bars=LEFT_BARS,
     right_bars=RIGHT_BARS,
@@ -344,6 +446,7 @@ def analyze_usa_vertex_detection(
         soxl_price,
         previous_direction=previous_direction,
         previous_pivot_high=previous_pivot_high,
+        previous_pivot_low=previous_pivot_low,
         last_entry_direction=last_entry_direction,
         left_bars=left_bars,
         right_bars=right_bars,
@@ -418,6 +521,9 @@ def analyze_usa_vertex_detection(
                 "currency": "$",
                 "previous_inverse_pivot_high": _finite(previous.get("price")),
                 "latest_inverse_pivot_high": _finite(latest.get("price")),
+            "latest_inverse_pivot_low": _finite((vertex.get("latest_pivot_low") or {}).get("price")),
+            "breakout_confirmed": bool(vertex.get("breakout_confirmed")),
+            "breakout_level": _finite(vertex.get("breakout_level")),
             }],
             "confirmation": str(vertex.get("diagnostic") or ""),
         },

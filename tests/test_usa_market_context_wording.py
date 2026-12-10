@@ -64,8 +64,8 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         self.assertIn("latest_price > previous_price", source)
         self.assertIn("latest_price < previous_price", source)
         self.assertNotIn("VIXY", source)
-        self.assertNotIn("latest_pivot_low", source)
-        self.assertNotIn("BOS", source)
+        self.assertIn("confirmed_inverse_pivot_lows", source)
+        self.assertIn("breakout_confirmed", source)
 
     def test_runtime_has_no_retired_soxx_structure_algorithm_or_vixy_strategy_fetch(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -83,9 +83,9 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
     def test_usa_status_describes_inverse_pivot_high_comparison(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn("[VERTEX DETECTION] 최종 방향", runtime)
-        self.assertIn("새 역피봇 고점 > 직전 고점 = BULLISH", runtime)
-        self.assertIn("새 역피봇 고점 < 직전 고점 = BEARISH", runtime)
-        self.assertIn("다음 역피봇 고점이 낮아질 때까지 유지", runtime)
+        self.assertIn("저항/지지 2개 완료봉 종가 돌파 확인", runtime)
+        self.assertIn("RESISTANCE_BREAKOUT", runtime)
+        self.assertIn("SUPPORT_BREAKDOWN", runtime)
         self.assertIn("추가 매수 없음", runtime)
 
     def test_reversal_keeps_the_pivot_active_until_the_opposite_buy_is_accepted(self):
