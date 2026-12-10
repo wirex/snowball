@@ -895,7 +895,7 @@ def analyze_vertex_detection_v2(
     if len(high_pair) < 2 or len(low_pair) < 2:
         result["reason"] = (
             f"피봇 부족 — 고점 {len(high_pair)}/2, 저점 {len(low_pair)}/2 "
-            "(최근 15개 완료 1분봉)"
+            "(당일 누적 확정 피봇 기준)"
         )
         result["diagnostic"] = (
             f"VERTEX_V2_WAIT highs={len(high_pair)}/2 lows={len(low_pair)}/2"
