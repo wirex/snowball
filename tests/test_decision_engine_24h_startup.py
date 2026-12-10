@@ -753,7 +753,10 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", SERVER)
         self.assertIn("CLOSE+10", SERVER)  # KOR and USA use the shared close-window supervisor.
         self.assertIn('session["usa_trade_date"] = usa_trade_date', SERVER)
+        self.assertIn('str(session.get("window_id") or "") == "USA_AFTER_CLOSE_2"', SERVER)
+        self.assertIn('str(_usa_close_state.get("window_id") or "") == "USA_AFTER_CLOSE_2"', SERVER)
         self.assertIn('_usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"', SERVER)
+        self.assertIn("AFTER 청산전용2 전량 청산 확인 후 일일 변수 초기화", SERVER)
         self.assertIn('after_liquidation_done_date == now_ny.strftime("%Y%m%d")', SERVER)
         close_start = SERVER.index("def _market_close_liquidation_tick(")
         close_end = SERVER.index("\ndef decision_engine_exit_monitor_thread(", close_start)
