@@ -14,6 +14,7 @@ from trade_signal_contract import make_strategy_signal
 LEFT_BARS = 2
 RIGHT_BARS = 1
 MIN_BARS = 6
+MIN_REVERSAL_PCT = 0.3
 STRATEGY_ID = "VERTEX_DETECTION_V1"
 
 
@@ -52,32 +53,59 @@ def _clean_bars(bars):
 
 
 def confirmed_inverse_pivot_highs(
-    candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS
+    candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
+    min_reversal_pct=MIN_REVERSAL_PCT,
 ):
-    """Find strict local highs after the configured right-side bars complete."""
+    """Find alternating swing highs confirmed by a close-based reversal.
+
+    A candidate high is not a pivot merely because one candle has a locally
+    higher wick. It becomes a confirmed vertex only after a completed close
+    retraces at least min_reversal_pct from that high. After confirmation,
+    another high cannot be considered until price first rebounds the same
+    percentage from the intervening trough. This percentage ZigZag filter
+    suppresses clusters of minor highs during a steady decline.
+    """
     rows = _clean_bars(candles)
     left = max(1, int(_finite(left_bars, LEFT_BARS)))
     right = max(1, int(_finite(right_bars, RIGHT_BARS)))
+    reversal_pct = max(0.0, _finite(min_reversal_pct, MIN_REVERSAL_PCT))
+    reversal = reversal_pct / 100.0
     pivots = []
-    stop = len(rows) - right
-    for index in range(left, max(left, stop)):
-        high = rows[index]["high"]
-        left_values = [
-            rows[pos]["high"] for pos in range(index - left, index)
-        ]
-        right_values = [
-            rows[pos]["high"] for pos in range(index + 1, index + right + 1)
-        ]
-        if (
-            left_values and right_values
-            and high > max(left_values)
-            and high > max(right_values)
-        ):
-            pivots.append({
-                "index": index,
-                "timestamp": rows[index]["timestamp"],
-                "price": high,
-            })
+    candidate_high = None
+    trough_close = None
+    seeking_high = True
+
+    for index, row in enumerate(rows):
+        close = row["close"]
+        if seeking_high:
+            if index >= left and (
+                candidate_high is None or row["high"] >= candidate_high["price"]
+            ):
+                candidate_high = {
+                    "index": index,
+                    "timestamp": row["timestamp"],
+                    "price": row["high"],
+                }
+            if (
+                candidate_high is not None
+                and index - candidate_high["index"] >= right
+                and close <= candidate_high["price"] * (1.0 - reversal)
+            ):
+                pivots.append(dict(candidate_high))
+                seeking_high = False
+                trough_close = close
+                candidate_high = None
+        else:
+            trough_close = min(trough_close, close)
+            if close >= trough_close * (1.0 + reversal):
+                seeking_high = True
+                candidate_high = {
+                    "index": index,
+                    "timestamp": row["timestamp"],
+                    "price": row["high"],
+                }
+                trough_close = None
+
     return pivots
 
 
