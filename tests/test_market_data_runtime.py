@@ -2032,5 +2032,48 @@ class MarketDataRuntimeTests(unittest.TestCase):
             )
 
 
+    def test_refresh_usa_symbol_market_db_collects_soxl_separately_for_vertex(self):
+        now_ts = datetime(
+            2026, 12, 10, 23, 10, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        six_factor_rows = {
+            ticker: {"symbol": ticker, "last": 100.0}
+            for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+        }
+        calls = []
+
+        self.namespace.update({
+            "_fetch_kis_usa_simple_snapshot": lambda now_ts=None: {
+                **six_factor_rows, "errors": {}, "source": "test",
+            },
+            "_usa_kis_exchange_routes_for_symbol": (
+                lambda symbol, session, now_ts=None: (
+                    calls.append(("route", symbol, session)) or ("AMS",)
+                ) if symbol == "SOXL" else ()
+            ),
+            "_fetch_kis_usa_instrument_snapshot": (
+                lambda symbol, exchanges, timestamp, stock_path: (
+                    calls.append(("fetch", symbol, tuple(exchanges))) or
+                    ({"symbol": symbol, "last": 42.5}, [])
+                )
+            ),
+        })
+
+        result = self.installed["_refresh_usa_symbol_market_db"](
+            now_ts=now_ts
+        )
+
+        self.assertEqual(
+            calls,
+            [("route", "SOXL", "REGULAR"), ("fetch", "SOXL", ("AMS",))],
+        )
+        self.assertNotIn("SOXL", result)
+        soxl_row = self.installed["_symbol_market_db_get_snapshot"](
+            "SOXL", now_ts=now_ts
+        )
+        self.assertEqual(soxl_row["last"], 42.5)
+        self.assertEqual(soxl_row["symbol_db"]["fetch_status"], "READY")
+
+
 if __name__ == "__main__":
     unittest.main()

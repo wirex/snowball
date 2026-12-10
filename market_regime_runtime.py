@@ -803,7 +803,7 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
 
 
 def _market_regime_usa_vertex_detection_basis_line(signal):
-    """Explain the latest SOXX inverse-pivot-high comparison."""
+    """Explain the latest SOXL inverse-pivot-high comparison."""
     signal = signal if isinstance(signal, dict) else {}
     direction = str(signal.get("market_direction") or "WAIT").upper().strip()
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
@@ -970,7 +970,7 @@ def _market_regime_status_message(
             f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
             "• 공식 기준: 새 역피봇 고점 > 직전 고점 = BULLISH | 새 역피봇 고점 < 직전 고점 = BEARISH | 새 고점 미확정 시 마지막 방향 유지",
-            "• 비교 대상: SOXX 확정 역피봇 고점 2개만 사용 (저점 조합·BOS·VIXY 제외)",
+            "• 비교 대상: SOXL 확정 역피봇 고점 2개만 사용 (저점 조합·BOS·VIXY 제외)",
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
         ]
@@ -1871,7 +1871,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             f"• 공식 방향: {structure_label}",
             f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/{USA_TIMING_CONFIRM_BARS} 완료 "
             "(서로 다른 연속 완료 5분봉 기준)",
-            "• 판정 기준: SOXX 확정 역피봇 고점 2개만 공식 방향 판정에 사용합니다.",
+            "• 판정 기준: SOXL 확정 역피봇 고점 2개만 공식 방향 판정에 사용합니다.",
             "• 신규 진입: 새 역피봇 고점으로 방향 전환이 확정되면 AUTO·세션·잔고·미체결·리스크 검증 후 진행",
             f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
             "• 이 메시지는 방향 상태 알림이며 신규 매수·매도 주문 지시가 아닙니다.",
