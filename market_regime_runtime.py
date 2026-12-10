@@ -4908,150 +4908,101 @@ def _market_regime_usa_soxl_quote_text(quote):
 
 
 def _market_regime_notify_usa_vertex_detection(signal, market_state):
-    """Send one Telegram structure notice for each newly confirmed SOXX pivot pair.
-
-    Structure notices are distinct from BUY/SELL trade events. The pivot pair
-    itself is the directional signal; this notifier never submits an order.
-    """
+    """Send one observer-only Telegram notice for each new confirmed inverse-pivot high."""
     signal = signal if isinstance(signal, dict) else {}
     market_state = market_state if isinstance(market_state, dict) else {}
+    vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
+    if not bool(vertex.get("new_vertex")):
+        return False
+    direction = str(signal.get("market_direction") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        return False
     trade_signal = signal.get("trade_signal")
-    if not isinstance(trade_signal, dict):
-        return False
-    if str(trade_signal.get("status") or "").upper() != "READY":
-        return False
-    if str(trade_signal.get("strategy_id") or "").upper() != "SOXX_STRUCTURE_EDGE_V1":
+    if (
+        not isinstance(trade_signal, dict)
+        or str(trade_signal.get("strategy_id") or "").upper()
+            != "VERTEX_DETECTION_V1"
+    ):
         return False
 
-    soxx = signal.get("soxx")
-    soxx = soxx if isinstance(soxx, dict) else {}
-    pattern = str(soxx.get("structure_pattern") or "").upper().strip()
-    if pattern == "HH_HL" and bool(soxx.get("bullish_setup")):
-        direction = "BULLISH"
-        light = "🟢"
-        high_name, low_name = "HH", "HL"
-        high_pivot = soxx.get("latest_hh")
-        low_pivot = soxx.get("latest_hl")
-        pair_detail = "고점 HH + 저점 HL 동시 확정"
-        next_step = "새 HH/HL 구조 확정 — 순방향 매매 신호: SOXL 매수 (BUY)"
-    elif pattern == "LH_LL" and bool(soxx.get("bearish_setup")):
-        direction = "BEARISH"
-        light = "🔴"
-        high_name, low_name = "LH", "LL"
-        high_pivot = soxx.get("latest_lh")
-        low_pivot = soxx.get("latest_ll")
-        pair_detail = "고점 LH + 저점 LL 동시 확정"
-        next_step = "새 LH/LL 구조 확정 — 순방향 매매 신호: SOXS 매수 (BUY)"
+    previous = vertex.get("previous_pivot_high")
+    latest = vertex.get("latest_pivot_high")
+    if not isinstance(previous, dict) or not isinstance(latest, dict):
+        return False
+    previous_price = _safe_float(previous.get("price"), None)
+    latest_price = _safe_float(latest.get("price"), None)
+    if (
+        previous_price is None or latest_price is None
+        or previous_price <= 0 or latest_price <= 0
+    ):
+        return False
+    vertex_key = str(vertex.get("pivot_key") or "")
+    if (
+        not vertex_key
+        or str(market_state.get("last_swing_structure_notice_key") or "") == vertex_key
+    ):
+        return False
+
+    direction_changed = bool(vertex.get("direction_changed"))
+    if direction_changed and direction == "BULLISH":
+        action = "방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL)"
+    elif direction_changed and direction == "BEARISH":
+        action = "방향 전환: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
     else:
-        return False
+        action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
 
-    if not isinstance(high_pivot, dict) or not isinstance(low_pivot, dict):
-        return False
-
-    def _pivot_fields(pivot):
-        try:
-            price = float(pivot.get("price"))
-            index = int(float(pivot.get("index")))
-            timestamp = int(float(pivot.get("timestamp")))
-        except (TypeError, ValueError, OverflowError):
-            return None
-        if not (price > 0.0 and timestamp > 0 and index >= 0):
-            return None
-        return index, timestamp, price
-
-    high_fields = _pivot_fields(high_pivot)
-    low_fields = _pivot_fields(low_pivot)
-    if high_fields is None or low_fields is None:
-        return False
-
-    structure_key = "{}:{}:{}:{:.8f}:{}:{}:{:.8f}".format(
-        pattern,
-        high_fields[0], high_fields[1], high_fields[2],
-        low_fields[0], low_fields[1], low_fields[2],
+    comparison = (
+        "상승" if latest_price > previous_price
+        else "하락" if latest_price < previous_price else "동일"
     )
-    if str(market_state.get("last_swing_structure_notice_key") or "") == structure_key:
-        return False
-
-    soxl_quote = _market_regime_usa_soxl_reference_quote()
-    soxl_quote_text = _market_regime_usa_soxl_quote_text(soxl_quote)
-    lines = [
-        "{} [USA] [SOXX STRUCTURE CONFIRMED] {}".format(light, direction),
-        "• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
-        "• 구조 판정: SOXX {} 구조".format(
-            "HH/HL 상승" if direction == "BULLISH" else "LH/LL 하락"
-        ),
-        "• 확정 조건: {}".format(pair_detail),
-        "• SOXX 피벗 가격: {} #{} {}{} | {} #{} {}{}".format(
-            high_name, high_fields[0], "$", format(high_fields[2], ",.4f"),
-            low_name, low_fields[0], "$", format(low_fields[2], ",.4f"),
-        ),
-        "• SOXL 현재가: {}".format(soxl_quote_text),
-        "• 매매 방향: {}".format(next_step),
-        "• 이 메시지는 새 구조 확정 알림입니다. 실제 주문·체결은 /auto·거래시간·잔고·미체결 주문·리스크 확인을 통과해야 합니다.",
-    ]
-    message = "\n".join(lines)
-    sender = globals().get("send_telegram_message")
-    sent = False
+    change_pct = (latest_price / previous_price - 1.0) * 100.0
+    quote_text = "가격 N/A | 전일 대비 N/A"
     try:
-        if callable(sender):
-            sent = sender(message, apply_direction_light=False) is not False
+        quote = _market_regime_usa_soxl_reference_quote()
+        quote_text = _market_regime_usa_soxl_quote_text(quote)
+    except Exception:
+        pass
+
+    light = "🟢" if direction == "BULLISH" else "🔴"
+    message = "\n".join([
+        f"{light} [USA] [VERTEX DETECTION] {direction}",
+        "• 알고리즘: VERTEX_DETECTION_V1",
+        "• 기준: SOXX 완료 1분봉의 역피봇 고점 2개만 비교",
+        f"• 이전 역피봇 고점: {previous_price:,.4f}",
+        f"• 새 역피봇 고점: {latest_price:,.4f}",
+        f"• 비교 결과: {comparison} ({change_pct:+.4f}%)",
+        f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
+        f"• 매매 방향: {action}",
+        f"• SOXL 참고 시세: {quote_text}",
+        "• 저점 조합·BOS·VIXY는 방향 판정에 사용하지 않습니다.",
+        "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
+    ])
+    sender = globals().get("send_telegram_message")
+    try:
+        sent = sender(message, apply_direction_light=False) is not False if callable(sender) else False
     except Exception as exc:
         logger = globals().get("log_to_file")
         if callable(logger):
             logger(
-                "⚠️ [USA STRUCTURE NOTICE] Telegram 전송 실패 "
-                "| {}: {}".format(type(exc).__name__, str(exc)[:140])
+                "⚠️ [VERTEX DETECTION] Telegram 전송 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:140]}"
             )
         return False
-
     if not sent:
-        logger = globals().get("log_to_file")
-        if callable(logger):
-            logger(
-                "⚠️ [USA STRUCTURE NOTICE] Telegram 전송 미확인 "
-                "| direction={} | structure={}".format(direction, structure_key)
-            )
         return False
 
-    market_state["last_swing_structure_notice_key"] = structure_key
+    # This is notification de-duplication only. The official pivot baseline is
+    # advanced by the trade adapter after it has safely processed the vertex.
+    market_state["last_swing_structure_notice_key"] = vertex_key
     market_state["last_swing_structure_notice_direction"] = direction
-    confirmed_at = ""
-    current_time_builder = globals().get("_as_kst_datetime")
-    try:
-        if callable(current_time_builder):
-            confirmed_at = current_time_builder().isoformat(timespec="seconds")
-    except Exception:
-        confirmed_at = ""
-    market_state["last_swing_structure_snapshot"] = {
-        "version": 1,
-        "direction": direction,
-        "pattern": pattern,
-        "high": {
-            "label": high_name,
-            "index": high_fields[0],
-            "timestamp": high_fields[1],
-            "price": high_fields[2],
-        },
-        "low": {
-            "label": low_name,
-            "index": low_fields[0],
-            "timestamp": low_fields[1],
-            "price": low_fields[2],
-        },
-        "structure_key": structure_key,
-        "source_key": str(trade_signal.get("source_key") or ""),
-        "confirmed_at": confirmed_at,
-    }
     saver = globals().get("_market_regime_state_save")
     if callable(saver):
         saver()
     logger = globals().get("log_to_file")
     if callable(logger):
         logger(
-            "✅ [USA STRUCTURE NOTICE] SOXX {} Telegram 전송 "
-            "| direction={} | structure={}".format(
-                pattern, direction, structure_key
-            )
+            f"✅ [VERTEX DETECTION] 새 역피봇 Telegram 전송 "
+            f"| direction={direction} | change={change_pct:+.4f}% | key={vertex_key}"
         )
     return True
 
