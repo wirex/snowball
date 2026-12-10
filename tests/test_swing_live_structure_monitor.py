@@ -59,7 +59,19 @@ class SwingLevelCrossingTests(unittest.TestCase):
         namespace = {
             "_as_kst_datetime": lambda value=None: value or clock["now"],
             "_safe_float": _safe_float,
-            "USA_LIVE_QUOTE": quote,
+            "USA_LIVE_QUOTE": {
+                **quote,
+                "SOXL": {
+                    "price": 45.67,
+                    "prior_close": 44.55,
+                    "day_change_pct": 2.51,
+                    "ts": now.timestamp(),
+                },
+            },
+            "time": __import__("time"),
+            "fetch_current_price": lambda ticker, mode=None: (
+                45.67 if ticker == "SOXL" and mode == "USA" else 0.0
+            ),
             "LIVE_CONFIG": {},
             "get_usa_session": lambda _now=None: "REGULAR",
             "send_telegram_message": lambda message, **_kwargs: messages.append(message) or True,
@@ -90,6 +102,9 @@ class SwingLevelCrossingTests(unittest.TestCase):
         self.assertEqual(len(messages), 1)
         self.assertIn("HH 상향 통과", messages[0])
         self.assertIn("실시간 통과 감지", messages[0])
+        self.assertIn("SOXX 구조 확인 가격: USD 100.2000", messages[0])
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", messages[0])
+        self.assertNotIn("• SOXX 가격:", messages[0])
         self.assertIn("관찰 전용", messages[0])
 
         # Same quote timestamp cannot duplicate the immediate crossing.
@@ -105,6 +120,8 @@ class SwingLevelCrossingTests(unittest.TestCase):
         self.assertTrue(notify("USA", signal, now_kst=clock["now"]))
         self.assertEqual(len(messages), 2)
         self.assertIn("완료 1분봉 확정", messages[1])
+        self.assertIn("SOXX 구조 확인 가격: USD 100.4000", messages[1])
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", messages[1])
         self.assertIn("종가 기준 통과 확정", messages[1])
         self.assertEqual(len(logs), 2)
 
@@ -116,7 +133,19 @@ class SwingLevelCrossingTests(unittest.TestCase):
         namespace = {
             "_as_kst_datetime": lambda value=None: value or clock["now"],
             "_safe_float": _safe_float,
-            "USA_LIVE_QUOTE": quote,
+            "USA_LIVE_QUOTE": {
+                **quote,
+                "SOXL": {
+                    "price": 45.67,
+                    "prior_close": 44.55,
+                    "day_change_pct": 2.51,
+                    "ts": now.timestamp(),
+                },
+            },
+            "time": __import__("time"),
+            "fetch_current_price": lambda ticker, mode=None: (
+                45.67 if ticker == "SOXL" and mode == "USA" else 0.0
+            ),
             "LIVE_CONFIG": {},
             "get_usa_session": lambda _now=None: "REGULAR",
             "send_telegram_message": lambda message, **_kwargs: messages.append(message) or True,
@@ -152,6 +181,8 @@ class SwingLevelCrossingTests(unittest.TestCase):
         signal["soxx_completed_bar_close"] = 99.7
         self.assertTrue(notify("USA", signal, now_kst=clock["now"]))
         self.assertTrue(any("돌파 실패 확정" in message for message in messages))
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", messages[-1])
+        self.assertNotIn("• SOXX 가격:", messages[-1])
 
     def test_stale_quote_is_ignored(self):
         now = datetime(2026, 12, 9, 23, 30, tzinfo=ZoneInfo("Asia/Seoul"))
