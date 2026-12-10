@@ -123,9 +123,9 @@ def handle_telegram_command(text, chat_id):
                 else "• 동작: AUTO OFF — 자동 KIS 주문 차단 요청"
             )
         _trade_command_message = (
-            f"🕹️ [TRADE COMMAND] {mode} {text.strip()}\\n"
-            f"• 명령 수신: {_trade_command_time} KST\\n"
-            + (_trade_command_action + "\\n" if _trade_command_action else "")
+            f"🕹️ [TRADE COMMAND] {mode} {text.strip()}\n"
+            f"• 명령 수신: {_trade_command_time} KST\n"
+            + (_trade_command_action + "\n" if _trade_command_action else "")
             + "• 구분: 사용자 명령 기록이며 실제 주문·체결 결과는 별도 행에 기록"
         )
         log_to_sheet_col(COL_DECI, _trade_command_message, dedup_sec=0)
