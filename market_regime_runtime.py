@@ -3995,9 +3995,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         )
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
-    if not isinstance(bars, list) or len(bars) < 10:
+    if not isinstance(bars, list) or len(bars) < 6:
         count = len(bars) if isinstance(bars, list) else 0
-        return _wait(f"SOXL 완료 1분봉 부족({count}/10)")
+        return _wait(f"SOXL 완료 1분봉 부족({count}/6)")
     latest = bars[-1] if isinstance(bars[-1], dict) else {}
     stamp = _safe_float(latest.get("timestamp"), 0.0)
     age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
