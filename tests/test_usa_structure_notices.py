@@ -1,0 +1,118 @@
+"""Telegram-only observer notices for newly confirmed SOXX swing structures."""
+import unittest
+
+from market_regime_runtime import install_market_regime_runtime
+
+
+STRATEGY_ID = "SOXX_STRUCTURE_EDGE_V1"
+
+
+class UsaStructureNoticeTests(unittest.TestCase):
+    def _runtime(self, responses):
+        messages = []
+        logs = []
+        response_iter = iter(responses)
+
+        def sender(message, **kwargs):
+            messages.append((message, kwargs))
+            return next(response_iter)
+
+        namespace = {
+            "send_telegram_message": sender,
+            "log_to_file": logs.append,
+            "_market_regime_state_save": lambda: True,
+        }
+        installed = install_market_regime_runtime(namespace)
+        return installed["_market_regime_notify_usa_swing_structure"], messages, logs
+
+    @staticmethod
+    def _signal(pattern="LH_LL"):
+        if pattern == "LH_LL":
+            soxx = {
+                "ready": True,
+                "structure_pattern": "LH_LL",
+                "bearish_setup": True,
+                "bearish_breakdown": False,
+                "current_price": 133.28,
+                "latest_lh": {
+                    "index": 134,
+                    "timestamp": 1796872500,
+                    "price": 133.54,
+                },
+                "latest_ll": {
+                    "index": 132,
+                    "timestamp": 1796872380,
+                    "price": 133.30,
+                },
+            }
+        else:
+            soxx = {
+                "ready": True,
+                "structure_pattern": "HH_HL",
+                "bullish_setup": True,
+                "bullish_breakout": False,
+                "current_price": 134.10,
+                "latest_hh": {
+                    "index": 114,
+                    "timestamp": 1796871600,
+                    "price": 134.22,
+                },
+                "latest_hl": {
+                    "index": 121,
+                    "timestamp": 1796872020,
+                    "price": 133.34,
+                },
+            }
+        return {
+            "trade_signal": {
+                "status": "READY",
+                "strategy_id": STRATEGY_ID,
+            },
+            "soxx": soxx,
+        }
+
+    def test_lh_ll_notice_is_sent_while_bos_waits_and_deduplicated_by_pivots(self):
+        notify, messages, logs = self._runtime([False, True, True])
+        state = {}
+        signal = self._signal("LH_LL")
+
+        # First Telegram failure is not persisted; the next source sample can retry.
+        self.assertFalse(notify(signal, state))
+        self.assertNotIn("last_swing_structure_notice_key", state)
+        self.assertTrue(notify(signal, state))
+
+        self.assertEqual(len(messages), 2)
+        message, kwargs = messages[-1]
+        self.assertFalse(kwargs["apply_direction_light"])
+        self.assertIn("[USA] [SOXX STRUCTURE CONFIRMED] BEARISH", message)
+        self.assertIn("LH/LL 하락 구조", message)
+        self.assertIn("고점 → LL → LH", message)
+        self.assertIn("LL 하향 BOS 대기", message)
+        self.assertIn("관찰 알림", message)
+        self.assertIn("매매 신호나 주문이 아닙니다", message)
+
+        # Repeated evaluations of the same confirmed pivot pair do not repeat the notice.
+        self.assertFalse(notify(signal, state))
+        self.assertEqual(len(messages), 2)
+        self.assertTrue(logs)
+
+        # A new confirmed pivot pair is a new structure and can be notified once.
+        changed = self._signal("LH_LL")
+        changed["soxx"]["latest_lh"]["timestamp"] += 60
+        changed["soxx"]["latest_lh"]["price"] = 133.48
+        self.assertTrue(notify(changed, state))
+        self.assertEqual(len(messages), 3)
+
+    def test_hh_hl_notice_is_also_sent_without_bypassing_bos(self):
+        notify, messages, _logs = self._runtime([True])
+        state = {}
+        self.assertTrue(notify(self._signal("HH_HL"), state))
+        message = messages[0][0]
+        self.assertIn("[USA] [SOXX STRUCTURE CONFIRMED] BULLISH", message)
+        self.assertIn("HH/HL 상승 구조", message)
+        self.assertIn("저점 → HH → HL", message)
+        self.assertIn("HH 상향 BOS 대기", message)
+
+
+if __name__ == "__main__":
+    unittest.main()
