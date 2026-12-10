@@ -143,6 +143,28 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertFalse(result["direction_changed"])
         self.assertIsNotNone(result["latest_pivot_high"])
 
+    def test_multiple_new_vertices_are_processed_one_at_a_time(self):
+        bars = make_bars([
+            1, 2, 5, 3, 1, 2, 6, 3, 1, 2, 4, 3, 1, 2
+        ])
+        first = analyze_vertex_detection(
+            bars,
+            6.1,
+            previous_direction="BEARISH",
+            previous_pivot_high=pivot(BASE_TS + 2 * 60, 2, 5),
+        )
+        self.assertEqual(first["direction"], "BULLISH")
+        self.assertEqual(first["latest_pivot_high"]["price"], 6.0)
+
+        second = analyze_vertex_detection(
+            bars,
+            4.1,
+            previous_direction="BULLISH",
+            previous_pivot_high=first["latest_pivot_high"],
+        )
+        self.assertEqual(second["direction"], "BEARISH")
+        self.assertEqual(second["latest_pivot_high"]["price"], 4.0)
+
     def test_usa_trade_signal_maps_bullish_to_soxl_and_bearish_to_soxs(self):
         bullish_bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
         bearish_bars = make_bars([1, 2, 6, 3, 1, 2, 5, 3, 1])
