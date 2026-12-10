@@ -179,24 +179,24 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
 
     def test_legacy_startup_recovers_last_full_status_from_server_log(self):
         earlier = (
-            "🟢 [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: BULLISH 🟢\\n"
-            "• 구조 판정: READY | 평가 시각: 2026-12-10 14:00:00 KST\\n"
+            "🟢 [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: BULLISH 🟢\n"
+            "• 구조 판정: READY | 평가 시각: 2026-12-10 14:00:00 KST\n"
             "• 최종 방향: BULLISH (SOXX HH/HL)"
         )
         latest = (
-            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: BEARISH 🔴\\n"
-            "• 구조 판정: READY | 평가 시각: 2026-12-10 14:10:00 KST\\n"
-            "• 최종 방향: BEARISH (SOXX LH/LL)\\n"
+            "🔴 [USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE] 최종 방향: BEARISH 🔴\n"
+            "• 구조 판정: READY | 평가 시각: 2026-12-10 14:10:00 KST\n"
+            "• 최종 방향: BEARISH (SOXX LH/LL)\n"
             "• 추세 품질 진단: SOXX trend_ready=Y"
         )
         with tempfile.TemporaryDirectory() as folder:
             log_path = Path(folder) / "server.log"
             log_path.write_text(
-                "[2026-12-10 14:00:01] previous status\\n"
+                "[2026-12-10 14:00:01] previous status\n"
                 + earlier
-                + "\\n[2026-12-10 14:10:01] latest status\\n"
+                + "\n[2026-12-10 14:10:01] latest status\n"
                 + latest
-                + "\\n[2026-12-10 14:11:00] process stopping\\n",
+                + "\n[2026-12-10 14:11:00] process stopping\n",
                 encoding="utf-8",
             )
             self.namespace["LOG_ACTIVE_FILE"] = str(log_path)
