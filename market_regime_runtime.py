@@ -3869,7 +3869,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
     last_entry_direction = str(
         market_state.get("last_vertex_entry_direction") or ""
-    ).upper().strip()
+    ).upper().strip() if saved_snapshot else ""
     if last_entry_direction not in {"BULLISH", "BEARISH"}:
         last_entry_direction = ""
 
