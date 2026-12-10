@@ -352,9 +352,6 @@ def format_trade_event(event):
     confirmation = _text(event.get("confirmation"), limit=160)
     if confirmation:
         lines.append(f"• 확인: {confirmation}")
-    signal_key = _text(event.get("signal_key"), limit=240)
-    if signal_key:
-        lines.append(f"• 신호 ID: {signal_key}")
     lines.append(
         "• 실제 주문은 /auto, 거래시간, 위험관리, 잔고 및 주문 검증 조건을 별도로 통과해야 합니다."
     )
