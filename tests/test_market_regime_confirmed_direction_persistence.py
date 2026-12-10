@@ -139,7 +139,7 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertNotIn("BEARISH", self.messages[0])
         self.assertNotIn("하락", self.messages[0])
         self.assertEqual(
-            self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], {"USA"}
+            self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], set()
         )
 
     def test_valid_saved_direction_is_not_reported_as_current_without_live_soxx_data(self):
@@ -164,8 +164,85 @@ class ConfirmedUsaDirectionPersistenceTests(unittest.TestCase):
         self.assertNotIn("BULLISH", self.messages[0])
         self.assertNotIn("저장된 마지막 확정 방향", self.messages[0])
         self.assertEqual(
-            self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], {"USA"}
+            self.config["_STARTUP_DIRECTION_NOTICE_PENDING"], set()
         )
+
+    def test_saved_soxx_structure_snapshot_is_restored_first_on_restart(self):
+        self.state["markets"]["USA"] = {
+            "session_date": "2026-12-10",
+            "last_swing_structure_notice_direction": "BULLISH",
+            "last_swing_structure_notice_key": "HH_HL:21:1796877900:47.25:19:1796877780:45.10",
+            "last_swing_structure_snapshot": {
+                "version": 1,
+                "direction": "BULLISH",
+                "pattern": "HH_HL",
+                "high": {
+                    "label": "HH",
+                    "index": 21,
+                    "timestamp": 1796877900,
+                    "price": 47.25,
+                },
+                "low": {
+                    "label": "HL",
+                    "index": 19,
+                    "timestamp": 1796877780,
+                    "price": 45.10,
+                },
+                "structure_key": "HH_HL:21:1796877900:47.25:19:1796877780:45.10",
+                "confirmed_at": "2026-12-10T13:45:00+09:00",
+            },
+        }
+        self.namespace["_market_regime_usa_soxl_reference_quote"] = (
+            lambda: {"symbol": "SOXL", "price": 45.67}
+        )
+        self.namespace["_market_regime_usa_soxl_quote_text"] = (
+            lambda _quote: "$45.67 | 전일 대비 +2.51%"
+        )
+        result = {
+            "evaluated": False,
+            "duplicate_bar": True,
+            "status": "DATA_WAIT",
+            "direction": "WAIT",
+        }
+
+        self.assertTrue(self.startup_notice("USA", result, self.now))
+        self.assertEqual(len(self.messages), 1)
+        message = self.messages[0]
+        self.assertIn("재시작 후 마지막 구조 상태 복원", message)
+        self.assertIn("이전 마지막 확정 방향: BULLISH (상승)", message)
+        self.assertIn("이전 마지막 SOXX 구조: HH/HL 상승 구조", message)
+        self.assertIn("HH #21 $47.2500", message)
+        self.assertIn("HL #19 $45.1000", message)
+        self.assertIn("마지막 구조 확정 시각: 2026-12-10T13:45:00+09:00 KST", message)
+        self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", message)
+        self.assertIn("과거 구조의 매매 방향: SOXL 매수 방향", message)
+        self.assertIn("신규 매매 신호나 주문 지시가 아닙니다.", message)
+        self.assertNotIn("현재 방향: BULLISH", message)
+        self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
+
+    def test_legacy_saved_structure_direction_is_restored_without_score_direction(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BULLISH",
+            "last_confirmed_direction_source": "SOXX_STRUCTURE",
+            "last_confirmed_confidence": 90.0,
+            "last_swing_structure_notice_direction": "BEARISH",
+            "last_swing_structure_notice_key": "LH_LL:22:1796877900:44.0:20:1796877780:40.0",
+        }
+        result = {
+            "evaluated": False,
+            "duplicate_bar": True,
+            "status": "DATA_WAIT",
+            "direction": "WAIT",
+        }
+
+        self.assertTrue(self.startup_notice("USA", result, self.now))
+        message = self.messages[0]
+        self.assertIn("이전 마지막 확정 방향: BEARISH (하락)", message)
+        self.assertIn("이전 마지막 SOXX 구조: LH/LL 하락 구조", message)
+        self.assertIn("피벗 가격: 이전 버전에서 상세 피벗은 저장되지 않았습니다.", message)
+        self.assertIn("과거 구조의 매매 방향: SOXS 매수 방향", message)
+        self.assertNotIn("BULLISH", message)
+        self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
 
     def test_live_soxx_bullish_is_sent_even_if_saved_and_reference_are_bearish(self):
         self.state["markets"]["USA"] = {
