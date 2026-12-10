@@ -860,7 +860,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     elif direction in {"BULLISH", "BEARISH"}:
         action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
     else:
-        action = "최근 15개 완료 SOXL 1분봉의 최근 2개 고점·저점 피봇 비교 대기"
+        action = "당일 누적 확정 SOXL 피봇의 최근 2개 고점·저점 비교 대기"
     detail = str(vertex.get("diagnostic") or signal.get("reason") or "").strip()
     return (
         f"• 공식 방향: {label} | 이전 고점 피봇={_price(previous)} "
@@ -4082,12 +4082,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             saver()
     # Refresh confirmed support while preserving the trade adapter's high baseline.
     latest_support = vertex.get("latest_pivot_low")
-    if isinstance(saved_snapshot, dict) and saved_snapshot and isinstance(latest_support, dict):
-        if saved_snapshot.get("low") != latest_support:
-            saved_snapshot["low"] = dict(latest_support)
-            saver = globals().get("_market_regime_state_save")
-            if callable(saver):
-                saver()
+    if isinstance(latest_support, dict) and history_snapshot.get("low") != latest_support:
+        history_snapshot["low"] = dict(latest_support)
+        saver = globals().get("_market_regime_state_save")
+        if callable(saver):
+            saver()
     # Record each newly confirmed inverse pivot as a file-log event independently
     # of Telegram delivery. Deduplicate by pivot identity across polling cycles.
     if bool(vertex.get("new_vertex")):
@@ -4410,7 +4409,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         (
             f"• 구조 돌파: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
             if vertex.get("breakout_confirmed") else
-            "• 구조 판정: 최근 2개 고점·저점 피봇 비교 | HH+HL=BULLISH, LH+LL=BEARISH, 혼합·부족=WAIT"
+            "• 구조 판정: 당일 누적 확정 피봇 비교 | HH+HL=BULLISH, LH+LL=BEARISH, 혼합·부족=WAIT"
         ),
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
         f"• 당일 저점 순번: {pivot_low_sequence or '아직 확정된 저점 없음'}",
