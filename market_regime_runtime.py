@@ -4248,6 +4248,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         return False
 
     direction_changed = bool(vertex.get("direction_changed"))
+    entry_direction = str(vertex.get("entry_direction") or "").upper()
     # A confirmed reversal has its own actionable BUY/SELL trade-event notice.
     # Suppress this observer-only duplicate, but retain pivot-only and startup notices.
     trade_entry = (
@@ -4265,7 +4266,6 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
     )
     if actionable_reversal:
         return False
-    entry_direction = str(vertex.get("entry_direction") or "").upper()
     if startup_restore:
         action = f"재시작 복원: 기존 {direction} 방향과 마지막 확정 역피봇 고점 복원"
     elif is_bootstrap:
