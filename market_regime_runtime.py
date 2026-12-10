@@ -4088,10 +4088,15 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
         return False
 
     direction_changed = bool(vertex.get("direction_changed"))
+    entry_direction = str(vertex.get("entry_direction") or "").upper()
     if direction_changed and direction == "BULLISH":
         action = "방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL)"
     elif direction_changed and direction == "BEARISH":
         action = "방향 전환: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
+    elif entry_direction == "BULLISH":
+        action = "복원된 BULLISH 방향의 첫 진입 신호: SOXL 매수(BUY)"
+    elif entry_direction == "BEARISH":
+        action = "복원된 BEARISH 방향의 첫 진입 신호: SOXS 매수(BUY)"
     else:
         action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
 
