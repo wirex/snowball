@@ -4660,30 +4660,73 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 
+
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
-    """Read strict SOXX bars and optional same-cycle VIXY diagnostic bars."""
+    """Read completed SOXX 1m candles and compare successive inverse-pivot highs."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     session = get_usa_session(now_kst)
+    _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
+    market_state = _market_regime_market_state("USA", session_date) or {}
+    saved_snapshot = market_state.get("last_swing_structure_snapshot")
+    saved_snapshot = (
+        saved_snapshot
+        if isinstance(saved_snapshot, dict)
+        and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+        else {}
+    )
+    previous_direction = str(saved_snapshot.get("direction") or "").upper().strip()
+    previous_pivot = saved_snapshot.get("high")
+    previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
 
-    def _wait(reason, **extra):
-        wait_reason = str(reason or "구조 데이터 대기")
-        return {
-            "ready": False, "entry_direction": "",
-            "exit_bullish_position": False, "exit_bearish_position": False,
-            "reason": wait_reason, "session": session,
-            "trade_signal": make_strategy_signal(
-                market="USA",
-                strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
-                status="WAIT",
-                reason=wait_reason,
+    def _wait(reason, source_key=""):
+        reason = str(reason or "역피봇 데이터 대기")
+        ready = previous_direction in {"BULLISH", "BEARISH"}
+        vertex = {
+            "ready": ready,
+            "direction": previous_direction or "WAIT",
+            "previous_direction": previous_direction or "WAIT",
+            "previous_pivot_high": dict(previous_pivot) if previous_pivot else None,
+            "latest_pivot_high": dict(previous_pivot) if previous_pivot else None,
+            "new_vertex": False,
+            "direction_changed": False,
+            "bootstrap": False,
+            "reason": reason,
+            "diagnostic": (
+                f"VERTEX_DETECTION_V1 | 방향={previous_direction or 'WAIT'} "
+                f"| 새 완료 역피봇 대기 | {reason}"
             ),
-            **extra,
+        }
+        trade_signal = make_strategy_signal(
+            market="USA",
+            strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
+            source_key=source_key,
+            status="READY" if ready else "WAIT",
+            reason=reason,
+            evidence={
+                "summary": reason,
+                "observations": [{"symbol": "SOXX", "structure": "VERTEX_WAIT"}],
+                "confirmation": vertex["diagnostic"],
+            },
+        )
+        return {
+            "ready": ready,
+            "market_direction": previous_direction or "WAIT",
+            "market_direction_reason": reason,
+            "entry_direction": "",
+            "exit_bullish_position": False,
+            "exit_bearish_position": False,
+            "setup_key": "",
+            "source_key": source_key,
+            "vertex": vertex,
+            "soxx": {"reason": reason, "diagnostic": vertex["diagnostic"]},
+            "reason": reason,
+            "session": session,
+            "trade_signal": trade_signal,
         }
 
     if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
-        return _wait(f"미국장 구조 감시 가능 세션 아님({session})")
-
+        return _wait(f"미국장 Vertex 감시 가능 세션 아님({session})")
     bar_reader = globals().get("_symbol_market_db_get_bars")
     if not callable(bar_reader):
         return _wait("SOXX SQLite 1분봉 조회기 미설치")
@@ -4692,161 +4735,66 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         cycle_key = usa_market_cycle_key(now_ts) or None
     except Exception:
         cycle_key = None
-    # A missing cycle key must never broaden the query to previous-day bars.
     if not cycle_key:
         return _wait("미국 거래 사이클 키 확인 불가 — 이전 거래일 데이터 재사용 차단")
+    try:
+        bars = bar_reader(
+            "SOXX", 1, max_bars=600, now_ts=now_ts, cycle_key=cycle_key
+        )
+    except Exception as exc:
+        return _wait(f"SOXX 완료 1분봉 조회 오류({type(exc).__name__})")
+    if not isinstance(bars, list) or len(bars) < 12:
+        count = len(bars) if isinstance(bars, list) else 0
+        return _wait(f"SOXX 완료 1분봉 부족({count}/12)")
+    latest = bars[-1] if isinstance(bars[-1], dict) else {}
+    stamp = _safe_float(latest.get("timestamp"), 0.0)
+    age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
+    if stamp <= 0.0 or age > USA_VERTEX_SOXX_MAX_BAR_AGE_SEC:
+        return _wait(f"SOXX 완료 1분봉 지연({age:.0f}s)")
+    quote = snapshot.get("SOXX") if isinstance(snapshot, dict) else {}
+    quote = quote if isinstance(quote, dict) else {}
+    price = _safe_float(quote.get("last"), 0.0)
+    if price <= 0.0:
+        price = _safe_float(latest.get("close"), 0.0)
+    if price <= 0.0:
+        return _wait("SOXX 현재가 조회 불가")
 
-    rows, prices, stamps, ages = {}, {}, {}, {}
-    snapshot = snapshot if isinstance(snapshot, dict) else {}
-    vixy_data_mode = "MISSING"
-    vixy_data_reason = "VIXY 현재 거래일 완료 1분봉 없음"
-
-    for ticker in ("SOXX", "VIXY"):
-        try:
-            bars = bar_reader(
-                ticker, 1, max_bars=600, now_ts=now_ts,
-                cycle_key=cycle_key,
-            )
-        except Exception as exc:
-            if ticker == "SOXX":
-                return _wait(
-                    f"SOXX 완료 1분봉 조회 오류({type(exc).__name__})",
-                    symbol=ticker,
-                )
-            bars = []
-            vixy_data_reason = (
-                f"VIXY 완료 1분봉 조회 오류({type(exc).__name__})"
-            )
-
-        if ticker == "SOXX":
-            if not isinstance(bars, list) or len(bars) < 12:
-                count = len(bars) if isinstance(bars, list) else 0
-                return _wait(
-                    f"SOXX 완료 1분봉 부족({count}/12)", symbol=ticker
-                )
-            latest = bars[-1] if isinstance(bars[-1], dict) else {}
-            stamp = _safe_float(latest.get("timestamp"), 0.0)
-            age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
-            if stamp <= 0.0 or age > USA_VERTEX_SOXX_MAX_BAR_AGE_SEC:
-                return _wait(
-                    f"SOXX 완료 1분봉 지연({age:.0f}s)",
-                    symbol=ticker, age_sec=age,
-                )
-            item = snapshot.get(ticker)
-            item = item if isinstance(item, dict) else {}
-            price = _safe_float(item.get("last"), 0.0)
-            if price <= 0.0:
-                price = _safe_float(latest.get("close"), 0.0)
-            if price <= 0.0:
-                return _wait(f"SOXX 현재가 조회 불가", symbol=ticker)
-            rows[ticker], prices[ticker] = bars, price
-            stamps[ticker], ages[ticker] = stamp, age
-            continue
-
-        # Failed/empty fetches preserve previously successful rows in the
-        # symbol database. The cycle_key filter above limits reuse to today's
-        # DAY→PREMARKET→REGULAR→AFTER cycle, never the prior US trading day.
-        if not isinstance(bars, list) or len(bars) < 12:
-            count = len(bars) if isinstance(bars, list) else 0
-            vixy_data_reason = f"VIXY 현재 거래일 완료 1분봉 부족({count}/12)"
-            continue
-
-        latest = bars[-1] if isinstance(bars[-1], dict) else {}
-        stamp = _safe_float(latest.get("timestamp"), 0.0)
-        age = max(0.0, now_ts - (stamp + 60.0)) if stamp > 0 else 999999.0
-        if stamp <= 0.0 or age > USA_SWING_VIXY_CACHE_MAX_BAR_AGE_SEC:
-            vixy_data_reason = f"VIXY 마지막 정상 완료 1분봉 만료({age:.0f}s)"
-            continue
-
-        if age > USA_SWING_VIXY_LIVE_MAX_BAR_AGE_SEC:
-            # Do not use a potentially stale snapshot quote. The last completed
-            # close is evidence for structure only, not a live price trigger.
-            price = _safe_float(latest.get("close"), 0.0)
-            vixy_data_mode = "CACHED"
-            vixy_data_reason = (
-                f"마지막 정상 VIXY 완료 1분봉 캐시 사용({age:.0f}s)"
-            )
-        else:
-            item = snapshot.get(ticker)
-            item = item if isinstance(item, dict) else {}
-            price = _safe_float(item.get("last"), 0.0)
-            if price <= 0.0:
-                price = _safe_float(latest.get("close"), 0.0)
-            vixy_data_mode = "LIVE"
-            vixy_data_reason = "VIXY 정상 수신"
-
-        if price <= 0.0:
-            vixy_data_mode = "MISSING"
-            vixy_data_reason = "VIXY 마지막 정상 완료봉 현재가 없음"
-            continue
-        rows[ticker], prices[ticker] = bars, price
-        stamps[ticker], ages[ticker] = stamp, age
-
-    # Only SOXX completed bars advance trade/direction confirmation.
-    source_key = f"SOXX:{int(stamps['SOXX'])}"
-    vixy_price_is_fresh = vixy_data_mode == "LIVE"
+    source_key = f"SOXX:{int(stamp)}"
     signal = analyze_usa_vertex_detection(
-        rows["SOXX"], rows.get("VIXY", []),
-        soxx_price=prices["SOXX"],
-        vixy_price=prices.get("VIXY"),
+        bars,
+        soxx_price=price,
         source_key=source_key,
-        vixy_price_is_fresh=vixy_price_is_fresh,
+        previous_direction=previous_direction,
+        previous_pivot_high=previous_pivot,
     )
     signal.update({
         "session": session,
         "cycle_key": str(cycle_key),
         "source_key": source_key,
-        "soxx_age_sec": ages["SOXX"],
-        "vixy_age_sec": ages.get("VIXY"),
-        "vixy_data_mode": vixy_data_mode,
-        "vixy_data_reason": vixy_data_reason,
-        "vixy_cache_age_sec": (
-            ages.get("VIXY") if vixy_data_mode == "CACHED" else None
-        ),
-        "vixy_price_is_fresh": vixy_price_is_fresh,
-        "soxx_source_timestamp": stamps["SOXX"],
-        "soxx_completed_bar_timestamp": _safe_float(
-            rows["SOXX"][-1].get("timestamp"), 0.0
-        ),
-        "soxx_completed_bar_close": _safe_float(
-            rows["SOXX"][-1].get("close"), 0.0
-        ),
+        "soxx_age_sec": age,
+        "soxx_source_timestamp": stamp,
+        "soxx_completed_bar_timestamp": _safe_float(latest.get("timestamp"), 0.0),
+        "soxx_completed_bar_close": _safe_float(latest.get("close"), 0.0),
     })
-
-    # VIXY is optional diagnostic context and never gates official direction,
-    # SOXX BOS entries, or SOXX structure-based exits.
-    strategy_signal = signal.get("trade_signal")
-    if isinstance(strategy_signal, dict):
-        evidence = strategy_signal.get("evidence")
-        if not isinstance(evidence, dict):
-            evidence = {}
-            strategy_signal["evidence"] = evidence
-        if vixy_data_mode == "CACHED":
-            status_note = (
-                f"VIXY 캐시 {ages['VIXY']:.0f}s; 참고 표시 전용, "
-                "공식 방향·진입·청산 판정에는 미반영"
-            )
-        elif vixy_data_mode == "MISSING":
-            status_note = (
-                f"{vixy_data_reason}; 공식 방향·진입·청산 판정에는 미반영"
-            )
-        else:
-            status_note = "VIXY 정상 참고 데이터; 공식 방향·진입·청산 판정에는 미반영"
-        evidence["summary"] = (
-            f"{str(evidence.get('summary') or signal.get('reason') or '').strip()} "
-            f"| {status_note}"
-        ).strip()[:400]
-        strategy_signal["reason"] = evidence["summary"]
-        observations = evidence.get("observations")
-        if isinstance(observations, list):
-            for observation in observations:
-                if isinstance(observation, dict) and observation.get("symbol") == "VIXY":
-                    observation["data_mode"] = vixy_data_mode
-                    observation["age_sec"] = ages.get("VIXY")
-                    observation["price_exit_enabled"] = vixy_price_is_fresh
-                    break
+    vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
+    # First-run seed: infer a direction from historical pivots only. Do not
+    # issue a BUY/SELL during startup; wait for the next newly confirmed vertex.
+    if bool(vertex.get("bootstrap")):
+        seeded_pivot = vertex.get("latest_pivot_high")
+        if isinstance(seeded_pivot, dict):
+            market_state["last_swing_structure_snapshot"] = {
+                "algorithm": "VERTEX_DETECTION_V1",
+                "version": 1,
+                "direction": str(vertex.get("direction") or "WAIT").upper(),
+                "pattern": "VERTEX_BOOTSTRAP",
+                "high": dict(seeded_pivot),
+                "low": None,
+                "structure_key": str(vertex.get("pivot_key") or ""),
+                "source_key": source_key,
+                "confirmed_at": now_kst.isoformat(timespec="seconds"),
+            }
+            _market_regime_state_save()
     return signal
-
 
 def _market_regime_usa_swing_exit_details(signal, held_direction):
     """Describe SOXX-only structure failures that exit an existing position."""
