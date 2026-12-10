@@ -23,7 +23,7 @@ USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction uses SOXL Vertex Detection V1.
+# USA official direction uses SOXL Vertex Detection V2 (two confirmed pivot highs and lows).
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -874,7 +874,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
 
 
 def _market_regime_usa_vertex_direction_result(result):
-    """Use SOXL Vertex Detection V1 as the sole official USA direction authority."""
+    """Use SOXL Vertex Detection V2 as the sole official USA direction authority."""
     output = dict(result) if isinstance(result, dict) else {}
     vertex_signal = (
         output.get("vertex_detection")
