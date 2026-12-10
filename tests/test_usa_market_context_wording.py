@@ -72,8 +72,9 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
         self.assertIn('STRATEGY_ID_V2 = "VERTEX_DETECTION_V2"', source)
         self.assertIn("def analyze_vertex_detection_v2(", source)
-        self.assertIn("rows = _clean_bars(candles)[-STRUCTURE_WINDOW_BARS:]", source)
-        self.assertIn("STRUCTURE_WINDOW_BARS = 15", source)
+        self.assertIn("rows = _clean_bars(candles)", source)
+        self.assertIn("_merge_confirmed_pivot_history(pivot_high_history, detected_highs)", source)
+        self.assertIn("_merge_confirmed_pivot_history(pivot_low_history, detected_lows)", source)
         self.assertIn("high_delta > 0 and low_delta > 0", source)
         self.assertIn("high_delta < 0 and low_delta < 0", source)
         self.assertNotIn("VIXY", source)
@@ -89,14 +90,16 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         snapshot_start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")
         snapshot_end = runtime.index("\ndef ", snapshot_start + 1)
         snapshot = runtime[snapshot_start:snapshot_end]
-        self.assertIn('"SOXL", 1, max_bars=600', snapshot)
+        self.assertIn('"SOXL", 1, max_bars=1600', snapshot)
+        self.assertIn("pivot_high_history=pivot_high_history", snapshot)
+        self.assertIn("pivot_low_history=pivot_low_history", snapshot)
         self.assertNotIn('"SOXX"', snapshot)
         self.assertNotIn('"VIXY"', snapshot)
 
     def test_usa_status_describes_inverse_pivot_high_comparison(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn("[VERTEX DETECTION] 최종 방향", runtime)
-        self.assertIn("최근 15개 완료 SOXL 1분봉", runtime)
+        self.assertIn("당일 누적 확정 SOXL 피봇", runtime)
         self.assertIn("HH+HL=BULLISH", runtime)
         self.assertIn("LH+LL=BEARISH", runtime)
         self.assertNotIn("구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기", runtime)
@@ -123,7 +126,8 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         snapshot_start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")
         snapshot_end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", snapshot_start)
         snapshot = runtime[snapshot_start:snapshot_end]
-        self.assertNotIn('market_state["last_vertex_pivot_snapshot"] =', snapshot)
+        self.assertIn('market_state["last_vertex_pivot_snapshot"] = history_snapshot', snapshot)
+        self.assertIn("Persist every confirmed pivot for the active USA trading cycle", snapshot)
         self.assertIn("Baseline persistence belongs to the trade adapter", snapshot)
 
 
