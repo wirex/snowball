@@ -6,7 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.10.21
-# 12.10.21: Use SOXX Vertex Detection V1 inverse-pivot highs as the USA direction authority.
+# 12.10.21: Use SOXL Vertex Detection V1 inverse-pivot highs as the USA direction authority.
 # 12.10.21: Restore the last saved Vertex Detection direction on restart.
 # 12.10.15: AUTO ON/OFF gates only automatic KIS order submission; all monitoring, signals, alerts, sheets and reconciliation continue.
 # 12.10.21: Trade only when a new inverse-pivot high changes the Vertex direction.
