@@ -11399,8 +11399,7 @@ def _daily_single_trade_adopt_opposite_account_holding(mode, state, direction, n
     direction = str(direction or "").upper().strip()
     if mode != "USA" or direction not in ("BULLISH", "BEARISH"):
         return False
-    if is_observation_mode():
-        return False
+    # Account adoption is read-only reconciliation and must continue in AUTO OFF.
     if not isinstance(state, dict) or bool(state.get("state_load_error")):
         return False
 
