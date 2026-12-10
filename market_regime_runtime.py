@@ -860,15 +860,11 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     elif direction in {"BULLISH", "BEARISH"}:
         action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
     else:
-        action = "최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기"
+        action = "최근 15개 완료 SOXL 1분봉의 최근 2개 고점·저점 피봇 비교 대기"
     detail = str(vertex.get("diagnostic") or signal.get("reason") or "").strip()
-    breakout = (
-        f" | 돌파 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
-        if vertex.get("breakout_confirmed") else ""
-    )
     return (
         f"• 공식 방향: {label} | 이전 고점 피봇={_price(previous)} "
-        f"→ 새 고점 피봇={_price(latest)} | 변화={change_text}{breakout} | {action}"
+        f"→ 새 고점 피봇={_price(latest)} | 변화={change_text} | {action}"
         + (f" | 진단: {detail}" if detail else "")
     )
 
@@ -984,22 +980,22 @@ def _market_regime_status_message(
                 progress = "• 진입 단계: 일반 피봇 조기 청산 방향 확인 대기"
         elif direction == "BULLISH":
             if bool(vertex.get("direction_changed")) and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT":
-                progress = "• 진입 단계: 저항선 2개 완료봉 종가 상향 돌파 — SOXS 매도 후 SOXL 매수(BUY)"
+                progress = "• 진입 단계: HH/HL 구조 반전 확인 — 보유 SOXS 매도 후 SOXL 매수(BUY)"
             elif bool(vertex.get("direction_changed")):
-                progress = "• 진입 단계: 역피봇 고점 하락 후 상승 전환 — SOXS 매도 후 SOXL 매수(BUY)"
+                progress = "• 진입 단계: HH/HL 구조 확인 — 보유 SOXS 매도 후 SOXL 매수(BUY)"
             elif entry_direction == "BULLISH":
                 progress = "• 진입 단계: 복원된 BULLISH 방향의 첫 진입 — SOXL 매수(BUY)"
             else:
-                progress = "• 진입 단계: BULLISH 유지 — 다음 역피봇 고점 하락 또는 지지선 2봉 하향 이탈까지 대기 (추가 매수 없음)"
+                progress = "• 진입 단계: BULLISH 유지 — 최근 고점·저점 피봇 상승 구조 유지 (추가 매수 없음)"
         elif direction == "BEARISH":
             if bool(vertex.get("direction_changed")) and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN":
-                progress = "• 진입 단계: 지지선 2개 완료봉 종가 하향 이탈 — SOXL 매도 후 SOXS 매수(BUY)"
+                progress = "• 진입 단계: LH/LL 구조 반전 확인 — 보유 SOXL 매도 후 SOXS 매수(BUY)"
             elif bool(vertex.get("direction_changed")):
-                progress = "• 진입 단계: 역피봇 고점 상승 후 하락 전환 — SOXL 매도 후 SOXS 매수(BUY)"
+                progress = "• 진입 단계: LH/LL 구조 확인 — 보유 SOXL 매도 후 SOXS 매수(BUY)"
             elif entry_direction == "BEARISH":
                 progress = "• 진입 단계: 복원된 BEARISH 방향의 첫 진입 — SOXS 매수(BUY)"
             else:
-                progress = "• 진입 단계: BEARISH 유지 — 저항선 2개 완료봉 종가 상향 돌파까지 대기 (추가 매수 없음)"
+                progress = "• 진입 단계: BEARISH 유지 — 최근 고점·저점 피봇 하락 구조 유지 (추가 매수 없음)"
         else:
             progress = (
                 "• 진입 단계: 역피봇 감시 대기 — "
@@ -1021,7 +1017,7 @@ def _market_regime_status_message(
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
-                "• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기"
+                "• 구조 판정: HH+HL=BULLISH / LH+LL=BEARISH / 혼합·피봇 부족=WAIT (최근 15개 완료 SOXL 1분봉)"
             ),
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
@@ -4349,7 +4345,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             "• 알림 유형: 새 역피봇 확정"
         ),
         "• 알고리즘: VERTEX_DETECTION_V2",
-        "• 기준: SOXL 역피봇 고점 비교 + 저항/지지 2개 완료봉 종가 돌파 확인",
+        "• 기준: 최근 15개 완료 SOXL 1분봉의 최근 2개 고점·저점 피봇 비교 (HH+HL / LH+LL)",
         f"• 이전 역피봇 고점: {previous_price:,.4f}",
         f"• 새 역피봇 고점: {latest_price:,.4f}",
         f"• 비교 결과: {comparison}"
@@ -4364,7 +4360,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         (
             f"• 구조 돌파: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
             if vertex.get("breakout_confirmed") else
-            "• 구조 돌파: 미확정 — 2개 연속 완료 1분봉 종가 확인 대기"
+            "• 구조 판정: 최근 2개 고점·저점 피봇 비교 | HH+HL=BULLISH, LH+LL=BEARISH, 혼합·부족=WAIT"
         ),
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
         f"• 당일 저점 순번: {pivot_low_sequence or '아직 확정된 저점 없음'}",
