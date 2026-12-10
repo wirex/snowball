@@ -145,6 +145,9 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message("🛑 [PENDING 초기화 거부] KIS USA 잔고 확인 실패 — 상태를 변경하지 않았습니다.")
             return
         actual_qty = _decision_engine_holding_qty("USA", holdings, "SOXL")
+        previous_pending = (state.get("pending_orders") or {}).get("USA")
+        previous_position = (state.get("positions") or {}).get("USA")
+        previous_position = dict(previous_position) if isinstance(previous_position, dict) else previous_position
         result = _decision_engine_clear_stale_sell_pending("USA", "SOXL", state, actual_qty)
         if result != "CLEARED":
             send_telegram_message(
@@ -153,7 +156,9 @@ def handle_telegram_command(text, chat_id):
             )
             return
         if not _decision_engine_trade_state_save():
-            send_telegram_message("❌ [PENDING 초기화 실패] 상태 저장 실패 — 서버 로그를 확인하세요.")
+            state["pending_orders"]["USA"] = previous_pending
+            state["positions"]["USA"] = previous_position
+            send_telegram_message("❌ [PENDING 초기화 실패] 상태 저장 실패 — 기존 내부 대기상태를 메모리에서도 복원했습니다.")
             return
         log_to_file(
             f"🧹 [STALE PENDING CLEARED] USA SOXL SELL | verified_balance_qty={actual_qty} "
