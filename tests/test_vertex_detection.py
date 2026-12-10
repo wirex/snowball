@@ -48,7 +48,7 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
         self.assertEqual([round(item["price"], 2) for item in pivots], [35.20])
 
     def test_reversal_percent_setting_controls_zigzag_sensitivity(self):
-        bars = make_bars([100.0, 99.6, 99.4])
+        bars = make_bars([98.0, 99.0, 100.0, 99.6, 99.4])
         for bar in bars:
             bar["close"] = bar["high"]
 
@@ -57,8 +57,8 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
 
         self.assertEqual(len(fast), 1)
         self.assertEqual(len(slower), 1)
-        self.assertEqual(fast[0]["timestamp"], BASE_TS + 60)
-        self.assertEqual(slower[0]["timestamp"], BASE_TS + 120)
+        self.assertEqual(fast[0]["timestamp"], BASE_TS + 2 * 60)
+        self.assertEqual(slower[0]["timestamp"], BASE_TS + 3 * 60)
 
     def test_analysis_reports_configured_reversal_percent(self):
         bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
