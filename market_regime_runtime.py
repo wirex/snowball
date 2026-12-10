@@ -388,6 +388,15 @@ def _market_regime_market_state(mode, session_date):
         # market-date resets so a process restart can report the true last
         # structure state before fresh candles arrive.
         previous_vertex_state = {}
+        previous_pivot_exit_latch = market.get("vertex_pivot_exit_latch")
+        if (
+            isinstance(previous_pivot_exit_latch, dict)
+            and str(previous_pivot_exit_latch.get("direction") or "").upper()
+                in {"BULLISH", "BEARISH"}
+        ):
+            previous_vertex_state["vertex_pivot_exit_latch"] = dict(
+                previous_pivot_exit_latch
+            )
         previous_vertex_snapshot = market.get("last_vertex_pivot_snapshot")
         if (
             isinstance(previous_vertex_snapshot, dict)
@@ -813,6 +822,8 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     previous = vertex.get("previous_pivot_high")
     latest = vertex.get("latest_pivot_high")
     entry_direction = str(signal.get("entry_direction") or "").upper().strip()
+    early_exit = bool(vertex.get("pivot_early_exit_triggered"))
+    early_exit_direction = str(vertex.get("pivot_early_exit_direction") or "").upper()
 
     def _price(item):
         if not isinstance(item, dict):
@@ -834,7 +845,11 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     }.get(direction, "WAIT — 역피봇 고점 비교 대기")
     change = _safe_float(vertex.get("high_change_pct"), None)
     change_text = f"{change:+.4f}%" if change is not None else "N/A"
-    if entry_direction == "BULLISH" and bool(vertex.get("direction_changed")):
+    if early_exit and early_exit_direction == "BULLISH":
+        action = "일반 피봇 저점 이탈: 보유 SOXL 조기 매도(SELL) — 공식 BULLISH 방향은 유지"
+    elif early_exit and early_exit_direction == "BEARISH":
+        action = "일반 피봇 고점 돌파: 보유 SOXS 조기 매도(SELL) — 공식 BEARISH 방향은 유지"
+    elif entry_direction == "BULLISH" and bool(vertex.get("direction_changed")):
         action = "방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL)"
     elif entry_direction == "BEARISH" and bool(vertex.get("direction_changed")):
         action = "방향 전환: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
@@ -953,7 +968,21 @@ def _market_regime_status_message(
         )
         vertex = vertex_signal.get("vertex") if isinstance(vertex_signal.get("vertex"), dict) else {}
         entry_direction = str(vertex_signal.get("entry_direction") or "").upper()
-        if direction == "BULLISH":
+        if vertex.get("pivot_early_exit_triggered"):
+            early_direction = str(vertex.get("pivot_early_exit_direction") or "").upper()
+            if early_direction == "BULLISH":
+                progress = (
+                    "• 진입 단계: 일반 피봇 저점 + ATR 완충폭 하향 이탈 — "
+                    "보유 SOXL 조기 매도(SELL), 공식 방향 BULLISH 유지"
+                )
+            elif early_direction == "BEARISH":
+                progress = (
+                    "• 진입 단계: 일반 피봇 고점 + ATR 완충폭 상향 돌파 — "
+                    "보유 SOXS 조기 매도(SELL), 공식 방향 BEARISH 유지"
+                )
+            else:
+                progress = "• 진입 단계: 일반 피봇 조기 청산 방향 확인 대기"
+        elif direction == "BULLISH":
             if bool(vertex.get("direction_changed")) and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT":
                 progress = "• 진입 단계: 저항선 2개 완료봉 종가 상향 돌파 — SOXS 매도 후 SOXL 매수(BUY)"
             elif bool(vertex.get("direction_changed")):
@@ -988,7 +1017,7 @@ def _market_regime_status_message(
             progress,
             f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
-            "• 공식 기준: 역피봇 고점 비교 + 반대 방향 저항/지지선 2개 완료봉 종가 돌파 시 방향 전환",
+            "• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산",
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
@@ -4586,6 +4615,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         return False
 
     position = (fast_state.get("positions") or {}).get("USA")
+    if not isinstance(position, dict):
+        # A completed SELL/flat reconciliation ends the early-exit latch.
+        if market_state.pop("vertex_pivot_exit_latch", None) is not None:
+            _market_regime_state_save()
     entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
     entry_direction = str(entry.get("direction") or "").upper().strip()
     entry_ticker = str(entry.get("ticker") or "").upper().strip()
@@ -4634,19 +4667,51 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     if isinstance(position, dict):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
         exit_spec = exit_by_direction.get(held_direction)
-        exit_spec = exit_spec if isinstance(exit_spec, dict) else {}
+        exit_spec = dict(exit_spec) if isinstance(exit_spec, dict) else {}
+        early_exit_active = bool(
+            exit_spec.get("triggered")
+            and str(exit_spec.get("reason_code") or "") == "PIVOT_EARLY_EXIT"
+        )
+        early_exit_latch = market_state.get("vertex_pivot_exit_latch")
+        if early_exit_active:
+            market_state["vertex_pivot_exit_latch"] = {
+                "direction": held_direction,
+                "reason_code": "PIVOT_EARLY_EXIT",
+                "reason": str(exit_spec.get("reason") or "일반 피봇 ATR 이탈 조기 청산"),
+                "signal_key": str(exit_spec.get("signal_key") or source_key),
+                "level": _safe_float(vertex.get("pivot_early_exit_level"), None),
+                "buffer": _safe_float(vertex.get("pivot_early_exit_buffer"), None),
+            }
+            _market_regime_state_save()
+        elif (
+            isinstance(early_exit_latch, dict)
+            and str(early_exit_latch.get("direction") or "").upper() == held_direction
+        ):
+            # Keep a confirmed early exit active until broker reconciliation
+            # verifies flat; a temporary price recovery cannot cancel liquidation.
+            exit_spec.update({
+                "triggered": True,
+                "signal_direction": held_direction,
+                "signal_key": str(early_exit_latch.get("signal_key") or source_key),
+                "reason_code": "PIVOT_EARLY_EXIT",
+                "reason": str(early_exit_latch.get("reason") or "일반 피봇 ATR 이탈 조기 청산"),
+            })
+            early_exit_active = True
         # A restored direction or a same-direction first-entry candidate is
         # not a reversal. Never liquidate an existing position unless a NEW
         # confirmed inverse-pivot high actually changes the official direction.
         direction_reversal = _market_regime_usa_vertex_is_direction_reversal(vertex)
         should_exit = bool(
-            direction_reversal
-            and (
-                exit_spec.get("triggered")
-                or (
-                    entry_direction
-                    and held_direction in {"BULLISH", "BEARISH"}
-                    and entry_direction != held_direction
+            early_exit_active
+            or (
+                direction_reversal
+                and (
+                    exit_spec.get("triggered")
+                    or (
+                        entry_direction
+                        and held_direction in {"BULLISH", "BEARISH"}
+                        and entry_direction != held_direction
+                    )
                 )
             )
         )
@@ -4732,7 +4797,11 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "새 역피봇 고점 하락 — SOXL 매도 후 SOXS 순방향 전환"
+                    "일반 피봇 저점 + ATR 완충폭 하향 이탈 — SOXL 조기 청산, 공식 방향 유지"
+                    if exit_code == "PIVOT_EARLY_EXIT" and held_direction == "BULLISH"
+                    else "일반 피봇 고점 + ATR 완충폭 상향 돌파 — SOXS 조기 청산, 공식 방향 유지"
+                    if exit_code == "PIVOT_EARLY_EXIT" and held_direction == "BEARISH"
+                    else "새 역피봇 고점 하락 — SOXL 매도 후 SOXS 순방향 전환"
                     if event_direction == "BEARISH"
                     else "새 역피봇 고점 상승 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
