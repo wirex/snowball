@@ -4073,17 +4073,14 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "pivot_lows": accumulated_lows,
         "history_updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
     })
-    if str(signal.get("market_direction") or "").upper() in {"BULLISH", "BEARISH"}:
-        history_snapshot["direction"] = str(signal.get("market_direction")).upper()
+    if not same_cycle_history:
+        # A new USA cycle gets a fresh pivot baseline, but the last accepted
+        # official direction is retained until a new structure is accepted.
+        history_snapshot["high"] = None
+        history_snapshot["low"] = None
+        history_snapshot["structure_key"] = ""
     market_state["last_vertex_pivot_snapshot"] = history_snapshot
     if history_changed:
-        saver = globals().get("_market_regime_state_save")
-        if callable(saver):
-            saver()
-    # Refresh confirmed support while preserving the trade adapter's high baseline.
-    latest_support = vertex.get("latest_pivot_low")
-    if isinstance(latest_support, dict) and history_snapshot.get("low") != latest_support:
-        history_snapshot["low"] = dict(latest_support)
         saver = globals().get("_market_regime_state_save")
         if callable(saver):
             saver()
