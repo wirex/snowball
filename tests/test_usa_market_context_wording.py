@@ -148,7 +148,9 @@ class UsaVertexDetectionRuntimeTests(unittest.TestCase):
         snapshot_end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", snapshot_start)
         snapshot = runtime[snapshot_start:snapshot_end]
         self.assertIn('market_state["last_vertex_pivot_snapshot"] = history_snapshot', snapshot)
-        self.assertIn("Persist every confirmed pivot for the active USA trading cycle", snapshot)
+        self.assertIn("Persist both timeframes independently", snapshot)
+        self.assertIn('"pivot_highs_1m"', snapshot)
+        self.assertIn('"pivot_lows_1m"', snapshot)
         self.assertIn('history_snapshot["high"] = None', snapshot)
         self.assertNotIn('history_snapshot["direction"] = str(signal.get("market_direction"))', snapshot)
 
