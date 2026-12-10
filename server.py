@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.22
+# Version: 12.10.23
+# 12.10.23: Log each newly confirmed SOXL inverse pivot independently of Telegram delivery.
 # 12.10.22: Use SOXL Vertex Detection V1 inverse-pivot highs as the USA direction authority.
 # 12.10.22: Restore the last saved Vertex Detection direction on restart.
 # 12.10.15: AUTO ON/OFF gates only automatic KIS order submission; all monitoring, signals, alerts, sheets and reconciliation continue.
