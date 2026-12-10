@@ -924,14 +924,14 @@ def _market_regime_status_message(
             elif entry_direction == "BULLISH":
                 progress = "• 진입 단계: 복원된 BULLISH 방향의 첫 진입 — SOXL 매수(BUY)"
             else:
-                progress = "• 진입 단계: BULLISH 유지 — 같은 방향 추가 매수 없음"
+                progress = "• 진입 단계: BULLISH 유지 — 다음 역피봇 고점이 낮아질 때까지 유지 (같은 방향 추가 매수 없음)"
         elif direction == "BEARISH":
             if bool(vertex.get("direction_changed")):
                 progress = "• 진입 단계: 역피봇 고점 상승 후 하락 전환 — SOXL 매도 후 SOXS 매수(BUY)"
             elif entry_direction == "BEARISH":
                 progress = "• 진입 단계: 복원된 BEARISH 방향의 첫 진입 — SOXS 매수(BUY)"
             else:
-                progress = "• 진입 단계: BEARISH 유지 — 같은 방향 추가 매수 없음"
+                progress = "• 진입 단계: BEARISH 유지 — 다음 역피봇 고점이 높아질 때까지 유지 (같은 방향 추가 매수 없음)"
         else:
             progress = (
                 "• 진입 단계: 역피봇 감시 대기 — "
