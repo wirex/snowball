@@ -9,7 +9,7 @@ from trade_signal_contract import (
 )
 
 
-STRATEGY_ID = "SOXX_HH_HL_LH_LL_V1"
+STRATEGY_ID = "SOXX_STRUCTURE_EDGE_V1"
 
 
 class TradeSignalContractTests(unittest.TestCase):
