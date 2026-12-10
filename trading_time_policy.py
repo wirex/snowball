@@ -139,9 +139,10 @@ def get_market_close_window(
     now: datetime | None = None,
     settings: dict | None = None,
 ) -> dict | None:
-    """Return the active 10-minute liquidation interval after the worksheet CLOSE.
+    """Return an active ten-minute KST sell-only interval.
 
-    The interval is [CLOSE, CLOSE+10m). The returned timestamps are KST-aware.
+    This covers the worksheet CLOSE interval and the USA AFTER close-only
+    interval immediately before the New York 20:00 maintenance GAP.
     """
     market = str(mode or "").upper().strip()
     window = get_trade_allowed_windows(settings).get(market)
