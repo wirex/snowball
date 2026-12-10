@@ -2176,152 +2176,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 f"| {type(saved_status_error).__name__}: {str(saved_status_error)[:140]}"
             )
 
-    if mode == "USA" and not has_current_direction:
-        # Backward-compatible fallback: restore the persisted SOXX HH/HL or LH/LL structure.
-        # Do not use the separate ETF-score direction snapshot as a substitute.
-        try:
-            saved_state = _market_regime_state_load()
-            saved_markets = (
-                saved_state.get("markets")
-                if isinstance(saved_state, dict)
-                and not bool(saved_state.get("state_load_error"))
-                else {}
-            )
-            saved_market = (
-                saved_markets.get("USA")
-                if isinstance(saved_markets, dict) else {}
-            )
-            saved_market = saved_market if isinstance(saved_market, dict) else {}
-            saved_snapshot = saved_market.get("last_swing_structure_snapshot")
-            if (
-                isinstance(saved_snapshot, dict)
-                and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
-            ):
-                saved_direction = str(
-                    saved_snapshot.get("direction") or ""
-                ).upper().strip()
-                saved_pattern = str(
-                    saved_snapshot.get("pattern") or ""
-                ).upper().strip()
-                expected_pattern = (
-                    "HH_HL" if saved_direction == "BULLISH"
-                    else "LH_LL" if saved_direction == "BEARISH"
-                    else ""
-                )
-
-                def _startup_pivot(raw, expected_label):
-                    if not isinstance(raw, dict):
-                        return None
-                    price = _safe_float(raw.get("price"), None)
-                    index = _safe_float(raw.get("index"), None)
-                    timestamp = _safe_float(raw.get("timestamp"), None)
-                    if (
-                        price is None or price <= 0.0
-                        or index is None or index < 0.0
-                        or timestamp is None or timestamp <= 0.0
-                    ):
-                        return None
-                    return {
-                        "label": expected_label,
-                        "index": int(index),
-                        "timestamp": timestamp,
-                        "price": price,
-                    }
-
-                high_label, low_label = (
-                    ("HH", "HL") if saved_direction == "BULLISH"
-                    else ("LH", "LL")
-                )
-                saved_high = _startup_pivot(saved_snapshot.get("high"), high_label)
-                saved_low = _startup_pivot(saved_snapshot.get("low"), low_label)
-                if (
-                    saved_direction in ("BULLISH", "BEARISH")
-                    and saved_pattern == expected_pattern
-                    and saved_high is not None
-                    and saved_low is not None
-                ):
-                    restored_usa_structure = {
-                        "direction": saved_direction,
-                        "pattern": saved_pattern,
-                        "high": saved_high,
-                        "low": saved_low,
-                        "confirmed_at": str(
-                            saved_snapshot.get("confirmed_at") or ""
-                        ).strip(),
-                        "structure_key": str(
-                            saved_snapshot.get("structure_key") or ""
-                        ).strip(),
-                        "legacy": False,
-                    }
-            if restored_usa_structure is None:
-                # Upgrade compatibility: older builds saved the last
-                # delivered structure direction/key but not its pivot values.
-                legacy_direction = str(
-                    saved_market.get("last_swing_structure_notice_direction") or ""
-                ).upper().strip()
-                if legacy_direction in ("BULLISH", "BEARISH"):
-                    restored_usa_structure = {
-                        "direction": legacy_direction,
-                        "pattern": (
-                            "HH_HL" if legacy_direction == "BULLISH" else "LH_LL"
-                        ),
-                        "high": None,
-                        "low": None,
-                        "confirmed_at": "",
-                        "structure_key": str(
-                            saved_market.get("last_swing_structure_notice_key") or ""
-                        ).strip(),
-                        "legacy": True,
-                    }
-            if restored_usa_structure is None:
-                # Some prior versions persisted the confirmed SOXX direction
-                # without the separate structure-notice snapshot. Accept it
-                # only when it is explicitly SOXX-sourced and passed the
-                # same confidence + two-distinct-5m-sample confirmation gate.
-                confirmed_direction = str(
-                    saved_market.get("last_confirmed_direction") or ""
-                ).upper().strip()
-                confirmed_source = str(
-                    saved_market.get("last_confirmed_direction_source") or ""
-                ).upper().strip()
-                confirmed_confidence = _safe_float(
-                    saved_market.get("last_confirmed_confidence"), 0.0
-                )
-                confirmed_samples = int(
-                    _safe_float(saved_market.get("last_confirmed_sample_count"), 0) or 0
-                )
-                confirmed_bucket = _safe_float(
-                    saved_market.get("last_confirmed_sample_bucket"), None
-                )
-                if (
-                    confirmed_direction in ("BULLISH", "BEARISH")
-                    and confirmed_source == "VERTEX_DETECTION_V1"
-                    and confirmed_confidence >= 60.0
-                    and confirmed_samples >= int(USA_TIMING_CONFIRM_BARS)
-                    and confirmed_bucket is not None
-                ):
-                    restored_usa_structure = {
-                        "direction": confirmed_direction,
-                        "pattern": (
-                            "HH_HL" if confirmed_direction == "BULLISH" else "LH_LL"
-                        ),
-                        "high": None,
-                        "low": None,
-                        "confirmed_at": str(
-                            saved_market.get("last_confirmed_at") or ""
-                        ).strip(),
-                        "structure_key": str(
-                            saved_market.get("last_confirmed_source_key") or ""
-                        ).strip(),
-                        "legacy": True,
-                    }
-        except Exception as restore_error:
-            log_to_file(
-                f"⚠️ [USA] 재시작 마지막 SOXX 구조 복원 실패 "
-                f"| {type(restore_error).__name__}: {restore_error}"
-            )
-
-    # The generic last-confirmed direction remains KOR-only. USA uses the
+    # Retired HH/HL and LH/LL snapshots are intentionally not migrated.\n    # A saved Vertex full-status message is restored above; otherwise the\n    # first completed SOXX bars will seed the new inverse-pivot baseline.\n\n    # The generic last-confirmed direction remains KOR-only. USA uses the
     # dedicated SOXX structure snapshot above, never the ETF-score direction.
     if not has_current_direction and mode != "USA":
         try:
@@ -4769,14 +4624,17 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
     # First-run seed: infer a direction from historical pivots only. Do not
     # issue a BUY/SELL during startup; wait for the next newly confirmed vertex.
-    if bool(vertex.get("bootstrap")):
+    if bool(vertex.get("bootstrap")) or (
+        bool(vertex.get("new_vertex"))
+        and not bool(vertex.get("direction_changed"))
+    ):
         seeded_pivot = vertex.get("latest_pivot_high")
         if isinstance(seeded_pivot, dict):
             market_state["last_swing_structure_snapshot"] = {
                 "algorithm": "VERTEX_DETECTION_V1",
                 "version": 1,
-                "direction": str(vertex.get("direction") or "WAIT").upper(),
-                "pattern": "VERTEX_BOOTSTRAP",
+                "direction": str(vertex.get("direction") or previous_direction or "WAIT").upper(),
+                "pattern": "VERTEX_BASELINE",
                 "high": dict(seeded_pivot),
                 "low": None,
                 "structure_key": str(vertex.get("pivot_key") or ""),
