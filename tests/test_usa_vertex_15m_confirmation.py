@@ -97,7 +97,7 @@ class VertexTimeframeWiringTests(unittest.TestCase):
         self.assertIn("bars_15m,", snapshot)
         self.assertIn("entry_signal = analyze_usa_vertex_detection(", snapshot)
         self.assertIn("bars_1m,", snapshot)
-        self.assertIn("entry_candidate_direction == candidate_direction", snapshot)
+        self.assertIn("resolve_vertex_timeframe_alignment(", snapshot)
         self.assertIn("15M_DIRECTION_1M_ENTRY", snapshot)
         self.assertIn("direction_changed and previous_direction", snapshot)
 
