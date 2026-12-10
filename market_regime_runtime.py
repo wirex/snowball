@@ -4855,6 +4855,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                     if event_direction == "BEARISH"
                     else "새 SOXX HH/HL 구조 확정 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
+                reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
             delivery = dispatch_trade_event(
                 event,
@@ -4939,6 +4940,7 @@ def _market_regime_apply_usa_swing_structure(signal, now_kst=None):
                 reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
                 signal_key=setup_key,
                 confirmation=f"새 SOXX {pattern} 구조 확정 — 구조 확인 즉시 매매 신호",
+                reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
             delivery = dispatch_trade_event(
                 event,
