@@ -3896,6 +3896,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Read completed SOXL 1m candles and compare successive inverse-pivot highs."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
+    try:
+        from market_regime_strategy import usa_market_cycle_key
+        cycle_key = usa_market_cycle_key(now_ts) or None
+    except Exception:
+        cycle_key = None
     session = get_usa_session(now_kst)
     _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
     market_state = _market_regime_market_state("USA", session_date)
@@ -3990,11 +3995,6 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     bar_reader = globals().get("_symbol_market_db_get_bars")
     if not callable(bar_reader):
         return _wait("SOXL SQLite 1분봉 조회기 미설치")
-    try:
-        from market_regime_strategy import usa_market_cycle_key
-        cycle_key = usa_market_cycle_key(now_ts) or None
-    except Exception:
-        cycle_key = None
     if not cycle_key:
         return _wait("미국 거래 사이클 키 확인 불가 — 이전 거래일 데이터 재사용 차단")
     try:
@@ -4613,6 +4613,15 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             "high": dict(latest_vertex),
             "low": dict(vertex.get("latest_pivot_low"))
                 if isinstance(vertex.get("latest_pivot_low"), dict) else None,
+            "cycle_key": str(signal.get("cycle_key") or ""),
+            "pivot_highs": [
+                dict(item) for item in list(vertex.get("pivot_highs") or [])
+                if isinstance(item, dict)
+            ][-2000:],
+            "pivot_lows": [
+                dict(item) for item in list(vertex.get("pivot_lows") or [])
+                if isinstance(item, dict)
+            ][-2000:],
             "structure_key": str(vertex.get("pivot_key") or ""),
             "source_key": str(trade_signal.get("source_key") or ""),
             "confirmed_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
