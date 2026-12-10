@@ -172,8 +172,9 @@ are installed from focused runtime modules.
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.09.06: USA trading uses SOXX/VIXY HH-HL and LH-LL structure.
+# 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.10.44"
+VERSION = "12.11.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4358,7 +4359,7 @@ def sync_sheet_settings():
 
 
 def _is_telegram_usa_vertex_notice(message):
-    """Allow only strict observer-only Vertex Detection V1 notices."""
+    """Allow only strict observer-only Vertex Detection V2 notices."""
     text = str(message or "")
     title_is_vertex_notice = bool(
         re.search(
@@ -4370,7 +4371,7 @@ def _is_telegram_usa_vertex_notice(message):
     )
     has_strategy_id = bool(
         re.search(
-            r"(?m)^\s*•\s*알고리즘\s*:\s*VERTEX_DETECTION_V1\s*$",
+            r"(?m)^\s*•\s*알고리즘\s*:\s*VERTEX_DETECTION_V2\s*$",
             text,
             flags=re.IGNORECASE,
         )
