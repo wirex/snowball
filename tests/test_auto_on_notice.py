@@ -71,7 +71,9 @@ class AutoOnNoticeTests(unittest.TestCase):
         off_start = TELEGRAM_SOURCE.index('        elif arg in ("off", "false"')
         off_end = TELEGRAM_SOURCE.index("        else:", off_start)
         off_notice = TELEGRAM_SOURCE[off_start:off_end]
-        self.assertIn('f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단', off_notice)
+        self.assertIn('f"{_auto_on_direction_light()} 자동매매 OFF — KIS 자동주문만 차단', off_notice)
+        self.assertIn("시장 감시·방향 분석·HH/HL·LH/LL·BOS 판정은 계속 수행합니다.", off_notice)
+        self.assertIn("Telegram 알림·워크시트 기록·KIS 잔고/체결 대조도 계속 수행합니다.", off_notice)
         self.assertIn("apply_direction_light=False", off_notice)
         self.assertNotIn("🤖", off_notice)
         self.assertIn("_auto_on_direction_light()", off_notice)
