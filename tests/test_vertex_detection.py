@@ -63,6 +63,40 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
         self.assertEqual(len(confirmed_inverse_pivot_highs(bars)), 1)
         self.assertEqual(confirmed_inverse_pivot_highs(bars)[0]["price"], 5.0)
 
+    def test_breakout_signal_key_is_stable_across_completed_minutes(self):
+        bars = make_bars(
+            [35, 34, 33, 34, 35, 34, 33, 32, 31],
+            [34, 33, 32, 33, 34, 33, 31, 30, 29],
+        )
+        bars[-2]["close"], bars[-1]["close"] = 31.0, 30.8
+        kwargs = {
+            "previous_direction": "BULLISH",
+            "previous_pivot_high": pivot(BASE_TS + 2 * 60, 2, 35.0),
+            "previous_pivot_low": pivot(BASE_TS + 4 * 60, 4, 34.0),
+        }
+        first = analyze_vertex_detection(bars, 31.5, **kwargs)
+        next_bars = bars + [{
+            "timestamp": BASE_TS + len(bars) * 60,
+            "open": 30.7, "high": 31.0, "low": 30.0, "close": 30.5,
+        }]
+        second = analyze_vertex_detection(next_bars, 30.5, **kwargs)
+        self.assertTrue(first["breakout_confirmed"])
+        self.assertTrue(second["breakout_confirmed"])
+        self.assertEqual(first["pivot_key"], second["pivot_key"])
+
+    def test_rebound_candidate_uses_highest_wick_since_intervening_trough(self):
+        bars = make_bars(
+            [101.0, 103.0, 105.0, 104.8, 104.2, 104.9, 104.4, 104.2],
+            [100.5, 102.5, 104.5, 104.3, 103.8, 104.0, 104.1, 103.9],
+        )
+        closes = [100.9, 102.9, 104.9, 104.6, 104.0, 104.2, 104.32, 104.5]
+        for bar, close in zip(bars, closes):
+            bar["close"] = close
+        pivots = confirmed_inverse_pivot_highs(bars)
+        self.assertGreaterEqual(len(pivots), 2)
+        self.assertEqual(pivots[1]["timestamp"], BASE_TS + 5 * 60)
+        self.assertAlmostEqual(pivots[1]["price"], 104.9)
+
     def test_pivot_high_detection_does_not_use_low_pivots(self):
         highs = [1, 2, 5, 3, 1, 2, 6, 3, 1]
         bars_a = make_bars(highs, [0, 0, 0, 0, 0, 0, 0, 0, 0])
