@@ -53,10 +53,12 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertIn('new_row_data[4] = event_price if event_price > 0 else ""', worker_source)
         self.assertIn("sheet_price_market_mode, sheet_price_ticker", writer)
 
-    def test_readme_documents_direction_price_mapping(self):
+    def test_readme_documents_structure_and_reference_price_separately(self):
         self.assertIn('`SYMBOL` and `PRICE`', self.readme)
-        self.assertIn("BULLISH → SOXL (USA) / 069500 (KOR)", self.readme)
-        self.assertIn("BEARISH → SOXS (USA) / 114800 (KOR)", self.readme)
+        self.assertIn("SOXX is used only to determine the official USA HH/HL and LH/LL structure", self.readme)
+        self.assertIn("display the live SOXL reference price", self.readme)
+        self.assertIn("actual order ticker remains SOXL for BULLISH and SOXS for BEARISH", self.readme)
+        self.assertIn("KOR rows retain BULLISH → 069500 and BEARISH → 114800", self.readme)
 
 if __name__ == "__main__":
     unittest.main()
