@@ -253,8 +253,10 @@ def analyze_vertex_detection(
         })
         return result
 
-    latest_pivot = new_pivots[-1]
-    previous_pivot = new_pivots[-2] if len(new_pivots) >= 2 else saved_pivot
+    # Process the earliest pending vertex; the runtime stores this baseline,
+    # allowing the next minute to process the next vertex without skipping it.
+    latest_pivot = new_pivots[0]
+    previous_pivot = saved_pivot
     previous_price = _finite(previous_pivot.get("price"), None)
     latest_price = _finite(latest_pivot.get("price"), None)
     if previous_price is None or latest_price is None or previous_price <= 0:
