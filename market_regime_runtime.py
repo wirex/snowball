@@ -1963,7 +1963,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         # allowed to reach Telegram or the TRADING worksheet.
         logger = globals().get("log_to_file")
         if callable(logger):
-            logger("📁 [USA] [DIRECTION TIMING — FILE LOG ONLY]\\n" + message)
+            logger("📁 [USA] [DIRECTION TIMING — FILE LOG ONLY]\n" + message)
         previous.update({
             "last_timing_action": action,
             "last_timing_direction": direction,
@@ -2132,7 +2132,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             )
             logger = globals().get("log_to_file")
             if callable(logger):
-                logger("📁 [USA] [STARTUP DIRECTION — FILE LOG ONLY]\\n" + str(startup_message or ""))
+                logger("📁 [USA] [STARTUP DIRECTION — FILE LOG ONLY]\n" + str(startup_message or ""))
         except Exception as exc:
             log_to_file(
                 "⚠️ [USA] 시작 방향 파일 로그 실패 "
