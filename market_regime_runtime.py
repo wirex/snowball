@@ -2841,11 +2841,6 @@ def _market_regime_try_buy(
         return False
     if not _market_regime_engine_window_active(mode, now_kst):
         return False
-    if is_observation_mode():
-        market_state["pending_initial_direction"] = direction
-        market_state["last_signal_only_direction"] = direction
-        _market_regime_state_save()
-        return False
     if (
         BUY_DISABLED
         or TRADING_SHUTDOWN_TODAY
@@ -2915,10 +2910,6 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     pending_modes = LIVE_CONFIG.get(pending_key)
     if not isinstance(pending_modes, dict) or not pending_modes.get(mode):
         return False
-    if is_observation_mode():
-        # /auto off always wins over a previously armed one-time reconciliation.
-        return True
-
     direction = str(direction or "").upper().strip()
     status = str((result or {}).get("status") or "DATA_WAIT").upper().strip()
     confidence = _safe_float((result or {}).get("confidence"), 0.0)
@@ -3336,7 +3327,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         mode == "USA"
         and not isinstance(position, dict)
         and direction in ("BULLISH", "BEARISH")
-        and not is_observation_mode()
         and _daily_single_trade_adopt_opposite_account_holding(
             mode, fast_state, direction, now_kst
         )
@@ -3568,16 +3558,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     _market_regime_state_save()
 
 
-    # First entry after two distinct completed samples. AUTO OFF records the signal only.
-    if is_observation_mode():
-        # The independent timing notifier already sent the confirmed BULLISH/
-        # BEARISH market timing. Observation mode records the target only;
-        # it does not emit a second legacy status message or submit an order.
-        market_state["pending_initial_direction"] = direction
-        market_state["last_notified_direction"] = direction
-        _market_regime_state_save()
-        return False
-
+    # AUTO state does not change direction confirmation or signal processing.
+    # The downstream broker executor alone decides whether a KIS order is sent.
     if mode == "KOR" and local_clock < entry_start:
         _market_regime_state_save()
         return False
