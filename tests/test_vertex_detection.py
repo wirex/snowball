@@ -114,7 +114,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertEqual(result["entry_direction"], "")
 
     def test_no_new_vertex_keeps_the_previous_direction(self):
-        bars = make_bars([1, 2, 5, 3, 2, 3, 4, 3, 2])
+        bars = make_bars([1, 2, 5, 3, 2, 3, 4, 4.5, 4.2])
         result = analyze_vertex_detection(
             bars,
             3.9,
@@ -136,8 +136,7 @@ class VertexDirectionComparisonTests(unittest.TestCase):
         self.assertEqual(result["entry_direction"], "")
 
     def test_first_run_with_one_vertex_waits_for_the_next_vertex(self):
-        bars = make_bars([1, 2, 5, 3, 1])
-        bars.append(make_bars([2])[0] | {"timestamp": BASE_TS + 5 * 60})
+        bars = make_bars([1, 2, 5, 3, 1, 2])
         result = analyze_vertex_detection(bars, 2.0)
         self.assertEqual(result["direction"], "WAIT")
         self.assertTrue(result["bootstrap"])
