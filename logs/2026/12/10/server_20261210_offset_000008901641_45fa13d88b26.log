@@ -1,0 +1,584 @@
+[2026-12-10 23:47:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:47:00 KST | fetch=8.43s | score=0.05s | shadow=0.00s | publish=0.01s | order_check=0.00s | total=8.48s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989712 | timing_5m_detail=SOXX_5M_READY SOXX=B5989712:AGE=120s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:47:10] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=365.00 → total=365.00
+[2026-12-10 23:47:10] 📊 [USA] 잔고 조회 완료: total=$365.00, cash=$29.36, holdings=['SOXL']
+[2026-12-10 23:47:15] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:47:15] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:47:15] ⚠️ [ORDER_PENDING] SOXL SELL 10주 주문은 정상 접수되었지만 6.0초 내 체결 확인이 안 됨 | ODNO=0030699823 → 동일 주문 중복전송 금지 / 전환 매수 보류
+[2026-12-10 23:47:17] ⏳ [DECISION ENGINE] USA SOXL SELL 주문 체결 미확인 | 경과=15s | 잔고 확인 전 재주문 금지
+[2026-12-10 23:47:22] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:47:22] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:47:29] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:47:29] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:47:35] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:47:35] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:47:42] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:47:42] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:47:49] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:47:49] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:47:55] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:47:55] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:03] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:03] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:06] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:48:00 KST
+• 진입 단계: 역피봇 감시 대기 — 피봇 부족 — 고점 2/2, 저점 0/2 (최근 15개 완료 1분봉)
+• 역피봇 고점 비교: 이전 37.0000 → 최신 37.2000
+• 6개 ETF 통합 점수(참고용): +10.97/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 82% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +18.8→+18.8 | 35% 반영 +6.59점 | $135.79 (-0.04%, -$0.06 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -11.8→+11.8 | 15% 반영 +1.77점 | $19.20 (-0.34%, -$0.07 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +9.4→+9.4 | 25% 반영 +2.34점 | $654.17 (+0.06%, +$0.40 vs 12/09 $653.77)
+  - 🟢 USO 원유 ETF: -5.5→+5.5 | 5% 반영 +0.27점 | $138.14 (+0.66%, +$0.91 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.1%) 반영 +0.01점 | $91.14 (-0.12%, -$0.11 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.5%) 반영 -0.02점 | $30.12 (+0.70%, +$0.21 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+18.8점, ex=NAS, trend_ready=Y, bars=38/10 routes=[NAS:READY/38x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+11.8점, ex=AMS, trend_ready=Y, bars=47/10 routes=[AMS:READY/42x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=103,parsed=103,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(47개, 연속 5개, 공백 유지)) | QQQ:+9.4점, ex=NAS, trend_ready=Y, bars=82/10 routes=[NAS:READY/82x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:+5.5점, ex=AMS, trend_ready=Y, bars=114/10 routes=[AMS:READY/114x5m 5m=OK(raw=115,parsed=115,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(114개, 연속 3개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.12, 추세신뢰도=34%, 종합신호신뢰도=21% routes=[NAS:READY/39x5m 5m=
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 피봇 부족 — 고점 2/2, 저점 0/2 (최근 15개 완료 1분봉)
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.0000 → 새 고점 피봇=37.2000 | 변화=N/A | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_V2_WAIT highs=2/2 lows=0/2
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:48:06] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=- | evidence=SOXL=UNCONFIRMED@36.2250 | SOXL 피봇 부족 — 고점 2/2, 저점 0/2 (최근 15개 완료 1분봉) | diagnostic=VERTEX_V2_WAIT highs=2/2 lows=0/2
+[2026-12-10 23:48:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:48:00 KST | fetch=5.60s | score=0.05s | shadow=0.00s | publish=0.01s | order_check=0.00s | total=5.66s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989712 | timing_5m_detail=SOXX_5M_READY SOXX=B5989712:AGE=181s | inputs=QQQ:61s SOXX:61s VIXY:61s USO:61s IEF:61s UUP:61s
+[2026-12-10 23:48:10] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:10] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:17] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:17] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:19] ⏳ [DECISION ENGINE] USA SOXL SELL 주문 체결 미확인 | 경과=77s | 잔고 확인 전 재주문 금지
+[2026-12-10 23:48:24] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:24] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:30] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:30] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:36] 📊 [KOR] 잔고 조회 완료: total=39,638원, cash=39,638원, holdings=[]
+[2026-12-10 23:48:38] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:38] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:42] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=91.9s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:48:42] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:48:44] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:44] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:51] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:51] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:48:58] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:48:58] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:05] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:05] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:06] ⚠️ [USA FLASH WARNING] DOWN | official=WAIT | score=+14.81/100 | telegram_sent=False | source=1796914080
+[2026-12-10 23:49:06] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:49:00 KST
+• 진입 단계: 역피봇 감시 대기 — 피봇 부족 — 고점 2/2, 저점 0/2 (최근 15개 완료 1분봉)
+• 역피봇 고점 비교: 이전 37.0000 → 최신 37.2000
+• 6개 ETF 통합 점수(참고용): +14.81/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +24.2→+24.2 | 35% 반영 +8.46점 | $135.62 (-0.17%, -$0.23 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -7.2→+7.2 | 15% 반영 +1.08점 | $19.26 (-0.03%, -$0.01 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +21.2→+21.2 | 25% 반영 +5.31점 | $654.02 (+0.04%, +$0.25 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +0.5→-0.5 | 5% 반영 -0.02점 | $138.17 (+0.68%, +$0.94 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.1%) 반영 +0.01점 | $91.15 (-0.10%, -$0.09 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.5%) 반영 -0.02점 | $30.11 (+0.67%, +$0.20 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+24.2점, ex=NAS, trend_ready=Y, bars=38/10 routes=[NAS:READY/38x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+7.2점, ex=AMS, trend_ready=Y, bars=47/10 routes=[AMS:READY/42x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=103,parsed=103,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(47개, 연속 5개, 공백 유지)) | QQQ:+21.2점, ex=NAS, trend_ready=Y, bars=82/10 routes=[NAS:READY/82x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-0.5점, ex=AMS, trend_ready=Y, bars=114/10 routes=[AMS:READY/114x5m 5m=OK(raw=115,parsed=115,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(114개, 연속 3개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.12, 추세신뢰도=34%, 종합신호신뢰도=21% routes=[NAS:READY/39x5m 5m=
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 피봇 부족 — 고점 2/2, 저점 0/2 (최근 15개 완료 1분봉)
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.0000 → 새 고점 피봇=37.2000 | 변화=N/A | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_V2_WAIT highs=2/2 lows=0/2
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:49:06] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=- | evidence=SOXL=UNCONFIRMED@36.0750 | SOXL 피봇 부족 — 고점 2/2, 저점 0/2 (최근 15개 완료 1분봉) | diagnostic=VERTEX_V2_WAIT highs=2/2 lows=0/2
+[2026-12-10 23:49:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:49:00 KST | fetch=4.85s | score=0.05s | shadow=0.00s | publish=1.12s | order_check=0.00s | total=6.03s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989712 | timing_5m_detail=SOXX_5M_READY SOXX=B5989712:AGE=241s | inputs=QQQ:61s SOXX:61s VIXY:61s USO:61s IEF:61s UUP:61s
+[2026-12-10 23:49:12] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:12] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:19] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:19] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:26] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:26] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:32] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:32] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:39] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:39] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:43] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=153.4s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:49:43] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:49:46] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:46] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:52] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:52] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:49:59] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:49:59] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:07] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:07] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:12] ⏳ [MARKET TIMING] USA 방향 알림 조건 미충족 | status=WAIT confidence=0.0% score=21.57 direction=WAIT
+[2026-12-10 23:50:12] 📚 [USA] [VERTEX DETECTION] [REFERENCE DIAGNOSTICS] 6개 ETF 참고 정보 — 파일 로그 전용
+🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:50:00 KST
+• 진입 단계: 역피봇 감시 대기 — 고점·저점 피봇 방향 불일치 — WAIT
+• 역피봇 고점 비교: 이전 37.0000 → 최신 37.2000
+• 6개 ETF 통합 점수(참고용): +21.57/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +36.6→+36.6 | 35% 반영 +12.80점 | $135.74 (-0.08%, -$0.11 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -27.4→+27.4 | 15% 반영 +4.11점 | $19.18 (-0.44%, -$0.09 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +21.9→+21.9 | 25% 반영 +5.47점 | $654.17 (+0.06%, +$0.40 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +16.1→-16.1 | 5% 반영 -0.80점 | $138.14 (+0.66%, +$0.91 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.0%) 반영 +0.01점 | $91.12 (-0.13%, -$0.12 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.7%) 반영 -0.02점 | $30.12 (+0.69%, +$0.21 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+36.6점, ex=NAS, trend_ready=Y, bars=39/10 routes=[NAS:READY/39x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+27.4점, ex=AMS, trend_ready=Y, bars=48/10 routes=[AMS:READY/43x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=104,parsed=104,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(48개, 연속 6개, 공백 유지)) | QQQ:+21.9점, ex=NAS, trend_ready=Y, bars=83/10 routes=[NAS:READY/83x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-16.1점, ex=AMS, trend_ready=Y, bars=115/10 routes=[AMS:READY/115x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(115개, 연속 4개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.11, 추세신뢰도=33%, 종합신호신뢰도=20% routes=[NAS:READY/40x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.0000 → 새 고점 피봇=37.2000 | 변화=+0.5405% | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.0000→37.2000 (+0.541%) | 저점 36.3100→35.8002 (-1.404%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:50:12] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:50:00 KST
+• 진입 단계: 역피봇 감시 대기 — 고점·저점 피봇 방향 불일치 — WAIT
+• 역피봇 고점 비교: 이전 37.0000 → 최신 37.2000
+• 6개 ETF 통합 점수(참고용): +21.57/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +36.6→+36.6 | 35% 반영 +12.80점 | $135.74 (-0.08%, -$0.11 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -27.4→+27.4 | 15% 반영 +4.11점 | $19.18 (-0.44%, -$0.09 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +21.9→+21.9 | 25% 반영 +5.47점 | $654.17 (+0.06%, +$0.40 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +16.1→-16.1 | 5% 반영 -0.80점 | $138.14 (+0.66%, +$0.91 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.0%) 반영 +0.01점 | $91.12 (-0.13%, -$0.12 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.7%) 반영 -0.02점 | $30.12 (+0.69%, +$0.21 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+36.6점, ex=NAS, trend_ready=Y, bars=39/10 routes=[NAS:READY/39x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+27.4점, ex=AMS, trend_ready=Y, bars=48/10 routes=[AMS:READY/43x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=104,parsed=104,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(48개, 연속 6개, 공백 유지)) | QQQ:+21.9점, ex=NAS, trend_ready=Y, bars=83/10 routes=[NAS:READY/83x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-16.1점, ex=AMS, trend_ready=Y, bars=115/10 routes=[AMS:READY/115x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(115개, 연속 4개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.11, 추세신뢰도=33%, 종합신호신뢰도=20% routes=[NAS:READY/40x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.0000 → 새 고점 피봇=37.2000 | 변화=+0.5405% | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.0000→37.2000 (+0.541%) | 저점 36.3100→35.8002 (-1.404%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:50:12] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=- | evidence=SOXL=MIXED_STRUCTURE@36.1770 | SOXL 고점·저점 피봇 방향 불일치 — WAIT | diagnostic=VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.0000→37.2000 (+0.541%) | 저점 36.3100→35.8002 (-1.404%) | 방향=WAIT
+[2026-12-10 23:50:12] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:50:00 KST | fetch=11.00s | score=0.05s | shadow=0.00s | publish=0.01s | order_check=0.00s | total=11.06s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989713 | timing_5m_detail=SOXX_5M_READY SOXX=B5989713:AGE=1s | inputs=QQQ:61s SOXX:61s VIXY:61s USO:61s IEF:61s UUP:61s
+[2026-12-10 23:50:14] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:14] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:21] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:21] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:27] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:27] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:34] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:34] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:41] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:41] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:45] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=215.2s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:50:45] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:50:48] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:48] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:50:54] 📊 [KOR] 잔고 조회 완료: total=39,638원, cash=39,638원, holdings=[]
+[2026-12-10 23:50:55] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:50:55] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:03] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:03] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:05] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:51:00 KST
+• 진입 단계: 역피봇 감시 대기 — 고점·저점 피봇 방향 불일치 — WAIT
+• 역피봇 고점 비교: 이전 37.0000 → 최신 37.2000
+• 6개 ETF 통합 점수(참고용): +19.75/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +36.0→+36.0 | 35% 반영 +12.61점 | $136.06 (+0.15%, +$0.21 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -20.4→+20.4 | 15% 반영 +3.05점 | $19.18 (-0.44%, -$0.08 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +23.9→+23.9 | 25% 반영 +5.97점 | $654.83 (+0.16%, +$1.06 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +37.3→-37.3 | 5% 반영 -1.86점 | $138.35 (+0.82%, +$1.12 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.0%) 반영 +0.01점 | $91.12 (-0.14%, -$0.13 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.7%) 반영 -0.02점 | $30.12 (+0.70%, +$0.21 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+36.0점, ex=NAS, trend_ready=Y, bars=39/10 routes=[NAS:READY/39x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+20.4점, ex=AMS, trend_ready=Y, bars=48/10 routes=[AMS:READY/43x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=105,parsed=105,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(48개, 연속 6개, 공백 유지)) | QQQ:+23.9점, ex=NAS, trend_ready=Y, bars=83/10 routes=[NAS:READY/83x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-37.3점, ex=AMS, trend_ready=Y, bars=115/10 routes=[AMS:READY/115x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(115개, 연속 4개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.11, 추세신뢰도=33%, 종합신호신뢰도=20% routes=[NAS:READY/40x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.0000 → 새 고점 피봇=37.2000 | 변화=+0.5405% | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.0000→37.2000 (+0.541%) | 저점 36.3100→35.8002 (-1.404%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:51:05] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=- | evidence=SOXL=MIXED_STRUCTURE@36.4700 | SOXL 고점·저점 피봇 방향 불일치 — WAIT | diagnostic=VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.0000→37.2000 (+0.541%) | 저점 36.3100→35.8002 (-1.404%) | 방향=WAIT
+[2026-12-10 23:51:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:51:00 KST | fetch=5.52s | score=0.06s | shadow=0.00s | publish=0.01s | order_check=0.00s | total=5.59s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989713 | timing_5m_detail=SOXX_5M_READY SOXX=B5989713:AGE=60s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:51:10] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:10] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:16] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:16] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:23] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:23] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:30] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:30] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:36] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:36] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:43] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:43] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:45] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=275.3s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:51:45] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:51:50] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:50] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:51:56] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:51:56] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:05] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:05] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:05] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:52:00 KST
+• 진입 단계: 역피봇 감시 대기 — 고점·저점 피봇 방향 불일치 — WAIT
+• 역피봇 고점 비교: 이전 37.0000 → 최신 37.2000
+• 6개 ETF 통합 점수(참고용): +32.04/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +48.0→+48.0 | 35% 반영 +16.81점 | $136.37 (+0.38%, +$0.52 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -44.9→+44.9 | 15% 반영 +6.74점 | $19.07 (-1.03%, -$0.20 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +42.5→+42.5 | 25% 반영 +10.61점 | $656.00 (+0.34%, +$2.23 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +42.2→-42.2 | 5% 반영 -2.11점 | $138.55 (+0.96%, +$1.32 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.0%) 반영 +0.01점 | $91.08 (-0.19%, -$0.17 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.7%) 반영 -0.02점 | $30.12 (+0.70%, +$0.21 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+48.0점, ex=NAS, trend_ready=Y, bars=39/10 routes=[NAS:READY/39x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+44.9점, ex=AMS, trend_ready=Y, bars=48/10 routes=[AMS:READY/43x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=106,parsed=106,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(48개, 연속 6개, 공백 유지)) | QQQ:+42.5점, ex=NAS, trend_ready=Y, bars=83/10 routes=[NAS:READY/83x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-42.2점, ex=AMS, trend_ready=Y, bars=115/10 routes=[AMS:READY/115x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(115개, 연속 4개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.11, 추세신뢰도=33%, 종합신호신뢰도=20% routes=[NAS:READY/40x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.0000 → 새 고점 피봇=37.2000 | 변화=+0.5405% | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.0000→37.2000 (+0.541%) | 저점 36.3100→35.8002 (-1.404%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:52:05] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=- | evidence=SOXL=MIXED_STRUCTURE@36.6650 | SOXL 고점·저점 피봇 방향 불일치 — WAIT | diagnostic=VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.0000→37.2000 (+0.541%) | 저점 36.3100→35.8002 (-1.404%) | 방향=WAIT
+[2026-12-10 23:52:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:52:00 KST | fetch=5.71s | score=0.05s | shadow=0.00s | publish=0.01s | order_check=0.00s | total=5.77s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989713 | timing_5m_detail=SOXX_5M_READY SOXX=B5989713:AGE=120s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:52:11] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:11] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:18] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:18] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:25] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:25] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:31] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:31] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:38] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:38] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:45] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:45] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:47] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=337.0s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:52:47] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:52:51] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:51] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:52:58] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:52:58] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:04] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🔴 BEARISH | key=VERTEX_V2:1796913960:8:37.20000000>1796914260:13:36.81000000:1796913840:6:36.31000000>1796914080:10:35.80020000
+[2026-12-10 23:53:04] 🔴 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-10 23:53:00 KST
+• 진입 단계: 🔴 BEARISH 유지 — 저항선 2개 완료봉 종가 상향 돌파까지 대기 (추가 매수 없음)
+• 역피봇 고점 비교: 이전 37.2000 → 최신 36.8100
+• 6개 ETF 통합 점수(참고용): +28.76/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +39.9→+39.9 | 35% 반영 +13.96점 | $136.02 (+0.13%, +$0.17 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -63.1→+63.1 | 15% 반영 +9.46점 | $19.03 (-1.22%, -$0.23 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +28.6→+28.6 | 25% 반영 +7.16점 | $655.30 (+0.23%, +$1.53 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +36.3→-36.3 | 5% 반영 -1.82점 | $138.56 (+0.97%, +$1.33 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.0%) 반영 +0.01점 | $91.09 (-0.16%, -$0.15 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.7%) 반영 -0.02점 | $30.11 (+0.67%, +$0.20 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+39.9점, ex=NAS, trend_ready=Y, bars=39/10 routes=[NAS:READY/39x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+63.1점, ex=AMS, trend_ready=Y, bars=48/10 routes=[AMS:READY/43x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=107,parsed=107,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(48개, 연속 6개, 공백 유지)) | QQQ:+28.6점, ex=NAS, trend_ready=Y, bars=83/10 routes=[NAS:READY/83x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-36.3점, ex=AMS, trend_ready=Y, bars=115/10 routes=[AMS:READY/115x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(115개, 연속 4개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.11, 추세신뢰도=33%, 종합신호신뢰도=20% routes=[NAS:READY/40x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 최근 2개 피봇 고점 하락 + 역피봇 저점 하락 — 🔴 BEARISH
+• 공식 방향: 🔴 BEARISH — 피봇 고점·저점 동반 하락(LH/LL) | 이전 고점 피봇=37.2000 → 새 고점 피봇=36.8100 | 변화=-1.0484% | 🔴 BEARISH 유지 — 같은 방향 추가 매수 없음 | 진단: VERTEX_DETECTION_V2 | LH_LL | 고점 37.2000→36.8100 (-1.048%) | 저점 36.3100→35.8002 (-1.404%) | 방향=🔴 BEARISH
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:53:04] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=READY | entry=WAIT:- | exit=- | evidence=SOXL=LH_LL@36.4100 | SOXL 최근 2개 피봇 고점 하락 + 역피봇 저점 하락 — 🔴 BEARISH | diagnostic=VERTEX_DETECTION_V2 | LH_LL | 고점 37.2000→36.8100 (-1.048%) | 저점 36.3100→35.8002 (-1.404%) | 방향=🔴 BEARISH
+[2026-12-10 23:53:04] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🔴 BEARISH | key=VERTEX_V2:1796913960:8:37.20000000>1796914260:13:36.81000000:1796913840:6:36.31000000>1796914080:10:35.80020000
+[2026-12-10 23:53:05] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:05] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:53:00 KST | fetch=4.28s | score=0.46s | shadow=0.00s | publish=0.02s | order_check=1.14s | total=5.89s | evaluated=True | status=READY | direction=🔴 BEARISH | timing_5m_bucket=5989713 | timing_5m_detail=SOXX_5M_READY SOXX=B5989713:AGE=180s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:53:12] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:12] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:19] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:19] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:25] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:25] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:32] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:32] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:39] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:39] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:46] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:46] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:48] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=398.2s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:53:48] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:53:52] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:52] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:53:59] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:53:59] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:04] 🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] | symbol=SOXL | direction=🔴 BEARISH | comparison=하락 | previous=37.2 | latest=36.81 | key=VERTEX_V2:1796913960:7:37.20000000>1796914260:12:36.81000000:1796913840:5:36.31000000>1796914080:9:35.80020000 | VERTEX_DETECTION_V2 | LH_LL | 고점 37.2000→36.8100 (-1.048%) | 저점 36.3100→35.8002 (-1.404%) | 방향=🔴 BEARISH
+[2026-12-10 23:54:05] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🔴 BEARISH | key=VERTEX_V2:1796913960:7:37.20000000>1796914260:12:36.81000000:1796913840:5:36.31000000>1796914080:9:35.80020000
+[2026-12-10 23:54:05] 🔴 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-10 23:54:00 KST
+• 진입 단계: 복원된 🔴 BEARISH 방향의 첫 진입 — SOXS 매수(BUY)
+• 역피봇 고점 비교: 이전 37.2000 → 최신 36.8100
+• 6개 ETF 통합 점수(참고용): +30.89/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +57.2→+57.2 | 35% 반영 +20.02점 | $136.13 (+0.21%, +$0.28 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -37.6→+37.6 | 15% 반영 +5.64점 | $19.13 (-0.70%, -$0.13 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +28.4→+28.4 | 25% 반영 +7.10점 | $654.95 (+0.18%, +$1.18 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +37.3→-37.3 | 5% 반영 -1.86점 | $138.57 (+0.98%, +$1.34 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 2.0%) 반영 +0.01점 | $91.09 (-0.16%, -$0.15 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.2→-0.2 | 10%(합의 2.7%) 반영 -0.02점 | $30.12 (+0.68%, +$0.20 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+57.2점, ex=NAS, trend_ready=Y, bars=39/10 routes=[NAS:READY/39x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+37.6점, ex=AMS, trend_ready=Y, bars=48/10 routes=[AMS:READY/43x5m 5m=OK(raw=43,parsed=43,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=108,parsed=108,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(48개, 연속 6개, 공백 유지)) | QQQ:+28.4점, ex=NAS, trend_ready=Y, bars=83/10 routes=[NAS:READY/83x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-37.3점, ex=AMS, trend_ready=Y, bars=115/10 routes=[AMS:READY/115x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(115개, 연속 4개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.11, 추세신뢰도=33%, 종합신호신뢰도=20% routes=[NAS:READY/40x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 최근 2개 피봇 고점 하락 + 역피봇 저점 하락 — 🔴 BEARISH
+• 공식 방향: 🔴 BEARISH — 피봇 고점·저점 동반 하락(LH/LL) | 이전 고점 피봇=37.2000 → 새 고점 피봇=36.8100 | 변화=-1.0484% | 복원된 🔴 BEARISH 방향의 첫 진입 신호: SOXS 매수(BUY) | 진단: VERTEX_DETECTION_V2 | LH_LL | 고점 37.2000→36.8100 (-1.048%) | 저점 36.3100→35.8002 (-1.404%) | 방향=🔴 BEARISH
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:54:05] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=READY | entry=🔴 BEARISH:SOXS | exit=- | evidence=SOXL=LH_LL@36.4950 | SOXL 최근 2개 피봇 고점 하락 + 역피봇 저점 하락 — 🔴 BEARISH | diagnostic=VERTEX_DETECTION_V2 | LH_LL | 고점 37.2000→36.8100 (-1.048%) | 저점 36.3100→35.8002 (-1.404%) | 방향=🔴 BEARISH
+[2026-12-10 23:54:05] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🔴 BEARISH | key=VERTEX_V2:1796913960:7:37.20000000>1796914260:12:36.81000000:1796913840:5:36.31000000>1796914080:9:35.80020000
+[2026-12-10 23:54:06] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:06] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:54:00 KST | fetch=4.51s | score=0.45s | shadow=0.00s | publish=0.02s | order_check=1.17s | total=6.15s | evaluated=True | status=READY | direction=🔴 BEARISH | timing_5m_bucket=5989713 | timing_5m_detail=SOXX_5M_READY SOXX=B5989713:AGE=240s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:54:12] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:12] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:19] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:19] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:26] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:26] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:33] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:33] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:39] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:39] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:46] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:46] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:48] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=458.3s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:54:48] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:54:53] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:53] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:54:59] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:54:59] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:07] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:07] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:10] 🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] | symbol=SOXL | direction=WAIT | comparison=하락 | previous=37.2 | latest=36.81 | key=VERTEX_V2:1796913960:6:37.20000000>1796914260:11:36.81000000:1796914080:8:35.80020000>1796914380:13:36.28000000 | VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+[2026-12-10 23:55:10] ⏳ [MARKET TIMING] USA 방향 알림 조건 미충족 | status=WAIT confidence=0.0% score=25.1 direction=WAIT
+[2026-12-10 23:55:10] 📚 [USA] [VERTEX DETECTION] [REFERENCE DIAGNOSTICS] 6개 ETF 참고 정보 — 파일 로그 전용
+🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:55:00 KST
+• 진입 단계: 역피봇 감시 대기 — 고점·저점 피봇 방향 불일치 — WAIT
+• 역피봇 고점 비교: 이전 37.2000 → 최신 36.8100
+• 6개 ETF 통합 점수(참고용): +25.10/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +36.3→+36.3 | 35% 반영 +12.71점 | $136.02 (+0.13%, +$0.17 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -33.2→+33.2 | 15% 반영 +4.98점 | $19.11 (-0.80%, -$0.16 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +38.1→+38.1 | 25% 반영 +9.53점 | $654.87 (+0.17%, +$1.10 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +42.1→-42.1 | 5% 반영 -2.11점 | $138.51 (+0.93%, +$1.28 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점 | $91.08 (-0.18%, -$0.16 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.3→-0.3 | 10%(합의 2.9%) 반영 -0.03점 | $30.14 (+0.74%, +$0.22 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+36.3점, ex=NAS, trend_ready=Y, bars=40/10 routes=[NAS:READY/40x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+33.2점, ex=AMS, trend_ready=Y, bars=49/10 routes=[AMS:READY/44x5m 5m=OK(raw=44,parsed=44,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=109,parsed=109,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(49개, 연속 7개, 공백 유지)) | QQQ:+38.1점, ex=NAS, trend_ready=Y, bars=84/10 routes=[NAS:READY/84x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-42.1점, ex=AMS, trend_ready=Y, bars=116/10 routes=[AMS:READY/116x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(116개, 연속 5개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.08, 추세신뢰도=27%, 종합신호신뢰도=16% routes=[NAS:READY/41x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.2000 → 새 고점 피봇=36.8100 | 변화=-1.0484% | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:55:10] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:55:00 KST
+• 진입 단계: 역피봇 감시 대기 — 고점·저점 피봇 방향 불일치 — WAIT
+• 역피봇 고점 비교: 이전 37.2000 → 최신 36.8100
+• 6개 ETF 통합 점수(참고용): +25.10/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +36.3→+36.3 | 35% 반영 +12.71점 | $136.02 (+0.13%, +$0.17 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -33.2→+33.2 | 15% 반영 +4.98점 | $19.11 (-0.80%, -$0.16 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +38.1→+38.1 | 25% 반영 +9.53점 | $654.87 (+0.17%, +$1.10 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +42.1→-42.1 | 5% 반영 -2.11점 | $138.51 (+0.93%, +$1.28 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점 | $91.08 (-0.18%, -$0.16 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.3→-0.3 | 10%(합의 2.9%) 반영 -0.03점 | $30.14 (+0.74%, +$0.22 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+36.3점, ex=NAS, trend_ready=Y, bars=40/10 routes=[NAS:READY/40x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+33.2점, ex=AMS, trend_ready=Y, bars=49/10 routes=[AMS:READY/44x5m 5m=OK(raw=44,parsed=44,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=109,parsed=109,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(49개, 연속 7개, 공백 유지)) | QQQ:+38.1점, ex=NAS, trend_ready=Y, bars=84/10 routes=[NAS:READY/84x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-42.1점, ex=AMS, trend_ready=Y, bars=116/10 routes=[AMS:READY/116x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(116개, 연속 5개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.08, 추세신뢰도=27%, 종합신호신뢰도=16% routes=[NAS:READY/41x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.2000 → 새 고점 피봇=36.8100 | 변화=-1.0484% | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:55:10] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=- | evidence=SOXL=MIXED_STRUCTURE@36.3900 | SOXL 고점·저점 피봇 방향 불일치 — WAIT | diagnostic=VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+[2026-12-10 23:55:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:55:00 KST | fetch=10.26s | score=0.05s | shadow=0.00s | publish=0.01s | order_check=0.00s | total=10.33s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989714 | timing_5m_detail=SOXX_5M_READY SOXX=B5989714:AGE=0s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:55:14] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:14] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:21] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:21] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:27] 📊 [KOR] 잔고 조회 완료: total=39,638원, cash=39,638원, holdings=[]
+[2026-12-10 23:55:28] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:28] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:35] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:35] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:41] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:41] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:48] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:48] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:55:48] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=518.5s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:55:48] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:55:55] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:55:55] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:03] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:03] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:05] 🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] | symbol=SOXL | direction=WAIT | comparison=하락 | previous=37.2 | latest=36.81 | key=VERTEX_V2:1796913960:5:37.20000000>1796914260:10:36.81000000:1796914080:7:35.80020000>1796914380:12:36.28000000 | VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+[2026-12-10 23:56:05] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:56:00 KST
+• 진입 단계: 일반 피봇 고점 + ATR 완충폭 상향 돌파 — 보유 SOXS 조기 매도(SELL), 공식 방향 🔴 BEARISH 유지
+• 역피봇 고점 비교: 이전 37.2000 → 최신 36.8100
+• 6개 ETF 통합 점수(참고용): +33.56/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +54.5→+54.5 | 35% 반영 +19.06점 | $136.58 (+0.54%, +$0.73 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -31.8→+31.8 | 15% 반영 +4.77점 | $19.05 (-1.12%, -$0.21 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +48.2→+48.2 | 25% 반영 +12.06점 | $656.00 (+0.34%, +$2.23 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +46.5→-46.5 | 5% 반영 -2.33점 | $138.58 (+0.98%, +$1.35 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점 | $91.08 (-0.18%, -$0.17 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.3→-0.3 | 10%(합의 2.9%) 반영 -0.03점 | $30.14 (+0.74%, +$0.22 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+54.5점, ex=NAS, trend_ready=Y, bars=40/10 routes=[NAS:READY/40x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+31.8점, ex=AMS, trend_ready=Y, bars=49/10 routes=[AMS:READY/44x5m 5m=OK(raw=44,parsed=44,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=110,parsed=110,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(49개, 연속 7개, 공백 유지)) | QQQ:+48.2점, ex=NAS, trend_ready=Y, bars=84/10 routes=[NAS:READY/84x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-46.5점, ex=AMS, trend_ready=Y, bars=116/10 routes=[AMS:READY/116x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(116개, 연속 5개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.08, 추세신뢰도=27%, 종합신호신뢰도=16% routes=[NAS:READY/41x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.2000 → 새 고점 피봇=36.8100 | 변화=-1.0484% | 일반 피봇 고점 돌파: 보유 SOXS 조기 매도(SELL) — 공식 🔴 BEARISH 방향은 유지 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:56:05] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=🔴 BEARISH | evidence=SOXL=MIXED_STRUCTURE@36.8600 | SOXL 고점·저점 피봇 방향 불일치 — WAIT | diagnostic=VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+[2026-12-10 23:56:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:56:00 KST | fetch=5.76s | score=0.06s | shadow=0.00s | publish=0.01s | order_check=0.00s | total=5.83s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989714 | timing_5m_detail=SOXX_5M_READY SOXX=B5989714:AGE=60s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:56:10] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:10] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:12] 📊 [KOR] 잔고 조회 완료: total=39,638원, cash=39,638원, holdings=[]
+[2026-12-10 23:56:17] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:17] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:23] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:23] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:30] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:30] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:37] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:37] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:44] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:44] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:50] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:50] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:56:50] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=580.6s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:56:50] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:56:57] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:56:57] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:05] 🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] | symbol=SOXL | direction=WAIT | comparison=하락 | previous=37.2 | latest=36.81 | key=VERTEX_V2:1796913960:4:37.20000000>1796914260:9:36.81000000:1796914080:6:35.80020000>1796914380:11:36.28000000 | VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+[2026-12-10 23:57:05] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:05] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:06] ⚠️ [USA FLASH WARNING] UP | official=WAIT | score=+30.17/100 | telegram_sent=False | source=1796914560
+[2026-12-10 23:57:06] 🟡 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: WAIT ⏳
+• 판정 상태: WAIT | 세션: REGULAR | 평가 시각: 2026-12-10 23:57:00 KST
+• 진입 단계: 역피봇 감시 대기 — 고점·저점 피봇 방향 불일치 — WAIT
+• 역피봇 고점 비교: 이전 37.2000 → 최신 36.8100
+• 6개 ETF 통합 점수(참고용): +30.17/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 77% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +57.4→+57.4 | 35% 반영 +20.08점 | $136.85 (+0.74%, +$1.00 vs 12/09 $135.85)
+  - 🟢 VIXY 변동성 ETF: -7.3→+7.3 | 15% 반영 +1.10점 | $19.05 (-1.10%, -$0.21 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +43.3→+43.3 | 25% 반영 +10.82점 | $656.61 (+0.43%, +$2.84 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +36.2→-36.2 | 5% 반영 -1.81점 | $138.58 (+0.98%, +$1.35 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점 | $91.06 (-0.20%, -$0.18 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.3→-0.3 | 10%(합의 2.9%) 반영 -0.03점 | $30.14 (+0.74%, +$0.22 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+57.4점, ex=NAS, trend_ready=Y, bars=40/10 routes=[NAS:READY/40x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:+7.3점, ex=AMS, trend_ready=Y, bars=49/10 routes=[AMS:READY/44x5m 5m=OK(raw=44,parsed=44,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=111,parsed=111,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(49개, 연속 7개, 공백 유지)) | QQQ:+43.3점, ex=NAS, trend_ready=Y, bars=84/10 routes=[NAS:READY/84x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-36.2점, ex=AMS, trend_ready=Y, bars=116/10 routes=[AMS:READY/116x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(116개, 연속 5개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.08, 추세신뢰도=27%, 종합신호신뢰도=16% routes=[NAS:READY/41x5m 5m
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 고점·저점 피봇 방향 불일치 — WAIT
+• 공식 방향: WAIT — 최근 2개 고점·저점 피봇 비교 대기 | 이전 고점 피봇=37.2000 → 새 고점 피봇=36.8100 | 변화=-1.0484% | 최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기 | 진단: VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:57:06] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=WAIT | entry=WAIT:- | exit=- | evidence=SOXL=MIXED_STRUCTURE@37.0700 | SOXL 고점·저점 피봇 방향 불일치 — WAIT | diagnostic=VERTEX_DETECTION_V2 | MIXED_STRUCTURE | 고점 37.2000→36.8100 (-1.048%) | 저점 35.8002→36.2800 (+1.340%) | 방향=WAIT
+[2026-12-10 23:57:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:57:00 KST | fetch=5.02s | score=0.05s | shadow=0.00s | publish=0.96s | order_check=0.00s | total=6.03s | evaluated=True | status=WAIT | direction=WAIT | timing_5m_bucket=5989714 | timing_5m_detail=SOXX_5M_READY SOXX=B5989714:AGE=120s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:57:12] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:12] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:18] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:18] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:25] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:25] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:32] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:32] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:38] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:38] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:44] 📊 [KOR] 잔고 조회 완료: total=39,638원, cash=39,638원, holdings=[]
+[2026-12-10 23:57:46] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:46] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:52] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:52] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:57:52] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=642.8s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:57:52] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:57:59] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:57:59] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:04] 🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] | symbol=SOXL | direction=🟢 BULLISH | comparison=상승 | previous=36.81 | latest=37.3499 | key=VERTEX_V2:1796914260:8:36.81000000>1796914560:13:37.34990000:1796914080:5:35.80020000>1796914380:10:36.28000000 | VERTEX_DETECTION_V2 | HH_HL | 고점 36.8100→37.3499 (+1.467%) | 저점 35.8002→36.2800 (+1.340%) | 방향=🟢 BULLISH
+[2026-12-10 23:58:05] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🟢 BULLISH | key=VERTEX_V2:1796914260:8:36.81000000>1796914560:13:37.34990000:1796914080:5:35.80020000>1796914380:10:36.28000000
+[2026-12-10 23:58:05] 🟢 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-10 23:58:00 KST
+• 진입 단계: 역피봇 고점 하락 후 상승 전환 — SOXS 매도 후 SOXL 매수(BUY)
+• 역피봇 고점 비교: 이전 36.8100 → 최신 37.3499
+• 6개 ETF 통합 점수(참고용): +13.95/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 62% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +35.7→+35.7 | 35% 반영 +12.51점 | $136.45 (+0.44%, +$0.60 vs 12/09 $135.85)
+  - 🔴 VIXY 변동성 ETF: +23.4→-23.4 | 15% 반영 -3.51점 | $19.12 (-0.75%, -$0.14 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +22.8→+22.8 | 25% 반영 +5.70점 | $655.45 (+0.26%, +$1.68 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +14.3→-14.3 | 5% 반영 -0.71점 | $138.30 (+0.78%, +$1.07 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점 | $91.09 (-0.16%, -$0.15 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.3→-0.3 | 10%(합의 2.9%) 반영 -0.03점 | $30.14 (+0.75%, +$0.23 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+35.7점, ex=NAS, trend_ready=Y, bars=40/10 routes=[NAS:READY/40x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-23.4점, ex=AMS, trend_ready=Y, bars=49/10 routes=[AMS:READY/44x5m 5m=OK(raw=44,parsed=44,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=112,parsed=112,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(49개, 연속 7개, 공백 유지)) | QQQ:+22.8점, ex=NAS, trend_ready=Y, bars=84/10 routes=[NAS:READY/84x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-14.3점, ex=AMS, trend_ready=Y, bars=116/10 routes=[AMS:READY/116x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(116개, 연속 5개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.08, 추세신뢰도=27%, 종합신호신뢰도=16% routes=[NAS:READY/41x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 최근 2개 피봇 고점 상승 + 역피봇 저점 상승 — 🟢 BULLISH
+• 공식 방향: 🟢 BULLISH — 피봇 고점·저점 동반 상승(HH/HL) | 이전 고점 피봇=36.8100 → 새 고점 피봇=37.3499 | 변화=+1.4667% | 방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL) | 진단: VERTEX_DETECTION_V2 | HH_HL | 고점 36.8100→37.3499 (+1.467%) | 저점 35.8002→36.2800 (+1.340%) | 방향=🟢 BULLISH
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:58:05] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=READY | entry=🟢 BULLISH:SOXL | exit=🔴 BEARISH | evidence=SOXL=HH_HL@36.7300 | SOXL 최근 2개 피봇 고점 상승 + 역피봇 저점 상승 — 🟢 BULLISH | diagnostic=VERTEX_DETECTION_V2 | HH_HL | 고점 36.8100→37.3499 (+1.467%) | 저점 35.8002→36.2800 (+1.340%) | 방향=🟢 BULLISH
+[2026-12-10 23:58:05] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🟢 BULLISH | key=VERTEX_V2:1796914260:8:36.81000000>1796914560:13:37.34990000:1796914080:5:35.80020000>1796914380:10:36.28000000
+[2026-12-10 23:58:06] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:06] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:58:00 KST | fetch=4.41s | score=0.54s | shadow=0.00s | publish=0.02s | order_check=1.30s | total=6.27s | evaluated=True | status=READY | direction=🟢 BULLISH | timing_5m_bucket=5989714 | timing_5m_detail=SOXX_5M_READY SOXX=B5989714:AGE=180s | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:60s UUP:60s
+[2026-12-10 23:58:13] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:13] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:19] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:19] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:26] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:26] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:30] 📊 [KOR] 잔고 조회 완료: total=39,638원, cash=39,638원, holdings=[]
+[2026-12-10 23:58:33] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:33] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:40] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:40] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:46] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:46] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:53] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:58:53] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:58:53] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=703.3s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:58:53] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
+[2026-12-10 23:59:00] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:00] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:05] 🔎 [USA] [VERTEX DETECTION] [NEW INVERSE PIVOT] | symbol=SOXL | direction=🟢 BULLISH | comparison=상승 | previous=36.81 | latest=37.3499 | key=VERTEX_V2:1796914260:7:36.81000000>1796914560:12:37.34990000:1796914080:4:35.80020000>1796914380:9:36.28000000 | VERTEX_DETECTION_V2 | HH_HL | 고점 36.8100→37.3499 (+1.467%) | 저점 35.8002→36.2800 (+1.340%) | 방향=🟢 BULLISH
+[2026-12-10 23:59:05] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🟢 BULLISH | key=VERTEX_V2:1796914260:7:36.81000000>1796914560:12:37.34990000:1796914080:4:35.80020000>1796914380:9:36.28000000
+[2026-12-10 23:59:05] 🟢 [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-10 23:59:00 KST
+• 진입 단계: 역피봇 고점 하락 후 상승 전환 — SOXS 매도 후 SOXL 매수(BUY)
+• 역피봇 고점 비교: 이전 36.8100 → 최신 37.3499
+• 6개 ETF 통합 점수(참고용): +11.26/100 | 참고 모델 방향: 🟢 BULLISH | 합의도: 62% — 공식 방향 판정에는 미반영
+• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산
+• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기
+• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)
+• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%
+  - 🟢 SOXX 반도체 ETF: +30.9→+30.9 | 35% 반영 +10.81점 | $136.26 (+0.31%, +$0.41 vs 12/09 $135.85)
+  - 🔴 VIXY 변동성 ETF: +25.5→-25.5 | 15% 반영 -3.83점 | $19.25 (-0.08%, -$0.02 vs 12/09 $19.27)
+  - 🟢 QQQ 나스닥 ETF: +19.5→+19.5 | 25% 반영 +4.87점 | $654.48 (+0.11%, +$0.71 vs 12/09 $653.77)
+  - 🔴 USO 원유 ETF: +11.6→-11.6 | 5% 반영 -0.58점 | $138.18 (+0.69%, +$0.95 vs 12/09 $137.23)
+  - 🟢 IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점 | $91.14 (-0.12%, -$0.11 vs 12/09 $91.25)
+  - 🔴 UUP 달러 ETF: +0.3→-0.3 | 10%(합의 2.9%) 반영 -0.03점 | $30.14 (+0.77%, +$0.23 vs 12/09 $29.91)
+• 추세 품질 진단: SOXX:+30.9점, ex=NAS, trend_ready=Y, bars=40/10 routes=[NAS:READY/40x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-25.5점, ex=AMS, trend_ready=Y, bars=49/10 routes=[AMS:READY/44x5m 5m=OK(raw=44,parsed=44,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=113,parsed=113,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(49개, 연속 7개, 공백 유지)) | QQQ:+19.5점, ex=NAS, trend_ready=Y, bars=84/10 routes=[NAS:READY/84x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | USO:-11.6점, ex=AMS, trend_ready=Y, bars=116/10 routes=[AMS:READY/116x5m 5m=OK(raw=116,parsed=116,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(116개, 연속 5개, 공백 유지)) | IEF:+0.1점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.08, 추세신뢰도=27%, 종합신호신뢰도=16% routes=[NAS:READY/41x5m 5
+• 데이터 출처: 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 최근 2개 피봇 고점 상승 + 역피봇 저점 상승 — 🟢 BULLISH
+• 공식 방향: 🟢 BULLISH — 피봇 고점·저점 동반 상승(HH/HL) | 이전 고점 피봇=36.8100 → 새 고점 피봇=37.3499 | 변화=+1.4667% | 방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL) | 진단: VERTEX_DETECTION_V2 | HH_HL | 고점 36.8100→37.3499 (+1.467%) | 저점 35.8002→36.2800 (+1.340%) | 방향=🟢 BULLISH
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-10 23:59:05] 📐 [TRADE STRATEGY] USA | id=VERTEX_DETECTION_V2 | status=READY | entry=🟢 BULLISH:SOXL | exit=🔴 BEARISH | evidence=SOXL=HH_HL@36.5950 | SOXL 최근 2개 피봇 고점 상승 + 역피봇 저점 상승 — 🟢 BULLISH | diagnostic=VERTEX_DETECTION_V2 | HH_HL | 고점 36.8100→37.3499 (+1.467%) | 저점 35.8002→36.2800 (+1.340%) | 방향=🟢 BULLISH
+[2026-12-10 23:59:05] ⚠️ [VERTEX DETECTION] Telegram 미전송 | sender가 False 반환 | direction=🟢 BULLISH | key=VERTEX_V2:1796914260:7:36.81000000>1796914560:12:37.34990000:1796914080:4:35.80020000>1796914380:9:36.28000000
+[2026-12-10 23:59:06] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:06] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-10 23:59:00 KST | fetch=4.29s | score=0.45s | shadow=0.00s | publish=0.02s | order_check=1.14s | total=5.90s | evaluated=True | status=READY | direction=🟢 BULLISH | timing_5m_bucket=5989714 | timing_5m_detail=SOXX_5M_READY SOXX=B5989714:AGE=241s | inputs=QQQ:61s SOXX:61s VIXY:61s USO:61s IEF:61s UUP:61s
+[2026-12-10 23:59:13] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:13] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:20] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:20] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:26] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:26] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:33] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:33] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:40] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:40] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:46] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:46] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:53] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$29.36, holdings=[]
+[2026-12-10 23:59:53] ⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 (이전=365.00 USD, 현재=29.36 USD) | 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음
+[2026-12-10 23:59:53] ⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 | age=763.4s | 보유분 인수·청산·신규진입 보류
+[2026-12-10 23:59:53] ⏳ [DECISION ENGINE] USA 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지
