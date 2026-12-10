@@ -486,9 +486,7 @@ def execute_decision(
                 interval_sec=60,
             )
 
-    # /auto ON이면 세션 구분과 관계없이 BUY/SELL 시간 게이트를 통과한다.
-    auto_buy_allowed = not is_observation_mode()
-    auto_sell_allowed = not is_observation_mode()
+    # AUTO controls only the final automatic KIS order submission gate.
 
     # 10.30.08: USA DAY AFTER signal detection/Telegram is independent of AUTO state.
     # AUTO OFF still reports the setup; AUTO ON alone may use it for real BUY orders.
@@ -593,8 +591,8 @@ def execute_decision(
 
         # DAY AFTER 특수 조건은 참고/알림 전용이며, 일반 DAY QUANT/GainzAlgo 매매를 차단하지 않는다.
 
-    # 관망 모드에서는 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
-    # 반복적인 account_balance(force=True)는 KIS EGW00215 유량 제한을 유발할 수 있다.
+    # AUTO OFF still runs the complete decision, PRE-FLIGHT, balance and position
+    # reconciliation path. Only execute_order blocks automatic KIS submissions.
     if is_observation_mode():
         if mode == "USA":
             _virtual_direction = trigger_signal if trigger_signal in ("BULLISH", "BEARISH") else "NEUTRAL"
@@ -659,7 +657,8 @@ def execute_decision(
                 f"• 자동 매도/매수는 실행되지 않습니다."
             )
         update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=False)
-        return True
+        # Deliberately continue through the normal preflight, balance and
+        # position-management pipeline. AUTO OFF is not an engine pause.
 
     # 10.13.09: KOR/USA 모두 Entry Filter WAIT이면 실제 신규진입을 차단한다.
     # 이 값은 entry_allowed에만 반영하므로, 반대 포지션 청산/리스크 관리는 계속 허용한다.
@@ -871,25 +870,6 @@ def execute_decision(
     # 11.21.08: 확정된 5분 EMA 방향 전환은 기존 포지션을 매도하고 반대 ETF로 전환한다.
     # 과거 USA 전용 12분 anti-reflip 및 장기손실/상대모멘텀 전환차단은 제거했다.
     # 휩소 쿨다운, MAX_DAILY_TRADES, Hard Stop, 주문체결·잔고검증은 그대로 유지한다.
-
-    # ----------------------------------------------------------
-    # 1) 관망 모드(레거시): 실제 자동 주문 금지.
-    # ----------------------------------------------------------
-    if is_observation_mode():
-        snap = (
-            f"{trigger_signal}|{entry_signal}|"
-            f"{target_lev}|{target_inv}|{lev_qty}|{inv_qty}"
-        )
-        if LIVE_CONFIG.get("_LAST_OBS_DECISION") != snap:
-            LIVE_CONFIG["_LAST_OBS_DECISION"] = snap
-            log_to_all(
-                COL_SUMM,
-                f"👁️ [관망 모드] {trigger_signal} 진입 후보\n"
-                f"• 최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'}\n"
-                f"• LEV={lev_qty:g} / INV={inv_qty:g}\n"
-                f"• 자동 매도/매수는 실행되지 않습니다."
-            )
-        return True
 
     # /auto on 직후 기존 포지션을 즉시 뒤집지 않는다.
     # 3분 유예 동안 최신 QUANT 방향이 유지되는지 재확인한 뒤 스위칭한다.
@@ -1626,7 +1606,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
     # General automatic orders also require a supported open USA/KOR session.
     if (
         not is_manual
-        and not is_observation_mode()
         and not is_regular_auto_trade_session(mode, side)
     ):
         log_to_file(
@@ -1635,16 +1614,17 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         )
         return False
 
-    # 관망 모드 최우선 차단: 자동/손절/장마감은 절대 실주문 금지
-    # 텔레그램 /buy /sell /sw 만 is_manual=True 로 통과
+    # AUTO OFF is the final automatic-KIS-order gate. All analysis,
+    # market/session checks, KIS read-only queries and risk checks have run.
+    # Manual Telegram orders retain their existing independent permission.
     if is_observation_mode() and not is_manual:
-        if ticker in (KOR_LEV, USA_LEV):
-            _atype = "레버리지"
-        elif ticker in (KOR_INV, USA_INV):
-            _atype = "인버스"
-        else:
-            _atype = "일반"
-        log_to_file(f"👁️ [관망 모드] 자동 {side} 차단 ({ticker} [{_atype}])")
+        LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+            "status": "BLOCKED",
+            "reason": "AUTO_OFF",
+        })
+        log_to_file(
+            f"⛔ [AUTO ORDER GATE] AUTO OFF — KIS 자동 {side} 주문만 차단: {ticker}"
+        )
         return False
 
     # 손절 진행 중 / 쿨다운 중 신규 매수 차단 (수동 주문 제외)
@@ -1760,7 +1740,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                 "reason": "AUTO_OFF_AFTER_ORDER_LOCK",
             })
             log_to_file(
-                f"👁️ [관망 모드] 락 획득 후 AUTO OFF 확인 — 자동 {side} 차단: {ticker}"
+                f"⛔ [AUTO ORDER GATE] 락 획득 후 AUTO OFF 재확인 — KIS 자동 {side} 주문 차단: {ticker}"
             )
             return False
 
@@ -1780,9 +1760,9 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         else:
             asset_type = "일반"
 
-        # 관망 모드 + 텔레그램 수동만 여기까지 도달
+        # AUTO OFF never disables manual Telegram orders; this is unchanged.
         if is_observation_mode() and is_manual:
-            log_to_file(f"👁️ [관망 모드] 텔레그램 수동 주문이므로 실주문 허용: {ticker} {side} {qty}주")
+            log_to_file(f"👤 [AUTO OFF] 수동 Telegram KIS 주문은 기존 권한대로 허용: {ticker} {side} {qty}주")
 
         # 실시간 주문 파라미터
         if not is_usa:
