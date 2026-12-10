@@ -44,8 +44,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         accepted = (
             "🟢 [USA] [매매] BUY SOXL",
             "🔴 [USA] [매매] SELL SOXS",
-            "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\n• 이벤트: 신규 진입 신호 (BUY)",
-            "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: SOXX_HH_HL_LH_LL_V1\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
+            "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n• 이벤트: 신규 진입 신호 (BUY)",
+            "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
             "🟢 [KOR] [매매] BUY 069500",
             "🔴 [KOR] [매매] SELL 114800",
         )
@@ -64,7 +64,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🟡 [USA] [매매] WAIT SOXL",
             "🟢 [USA] [매매] BUY",
             "🟢 [USA] [SOXL SIGNAL] BULLISH",
-            "🟢 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+            "🟢 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
         )
         for message in accepted:
             with self.subTest(message=message):
@@ -76,21 +76,21 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_only_confirmed_usa_soxx_strategy_events_pass_telegram_filter(self):
         accepted = (
             "🟢 [USA] [SOXL SIGNAL] BULLISH\n"
-            "• 알고리즘: SOXX_HH_HL_LH_LL_V1\n"
+            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
             "• SOXL 순방향: 🟢 매수 방향 (BULLISH)\n"
             "• 이벤트: 보유 BEARISH 포지션 청산 (SELL)\n"
             "• 전환 방향: BULLISH",
             "🔴 [USA] [SOXL SIGNAL] BEARISH\n"
-            "• 알고리즘: SOXX_HH_HL_LH_LL_V1\n"
+            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
             "• 이벤트: 신규 진입 신호 (BUY)",
             "🟢 [USA] [매매] BUY SOXL\n"
-            "• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
         )
         rejected = (
-            "🟡 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+            "🟡 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
             "🟢 [USA] [SOXL SIGNAL] BULLISH",
-            "🟢 [USA] [SOXL SIGNAL] NEUTRAL\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
-            "🟢 [USA] [DIRECTION] BULLISH\n• 알고리즘: SOXX_HH_HL_LH_LL_V1",
+            "🟢 [USA] [SOXL SIGNAL] NEUTRAL\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
+            "🟢 [USA] [DIRECTION] BULLISH\n• 알고리즘: SOXX_STRUCTURE_EDGE_V1",
         )
         for message in accepted:
             with self.subTest(message=message):
@@ -102,7 +102,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_usa_soxx_signal_is_a_sheet_trade_row_and_keeps_strategy_id(self):
         message = (
             "🟢 [USA] [SOXL SIGNAL] BULLISH\n"
-            "• 알고리즘: SOXX_HH_HL_LH_LL_V1\n"
+            "• 알고리즘: SOXX_STRUCTURE_EDGE_V1\n"
             "• SOXL 순방향: 🟢 매수 방향 (BULLISH)\n"
             "• 이벤트: 보유 BEARISH 포지션 청산 (SELL)\n"
             "• 전환 방향: BULLISH"
@@ -204,7 +204,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.10.03")
+        self.assertEqual(version, "12.10.09")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
