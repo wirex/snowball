@@ -4494,7 +4494,8 @@ def _market_regime_usa_soxl_reference_quote():
 
     if fetched_price > 0.0:
         price = fetched_price
-        quote_age = 0.0 if quote_age is None else quote_age
+        # fetch_current_price returns a live quote or its sub-second quote cache.
+        quote_age = 0.0
     elif cached_price > 0.0 and quote_age is not None and quote_age <= 120.0:
         price = cached_price
     else:
