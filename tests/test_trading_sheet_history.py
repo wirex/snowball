@@ -184,6 +184,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("last_vertex_unheld_sell_sheet_key", apply_source)
         self.assertIn("telegram_sender=None", apply_source)
         self.assertIn("last_vertex_entry_sheet_key", apply_source)
+        self.assertIn("last_vertex_exit_sheet_key", apply_source)
+        self.assertIn("exit_sheet_written", apply_source)
         self.assertIn("sheet-only", apply_source)
 
         buy_start = self.runtime.index("def _market_regime_try_buy(")
