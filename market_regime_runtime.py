@@ -3080,36 +3080,26 @@ def _market_regime_notify_live_swing_levels(mode, signal, now_kst=None):
     return delivered_any
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Log the market status to runtime files and send one fresh startup direction summary."""
+    """Publish KOR/USA status and persist the latest full USA Vertex status."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
+
     if mode in ("KOR", "USA"):
         _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
-        # Restart delivery is independent of repeated status suppression.
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
-    # KOR and USA publish only their confirmed market-direction timing alerts.
-    # USA's notifier uses the SOXX-only 5m bucket carried by the structure result.
-    if mode in ("KOR", "USA"):
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # USA status publication follows the SOXX-only structure source key,
-    # not the six-ETF composite bar key. It also publishes WAIT when structure
-    # data is missing or stale, while suppressing repeated identical status lines.
     if mode == "USA":
-        swing = (
+        vertex_signal = (
             result.get("vertex_detection")
             if isinstance(result.get("vertex_detection"), dict) else {}
         )
-        swing_source_key = str(swing.get("source_key") or "").strip()
-        session = str(swing.get("session") or get_usa_session(now_kst))
-        wait_reason = str(swing.get("reason") or "구조 데이터 대기")
+        vertex_source_key = str(vertex_signal.get("source_key") or "").strip()
+        session = str(vertex_signal.get("session") or get_usa_session(now_kst))
+        wait_reason = str(vertex_signal.get("reason") or "역피봇 고점 데이터 대기")
 
-        # The full USA reference model is diagnostic only. Keep one detailed
-        # file-log snapshot per five-minute wall-clock bucket even when the
-        # official SOXX structure status key has not changed (for example,
-        # during AFTER/CLOSED sessions). This path never writes to Sheets,
-        # sends Telegram, or changes direction/order decisions.
+        # The six-ETF composite and route quality are retained as file-only context.
         live_config = globals().get("LIVE_CONFIG")
         file_logger = globals().get("log_to_file")
         status_builder = globals().get("_market_regime_status_message")
@@ -3123,10 +3113,10 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 second=0,
                 microsecond=0,
             ).strftime("%Y%m%d%H%M")
-            last_diagnostic_bucket = str(
-                live_config.get("_USA_STRUCTURE_REFERENCE_DIAGNOSTIC_BUCKET") or ""
+            previous_bucket = str(
+                live_config.get("_USA_VERTEX_REFERENCE_DIAGNOSTIC_BUCKET") or ""
             )
-            if diagnostic_bucket != last_diagnostic_bucket:
+            if diagnostic_bucket != previous_bucket:
                 try:
                     diagnostic_message = status_builder(
                         "USA",
@@ -3135,26 +3125,24 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                         include_quality_diagnostics=True,
                     )
                     file_logger(
-                        "📚 [USA] [SOXX STRUCTURE EDGE] [REFERENCE DIAGNOSTICS] "
-                        "참고 정보 — 파일 로그 전용(공식 방향·매매·주문 미사용)\n"
+                        "📚 [USA] [VERTEX DETECTION] [REFERENCE DIAGNOSTICS] "
+                        "6개 ETF 참고 정보 — 파일 로그 전용\n"
                         + str(diagnostic_message or "")
                     )
-                    live_config[
-                        "_USA_STRUCTURE_REFERENCE_DIAGNOSTIC_BUCKET"
-                    ] = diagnostic_bucket
+                    live_config["_USA_VERTEX_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
                 except Exception as exc:
                     event_logger = globals().get("log_event_keepalive")
                     if callable(event_logger):
                         event_logger(
-                            "USA_STRUCTURE_REFERENCE_LOG_ERROR",
-                            "⚠️ [USA STRUCTURE REFERENCE] 파일 진단 로그 실패: "
+                            "USA_VERTEX_REFERENCE_LOG_ERROR",
+                            "⚠️ [USA VERTEX] 참고 진단 파일 기록 실패: "
                             f"{type(exc).__name__}: {str(exc)[:120]}",
                             interval_sec=300,
                         )
 
         status_key = (
-            swing_source_key
-            if swing_source_key
+            vertex_source_key
+            if vertex_source_key
             else f"WAIT:{session}:{wait_reason.split('(')[0]}"
         )
         state = _market_regime_state_load()
@@ -3166,19 +3154,17 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             state["notifications"] = notifications
         previous = notifications.get("USA")
         previous = previous if isinstance(previous, dict) else {}
-        if str(previous.get("usa_structure_status_key") or "") == status_key:
+        if str(previous.get("usa_vertex_status_key") or "") == status_key:
             return False
-        previous["usa_structure_status_key"] = status_key
+        previous["usa_vertex_status_key"] = status_key
+        previous.pop("usa_structure_status_key", None)
         notifications["USA"] = previous
         _market_regime_state_save()
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
-    _market_regime_notify_structure_break(mode, result, now_kst=now_kst)
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
     if mode == "USA":
-        # Keep the exact last full Decision Engine message for the next process
-        # restart. The compact pivot snapshot remains a backward-compatible fallback.
         try:
             state = _market_regime_state_load()
             if isinstance(state, dict) and not bool(state.get("state_load_error")):
@@ -3186,7 +3172,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 if not isinstance(saved_messages, dict):
                     saved_messages = {}
                     state["last_status_messages"] = saved_messages
-                swing = (
+                vertex_signal = (
                     result.get("vertex_detection")
                     if isinstance(result.get("vertex_detection"), dict) else {}
                 )
@@ -3195,29 +3181,29 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     "created_at": now_kst.isoformat(timespec="seconds"),
                     "direction": str(result.get("direction") or "WAIT").upper(),
                     "status": str(result.get("status") or "DATA_WAIT").upper(),
-                    "source_key": str(swing.get("source_key") or ""),
+                    "source_key": str(vertex_signal.get("source_key") or ""),
                     "direction_source": str(result.get("direction_source") or ""),
                 }
                 if not _market_regime_state_save():
                     log_event_keepalive(
                         "USA_LAST_STATUS_SNAPSHOT_SAVE_FAILED",
-                        "⚠️ [USA] 마지막 최종 상태 메시지 저장 실패 — 구조 피벗 스냅샷 복원은 유지",
+                        "⚠️ [USA] 마지막 Vertex Detection 상태 메시지 저장 실패",
                         interval_sec=300,
                     )
-        except Exception as snapshot_error:
+        except Exception as exc:
             log_event_keepalive(
                 "USA_LAST_STATUS_SNAPSHOT_SAVE_ERROR",
-                "⚠️ [USA] 마지막 최종 상태 메시지 저장 오류 "
-                f"| {type(snapshot_error).__name__}: {str(snapshot_error)[:120]}",
+                "⚠️ [USA] 마지막 Vertex Detection 상태 메시지 저장 오류 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}",
                 interval_sec=300,
             )
+
     log_to_all(
         COL_SUMM,
         message,
         trend_direction=str(result.get("direction") or "NEUTRAL"),
     )
     return True
-
 
 def _market_regime_try_buy(
     mode, direction, reason, now_kst, market_state, signal_key, risk_flip=False
