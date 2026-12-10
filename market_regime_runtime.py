@@ -3937,26 +3937,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "soxx_completed_bar_close": _safe_float(latest.get("close"), 0.0),
     })
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
-    # First-run seed: infer a direction from historical pivots only. Do not
-    # issue a BUY/SELL during startup; wait for the next newly confirmed vertex.
-    if bool(vertex.get("bootstrap")) or (
-        bool(vertex.get("new_vertex"))
-        and not bool(vertex.get("direction_changed"))
-    ):
-        seeded_pivot = vertex.get("latest_pivot_high")
-        if isinstance(seeded_pivot, dict):
-            market_state["last_vertex_pivot_snapshot"] = {
-                "algorithm": "VERTEX_DETECTION_V1",
-                "version": 1,
-                "direction": str(vertex.get("direction") or previous_direction or "WAIT").upper(),
-                "pattern": "VERTEX_BASELINE",
-                "high": dict(seeded_pivot),
-                "low": None,
-                "structure_key": str(vertex.get("pivot_key") or ""),
-                "source_key": source_key,
-                "confirmed_at": now_kst.isoformat(timespec="seconds"),
-            }
-            _market_regime_state_save()
+    # Baseline persistence belongs to the trade adapter. This allows failed
+    # observer notices to retry without losing the newly confirmed vertex.
     return signal
 
 def _market_regime_usa_soxl_reference_quote():
@@ -4221,8 +4203,18 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
     # Observer alert is independent of the trade event and order authorization.
     structure_notifier = globals().get("_market_regime_notify_usa_vertex_detection")
+    notice_delivered = not callable(structure_notifier)
     if callable(structure_notifier):
-        structure_notifier(signal, market_state)
+        notice_result = structure_notifier(signal, market_state)
+        current_vertex_key = str(vertex.get("pivot_key") or "")
+        notice_delivered = bool(
+            notice_result
+            or (
+                current_vertex_key
+                and str(market_state.get("last_vertex_notice_key") or "")
+                    == current_vertex_key
+            )
+        )
 
     def persist_vertex_baseline():
         latest_vertex = vertex.get("latest_pivot_high")
@@ -4249,8 +4241,12 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
     # A bootstrap or same-direction new vertex advances only the comparison
     # baseline. It must never create a second BUY in an unchanged direction.
-    if is_bootstrap_vertex or (
-        is_new_vertex and not bool(vertex.get("direction_changed"))
+    if is_bootstrap_vertex:
+        persist_vertex_baseline()
+    elif (
+        is_new_vertex
+        and not bool(vertex.get("direction_changed"))
+        and notice_delivered
     ):
         persist_vertex_baseline()
 
