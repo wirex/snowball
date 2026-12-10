@@ -1988,6 +1988,95 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     )
     return True
 
+def _market_regime_read_last_usa_status_message_from_log():
+    """Recover the previous full USA status from the active/dated server logs.
+
+    This is a one-time migration path for state files created before
+    last_status_messages was persisted. It reads only existing SnowBall logs.
+    """
+    import os
+    import re
+
+    active_path = str(globals().get("LOG_ACTIVE_FILE") or "").strip()
+    log_dir = str(globals().get("LOG_DIR") or "").strip()
+    paths = []
+    if active_path:
+        paths.append(active_path)
+    if log_dir and os.path.isdir(log_dir):
+        try:
+            archives = sorted(
+                (
+                    os.path.join(log_dir, name)
+                    for name in os.listdir(log_dir)
+                    if re.fullmatch(r"server_\\d{8}\\.log", name)
+                ),
+                reverse=True,
+            )
+            paths.extend(archives[:2])
+        except OSError:
+            pass
+
+    timestamp_pattern = re.compile(r"^\\[(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\]\\s*(.*)$")
+    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [SOXX STRUCTURE]"
+    matches = []
+    for path in paths:
+        try:
+            if not os.path.isfile(path):
+                continue
+            with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                handle.seek(0, os.SEEK_END)
+                file_size = handle.tell()
+                handle.seek(max(0, file_size - 4 * 1024 * 1024), os.SEEK_SET)
+                lines = handle.read().splitlines()
+        except (OSError, UnicodeError):
+            continue
+
+        current_log_time = ""
+        for index, raw_line in enumerate(lines):
+            match = timestamp_pattern.match(raw_line)
+            if match:
+                current_log_time = match.group(1)
+                clean_line = match.group(2)
+            else:
+                clean_line = raw_line
+            if title_marker not in clean_line or "최종 방향:" not in clean_line:
+                continue
+
+            message_lines = [clean_line]
+            for following in lines[index + 1:]:
+                if timestamp_pattern.match(following):
+                    break
+                message_lines.append(following)
+            message = "\\n".join(message_lines).strip()
+            evaluation_match = re.search(
+                r"평가 시각:\\s*(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) KST",
+                message,
+            )
+            evaluated_at = (
+                evaluation_match.group(1).replace(" ", "T") + "+09:00"
+                if evaluation_match else current_log_time.replace(" ", "T") + "+09:00"
+                if current_log_time else ""
+            )
+            direction_match = re.search(
+                r"최종 방향:\\s*(BULLISH|BEARISH|WAIT)",
+                clean_line,
+            )
+            status_match = re.search(r"구조 판정:\\s*([A-Z_]+)", message)
+            matches.append({
+                "message": message,
+                "created_at": evaluated_at,
+                "direction": direction_match.group(1) if direction_match else "WAIT",
+                "status": status_match.group(1) if status_match else "UNKNOWN",
+                "source_key": "",
+                "direction_source": "SOXX_STRUCTURE",
+                "recovered_from_log": True,
+            })
+
+    if not matches:
+        return None
+    return matches[-1]
+
+
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     """Send a live restart direction; only KOR may use a saved direction snapshot."""
     mode = str(mode or "").upper().strip()
@@ -2058,6 +2147,15 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             saved_status = saved_status if isinstance(saved_status, dict) else {}
             saved_message = str(saved_status.get("message") or "").strip()
             saved_message_at = str(saved_status.get("created_at") or "").strip()
+            if not saved_message:
+                log_reader = globals().get(
+                    "_market_regime_read_last_usa_status_message_from_log"
+                )
+                recovered_status = log_reader() if callable(log_reader) else None
+                if isinstance(recovered_status, dict):
+                    saved_status = recovered_status
+                    saved_message = str(saved_status.get("message") or "").strip()
+                    saved_message_at = str(saved_status.get("created_at") or "").strip()
             if (
                 saved_message
                 and "[USA] [DIRECTION] [DECISION ENGINE]" in saved_message.splitlines()[0]
@@ -2112,6 +2210,24 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                         "⚠️ [USA] 이전 최종 메시지 복원 미전송 — 시작 알림 대기 상태 유지"
                     )
                     return False
+                if bool(saved_status.get("recovered_from_log")):
+                    try:
+                        state = _market_regime_state_load()
+                        if isinstance(state, dict) and not bool(state.get("state_load_error")):
+                            saved_messages = state.setdefault("last_status_messages", {})
+                            if not isinstance(saved_messages, dict):
+                                saved_messages = {}
+                                state["last_status_messages"] = saved_messages
+                            saved_messages["USA"] = {
+                                key: value for key, value in saved_status.items()
+                                if key != "recovered_from_log"
+                            }
+                            _market_regime_state_save()
+                    except Exception as migration_error:
+                        log_to_file(
+                            "⚠️ [USA] 로그에서 복원한 마지막 메시지 상태 저장 실패 "
+                            f"| {type(migration_error).__name__}: {str(migration_error)[:120]}"
+                        )
                 pending.discard("USA")
                 LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
                 log_to_file(
@@ -5595,7 +5711,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_direction_ticker", "_market_regime_timing_price_line",
         "_market_regime_log_confirmed_timing_sheet",
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
-        "_market_regime_status_message", "_market_regime_notify_fast_usa_timing",
+        "_market_regime_status_message", "_market_regime_read_last_usa_status_message_from_log",
+        "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
         "_market_regime_notify_structure_break",
         "_market_regime_swing_level_crossings",
