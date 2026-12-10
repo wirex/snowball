@@ -591,74 +591,8 @@ def execute_decision(
 
         # DAY AFTER 특수 조건은 참고/알림 전용이며, 일반 DAY QUANT/GainzAlgo 매매를 차단하지 않는다.
 
-    # AUTO OFF still runs the complete decision, PRE-FLIGHT, balance and position
-    # reconciliation path. Only execute_order blocks automatic KIS submissions.
-    if is_observation_mode():
-        if mode == "USA":
-            _virtual_direction = trigger_signal if trigger_signal in ("BULLISH", "BEARISH") else "NEUTRAL"
-            if _virtual_direction not in ("BULLISH", "BEARISH") and entry_signal in ("BULLISH", "BEARISH"):
-                _virtual_direction = entry_signal
-            if _virtual_direction not in ("BULLISH", "BEARISH") and isinstance(quant_result, dict):
-                for _virtual_direction_key in (
-                    "EMA_PRIMARY_BOS_EXIT_DIRECTION",
-                    "EMA_TREND_DIRECTION",
-                    "TREND_DIRECTION",
-                ):
-                    _virtual_candidate = _ai_norm_direction(quant_result.get(_virtual_direction_key))
-                    if _virtual_candidate in ("BULLISH", "BEARISH"):
-                        _virtual_direction = _virtual_candidate
-                        break
-            if _virtual_direction not in ("BULLISH", "BEARISH"):
-                _virtual_direction = _ai_norm_direction(
-                    LIVE_CONFIG.get("TREND_DIRECTION") or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-                )
-            if _virtual_direction in ("BULLISH", "BEARISH"):
-                try:
-                    # Paper trading measures the confirmed directional signal, not whether AUTO/live-order gates permit execution.
-                    # A risk-only decision may close a paper position but must not open a new one.
-                    record_usa_observation_virtual_signal(
-                        direction=_virtual_direction,
-                        prices={},
-                        entry_allowed=not bool(exit_only),
-                        signal_time=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
-                    )
-                except Exception as _usa_obs_virtual_error:
-                    log_to_file(
-                        f"⚠️ [USA OBS VIRTUAL] 결정 루프 기록 실패: "
-                        f"{type(_usa_obs_virtual_error).__name__}: {_usa_obs_virtual_error}"
-                    )
-            else:
-                log_event_keepalive(
-                    "USA_OBS_VIRTUAL_NO_DIRECTION",
-                    "⚠️ [USA OBS VIRTUAL] 가상매매 방향 미확정 — 이번 루프 진입/전환 기록 보류",
-                    interval_sec=60,
-                )
-        target_lev = USA_LEV if mode == "USA" else KOR_LEV
-        target_inv = USA_INV if mode == "USA" else KOR_INV
-        cached = (BALANCE_CACHE.get(mode) or {}).get("holdings") or {}
-        lev_info = cached.get(target_lev, {}) if isinstance(cached, dict) else {}
-        inv_info = cached.get(target_inv, {}) if isinstance(cached, dict) else {}
-        lev_qty = float((lev_info or {}).get("qty", 0) or 0)
-        inv_qty = float((inv_info or {}).get("qty", 0) or 0)
-        if mode == "KOR":
-            lev_qty = int(lev_qty)
-            inv_qty = int(inv_qty)
-        snap = (
-            f"{trigger_signal}|{entry_signal}|"
-            f"{target_lev}|{target_inv}|{lev_qty}|{inv_qty}"
-        )
-        if LIVE_CONFIG.get("_LAST_OBS_DECISION") != snap:
-            LIVE_CONFIG["_LAST_OBS_DECISION"] = snap
-            log_to_all(
-                COL_SUMM,
-                f"👁️ [관망 모드] {trigger_signal} 진입 후보\n"
-                f"• 최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'}\n"
-                f"• LEV={lev_qty:g} / INV={inv_qty:g}\n"
-                f"• 자동 매도/매수는 실행되지 않습니다."
-            )
-        update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=False)
-        # Deliberately continue through the normal preflight, balance and
-        # position-management pipeline. AUTO OFF is not an engine pause.
+    # AUTO state is not consulted during signal qualification or position analysis.
+    # The shared KIS order executor is the only automatic-order ON/OFF boundary.
 
     # 10.13.09: KOR/USA 모두 Entry Filter WAIT이면 실제 신규진입을 차단한다.
     # 이 값은 entry_allowed에만 반영하므로, 반대 포지션 청산/리스크 관리는 계속 허용한다.
