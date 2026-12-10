@@ -951,19 +951,23 @@ def _market_regime_status_message(
         vertex = vertex_signal.get("vertex") if isinstance(vertex_signal.get("vertex"), dict) else {}
         entry_direction = str(vertex_signal.get("entry_direction") or "").upper()
         if direction == "BULLISH":
-            if bool(vertex.get("direction_changed")):
+            if bool(vertex.get("direction_changed")) and vertex.get("trigger_type") == "RESISTANCE_BREAKOUT":
+                progress = "• 진입 단계: 저항선 2개 완료봉 종가 상향 돌파 — SOXS 매도 후 SOXL 매수(BUY)"
+            elif bool(vertex.get("direction_changed")):
                 progress = "• 진입 단계: 역피봇 고점 하락 후 상승 전환 — SOXS 매도 후 SOXL 매수(BUY)"
             elif entry_direction == "BULLISH":
                 progress = "• 진입 단계: 복원된 BULLISH 방향의 첫 진입 — SOXL 매수(BUY)"
             else:
-                progress = "• 진입 단계: BULLISH 유지 — 다음 역피봇 고점이 낮아질 때까지 유지 (같은 방향 추가 매수 없음)"
+                progress = "• 진입 단계: BULLISH 유지 — 다음 역피봇 고점 하락 또는 지지선 2봉 하향 이탈까지 대기 (추가 매수 없음)"
         elif direction == "BEARISH":
-            if bool(vertex.get("direction_changed")):
+            if bool(vertex.get("direction_changed")) and vertex.get("trigger_type") == "SUPPORT_BREAKDOWN":
+                progress = "• 진입 단계: 지지선 2개 완료봉 종가 하향 이탈 — SOXL 매도 후 SOXS 매수(BUY)"
+            elif bool(vertex.get("direction_changed")):
                 progress = "• 진입 단계: 역피봇 고점 상승 후 하락 전환 — SOXL 매도 후 SOXS 매수(BUY)"
             elif entry_direction == "BEARISH":
                 progress = "• 진입 단계: 복원된 BEARISH 방향의 첫 진입 — SOXS 매수(BUY)"
             else:
-                progress = "• 진입 단계: BEARISH 유지 — 다음 역피봇 고점이 높아질 때까지 유지 (같은 방향 추가 매수 없음)"
+                progress = "• 진입 단계: BEARISH 유지 — 저항선 2개 완료봉 종가 상향 돌파까지 대기 (추가 매수 없음)"
         else:
             progress = (
                 "• 진입 단계: 역피봇 감시 대기 — "
@@ -981,8 +985,12 @@ def _market_regime_status_message(
             progress,
             f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
-            "• 공식 기준: 새 역피봇 고점 > 직전 고점 = BULLISH | 새 역피봇 고점 < 직전 고점 = BEARISH | 새 고점 미확정 시 마지막 방향 유지",
-            "• 비교 대상: SOXL 확정 역피봇 고점 2개만 사용 (저점 조합·BOS·VIXY 제외)",
+            "• 공식 기준: 역피봇 고점 비교 + 반대 방향 저항/지지선 2개 완료봉 종가 돌파 시 방향 전환",
+            (
+                f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
+                if vertex.get("breakout_confirmed") else
+                "• 구조 돌파 확인: 미발생 — 완료봉 종가 2회 확인 대기"
+            ),
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
         ]
@@ -4256,7 +4264,9 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
 
     comparison = (
-        "상승" if latest_price > previous_price
+        "저항 상향 돌파" if vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
+        else "지지 하향 이탈" if vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+        else "상승" if latest_price > previous_price
         else "하락" if latest_price < previous_price else "동일"
     )
     change_pct = (latest_price / previous_price - 1.0) * 100.0
@@ -4275,13 +4285,20 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             if startup_restore else
             "• 알림 유형: 최초 역피봇 기준 방향 설정"
             if is_bootstrap else
+            "• 알림 유형: 구조 돌파 2봉 확인"
+            if vertex.get("breakout_confirmed") else
             "• 알림 유형: 새 역피봇 확정"
         ),
         "• 알고리즘: VERTEX_DETECTION_V1",
         "• 기준: SOXL 역피봇 고점 비교 + 저항/지지 2개 완료봉 종가 돌파 확인",
         f"• 이전 역피봇 고점: {previous_price:,.4f}",
         f"• 새 역피봇 고점: {latest_price:,.4f}",
-        f"• 비교 결과: {comparison} ({change_pct:+.4f}%)",
+        f"• 비교 결과: {comparison}"
+        + (
+            f" | 돌파 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
+            if vertex.get("breakout_confirmed") else
+            f" ({change_pct:+.4f}%)"
+        ),
         f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
         f"• 매매 방향: {action}",
         f"• SOXL 참고 시세: {quote_text}",
