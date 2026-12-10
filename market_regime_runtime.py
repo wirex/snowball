@@ -4117,12 +4117,14 @@ def _market_regime_usa_soxl_quote_text(quote):
     return text
 
 
-def _market_regime_notify_usa_vertex_detection(signal, market_state):
-    """Send one observer-only Telegram notice for each new confirmed inverse-pivot high."""
+def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_restore=False):
+    """Send observer-only Telegram notices for confirmed pivots and restored startup direction."""
     signal = signal if isinstance(signal, dict) else {}
     market_state = market_state if isinstance(market_state, dict) else {}
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
-    if not bool(vertex.get("new_vertex")):
+    is_bootstrap = bool(vertex.get("bootstrap"))
+    startup_restore = bool(startup_restore)
+    if not (bool(vertex.get("new_vertex")) or is_bootstrap or startup_restore):
         return False
     direction = str(signal.get("market_direction") or "WAIT").upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
@@ -4147,15 +4149,24 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
     ):
         return False
     vertex_key = str(vertex.get("pivot_key") or "")
+    if not vertex_key:
+        vertex_key = (
+            f"VERTEX:{_safe_float(latest.get('timestamp'), 0.0):.0f}:"
+            f"{latest_price:.8f}"
+        )
     if (
-        not vertex_key
-        or str(market_state.get("last_vertex_notice_key") or "") == vertex_key
+        not startup_restore
+        and str(market_state.get("last_vertex_notice_key") or "") == vertex_key
     ):
         return False
 
     direction_changed = bool(vertex.get("direction_changed"))
     entry_direction = str(vertex.get("entry_direction") or "").upper()
-    if direction_changed and direction == "BULLISH":
+    if startup_restore:
+        action = f"재시작 복원: 기존 {direction} 방향과 마지막 확정 역피봇 고점 복원"
+    elif is_bootstrap:
+        action = f"{direction} 최초 기준 방향 설정 — 초기 기준점 등록, 신규 매수 신호 아님"
+    elif direction_changed and direction == "BULLISH":
         action = "방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL)"
     elif direction_changed and direction == "BEARISH":
         action = "방향 전환: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
@@ -4181,6 +4192,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
     light = "🟢" if direction == "BULLISH" else "🔴"
     message = "\n".join([
         f"{light} [USA] [VERTEX DETECTION] {direction}",
+        (
+            "• 알림 유형: 재시작 후 마지막 확정 방향 복원"
+            if startup_restore else
+            "• 알림 유형: 최초 역피봇 기준 방향 설정"
+            if is_bootstrap else
+            "• 알림 유형: 새 역피봇 확정"
+        ),
         "• 알고리즘: VERTEX_DETECTION_V1",
         "• 기준: SOXL 완료 1분봉의 역피봇 고점 2개만 비교",
         f"• 이전 역피봇 고점: {previous_price:,.4f}",
@@ -4206,17 +4224,21 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state):
     if not sent:
         return False
 
-    # This is notification de-duplication only. The official pivot baseline is
-    # advanced by the trade adapter after it has safely processed the vertex.
-    market_state["last_vertex_notice_key"] = vertex_key
-    market_state["last_vertex_direction"] = direction
-    saver = globals().get("_market_regime_state_save")
-    if callable(saver):
-        saver()
+    # A restored-startup notice is process-scoped and must not consume the
+    # pivot's one-time event key. Pivot/bootstrap notices remain deduplicated.
+    if not startup_restore:
+        market_state["last_vertex_notice_key"] = vertex_key
+        market_state["last_vertex_direction"] = direction
+        saver = globals().get("_market_regime_state_save")
+        if callable(saver):
+            saver()
     logger = globals().get("log_to_file")
     if callable(logger):
+        notice_kind = "재시작 방향 복원" if startup_restore else (
+            "최초 기준 방향 설정" if is_bootstrap else "새 역피봇"
+        )
         logger(
-            f"✅ [VERTEX DETECTION] 새 역피봇 Telegram 전송 "
+            f"✅ [VERTEX DETECTION] {notice_kind} Telegram 전송 "
             f"| direction={direction} | change={change_pct:+.4f}% | key={vertex_key}"
         )
     return True
@@ -4306,6 +4328,58 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                     == current_vertex_key
             )
         )
+
+    # On each process start, publish the saved direction once as soon as a
+    # fresh SOXL completed-bar evaluation is available. This is informational:
+    # it does not create a new pivot or authorize an order.
+    config = globals().get("LIVE_CONFIG")
+    startup_notice_sent = bool(
+        config.get("_USA_VERTEX_STARTUP_NOTICE_SENT")
+        if isinstance(config, dict) else False
+    )
+    if (is_bootstrap_vertex or is_new_vertex) and notice_delivered:
+        if isinstance(config, dict):
+            config["_USA_VERTEX_STARTUP_NOTICE_SENT"] = True
+    elif (
+        callable(structure_notifier)
+        and not startup_notice_sent
+        and not is_new_vertex
+        and not is_bootstrap_vertex
+    ):
+        saved_snapshot = market_state.get("last_vertex_pivot_snapshot")
+        if (
+            isinstance(saved_snapshot, dict)
+            and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V1"
+            and str(saved_snapshot.get("symbol") or "").upper() == "SOXL"
+            and str(saved_snapshot.get("direction") or "").upper()
+                in {"BULLISH", "BEARISH"}
+            and isinstance(saved_snapshot.get("high"), dict)
+        ):
+            restored_signal = dict(signal)
+            restored_vertex = dict(vertex)
+            restored_high = dict(saved_snapshot["high"])
+            restored_vertex.update({
+                "new_vertex": False,
+                "bootstrap": False,
+                "direction_changed": False,
+                "entry_direction": "",
+                "previous_pivot_high": restored_high,
+                "latest_pivot_high": restored_high,
+                "pivot_key": str(
+                    saved_snapshot.get("structure_key")
+                    or trade_signal.get("source_key") or ""
+                ),
+            })
+            restored_signal["market_direction"] = str(
+                saved_snapshot.get("direction")
+            ).upper()
+            restored_signal["vertex"] = restored_vertex
+            restored_signal["trade_signal"] = trade_signal
+            if structure_notifier(
+                restored_signal, market_state, startup_restore=True
+            ):
+                if isinstance(config, dict):
+                    config["_USA_VERTEX_STARTUP_NOTICE_SENT"] = True
 
     def persist_vertex_baseline():
         latest_vertex = vertex.get("latest_pivot_high")
