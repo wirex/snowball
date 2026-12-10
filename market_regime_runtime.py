@@ -4503,7 +4503,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         expected_signal_ticker = _market_regime_direction_ticker("USA", signal_entry_direction)
         if signal_entry_ticker == expected_signal_ticker:
             signal_setup_key = str(signal_entry.get("signal_key") or source_key)
-            if signal_setup_key and (\n                str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key\n                or str(market_state.get("last_vertex_entry_alert_key") or "") != signal_setup_key\n            ):
+            if signal_setup_key and (
+                str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key
+                or str(market_state.get("last_vertex_entry_alert_key") or "") != signal_setup_key
+            ):
                 try:
                     signal_event = make_trade_event(
                         trade_signal,
@@ -4548,7 +4551,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                     f"{signal_setup_key}:SELL:"
                     f"{previous_signal_direction}:{signal_entry_direction}"
                 )
-                if (\n                    str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_signal_key\n                    or str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_signal_key\n                ):
+                if (
+                    str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_signal_key
+                    or str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_signal_key
+                ):
                     try:
                         switch_event = make_trade_event(
                             trade_signal,
@@ -4851,7 +4857,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             f"{entry.get('signal_key') or source_key}:SELL:"
             f"{previous_direction}:{entry_direction}"
         )
-        if (\n            str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key\n            or str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_sell_key\n        ):
+        if (
+            str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key
+            or str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_sell_key
+        ):
             sell_ticker = _market_regime_direction_ticker("USA", previous_direction)
             sell_event = make_trade_event(
                 trade_signal,
