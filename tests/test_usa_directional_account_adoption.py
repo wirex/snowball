@@ -98,7 +98,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         start = SERVER.index("def _daily_single_trade_adopt_opposite_account_holding(")
         end = SERVER.index("def _daily_single_trade_adopt_legacy_position(", start)
         helper = SERVER[start:end]
-        self.assertIn("if is_observation_mode():", helper)
+        self.assertNotIn("is_observation_mode()", helper)
         self.assertIn('opposite_ticker = USA_INV if direction == "BULLISH" else USA_LEV', helper)
         self.assertIn('_decision_engine_holding_qty("USA", holdings, opposite_ticker)', helper)
         self.assertIn('opposite_ticker in manual_tickers or opposite_ticker in protected_tickers', helper)
