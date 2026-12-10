@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.10.37
+# Version: 12.10.38
+# 12.10.38: Always show the daily pivot-low sequence status in Vertex Telegram notices.
 # 12.10.37: Append compact daily P1..Pn labels for confirmed SOXL pivot lows to Vertex Telegram notices.
 # 12.10.36: Read the SOXL Vertex ZigZag reversal percentage from the Google SETTING worksheet.
 # 12.10.33: Fix unterminated analyze_vertex_detection docstring; restore startup import.
