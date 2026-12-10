@@ -20,10 +20,11 @@ Replace SOXX Structure Edge V1 with **VERTEX_DETECTION_V1**.
 
 ## Trade events
 
-- Only a direction change creates a new entry event.
-- BULLISH transition: buy SOXL; sell held SOXS first when required.
-- BEARISH transition: buy SOXS; sell held SOXL first when required.
-- A new inverse-pivot high that leaves the direction unchanged updates the baseline but does not create another BUY.
+- On initial bootstrap, restore the direction from recent vertex highs without replaying a historical trade.
+- The first newly confirmed vertex can create the first entry for that direction when no accepted/adopted entry exists in the current direction cycle.
+- BULLISH: buy SOXL; when reversing from BEARISH, sell held SOXS first and verify flat.
+- BEARISH: buy SOXS; when reversing from BULLISH, sell held SOXL first and verify flat.
+- Once a direction has entered, later same-direction vertices update the baseline and send observation notices without another BUY.
 - Each newly confirmed inverse-pivot high can create one observer-only Telegram notice. Observation notices do not create worksheet trade rows or submit orders.
 - Actual trade events continue through the shared BUY/SELL Telegram and TRADING worksheet contract.
 
