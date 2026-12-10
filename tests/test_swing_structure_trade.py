@@ -180,11 +180,11 @@ class SwingStructureTradeTests(unittest.TestCase):
             "SOXX_LH_LL_STRUCTURE",
         )
         self.assertIn("ORDER_BEAR=PASS", signal["soxx"]["diagnostic"])
-        self.assertIn("BOS_LL=TRIGGER", signal["soxx"]["diagnostic"])
+        self.assertIn("BOS_LL=WAIT", signal["soxx"]["diagnostic"])
         formatted = format_strategy_snapshot(signal["trade_signal"])
         self.assertIn("SOXX_PIVOT LH_LL", formatted)
         self.assertIn("ORDER_BEAR=PASS", formatted)
-        self.assertIn("BOS_LL=TRIGGER", formatted)
+        self.assertIn("BOS_LL=WAIT", formatted)
 
     def test_hl_support_price_break_alone_does_not_create_sell_signal(self):
         signal = analyze_usa_swing_trade_structure(
