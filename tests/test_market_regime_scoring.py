@@ -280,6 +280,16 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         float(value) if value is not None else default
                     ),
                     "_decision_engine_process_exit": exit_request,
+                    "fetch_current_price": lambda ticker, mode=None: (
+                        45.67 if ticker == "SOXL" and mode == "USA" else 0.0
+                    ),
+                    "USA_LIVE_QUOTE": {
+                        "SOXL": {
+                            "price": 45.67,
+                            "prior_close": 44.55,
+                            "day_change_pct": 2.51,
+                        }
+                    },
                     "log_to_file": lambda *_args, **_kwargs: None,
                     "log_event_keepalive": lambda *_args, **_kwargs: None,
                     "send_telegram_message": lambda message, **_kwargs: (
@@ -330,7 +340,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 exit_request.assert_not_called()
                 self.assertEqual(len(notifications), 1)
                 self.assertIn("[USA] [FLASH WARNING]", notifications[0])
-                self.assertIn("SOXL 현재가: 가격 N/A | 전일 대비 N/A", notifications[0])
+                self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +2.51%", notifications[0])
                 self.assertIn("급변 감지 변화(SOXX):", notifications[0])
                 self.assertNotIn("| SOXX 가격:", notifications[0])
                 self.assertIn("공식 방향과 2회 확인 카운터를 변경하지 않습니다", notifications[0])
