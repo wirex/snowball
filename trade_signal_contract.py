@@ -293,7 +293,7 @@ def format_trade_event(event):
         else:
             event_label = f"보유 포지션 청산 — {ticker} 매도 (SELL)"
         lines = [
-            f"{direction_lights[direction]} [USA] [VERTEX DETECTION SIGNAL] {direction}",
+            f"{direction_lights[direction]} [{action_korean}] [USA] [VERTEX DETECTION SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
             f"• SOXX Vertex Detection 방향: {direction_lights[direction]} {signal_word} ({direction})",
             reference_text,
