@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.01
+# Version: 12.12.02
+# 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
 # 12.11.29: Keep AUTO OFF market-close supervision silent while preserving all KIS API and order guards.
 # 12.11.28: Show green/red/white traffic lights for each completed SOXL 1m close-to-close move.
@@ -196,7 +197,7 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.12.01"
+VERSION = "12.12.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -13084,8 +13085,9 @@ if __name__ == "__main__":
     # After restart, independently restore the last saved direction/structure
     # for every market enabled by the current KOR/USA selection. In AUTO +
     # dual-monitor mode this includes both markets; explicit KOR/USA remains
-    # single-market. USA restores the SOXX HH/HL or LH/LL structure before
-    # fresh candles arrive; the notice is informational and never submits an order.
+    # single-market. USA restores the last SOXL Vertex Detection V3 direction
+    # for status display; fresh direction is confirmed from completed 1m pivots.
+    # The notice is informational and never submits an order.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
         if _market_regime_mode_selected(mode)
@@ -13102,7 +13104,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
-        "USA SOXL Vertex Detection V2 (USA-cycle accumulated confirmed pivots; compare the latest two highs and lows); six ETF score is reference-only. "
+        "USA SOXL VERTEX_DETECTION_V3 (completed 1m pivots; higher inverse-pivot high=BULLISH / lower standard-pivot low=BEARISH); six ETF score is reference-only. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
