@@ -1458,7 +1458,12 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             output1_fields=_field_names(output1),
                             output2_fields=_field_names(raw_rows),
                             message_code=message_code,
-                            message=message,
+                            # Preserve SQLite upsert count beside KIS response
+                            # diagnostics, including rows rejected as incomplete.
+                            message=(
+                                f"{message} | stored_rows={stored_count}"
+                                if message else f"stored_rows={stored_count}"
+                            ),
                         )
                         state_cycle_key = actual_state_cycle
                         fetch_state = _symbol_market_db_get_fetch_state(
@@ -2317,6 +2322,16 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             "cycle_key": effective_cycle_key,
             "one_minute_rows": len(minute_bars),
             "five_minute_rows": len(history_5m),
+            "latest_completed_1m_timestamp": (
+                float(minute_bars[-1].get("timestamp") or 0.0)
+                if minute_bars else None
+            ),
+            "latest_completed_1m_age_sec": (
+                max(0.0, float(now_ts) - (
+                    float(minute_bars[-1].get("timestamp") or 0.0) + 60.0
+                ))
+                if minute_bars else None
+            ),
         }
     if isinstance(selected_snapshot, dict):
         # Reference the last completed bar from the prior NY REGULAR session.
@@ -3087,6 +3102,51 @@ def _refresh_usa_symbol_market_db(now_ts=None):
     )
     if soxl_error:
         errors["SOXL"] = soxl_error
+
+    # SOXL is outside the six-factor universe; log its observer feed separately.
+    soxl_db = (
+        soxl_snapshot.get("symbol_db")
+        if isinstance(soxl_snapshot, dict)
+        and isinstance(soxl_snapshot.get("symbol_db"), dict) else {}
+    )
+    soxl_routes = (
+        soxl_snapshot.get("exchange_diagnostics")
+        if isinstance(soxl_snapshot, dict)
+        and isinstance(soxl_snapshot.get("exchange_diagnostics"), list) else []
+    )
+    route_parts = []
+    for route in soxl_routes:
+        if not isinstance(route, dict):
+            continue
+        exchange = str(route.get("exchange") or "?")
+        for interval, key in ((1, "one_minute_fetch"), (5, "five_minute_fetch")):
+            fetch = route.get(key) if isinstance(route.get(key), dict) else {}
+            if fetch:
+                message = str(fetch.get("message") or "")
+                stored_match = __import__("re").search(r"stored_rows=(\\d+)", message)
+                stored_rows = stored_match.group(1) if stored_match else "unknown"
+                route_parts.append(
+                    f"{exchange}/{interval}m raw={fetch.get('raw_rows', 0)} "
+                    f"parsed={fetch.get('parsed_rows', 0)} stored={stored_rows} "
+                    f"code={fetch.get('message_code') or '-'}"
+                )
+    soxl_diag = (
+        f"📡 [SOXL KIS FEED] session={soxl_snapshot.get('session') if isinstance(soxl_snapshot, dict) else 'N/A'} "
+        f"cycle={soxl_db.get('cycle_key') or '-'} "
+        f"DB_1m={soxl_db.get('one_minute_rows', 0)} "
+        f"DB_5m={soxl_db.get('five_minute_rows', 0)} "
+        f"latest_1m={soxl_db.get('latest_completed_1m_timestamp') or '-'} "
+        f"age={soxl_db.get('latest_completed_1m_age_sec') if soxl_db.get('latest_completed_1m_age_sec') is not None else '-'}s "
+        f"| {'; '.join(route_parts) if route_parts else 'route diagnostics unavailable'}"
+        f"{' | ERROR=' + soxl_error if soxl_error else ''}"
+    )
+    keepalive = globals().get("log_event_keepalive")
+    if callable(keepalive):
+        keepalive("SOXL_KIS_FEED_DIAGNOSTICS", soxl_diag, interval_sec=60)
+    else:
+        file_logger = globals().get("log_to_file")
+        if callable(file_logger):
+            file_logger(soxl_diag)
 
     database_rows = _symbol_market_db_get_snapshots(symbols, now_ts=current_ts)
     database_rows["source"] = "KIS OpenAPI per-symbol database"
