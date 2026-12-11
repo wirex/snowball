@@ -1,3 +1,5 @@
+**USA Vertex seven-bar diagnostic binding fix — 12.11.26:** Export `_market_regime_usa_vertex_seven_bar_state_log` through `install_market_regime_runtime` into the shared `server.py` namespace. Rebound snapshot functions resolve helper calls through that namespace, so the omitted export caused the runtime `NameError`. Add a regression test proving the helper is available in the namespace used by `_market_regime_usa_vertex_detection_snapshot`. No signal rules, rapid-move thresholds, AUTO behavior, order routing, session limits, or risk guards are changed.
+
 **USA Vertex V3 trigger and seven-bar diagnostics — 12.11.25:** Initialize the adapter's `trigger_type` before exit-reason mapping to prevent `UnboundLocalError`. Remove the remaining single-close inverse-pivot breakdown path so BEARISH can be established only by the five consecutive completed close declines after a standard pivot high, or the documented five-decline restart fallback. Log the latest seven completed SOXL 1-minute candles (KST time, candle body state, close-to-close percentage, OHLC) through the throttled file logger before rapid-move and normal Vertex decisions. Align all source `VERSION` declarations at 12.11.25.
 
 **USA Vertex runtime startup indentation fix — 12.11.24:** Remove the orphaned empty `if not isinstance(position, dict):` in the USA trade-adoption path that prevented `market_regime_runtime.py` from importing. Keep the existing no-position adoption, ticker validation, broker reconciliation, and AUTO/session/order/risk guards unchanged. Align `server.py`, `decision_engine.py`, and `forecast_engine.py` source versions at 12.11.24.
@@ -589,7 +591,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.10.40 — verified in server.py as VERSION = "12.10.40".
+12.11.26 — verified in server.py as VERSION = "12.11.26".
 
 
 ## Legacy market-tag compatibility — 11.30.01

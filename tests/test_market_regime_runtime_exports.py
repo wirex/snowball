@@ -33,5 +33,18 @@ class MarketRegimeRuntimeExportTests(unittest.TestCase):
         )
 
 
+    def test_seven_bar_state_logger_is_exported_to_shared_server_namespace(self):
+        namespace = {}
+        namespace.update(install_market_regime_runtime(namespace))
+
+        helper_name = "_market_regime_usa_vertex_seven_bar_state_log"
+        helper = namespace.get(helper_name)
+        self.assertTrue(callable(helper))
+
+        snapshot = namespace["_market_regime_usa_vertex_detection_snapshot"]
+        self.assertIs(snapshot.__globals__, namespace)
+        self.assertIs(snapshot.__globals__[helper_name], helper)
+
+
 if __name__ == "__main__":
     unittest.main()
