@@ -185,8 +185,9 @@ are installed from focused runtime modules.
 # 12.10.44: Scan the latest 15 completed SOXL 1m bars; accept confirmed V2 pivot pairs before 15 bars are available.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
+# 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.17"
+VERSION = "12.11.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3923,6 +3924,9 @@ def ensure_session_equity_baseline():
 
     ★ 절대 장중 재시작 때 기존 기준값을 다시 캡처하지 않는다.
     """
+    # AUTO OFF keeps account/equity monitoring disconnected from KIS.
+    if is_observation_mode():
+        return False
     try:
         kor_now = _as_kst_datetime()
         kor_session = f"KOR:{_session_date('KOR')}"
@@ -5731,6 +5735,9 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
     """시장별 거래일 시작시 KIS 실제 계좌 평가금액을 손실한도 기준값으로 고정한다."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
+        return 0.0
+    # Defense in depth: direct callers must not refresh KIS equity while AUTO is OFF.
+    if is_observation_mode():
         return 0.0
     session = f"{mode}:{_session_date(mode)}"
     baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
@@ -11674,6 +11681,8 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA") or not isinstance(state, dict):
         return False
+    if is_observation_mode():
+        return False
     if bool(state.get("state_load_error")):
         return False
 
@@ -11895,6 +11904,9 @@ def _decision_engine_poll_positions(mode, now_kst):
     """Reconcile positions without scheduling exits at KOR session or date boundaries."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
+        return
+    # AUTO OFF does not reconcile broker orders or inspect account positions.
+    if is_observation_mode():
         return
     now_kst = _as_kst_datetime(now_kst)
     state = _decision_engine_trade_state_load()
