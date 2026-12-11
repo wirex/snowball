@@ -238,7 +238,7 @@ def handle_telegram_command(text, chat_id):
             "• /bullish, /bull, /buillish : BULLISH 기준 설정\n"
             "• /bearish, /bear, /be : BEARISH 기준 설정\n"
             "※ /bu 는 매수 별칭입니다. 방향 기준 설정에는 /bull 또는 /bear 를 사용하세요.\n\n"
-            "🧭 사용자 직접 주문 (AUTO/MANUAL 스위치와 독립)\n"
+            "🧭 사용자 직접 주문 (KIS 기능 사용은 /auto on 필요)\n"
             "• KOR/USA 고정 모드: /bu inv, /bu lev, /se (국가를 생략하고 현재 시장 사용)\n"
             "• AUTO 모드: /bu usa inv, /bu kor lev, /se usa, /se kor (국가 필수)\n"
             "• /b, /buy : 고정 모드에서는 현재 방향으로 종목 선택; AUTO에서는 /b usa 또는 /b kor로 지정\n"
@@ -1173,7 +1173,7 @@ def handle_telegram_command(text, chat_id):
                 f"• KIS 보유: {post_qty:g}주 | 평균단가: {post_avg:.2f}\n"
                 f"• 손절 목표: {stop_price:.2f} (-{stop_loss_pct:g}%)\n"
                 f"• 익절 목표: {target_price:.2f} (+{profit_pct:g}%)\n"
-                "• /manual off 및 /auto off에서도 손절/익절 감시는 유지됩니다.",
+                "• AUTO OFF에서는 KIS 잔고/손절/익절 감시를 중단하고, AUTO ON 이후 다시 시작합니다.",
                 apply_direction_light=False,
             )
             log_to_file(
@@ -1207,7 +1207,7 @@ def handle_telegram_command(text, chat_id):
         return
 
     elif cmd in ["/range", "/rg"]:
-        # /rg는 /auto, /exit와 독립된 사용자 명시형 USA 계좌 전량청산 감시다.
+        # /rg 설정은 보존하되, 계좌조회와 매도 감시는 /auto on 상태에서만 수행한다.
         if len(parts) == 1:
             _rg_state = _range_guard_get_state()
             _rg_active = bool(_rg_state.get("active", False))
@@ -1220,7 +1220,7 @@ def handle_telegram_command(text, chat_id):
             if _rg_active:
                 _rg_status_lines.extend([
                     f"• 청산 조건: 현재가 < ${float(_rg_low):g} 또는 현재가 > ${float(_rg_high):g}",
-                    "• /auto 및 /exit 상태와 독립적으로 감시/매도",
+                    "• KIS 계좌/매도 감시는 /auto on 상태에서만 수행",
                     f"• 감시 종목: {', '.join(_rg_tickers) if _rg_tickers else '없음'}",
                     f"• 미확인 매도 주문: {', '.join((_rg_state.get('pending_orders') or {}).keys()) or '없음'}",
                 ])
@@ -1244,8 +1244,8 @@ def handle_telegram_command(text, chat_id):
             )
             send_telegram_message(
                 "🔴 [USA RANGE GUARD] 신규 가격 감시를 중지했습니다.\n"
-                "• /auto 및 /exit 설정은 변경하지 않았습니다.\n"
-                "• 이미 접수된 매도 주문은 체결/잔고 확인까지 중복 방지 상태를 유지합니다."
+                "• /auto 설정은 변경하지 않았습니다.\n"
+                "• AUTO OFF에서는 KIS 미체결 조회/잔고 대조가 중단되며, AUTO ON 이후 재개됩니다."
             )
             return
 
