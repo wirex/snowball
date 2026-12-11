@@ -61,7 +61,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
     def test_actionable_reversal_has_no_duplicate_observer_notice(self):
         notify, messages, logs = self._runtime()
         signal = self._signal(direction="BEARISH", direction_changed=True)
-        signal["vertex"].update({"breakout_confirmed": True, "trigger_type": "INVERSE_PIVOT_CLOSE_BREAKDOWN", "breakout_level": 132.0})
+        signal["vertex"].update({"breakout_confirmed": True, "trigger_type": "STANDARD_PIVOT_5_DOWN_CLOSES", "breakout_level": 132.0})
         signal["trade_signal"]["entry"] = {"direction": "BEARISH", "ticker": "SOXS"}
         self.assertFalse(notify(signal, {}))
         self.assertEqual(messages, [])
