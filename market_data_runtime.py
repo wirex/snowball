@@ -1240,6 +1240,12 @@ def _usa_kis_exchange_routes_for_symbol(symbol, session, now_ts=None):
                 standard_routes = tuple(profile.get("STANDARD") or ())
                 return tuple(dict.fromkeys(standard_routes + day_routes))
             return day_routes
+        if normalized == "AFTER" and ticker in {"SOXL", "SOXS"}:
+            # KIS's standard AMEX route can stop advancing before the end of
+            # the extended session. Query the daytime route as a second
+            # independent feed; SQLite merges/de-duplicates timestamps.
+            standard_routes = tuple(profile.get("STANDARD") or ())
+            return tuple(dict.fromkeys(standard_routes + day_routes))
         return tuple(profile.get("STANDARD") or ())
 
     # Account-ledger listing metadata covers non-ETF symbols. Unknown listings
@@ -1408,7 +1414,14 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         )
                         output1 = payload.get("output1") or {}
                         parsed_bars = _kis_market_regime_parse_bars(
-                            payload, now_ts=now_ts, session=session
+                            payload,
+                            now_ts=now_ts,
+                            session=session,
+                            source_timezone=(
+                                "AUTO"
+                                if session == "AFTER" and exchange in {"BAQ", "BAY", "BAA"}
+                                else "America/New_York"
+                            ),
                         )
                         row_cycle = (
                             live_cycle_key or effective_cycle_key
