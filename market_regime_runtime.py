@@ -5159,7 +5159,7 @@ def _market_regime_usa_vertex_is_direction_reversal(vertex):
 
 
 def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
-    """Trade only on a newly confirmed opposite structure break or first entry."""
+    """Route confirmed Vertex pivots and rapid-move overrides through the order adapter."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -6202,7 +6202,8 @@ def usa_market_regime_thread():
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
         "| 공식 방향=SOXL Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인) "
-        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (피봇 독립·관찰 전용) "
+        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.40/1.70% (공식 Vertex 전환·피봇 재설정·실제 매매 신호) "
+        "| /auto on 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
