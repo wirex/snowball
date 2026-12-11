@@ -4399,11 +4399,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         )
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
-    if not isinstance(bars_1m, list) or len(bars_1m) < 6:
+    if not isinstance(bars_1m, list) or len(bars_1m) < 2:
         count = len(bars_1m) if isinstance(bars_1m, list) else 0
         latest = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
         return _wait(
-            f"SOXL 완료 1분봉 부족({count}/6)",
+            f"SOXL 완료 1분봉 부족({count}/2) — 급락·급등 감지 대기",
             diagnostics={"one_minute_count": count, "latest_1m_timestamp": latest.get("timestamp")},
         )
     latest_1m = bars_1m[-1] if isinstance(bars_1m[-1], dict) else {}
@@ -4571,6 +4571,15 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                 },
             )
     else:
+        if len(bars_1m) < 6:
+            return _wait(
+                f"SOXL 정상 완료 1분봉 부족({len(bars_1m)}/6) — 급변동 기준 미도달, V2 피봇 대기",
+                diagnostics={
+                    "one_minute_count": len(bars_1m),
+                    "latest_1m_timestamp": stamp_1m,
+                    "rapid_move_status": "NORMAL",
+                },
+            )
         bars_15m = aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)
 
     if not isinstance(bars_15m, list) or len(bars_15m) < 6:
