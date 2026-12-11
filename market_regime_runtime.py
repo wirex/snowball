@@ -5238,7 +5238,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
 
 
 def _market_regime_usa_vertex_is_direction_reversal(vertex):
-    """Only a confirmed structure break or rapid override may reverse a holding."""
+    """Only a newly confirmed inverse-high or standard-low pivot may reverse a holding."""
     if not isinstance(vertex, dict):
         return False
     if bool(vertex.get("rapid_move_confirmed")):
@@ -5722,8 +5722,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         exit_spec = dict(exit_spec) if isinstance(exit_spec, dict) else {}
         market_state.pop("vertex_pivot_exit_latch", None)
         # A restored direction or a same-direction first-entry candidate is
-        # not a reversal. Never liquidate an existing position unless a NEW
-        # confirmed inverse-pivot high actually changes the official direction.
+        # not a reversal. Liquidate an existing opposite-side position only
+        # after a newly confirmed directional pivot changes the official direction.
         direction_reversal = _market_regime_usa_vertex_is_direction_reversal(vertex)
         should_exit = bool(
             direction_reversal
