@@ -18,6 +18,7 @@ def _safe_float(value, default=0.0):
 class StartupAccountAdoptionTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 9, 19, 20, tzinfo=ZoneInfo("Asia/Seoul"))
+        self.auto_off = False
         self.holdings = {
             "USA": {"SOXL": {"qty": 7, "avg_price": 31.25, "current_price": 33.10}},
             "KOR": {"114800": {"qty": 12, "avg_price": 4250, "current_price": 4310}},
@@ -28,6 +29,7 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         self.manual_state = {"positions": {}}
         self.namespace = {
             "time": time, "ZoneInfo": ZoneInfo, "LIVE_CONFIG": {},
+            "is_observation_mode": lambda: self.auto_off,
             "BALANCE_CACHE": {
                 "KOR": {"timestamp": time.time(), "holdings": self.holdings["KOR"]},
                 "USA": {"timestamp": time.time(), "holdings": self.holdings["USA"]},
@@ -55,6 +57,16 @@ class StartupAccountAdoptionTests(unittest.TestCase):
             "positions": {"KOR": None, "USA": None},
             "pending_orders": {"KOR": None, "USA": None},
         }
+
+    def test_auto_off_skips_startup_adoption_without_a_verified_balance_snapshot(self):
+        self.auto_off = True
+        self.namespace["BALANCE_CACHE"]["USA"]["timestamp"] = 0.0
+        adopt = self.namespace["_account_adopt_startup_strategy_holding"]
+        self.assertFalse(adopt("USA", self.state, self.now))
+        self.assertIsNone(self.state["positions"]["USA"])
+        self.assertEqual(self.saves, [])
+        self.assertEqual(self.logs, [])
+        self.assertEqual(self.messages, [])
 
     def test_existing_usa_position_is_imported_with_exact_quantity_and_average_cost(self):
         adopt = self.namespace["_account_adopt_startup_strategy_holding"]
