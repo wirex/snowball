@@ -107,6 +107,17 @@ class TestRapidMoveDirection(unittest.TestCase):
         self.assertEqual(result["trigger_period"], "3분 변화")
         self.assertAlmostEqual(result["move_pct"], 1.5)
 
+    def test_missing_minute_does_not_count_as_a_shorter_window(self):
+        rows = close_bars([100.0, 100.2, 100.8, 101.2])
+        rows[-2]["timestamp"] += 60.0
+        result = detect_rapid_move(
+            rows,
+            threshold_1m_pct=1.0,
+            threshold_2m_pct=1.25,
+            threshold_3m_pct=1.5,
+        )
+        self.assertFalse(result["detected"])
+
     def test_direction_follows_the_final_sharp_candle_in_an_alternating_sequence(self):
         # DOWN -> UP -> DOWN -> final UP. The final completed 1m impulse is decisive.
         result = detect_rapid_move(
