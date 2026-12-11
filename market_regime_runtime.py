@@ -2676,7 +2676,20 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
                 interval_sec=60,
             )
             return True
-        if opposite_qty > 0:
+        if target_qty > 0:
+            if not _daily_single_trade_adopt_matching_account_holding(
+                "USA", state, direction, now_kst
+            ):
+                # Do not add to or take over a protected/unverified matching holding.
+                log_event_keepalive(
+                    "AUTO_ON_POSITION_RECONCILE_MATCHING_ADOPTION_WAIT_USA",
+                    f"⏳ [/auto on] [USA] 방향 일치 보유분 인수 확인 대기 "
+                    f"| ticker={target_ticker} | 신규 자동주문 보류",
+                    interval_sec=60,
+                )
+                return True
+            position = (state.get("positions") or {}).get("USA")
+        elif opposite_qty > 0:
             if not _daily_single_trade_adopt_opposite_account_holding(
                 "USA", state, direction, now_kst
             ):
