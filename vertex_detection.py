@@ -180,8 +180,8 @@ def detect_rapid_move_1m(candles, *, threshold_pct=1.0):
     return detect_rapid_move(
         candles,
         threshold_1m_pct=threshold_pct,
-        threshold_2m_pct=float("inf"),
-        threshold_3m_pct=float("inf"),
+        threshold_2m_pct=1.0e12,
+        threshold_3m_pct=1.0e12,
     )
 
 def filter_vertex_bars_after_rapid_move(minute_bars, event_timestamp, *, now_ts=None):
