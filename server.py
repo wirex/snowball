@@ -9592,9 +9592,9 @@ def check_market_time():
                 send_telegram_message(stats_msg)
                 if is_observation_mode():
                     auto_off_status_msg = (
-                        "🟡 [AUTO OFF] KIS 자동주문 차단 상태\n"
-                        "• 시장 감시·방향 분석·HH/HL·LH/LL·BOS 판정은 계속 수행합니다.\n"
-                        "• Telegram 알림·워크시트 기록·KIS 잔고/체결 대조도 계속 수행합니다."
+                        "🟡 [AUTO OFF] KIS 계좌/거래 API 차단 상태\n"
+                        "• 시장 시세·분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속 수행합니다.\n"
+                        "• 잔고·체결/미체결 조회·주문·주문취소는 /auto on 이후에만 수행합니다."
                     )
                     log_to_all(COL_SUMM, auto_off_status_msg)
                     send_telegram_message(auto_off_status_msg)
@@ -12271,15 +12271,13 @@ def _market_close_liquidation_tick(mode, now_kst=None):
 
         is_manual = ticker in manual_tickers
 
-        # AUTO OFF is an observation mode for strategy-owned positions: keep
-        # balance/order reconciliation and deadline reporting active, but do not
-        # enter the liquidation execution path. /b-managed positions retain their
-        # independent manual-exit authorization.
-        if not is_manual and is_observation_mode():
+        # If AUTO is turned off during this cycle, stop both strategy and
+        # /b-managed liquidation paths; the central KIS gate rejects any race
+        # that reaches an order/fill/cancel request after the switch.
+        if is_observation_mode():
             log_event_keepalive(
                 f"MARKET_CLOSE_AUTO_OFF_MONITOR_{mode}_{ticker}",
-                f"👁️ [{mode} MARKET CLOSE] {ticker} 보유 {remaining_qty:g}주 감시만 수행 "
-                "| AUTO OFF — 전략 자동청산 주문 미실행",
+                f"⏸️ [{mode} MARKET CLOSE] AUTO OFF — KIS 주문·취소·대조 중단",
                 interval_sec=300,
             )
             continue
