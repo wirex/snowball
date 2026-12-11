@@ -206,5 +206,86 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         self.assertNotIn("usa_rapid_move_pending_source_key", state)
 
 
+    def test_process_restart_clears_saved_vertex_state_but_preserves_execution_and_risk_state(self):
+        started_at = 1_800_000_240.0
+        fresh_bar_start = float((int(started_at // 60) + 1) * 60)
+        state = {
+            "usa_vertex_process_start_timestamp": started_at - 3600,
+            "last_vertex_pivot_snapshot": {
+                "algorithm": "VERTEX_DETECTION_V3",
+                "symbol": "SOXL",
+                "direction": "BULLISH",
+                "high": {"timestamp": started_at - 600, "price": 32.27},
+                "pivot_highs": [{"timestamp": started_at - 600, "price": 32.27}],
+            },
+            "last_vertex_entry_direction": "BULLISH",
+            "last_vertex_entry_alert_direction": "BULLISH",
+            "last_vertex_entry_sheet_direction": "BULLISH",
+            "last_confirmed_direction": "BULLISH",
+            "last_confirmed_direction_source": "VERTEX_DETECTION_V3",
+            "last_confirmed_sample_count": 2,
+            "direction_candidate": "BULLISH",
+            "direction_candidate_count": 2,
+            "usa_rapid_move_pending_direction": "BEARISH",
+            "usa_rapid_move_pending_source_key": "old-bar-event",
+            "last_trade_direction": "BULLISH",
+            "pending_broker_order": {"id": "broker-order-1"},
+            "risk_guard": {"active": True},
+        }
+        with patch.object(runtime, "log_to_file", lambda *args, **kwargs: None, create=True), patch.object(runtime, "_market_regime_state_save", lambda: True, create=True):
+             patch.object(runtime, "_market_regime_state_save", lambda: True, create=True):
+            cutoff = runtime._market_regime_usa_vertex_reset_for_process_start(
+                state, started_at
+            )
+
+        self.assertEqual(cutoff, fresh_bar_start)
+        self.assertNotIn("last_vertex_pivot_snapshot", state)
+        self.assertNotIn("last_vertex_entry_direction", state)
+        self.assertNotIn("last_vertex_entry_alert_direction", state)
+        self.assertNotIn("last_vertex_entry_sheet_direction", state)
+        self.assertNotIn("last_confirmed_direction", state)
+        self.assertNotIn("direction_candidate", state)
+        self.assertNotIn("usa_rapid_move_pending_direction", state)
+        self.assertEqual(state["last_direction"], "WAIT")
+        self.assertEqual(state["last_trade_direction"], "BULLISH")
+        self.assertEqual(state["pending_broker_order"], {"id": "broker-order-1"})
+        self.assertEqual(state["risk_guard"], {"active": True})
+        self.assertEqual(state["usa_vertex_process_start_timestamp"], started_at)
+
+    def test_same_process_does_not_reset_fresh_vertex_state_again(self):
+        started_at = 1_800_000_240.0
+        fresh_bar_start = float((int(started_at // 60) + 1) * 60)
+        snapshot = {"algorithm": "VERTEX_DETECTION_V3", "direction": "BULLISH"}
+        state = {
+            "usa_vertex_process_start_timestamp": started_at,
+            "usa_vertex_fresh_bar_start_timestamp": fresh_bar_start,
+            "last_vertex_pivot_snapshot": snapshot,
+            "last_vertex_entry_direction": "BULLISH",
+        }
+        cutoff = runtime._market_regime_usa_vertex_reset_for_process_start(
+            state, started_at
+        )
+        self.assertEqual(cutoff, fresh_bar_start)
+        self.assertIs(state["last_vertex_pivot_snapshot"], snapshot)
+        self.assertEqual(state["last_vertex_entry_direction"], "BULLISH")
+
+    def test_process_bar_filter_excludes_every_prestart_minute_candle(self):
+        started_at = 1_800_000_240.0
+        fresh_bar_start = float((int(started_at // 60) + 1) * 60)
+        rows = [
+            {"timestamp": fresh_bar_start - 120, "close": 100.0},
+            {"timestamp": fresh_bar_start - 60, "close": 99.0},
+            {"timestamp": fresh_bar_start, "close": 98.0},
+            {"timestamp": fresh_bar_start + 60, "close": 97.0},
+        ]
+        fresh = runtime._market_regime_usa_vertex_filter_process_bars(
+            rows, fresh_bar_start
+        )
+        self.assertEqual(
+            [row["timestamp"] for row in fresh],
+            [fresh_bar_start, fresh_bar_start + 60],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
