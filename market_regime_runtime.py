@@ -1,6 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
@@ -4360,6 +4362,87 @@ def _market_regime_usa_rapid_move_strategy_signal(
     }
 
 
+def _market_regime_usa_vertex_seven_bar_state_log(bars):
+    """Write the latest seven completed SOXL 1m candles as a throttled file log."""
+    rows = [item for item in (bars or []) if isinstance(item, dict)]
+    if not rows:
+        return ""
+
+    start_index = max(0, len(rows) - 7)
+    recent = rows[start_index:]
+    previous_close = (
+        _safe_float(rows[start_index - 1].get("close"), 0.0)
+        if start_index > 0 else 0.0
+    )
+    bullish = bearish = neutral = 0
+    details = []
+    kst = timezone(timedelta(hours=9))
+
+    for item in recent:
+        stamp = _safe_float(item.get("timestamp"), 0.0)
+        if stamp > 1_000_000_000_000:
+            stamp /= 1000.0
+        try:
+            bar_time = (
+                datetime.fromtimestamp(stamp, tz=kst).strftime("%m-%d %H:%M")
+                if stamp > 0 else "시각 N/A"
+            )
+        except (OverflowError, OSError, ValueError):
+            bar_time = "시각 N/A"
+
+        open_price = _safe_float(item.get("open"), 0.0)
+        high_price = _safe_float(item.get("high"), 0.0)
+        low_price = _safe_float(item.get("low"), 0.0)
+        close_price = _safe_float(item.get("close"), 0.0)
+
+        if close_price > open_price:
+            candle_state = "양봉"
+            bullish += 1
+        elif close_price < open_price:
+            candle_state = "음봉"
+            bearish += 1
+        else:
+            candle_state = "보합"
+            neutral += 1
+
+        if previous_close > 0 and close_price > 0:
+            change_pct = (close_price / previous_close - 1.0) * 100.0
+            close_state = (
+                f"종가↑ {change_pct:+.3f}%"
+                if change_pct > 0 else
+                f"종가↓ {change_pct:+.3f}%"
+                if change_pct < 0 else
+                "종가= 0.000%"
+            )
+        else:
+            close_state = "종가 기준 N/A"
+        previous_close = close_price
+
+        details.append(
+            f"• {bar_time} {candle_state} | {close_state} | "
+            f"O={open_price:.4f} H={high_price:.4f} "
+            f"L={low_price:.4f} C={close_price:.4f}"
+        )
+
+    message = (
+        f"📊 [USA] [SOXL 완료 1분봉 최근 7개] {len(recent)}/7 "
+        f"| 양봉={bullish} 음봉={bearish} 보합={neutral}\n"
+        + "\n".join(details)
+    )
+    keepalive = globals().get("log_event_keepalive")
+    if callable(keepalive):
+        keepalive(
+            "USA_VERTEX_SOXL_7_BAR_STATE",
+            message,
+            interval_sec=60,
+        )
+    else:
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            logger(message)
+    return message
+
+
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Run USA Vertex Detection V3 on completed SOXL 1-minute candles only."""
     now_kst = _as_kst_datetime(now_kst)
@@ -4507,6 +4590,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             and _safe_float(item.get("timestamp"), 0.0) > reset_after
         ]
 
+    _market_regime_usa_vertex_seven_bar_state_log(bars_1m)
     rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
     latest_rapid_bar = (
         bars_1m[-1] if bars_1m and isinstance(bars_1m[-1], dict) else {}
