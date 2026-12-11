@@ -239,14 +239,14 @@ def handle_telegram_command(text, chat_id):
             "• /bullish, /bull, /buillish : BULLISH 기준 설정\n"
             "• /bearish, /bear, /be : BEARISH 기준 설정\n"
             "※ /bu 는 매수 별칭입니다. 방향 기준 설정에는 /bull 또는 /bear 를 사용하세요.\n\n"
-            "🧭 사용자 직접 주문 (KIS 기능 사용은 /auto on 필요)\n"
+            "🧭 사용자 직접 주문 (AUTO OFF에서도 수동주문 가능)\n"
             "• KOR/USA 고정 모드: /bu inv, /bu lev, /se (국가를 생략하고 현재 시장 사용)\n"
             "• AUTO 모드: /bu usa inv, /bu kor lev, /se usa, /se kor (국가 필수)\n"
             "• /b, /buy : 고정 모드에서는 현재 방향으로 종목 선택; AUTO에서는 /b usa 또는 /b kor로 지정\n"
-            "• 모든 직접 주문도 /auto on이 필요합니다. AUTO OFF에서는 KIS 계좌/주문 API가 차단됩니다.\n"
-            "• /manual 설정은 AUTO의 KIS 접근 권한을 변경하지 않습니다.\n"
-            "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 AUTO ON에서 그대로 적용\n"
-            "• /b 등록 포지션의 KIS 손절/익절 감시는 AUTO ON 상태에서만 작동\n"
+            "• AUTO OFF에서도 /b·/buy·/sell·/switch 직접 주문을 허용하며, 해당 주문의 잔고·주문·체결 확인만 임시 수행합니다.\n"
+            "• /manual 설정은 자동매매 KIS 권한을 변경하지 않습니다.\n"
+            "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 수동주문에도 계속 적용됩니다.\n"
+            "• /b 등록 포지션의 KIS 자동 손절/익절 감시는 AUTO ON 상태에서만 작동\n"
             "• /manual 또는 /man은 구버전 호환 상태 조회/설정이며 직접 주문 권한에 영향 없음\n\n"
             "💰 기존 수동 매도\n"
             "• /sell 또는 /se : 고정 KOR/USA 모드의 보유 종목 전량 시장가 청산\n"
@@ -842,7 +842,7 @@ def handle_telegram_command(text, chat_id):
             buy_status_str = "🔴 전체 정지 (/stop)"
         elif bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
             buy_status_str = (
-                "🟠 휩소 보호: 신규매수 및 KIS 계좌/주문 API 차단 (AUTO OFF)"
+                "🟠 휩소 보호: 신규 자동매수 및 일반 KIS 접근 차단 (AUTO OFF, 수동주문 가능)"
                 if is_observation_mode()
                 else "🟠 휩소 보호: 신규매수 차단 / 자동 매도·손절 허용"
             )
