@@ -92,7 +92,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
     def test_startup_direction_notices_match_v3_pivot_rules(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
         startup_start = source.index("def _market_regime_startup_direction_notice(")
-        startup_end = source.find("\\ndef ", startup_start + 1)
+        startup_end = source.find("\ndef ", startup_start + 1)
         startup = source[startup_start:startup_end]
 
         self.assertIn("새로 확정된 역피봇 고점이 이전 역피봇 고점보다 높을 때", startup)
