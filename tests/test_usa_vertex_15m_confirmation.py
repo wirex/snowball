@@ -120,6 +120,28 @@ class VertexTimeframeWiringTests(unittest.TestCase):
         self.assertIn("15M_DIRECTION_1M_ENTRY", snapshot)
         self.assertIn("direction_changed and previous_direction", snapshot)
 
+    def test_stale_feed_is_data_wait_and_never_publishes_old_direction_as_current(self):
+        source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = source.index("    def _wait(reason, source_key=\"\"")
+        end = source.index("\n    if state_unavailable:", start)
+        wait = source[start:end]
+        self.assertIn('"market_direction": "WAIT"', wait)
+        self.assertIn('"last_confirmed_direction": previous_direction or "WAIT"', wait)
+        self.assertIn('"data_status": "DATA_WAIT"', wait)
+        self.assertIn('status="WAIT"', wait)
+        self.assertIn('"soxl_completed_1m_age_sec"', wait)
+
+    def test_v2_startup_banner_and_after_feed_route_clock_diagnostics_are_explicit(self):
+        source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = source.index("def usa_market_regime_thread():")
+        end = source.index("\ndef install_market_regime_runtime(", start)
+        self.assertIn("Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인)", source[start:end])
+        self.assertNotIn("Vertex Detection V1 역피봇 고점", source[start:end])
+        market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+        self.assertIn('"latest_source_timezone"', market_data)
+        self.assertIn('"latest_raw_local_clock"', market_data)
+        self.assertIn('"latest_raw_kst_clock"', market_data)
+
 
 if __name__ == "__main__":
     unittest.main()
