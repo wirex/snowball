@@ -385,9 +385,50 @@ def _account_balance_impl(mode=None, force=False):
         return _get_cached()
 
 
-def account_balance(mode=None, force=False):
-    """Serialized public wrapper for the rate-limited account-ledger query."""
+def reset_account_balance_cache():
+    """Invalidate both KIS account snapshots so AUTO ON must fetch fresh balances."""
     with BALANCE_QUERY_LOCK:
+        for market in ("KOR", "USA"):
+            BALANCE_CACHE[market] = {
+                "timestamp": 0.0,
+                "total_eval": 0.0,
+                "cash": 0.0,
+                "holdings": {},
+            }
+    return True
+
+
+def account_balance(mode=None, force=False):
+    """Read a KIS account balance only while the explicit AUTO switch is ON."""
+    requested_mode = str(
+        mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
+    ).upper().strip()
+
+    with BALANCE_QUERY_LOCK:
+        # AUTO OFF returns only the last local snapshot. It never refreshes the
+        # account ledger or contacts KIS; callers must treat its timestamp as stale.
+        if is_observation_mode():
+            if requested_mode in ("ALL", "INTEGRATED"):
+                kor = BALANCE_CACHE.get("KOR", {}) or {}
+                usa = BALANCE_CACHE.get("USA", {}) or {}
+                return (
+                    kor.get("total_eval", 0.0), kor.get("cash", 0.0),
+                    kor.get("holdings", {}) or {},
+                    usa.get("total_eval", 0.0), usa.get("cash", 0.0),
+                    usa.get("holdings", {}) or {},
+                )
+            if requested_mode not in ("KOR", "USA"):
+                requested_mode = (
+                    str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper()
+                )
+                if requested_mode not in ("KOR", "USA"):
+                    requested_mode = "KOR"
+            cached = BALANCE_CACHE.get(requested_mode, {}) or {}
+            return (
+                cached.get("total_eval", 0.0),
+                cached.get("cash", 0.0),
+                cached.get("holdings", {}) or {},
+            )
         return _account_balance_impl(mode=mode, force=force)
 
 
@@ -675,6 +716,7 @@ def install_account_runtime(namespace):
         "_account_usa_empty_snapshot_is_suspicious",
         "_account_balance_impl",
         "account_balance",
+        "reset_account_balance_cache",
         "_get_position_snapshot",
         "_decision_engine_market_holdings",
         "_decision_engine_holding_qty",
