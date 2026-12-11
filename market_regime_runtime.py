@@ -6260,6 +6260,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
         "_market_regime_usa_vertex_detection_snapshot",
+        "_market_regime_usa_rapid_move_strategy_signal",
         "_market_regime_usa_vertex_detection_basis_line",
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
