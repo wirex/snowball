@@ -1,9 +1,9 @@
 """SOXL Vertex Detection helpers.
 
-V3 uses completed SOXL 1-minute candles only. Inverse pivots are confirmed
-with a four-candle left side (candidate included), at least three completed
-right-side candles, and the existing 0.3% close-reversal filter. Legacy V1
-helpers remain inactive compatibility code; V3 is the live USA authority.
+V3 uses completed SOXL 1-minute candles only. Rising inverse-pivot highs
+establish BULLISH; BEARISH requires a confirmed standard pivot high followed
+by five consecutive lower completed 1-minute closes. Rapid-move overrides
+are evaluated first by the runtime. Legacy V1 helpers remain inactive.
 """
 from __future__ import annotations
 
@@ -843,8 +843,53 @@ V3_LEFT_SIDE_BARS = 4  # includes the candidate candle itself
 V3_RIGHT_SIDE_BARS = 3
 V3_LEFT_COMPARISON_BARS = V3_LEFT_SIDE_BARS - 1
 V3_CONFIRMATION_WINDOW = V3_LEFT_SIDE_BARS + V3_RIGHT_SIDE_BARS
+V3_STANDARD_PIVOT_LEFT_BARS = 3
+V3_STANDARD_PIVOT_RIGHT_BARS = 3
+V3_BEARISH_CONFIRM_DOWN_BARS = 5
 
-Vdef analyze_vertex_detection_v3(
+
+def confirmed_standard_pivot_highs_v3(candles):
+    """Return strict standard swing highs confirmed by three completed right bars."""
+    rows = _clean_bars(candles)
+    left = V3_STANDARD_PIVOT_LEFT_BARS
+    right = V3_STANDARD_PIVOT_RIGHT_BARS
+    pivots = []
+    for index in range(left, len(rows) - right):
+        high = rows[index]["high"]
+        left_highs = [rows[pos]["high"] for pos in range(index - left, index)]
+        right_highs = [rows[pos]["high"] for pos in range(index + 1, index + right + 1)]
+        if left_highs and right_highs and high > max(left_highs) and high > max(right_highs):
+            pivots.append({
+                "index": index,
+                "timestamp": rows[index]["timestamp"],
+                "price": high,
+            })
+    return pivots
+
+
+def count_consecutive_down_closes_after_pivot(candles, pivot):
+    """Count trailing closes strictly below the immediately preceding close after a pivot."""
+    rows = _clean_bars(candles)
+    if not isinstance(pivot, dict):
+        return 0
+    try:
+        pivot_index = int(pivot.get("index", -1))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    if pivot_index < 0 or pivot_index >= len(rows) - 1:
+        return 0
+
+    count = 0
+    for index in range(pivot_index + 1, len(rows)):
+        if rows[index]["close"] < rows[index - 1]["close"]:
+            count += 1
+        else:
+            count = 0
+    return count
+
+
+
+def analyze_vertex_detection_v3(
     candles,
     current_price,
     *,
@@ -917,7 +962,6 @@ Vdef analyze_vertex_detection_v3(
         result["diagnostic"] = "VERTEX_V3_WAIT price=N/A"
         return result
 
-    # Confirmed inverse-pivot highs establish/re-establish BULLISH.
     detected_highs = confirmed_inverse_pivot_highs(
         rows,
         left_bars=V3_LEFT_COMPARISON_BARS,
@@ -926,7 +970,7 @@ Vdef analyze_vertex_detection_v3(
     )
     highs = _merge_confirmed_pivot_history(pivot_high_history, detected_highs)
 
-    # A standard pivot high is a separate bearish-turn detector.
+    # A separate standard pivot high detects a rolling top in normal markets.
     standard_highs = confirmed_standard_pivot_highs_v3(rows)
     latest_standard_high = dict(standard_highs[-1]) if standard_highs else None
     standard_down_count = count_consecutive_down_closes_after_pivot(
@@ -947,6 +991,7 @@ Vdef analyze_vertex_detection_v3(
         "standard_pivot_high_count": len(standard_highs),
         "latest_standard_pivot_high": latest_standard_high,
         "standard_pivot_down_close_count": standard_down_count,
+        "standard_pivot_down_close_required": V3_BEARISH_CONFIRM_DOWN_BARS,
         "standard_pivot_bearish_confirmed": standard_bearish,
     })
 
@@ -982,7 +1027,6 @@ Vdef analyze_vertex_detection_v3(
             result["structure_pattern"] = "HIGHER_INVERSE_PIVOT"
             reason = "초기 역피봇 고점 상승으로 BULLISH 기준 방향 설정"
         else:
-            # A lower inverse-pivot high by itself is not a bearish reversal.
             direction = "WAIT"
             trigger_type = "PIVOT_BASELINE_WAIT"
             result["structure_pattern"] = "LOWER_INVERSE_PIVOT_NOT_CONFIRMED"
@@ -1038,8 +1082,8 @@ Vdef analyze_vertex_detection_v3(
                 result["latest_pivot_high"] = dict(latest_high)
                 result["previous_pivot_high"] = None
 
-    # The snapshot evaluates rapid moves before entering V3. This branch is
-    # reserved for ordinary movement and never waits for another inverse pivot.
+    # Rapid-move detection runs before this function; only normal movement
+    # reaches this bearish-confirmation branch.
     if standard_bearish and direction != "BEARISH":
         direction = "BEARISH"
         direction_changed = bool(saved_direction == "BULLISH")
@@ -1071,8 +1115,6 @@ Vdef analyze_vertex_detection_v3(
             and saved_direction == "BULLISH"
             and saved_entry != "BULLISH"
         ):
-            # One first-entry opportunity after a restored/bootstrap direction;
-            # same-direction subsequent pivots do not create duplicate buys.
             entry_direction = "BULLISH"
 
     result.update({
@@ -1102,43 +1144,6 @@ Vdef analyze_vertex_detection_v3(
         f"VERTEX_DETECTION_V3 | inverse_high={previous_text}->{latest_text} "
         f"| standard_pivot_high={standard_text} "
         f"| consecutive_down_closes={standard_down_count}/{V3_BEARISH_CONFIRM_DOWN_BARS} "
-        f"| trigger={trigger_type} | direction={direction}"
-    )
-    return result
-
-
-      elif (
-            direction == "BULLISH"
-            and saved_direction == "BULLISH"
-            and saved_entry != "BULLISH"
-        ):
-            # One first-entry opportunity after a restored/bootstrap direction;
-            # same-direction subsequent pivots do not create duplicate buys.
-            entry_direction = "BULLISH"
-
-    result.update({
-        "ready": direction in {"BULLISH", "BEARISH"},
-        "direction": direction,
-        "previous_direction": saved_direction or "WAIT",
-        "direction_changed": direction_changed,
-        "new_vertex": new_vertex,
-        "bootstrap": bootstrap,
-        "entry_direction": entry_direction,
-        "trigger_type": trigger_type,
-        "high_change": round(high_change, 8) if high_change is not None else None,
-        "high_change_pct": round(high_change_pct, 6) if high_change_pct is not None else None,
-        "pivot_key": result.get("pivot_key") or (
-            _pivot_identity(latest_high) if latest_high else ""
-        ),
-    })
-    if direction == "WAIT":
-        result["entry_direction"] = ""
-    previous_text = f"{float(prior_high['price']):.4f}" if prior_high else "N/A"
-    latest_text = f"{float(latest_high['price']):.4f}" if latest_high else "N/A"
-    result["diagnostic"] = (
-        f"VERTEX_DETECTION_V3 | 1M 7-bar pivot (left=4 incl. candidate, right=3) "
-        f"| inverse_high={previous_text}->{latest_text} "
-        f"| close={latest_close:.4f} "
         f"| trigger={trigger_type} | direction={direction}"
     )
     return result
