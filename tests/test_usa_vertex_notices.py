@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from market_regime_runtime import install_market_regime_runtime
 
-STRATEGY_ID = "VERTEX_DETECTION_V2"
+STRATEGY_ID = "VERTEX_DETECTION_V3"
 BASE_TS = 1_800_000_000
 
 
@@ -61,7 +61,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
     def test_actionable_reversal_has_no_duplicate_observer_notice(self):
         notify, messages, logs = self._runtime()
         signal = self._signal(direction="BEARISH", direction_changed=True)
-        signal["vertex"].update({"breakout_confirmed": True, "trigger_type": "SUPPORT_BREAKDOWN", "breakout_level": 132.0})
+        signal["vertex"].update({"breakout_confirmed": True, "trigger_type": "INVERSE_PIVOT_CLOSE_BREAKDOWN", "breakout_level": 132.0})
         signal["trade_signal"]["entry"] = {"direction": "BEARISH", "ticker": "SOXS"}
         self.assertFalse(notify(signal, {}))
         self.assertEqual(messages, [])
