@@ -3123,7 +3123,7 @@ def _refresh_usa_symbol_market_db(now_ts=None):
             fetch = route.get(key) if isinstance(route.get(key), dict) else {}
             if fetch:
                 message = str(fetch.get("message") or "")
-                stored_match = __import__("re").search(r"stored_rows=(\\d+)", message)
+                stored_match = __import__("re").search(r"stored_rows=(\d+)", message)
                 stored_rows = stored_match.group(1) if stored_match else "unknown"
                 route_parts.append(
                     f"{exchange}/{interval}m raw={fetch.get('raw_rows', 0)} "
