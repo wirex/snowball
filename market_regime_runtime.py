@@ -4058,12 +4058,11 @@ def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key
                 ).upper().strip(),
                 "reason": str(guard.get("reason") or "급등/급락 기준 충족"),
                 "move_1m_pct": _safe_float(guard.get("move_1m_pct"), None),
+                "move_2m_pct": _safe_float(guard.get("move_2m_pct"), None),
                 "move_3m_pct": _safe_float(guard.get("move_3m_pct"), None),
-                "move_4m_pct": _safe_float(guard.get("move_4m_pct"), None),
-                "move_4m_from_price": _safe_float(guard.get("move_4m_from_price"), None),
-                "move_4m_to_price": _safe_float(guard.get("move_4m_to_price"), None),
-                "move_5m_pct": _safe_float(guard.get("move_5m_pct"), None),
-                "candle_range_pct": _safe_float(guard.get("candle_range_pct"), None),
+                "trigger_period": str(guard.get("trigger_period") or ""),
+                "trigger_move_pct": _safe_float(guard.get("trigger_move_pct"), None),
+                "trigger_threshold_pct": _safe_float(guard.get("trigger_threshold_pct"), None),
             }
             new_event = True
 
@@ -4078,12 +4077,11 @@ def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key
         "direction_icon": str(guard.get("direction_icon") or "🟡"),
         "direction_basis": str(guard.get("direction_basis") or ""),
         "move_1m_pct": _safe_float(guard.get("move_1m_pct"), None),
+        "move_2m_pct": _safe_float(guard.get("move_2m_pct"), None),
         "move_3m_pct": _safe_float(guard.get("move_3m_pct"), None),
-        "move_4m_pct": _safe_float(guard.get("move_4m_pct"), None),
-        "move_4m_from_price": _safe_float(guard.get("move_4m_from_price"), None),
-        "move_4m_to_price": _safe_float(guard.get("move_4m_to_price"), None),
-        "move_5m_pct": _safe_float(guard.get("move_5m_pct"), None),
-        "candle_range_pct": _safe_float(guard.get("candle_range_pct"), None),
+        "trigger_period": str(guard.get("trigger_period") or ""),
+        "trigger_move_pct": _safe_float(guard.get("trigger_move_pct"), None),
+        "trigger_threshold_pct": _safe_float(guard.get("trigger_threshold_pct"), None),
         "stable_bars": int(guard.get("stable", 0) or 0),
         "until": _safe_float(guard.get("until"), 0.0),
     }
@@ -4093,7 +4091,7 @@ def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key
 def _market_regime_usa_vertex_rapid_move_override_signal(
     event, *, session, completed_1m_count, guard_active, new_event
 ):
-    """Publish the rapid-move direction before V2, without creating a BUY during the guard."""
+    """Publish the highest-priority completed 1m/2m/3m shock before V2 pivot analysis."""
     event = event if isinstance(event, dict) else {}
     direction = str(event.get("direction") or "").upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
@@ -4108,18 +4106,26 @@ def _market_regime_usa_vertex_rapid_move_override_signal(
     event_key = event_key or (
         f"USA_RAPID_MOVE:{_safe_float(event.get('timestamp'), 0.0):.0f}:{direction}"
     )
-    move_4m = _safe_float(event.get("move_4m_pct"), None)
-    move_4m_from = _safe_float(event.get("move_4m_from_price"), None)
-    move_4m_to = _safe_float(event.get("move_4m_to_price"), None)
-    move_text = (
-        f"4분 누적 {move_4m:+.2f}%"
-        if move_4m is not None else str(event.get("reason") or "급변동 기준 충족")
-    )
-    if move_4m_from is not None and move_4m_to is not None:
-        move_text += f" ({move_4m_from:.4f}→{move_4m_to:.4f})"
+
+    trigger_period = str(event.get("trigger_period") or "").strip()
+    trigger_move = _safe_float(event.get("trigger_move_pct"), None)
+    trigger_threshold = _safe_float(event.get("trigger_threshold_pct"), None)
+    if trigger_move is not None:
+        move_text = (
+            f"{trigger_period or '급변동'} {trigger_move:+.2f}%"
+            + (f" (기준 {trigger_threshold:.2f}%)" if trigger_threshold is not None else "")
+        )
+    else:
+        move_text = str(event.get("reason") or "급변동 기준 충족")
+
+    move_1m = _safe_float(event.get("move_1m_pct"), None)
+    move_2m = _safe_float(event.get("move_2m_pct"), None)
+    move_3m = _safe_float(event.get("move_3m_pct"), None)
+    move_4m_from = None
+    move_4m_to = None
     reason = (
         f"급락·급등 필터 최우선 적용 — {direction} | {move_text} "
-        "| 기존 역피봇 이력 초기화, 급변동 이후 데이터로 V2 재계산"
+        "| 기존 역피봇 이력 초기화, 충격 이후 데이터로 V2 재계산"
     )
     if guard_active:
         reason += " | 급변동 안정화 대기 — 신규 자동매수 차단, 청산·손절 허용"
@@ -4146,7 +4152,10 @@ def _market_regime_usa_vertex_rapid_move_override_signal(
     structure = "RAPID_MOVE_UP" if direction == "BULLISH" else "RAPID_MOVE_DOWN"
     diagnostic = (
         f"VERTEX_DETECTION_V2 | RAPID_MOVE_PRIORITY | direction={direction} "
-        f"| {move_text} | event={event_key} | post-shock pivot history reset"
+        f"| {move_text} | 1m={move_1m if move_1m is not None else 'N/A'} "
+        f"| 2m={move_2m if move_2m is not None else 'N/A'} "
+        f"| 3m={move_3m if move_3m is not None else 'N/A'} "
+        f"| event={event_key} | post-shock pivot history reset"
     )
     vertex = {
         "algorithm": "VERTEX_DETECTION_V2",
@@ -4170,6 +4179,9 @@ def _market_regime_usa_vertex_rapid_move_override_signal(
         "rapid_move_override": True,
         "rapid_move_guard_active": bool(guard_active),
         "rapid_move_event": dict(event),
+        "rapid_move_trigger_period": trigger_period,
+        "rapid_move_trigger_move_pct": trigger_move,
+        "rapid_move_trigger_threshold_pct": trigger_threshold,
         "reason": reason,
         "diagnostic": diagnostic,
     }
@@ -4191,11 +4203,14 @@ def _market_regime_usa_vertex_rapid_move_override_signal(
             "observations": [{
                 "symbol": "SOXL",
                 "structure": structure,
-                "price": move_4m_to,
+                "price": None,
                 "currency": "$",
-                "rapid_move_4m_pct": move_4m,
-                "rapid_move_start_price": move_4m_from,
-                "rapid_move_end_price": move_4m_to,
+                "rapid_move_trigger_period": trigger_period,
+                "rapid_move_trigger_move_pct": trigger_move,
+                "rapid_move_trigger_threshold_pct": trigger_threshold,
+                "rapid_move_1m_pct": move_1m,
+                "rapid_move_2m_pct": move_2m,
+                "rapid_move_3m_pct": move_3m,
             }],
             "confirmation": diagnostic,
         },
