@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.14
+# Version: 12.11.15
+# 12.11.15: Throttle shared KIS balance refreshes and reduce stale pending-order wait noise without auto-clearing broker state.
 # 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
 # 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify V2 and KIS route clocks.
 # 12.11.11: Diagnose SOXL KIS raw/parsed/stored candles and Vertex 1m/15m read counts.
@@ -185,7 +186,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.14"
+VERSION = "12.11.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1082,7 +1083,7 @@ BALANCE_CACHE = {
 # 10.29.02: Account-ledger calls are serialized and rate-limited independently of force=True.
 BALANCE_QUERY_LOCK = threading.RLock()
 BALANCE_LAST_REQUEST_TS = {"KOR": 0.0, "USA": 0.0}
-BALANCE_MIN_REQUEST_INTERVAL_SEC = 5.0
+BALANCE_MIN_REQUEST_INTERVAL_SEC = 10.0
 
 # 장전 알림 플래그
 KOR_NOTIFY_DONE = False
@@ -12509,11 +12510,16 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
     )
     if not changed:
         age = max(0.0, time.time() - float(pending.get("created_at", time.time()) or time.time()))
+        stale_note = (
+            " | 장기 미확인 — KIS 주문내역 수동 대조 필요; 상태 자동삭제·재주문 안 함"
+            if age >= 300.0 else
+            " | 잔고 확인 전 재주문 금지"
+        )
         log_event_keepalive(
             f"DECISION_ENGINE_PENDING_ORDER_WAIT_{mode}_{side}",
             f"⏳ [DECISION ENGINE] {mode} {ticker} {side} 주문 체결 미확인 "
-            f"| 경과={age:.0f}s | 잔고 확인 전 재주문 금지",
-            interval_sec=60,
+            f"| 경과={age:.0f}s{stale_note}",
+            interval_sec=300 if age >= 300.0 else 60,
         )
         return "WAIT"
 
