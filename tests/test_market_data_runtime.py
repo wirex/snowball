@@ -709,16 +709,28 @@ class MarketDataRuntimeTests(unittest.TestCase):
             output1_fields=("rsym", "zdiv"),
             output2_fields=(),
             message_code="0",
-            message="정상처리 되었습니다.",
+            message="정상처리 되었습니다. | stored_rows=4",
         )
         self.assertFalse(should_fetch(**args, bucket_key="DAY:100"))
         self.assertTrue(should_fetch(**args, bucket_key="DAY:101"))
         stored = get_state(**args)
         self.assertEqual(stored["message_code"], "0")
-        self.assertEqual(stored["message"], "정상처리 되었습니다.")
+        self.assertEqual(stored["message"], "정상처리 되었습니다. | stored_rows=4")
+        self.assertIn("stored_rows=4", stored["message"])
         self.assertEqual(stored["raw_rows"], 0)
         self.assertEqual(json.loads(stored["output1_fields"]), ["rsym", "zdiv"])
         self.assertEqual(json.loads(stored["output2_fields"]), [])
+
+    def test_soxl_feed_diagnostics_capture_raw_parsed_stored_and_vertex_counts(self):
+        runtime = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+        regime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("stored_rows={stored_count}", runtime)
+        self.assertIn("[SOXL KIS FEED]", runtime)
+        self.assertIn("latest_completed_1m_timestamp", runtime)
+        self.assertIn("SOXL VERTEX DATA WAIT", regime)
+        self.assertIn("soxl_completed_1m_count", regime)
+        self.assertIn("soxl_completed_15m_count", regime)
+        self.assertIn("SOXL 데이터: 완료 1분봉", regime)
 
     def test_kis_day_parser_prefers_korean_time_fields_and_preserves_both_clocks(self):
         self.namespace.update({
