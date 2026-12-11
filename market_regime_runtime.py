@@ -832,6 +832,16 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     signal = signal if isinstance(signal, dict) else {}
     direction = str(signal.get("market_direction") or "WAIT").upper().strip()
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
+    if vertex.get("rapid_move_override") or vertex.get("rapid_move_rebuild_pending"):
+        rapid_direction = str(vertex.get("rapid_move_direction") or direction)
+        high_count = int(_safe_float(vertex.get("pivot_high_count"), 0.0) or 0)
+        low_count = int(_safe_float(vertex.get("pivot_low_count"), 0.0) or 0)
+        reason = str(vertex.get("rapid_move_reason") or "급락·급등 발생")
+        return (
+            f"• 최우선 방향: {rapid_direction} — {reason} | "
+            "급변동 이전 V2 이력 폐기 | "
+            f"이후 새 피봇 누적: 고점 {high_count}/2, 저점 {low_count}/2"
+        )
     previous = vertex.get("previous_pivot_high")
     latest = vertex.get("latest_pivot_high")
     entry_direction = str(signal.get("entry_direction") or "").upper().strip()
@@ -986,7 +996,19 @@ def _market_regime_status_message(
         )
         vertex = vertex_signal.get("vertex") if isinstance(vertex_signal.get("vertex"), dict) else {}
         entry_direction = str(vertex_signal.get("entry_direction") or "").upper()
-        if vertex.get("pivot_early_exit_triggered"):
+        if vertex.get("rapid_move_override"):
+            rapid_direction = str(vertex.get("rapid_move_direction") or direction).upper()
+            progress = (
+                f"• 진입 단계: 급락·급등 최우선 필터 {rapid_direction} — "
+                "기존 V2 피봇 폐기, 이벤트 이후 데이터로 재계산 중; 신규 BUY 안정 확인 대기"
+            )
+        elif vertex.get("rapid_move_rebuild_pending"):
+            rapid_direction = str(vertex.get("rapid_move_direction") or direction).upper()
+            progress = (
+                f"• 진입 단계: 급변동 우선 방향 {rapid_direction} 유지 — "
+                "급변동 이후의 새 HH/HL·LH/LL 구조 확인 대기"
+            )
+        elif vertex.get("pivot_early_exit_triggered"):
             early_direction = str(vertex.get("pivot_early_exit_direction") or "").upper()
             if early_direction == "BULLISH":
                 progress = (
@@ -1050,7 +1072,24 @@ def _market_regime_status_message(
                 if status == "DATA_WAIT" and vertex_signal.get("last_confirmed_direction")
                 else "• 현재 공식 방향은 최신 완료봉으로 확인됨"
             ),
-            f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
+            (
+                "• 급락·급등 최우선 필터: "
+                + str(vertex.get("rapid_move_direction") or direction)
+                + " | 기준 "
+                + " / ".join(
+                    f"{key}={_safe_float(value, 0.0):.2f}%"
+                    for key, value in (vertex.get("rapid_move_thresholds") or {}).items()
+                )
+                + " | 급변동 시점 이전 피봇 제외"
+                if vertex.get("rapid_move_override") or vertex.get("rapid_move_rebuild_pending")
+                else "• 급락·급등 필터: 대기 (RAPID_MOVE_GUARD 공통 설정 사용)"
+            ),
+            (
+                f"• 역피봇 기준: 급변동 이후 재설정 | 고점 피봇 {vertex.get('pivot_high_count', 0)}개 / "
+                f"저점 피봇 {vertex.get('pivot_low_count', 0)}개 | 이전 급변동 이전 이력 미사용"
+                if vertex.get("rapid_move_rebuild_pending") or vertex.get("rapid_move_override")
+                else f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}"
+            ),
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
             "• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산",
             (
@@ -4804,6 +4843,13 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         or history_snapshot.get("pivot_lows_1m") != accumulated_entry_lows
         or str(history_snapshot.get("pending_direction") or "") != pending_direction
         or str(history_snapshot.get("cycle_key") or "") != str(cycle_key)
+        or str(history_snapshot.get("direction") or "") != (
+            rapid_direction if rapid_active else accepted_direction
+        )
+        or bool(history_snapshot.get("rapid_move_rebuild_pending"))
+            != bool(rapid_rebuild_pending or rapid_active)
+        or _safe_float(history_snapshot.get("rapid_move_reset_timestamp"), 0.0)
+            != rapid_reset_timestamp
     )
     history_snapshot.update({
         "algorithm": "VERTEX_DETECTION_V2",
@@ -4811,11 +4857,19 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "version": 2,
         "timeframe": "15M_DIRECTION_1M_ENTRY",
         "cycle_key": str(cycle_key),
+        "direction": rapid_direction if rapid_active else accepted_direction,
         "pivot_highs": accumulated_highs,
         "pivot_lows": accumulated_lows,
         "pivot_highs_1m": accumulated_entry_highs,
         "pivot_lows_1m": accumulated_entry_lows,
         "pending_direction": pending_direction,
+        "rapid_move_event_id": str(rapid_priority.get("event_id") or ""),
+        "rapid_move_reset_timestamp": rapid_reset_timestamp or None,
+        "rapid_move_direction": str(rapid_priority.get("direction") or ""),
+        "rapid_move_previous_direction": str(rapid_priority.get("previous_direction") or ""),
+        "rapid_move_reason": str(rapid_priority.get("reason") or ""),
+        "rapid_move_thresholds": dict(rapid_priority.get("thresholds") or {}),
+        "rapid_move_rebuild_pending": bool(rapid_rebuild_pending or rapid_active),
         "history_updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
     })
     if not same_cycle_history:
@@ -5535,6 +5589,15 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             ][-2000:],
             "structure_key": str(vertex.get("pivot_key") or ""),
             "source_key": str(trade_signal.get("source_key") or ""),
+            "rapid_move_event_id": str(previous_snapshot.get("rapid_move_event_id") or ""),
+            "rapid_move_reset_timestamp": _safe_float(
+                previous_snapshot.get("rapid_move_reset_timestamp"), 0.0
+            ) or None,
+            "rapid_move_direction": str(previous_snapshot.get("rapid_move_direction") or ""),
+            "rapid_move_previous_direction": str(previous_snapshot.get("rapid_move_previous_direction") or ""),
+            "rapid_move_reason": str(previous_snapshot.get("rapid_move_reason") or ""),
+            "rapid_move_thresholds": dict(previous_snapshot.get("rapid_move_thresholds") or {}),
+            "rapid_move_rebuild_pending": bool(previous_snapshot.get("rapid_move_rebuild_pending")),
             "confirmed_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
         }
         market_state["last_vertex_direction"] = str(
