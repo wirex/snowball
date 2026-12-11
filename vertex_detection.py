@@ -95,52 +95,94 @@ def aggregate_completed_15m_bars(minute_bars, *, now_ts=None):
 
 
 
-def detect_rapid_move_1m(candles, *, threshold_pct=1.5):
-    """Classify a completed one-minute close-to-close shock, and nothing else.
+def detect_rapid_move(
+    candles,
+    *,
+    threshold_1m_pct=1.0,
+    threshold_2m_pct=1.25,
+    threshold_3m_pct=1.5,
+):
+    """Detect the latest completed 1m/2m/3m displacement, capped at three minutes.
 
-    Three/five-minute returns and candle ranges intentionally do not participate
-    in the strategy router. Equality with the configured threshold is a shock.
+    The shortest window that reaches its own threshold wins. This makes the
+    direction follow the latest completed impulse (for example, a final sharp
+    up minute wins over an older down move) instead of a longer stale window.
     """
     rows = _clean_bars(candles)
-    threshold = max(0.01, _finite(threshold_pct, 1.5))
+    thresholds = (
+        (1, "1분 변화", max(0.01, _finite(threshold_1m_pct, 1.0))),
+        (2, "2분 변화", max(0.01, _finite(threshold_2m_pct, 1.25))),
+        (3, "3분 변화", max(0.01, _finite(threshold_3m_pct, 1.5))),
+    )
+    moves = {}
     if len(rows) < 2:
         return {
-            "detected": False, "direction": "", "move_pct": None,
-            "threshold_pct": threshold, "timestamp": None,
+            "detected": False, "direction": "", "trigger_period": "",
+            "move_pct": None, "threshold_pct": None, "moves": moves,
             "reason": "완료 1분봉 2개 미만",
         }
-    previous = rows[-2]
-    latest = rows[-1]
-    previous_close = _finite(previous.get("close"), None)
-    latest_close = _finite(latest.get("close"), None)
-    if previous_close is None or latest_close is None or previous_close <= 0:
+
+    latest_close = _finite(rows[-1].get("close"), None)
+    if latest_close is None or latest_close <= 0:
         return {
-            "detected": False, "direction": "", "move_pct": None,
-            "threshold_pct": threshold, "timestamp": latest.get("timestamp"),
-            "reason": "완료 1분봉 종가 데이터 오류",
+            "detected": False, "direction": "", "trigger_period": "",
+            "move_pct": None, "threshold_pct": None, "moves": moves,
+            "reason": "최신 완료 1분봉 종가 오류",
         }
-    move_pct = (latest_close / previous_close - 1.0) * 100.0
-    detected = abs(move_pct) >= threshold
-    direction = (
-        "BULLISH" if detected and move_pct > 0
-        else "BEARISH" if detected and move_pct < 0
-        else ""
-    )
+
+    triggered = None
+    for minutes, label, threshold in thresholds:
+        if len(rows) < minutes + 1:
+            continue
+        base_close = _finite(rows[-(minutes + 1)].get("close"), None)
+        if base_close is None or base_close <= 0:
+            continue
+        move_pct = (latest_close / base_close - 1.0) * 100.0
+        moves[minutes] = round(move_pct, 6)
+        if triggered is None and abs(move_pct) >= threshold:
+            triggered = {
+                "minutes": minutes,
+                "trigger_period": label,
+                "move_pct": round(move_pct, 6),
+                "threshold_pct": round(threshold, 6),
+            }
+
+    if triggered is None:
+        return {
+            "detected": False, "direction": "", "trigger_period": "",
+            "move_pct": None, "threshold_pct": None, "moves": moves,
+            "reason": "정상 변동 — 1분/2분/3분 기준 미도달",
+        }
+
+    move_pct = float(triggered["move_pct"])
+    direction = "BULLISH" if move_pct > 0 else "BEARISH" if move_pct < 0 else ""
     return {
-        "detected": detected,
+        "detected": bool(direction),
         "direction": direction,
-        "move_pct": round(move_pct, 6),
-        "threshold_pct": round(threshold, 6),
-        "timestamp": float(latest["timestamp"]),
-        "previous_close": previous_close,
+        "trigger_period": triggered["trigger_period"],
+        "trigger_minutes": triggered["minutes"],
+        "move_pct": move_pct,
+        "threshold_pct": triggered["threshold_pct"],
+        "moves": moves,
+        "timestamp": float(rows[-1]["timestamp"]),
+        "previous_close": _finite(rows[-(triggered["minutes"] + 1)].get("close"), None),
         "latest_close": latest_close,
         "reason": (
-            "1분 급등" if direction == "BULLISH"
-            else "1분 급락" if direction == "BEARISH"
-            else "정상 변동"
+            f"{triggered['trigger_period']} 급등"
+            if direction == "BULLISH"
+            else f"{triggered['trigger_period']} 급락"
         ),
     }
 
+
+def detect_rapid_move_1m(candles, *, threshold_pct=1.0):
+    """Compatibility wrapper for callers that explicitly need a 1m-only check."""
+    return detect_rapid_move(
+        candles,
+        threshold_1m_pct=threshold_pct,
+        threshold_2m_pct=float("inf"),
+        threshold_3m_pct=float("inf"),
+    )
 
 def filter_vertex_bars_after_rapid_move(minute_bars, event_timestamp, *, now_ts=None):
     """Discard every pre-shock candle and rebuild only fully post-shock 15m bars.
