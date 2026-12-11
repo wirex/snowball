@@ -1239,6 +1239,7 @@ def analyze_usa_vertex_detection_v3(
     signal_key = str(vertex.get("pivot_key") or source_key) if entry_direction else str(vertex.get("pivot_key") or "")
 
     direction_changed = bool(vertex.get("direction_changed"))
+    trigger_type = str(vertex.get("trigger_type") or "")
     exit_by_direction = {
         "BULLISH": {
             "triggered": bool(direction_changed and previous_direction == "BULLISH" and direction == "BEARISH"),
@@ -1249,8 +1250,7 @@ def analyze_usa_vertex_detection_v3(
                 if direction_changed and direction == "BEARISH" and trigger_type == "STANDARD_PIVOT_5_BAR_DECLINE"
                 else "VERTEX_V3_RESTART_5_BAR_DECLINE"
                 if direction_changed and direction == "BEARISH" and trigger_type == "RESTART_5_BAR_DECLINE"
-                else "VERTEX_V3_INVERSE_PIVOT_BREAKDOWN"
-                if direction_changed and direction == "BEARISH" else ""
+                else ""
             ),
             "reason": str(vertex.get("reason") or "") if direction_changed and direction == "BEARISH" else "",
         },
@@ -1263,7 +1263,6 @@ def analyze_usa_vertex_detection_v3(
         },
     }
     ticker = "SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else ""
-    trigger_type = str(vertex.get("trigger_type") or "")
     bearish_five_bar_trigger = trigger_type in {
         "STANDARD_PIVOT_5_BAR_DECLINE", "RESTART_5_BAR_DECLINE"
     }
@@ -1272,7 +1271,7 @@ def analyze_usa_vertex_detection_v3(
         if entry_direction == "BULLISH" else
         str(vertex.get("reason") or "완료 1분봉 5회 연속 종가 하락") + " — SOXS 매수"
         if entry_direction == "BEARISH" and bearish_five_bar_trigger else
-        f"완료 1분봉 종가가 이전 역피봇 기준선 {_finite(vertex.get('breakout_level'), 0.0):.4f} 하향 통과 — SOXS 매수"
+        f"완료 1분봉 종가 5회 연속 하락 확인 — SOXS 매수"
         if entry_direction == "BEARISH" else ""
     )
     reason = f"SOXL {vertex.get('reason') or '역피봇 대기'}"
