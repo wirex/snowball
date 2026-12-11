@@ -14,7 +14,7 @@ MARKET_DATA = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 def _function(source, name):
     marker = f"def {name}("
     start = source.index(marker)
-    end = source.find("\\ndef ", start + len(marker))
+    end = source.find("\ndef ", start + len(marker))
     return source[start:] if end < 0 else source[start:end]
 
 
