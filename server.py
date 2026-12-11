@@ -8118,6 +8118,8 @@ def update_rapid_move_guard(mode, source_df=None):
             "move_1m_pct": m1,
             "move_3m_pct": m3,
             "move_4m_pct": m4,
+            "move_4m_from_price": c4,
+            "move_4m_to_price": cur,
             "move_5m_pct": m5,
             "candle_range_pct": rng,
         }
