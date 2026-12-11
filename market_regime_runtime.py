@@ -818,11 +818,11 @@ def _market_regime_signal_message(mode, direction, result, action_text):
         USA_LEV: "SOXL", USA_INV: "SOXS",
     }.get(ticker, "관망")
     return (
-        f"🧭 [{mode} 시장 종합판단] {direction}\\n"
-        f"• 평가: {score_text} | 가중치={_safe_float(result.get('weight'), 0.0):.1f}/100\\n"
-        f"• 선택: {target}{f' ({ticker})' if ticker else ''}\\n"
-        f"• 처리: {action_text}\\n"
-        f"• 근거: {detail[:420]}\\n"
+        f"🧭 [{mode} 시장 종합판단] {direction}\n"
+        f"• 평가: {score_text} | 가중치={_safe_float(result.get('weight'), 0.0):.1f}/100\n"
+        f"• 선택: {target}{f' ({ticker})' if ticker else ''}\n"
+        f"• 처리: {action_text}\n"
+        f"• 근거: {detail[:420]}\n"
         f"• 평가 주기: 새 데이터 기준 매 1분 | 시각 기준: {local_label}"
     )
 
@@ -4553,8 +4553,8 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
         f"📊 [USA] [SOXL 완료 1분봉 최근 7개] {len(recent)}/7 "
         f"| 신호등 🟢 상승={light_up} 🔴 하락={light_down} "
         f"⚪ 보합={light_flat} ⚫ 기준없음={light_unavailable} "
-        f"| 캔들 양봉={candle_bullish} 음봉={candle_bearish} 보합={candle_neutral}\\n"
-        + "\\n".join(details)
+        f"| 캔들 양봉={candle_bullish} 음봉={candle_bearish} 보합={candle_neutral}\n"
+        + "\n".join(details)
     )
     keepalive = globals().get("log_event_keepalive")
     if callable(keepalive):
