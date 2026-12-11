@@ -2648,6 +2648,18 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
         # NEUTRAL is not evidence that an existing directional holding is wrong.
         return False
 
+    reconcile_market_state = None
+    if mode == "USA":
+        reconcile_clock = _as_kst_datetime(now_kst)
+        reconcile_date = _market_regime_local_clock(
+            "USA", reconcile_clock
+        )[2]
+        reconcile_market_state = _market_regime_market_state(
+            "USA", reconcile_date
+        )
+        if not isinstance(reconcile_market_state, dict):
+            return True
+
     position = (state.get("positions") or {}).get(mode)
     if mode == "USA" and not isinstance(position, dict):
         # On restart, account holdings may not yet exist in the Decision Engine ledger.
@@ -2701,6 +2713,33 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     if isinstance(position, dict):
         held_direction = _market_regime_position_direction(position)
         ticker = str(position.get("ticker") or "").upper().strip()
+        if held_direction == direction:
+            # A previously queued startup switch is obsolete if the official
+            # direction returns to the ETF already held and its SELL is unsent.
+            if (
+                bool(position.get("exit_requested"))
+                and str(position.get("exit_reason") or "")
+                    == "AUTO_ON_OPPOSITE_HOLDING_EXIT"
+            ):
+                position["exit_requested"] = False
+                position["exit_reason"] = ""
+                position.pop("exit_source", None)
+                state.setdefault("positions", {})[mode] = position
+                _decision_engine_trade_state_save()
+                log_event_keepalive(
+                    f"AUTO_ON_OPPOSITE_HOLDING_EXIT_CANCEL_{mode}_{ticker}",
+                    f"🛡️ [/auto on] [{mode}] 공식 방향이 보유 ETF와 다시 일치 "
+                    f"| {ticker} 매도 요청 취소",
+                    interval_sec=60,
+                )
+            if (
+                mode == "USA"
+                and str(reconcile_market_state.get("pending_flip_reason") or "")
+                    == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            ):
+                reconcile_market_state["pending_flip_direction"] = ""
+                reconcile_market_state["pending_flip_reason"] = ""
+                _market_regime_state_save()
         if held_direction in ("BULLISH", "BEARISH") and held_direction != direction:
             grace_started_at = _safe_float(pending_modes.get(mode), 0.0)
             grace_elapsed = max(0.0, time.time() - grace_started_at) if grace_started_at > 0 else 180.0
@@ -2715,17 +2754,8 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
                 )
                 return True
             if mode == "USA":
-                _reconcile_clock = _as_kst_datetime(now_kst)
-                _reconcile_date = _market_regime_local_clock(
-                    "USA", _reconcile_clock
-                )[2]
-                _reconcile_market_state = _market_regime_market_state(
-                    "USA", _reconcile_date
-                )
-                if not isinstance(_reconcile_market_state, dict):
-                    return True
-                _reconcile_market_state["pending_flip_direction"] = direction
-                _reconcile_market_state["pending_flip_reason"] = (
+                reconcile_market_state["pending_flip_direction"] = direction
+                reconcile_market_state["pending_flip_reason"] = (
                     "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
                 )
                 _market_regime_state_save()
@@ -2754,24 +2784,16 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
 
     # The account is flat or already aligned with the latest qualified direction.
     # Preserve the USA AUTO ON target until its BUY is accepted after verified flat.
-    if mode == "USA":
-        _reconcile_clock = _as_kst_datetime(now_kst)
-        _reconcile_date = _market_regime_local_clock(
-            "USA", _reconcile_clock
-        )[2]
-        _reconcile_market_state = _market_regime_market_state(
-            "USA", _reconcile_date
-        )
-        if isinstance(_reconcile_market_state, dict):
-            if (
-                str(_reconcile_market_state.get("pending_flip_reason") or "")
-                == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
-                and str(_reconcile_market_state.get("pending_flip_direction") or "").upper()
-                != direction
-            ):
-                _reconcile_market_state["pending_flip_direction"] = ""
-                _reconcile_market_state["pending_flip_reason"] = ""
-                _market_regime_state_save()
+    if mode == "USA" and isinstance(reconcile_market_state, dict):
+        if (
+            str(reconcile_market_state.get("pending_flip_reason") or "")
+            == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and str(reconcile_market_state.get("pending_flip_direction") or "").upper()
+            != direction
+        ):
+            reconcile_market_state["pending_flip_direction"] = ""
+            reconcile_market_state["pending_flip_reason"] = ""
+            _market_regime_state_save()
     pending_modes.pop(mode, None)
     if pending_modes:
         LIVE_CONFIG[pending_key] = pending_modes
