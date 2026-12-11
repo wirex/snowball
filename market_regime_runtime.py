@@ -4578,12 +4578,48 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     ):
         entry_direction = proposed_entry_direction
 
+    rapid_transition_previous = (
+        str(rapid_priority.get("previous_direction") or "").upper().strip()
+        if rapid_active else previous_direction
+    )
+    rapid_rebuild_pending = bool(rapid_priority.get("rebuild_pending"))
+    if rapid_active and rapid_direction in {"BULLISH", "BEARISH"}:
+        # The rapid-move filter owns official direction until its guard recovers.
+        # V2 still accumulates only post-event pivots, but cannot override the
+        # shock direction or submit a new BUY while the guard is active.
+        accepted_direction = rapid_direction
+        direction_changed = bool(
+            rapid_transition_previous in {"BULLISH", "BEARISH"}
+            and rapid_transition_previous != rapid_direction
+        )
+        bootstrap = not bool(rapid_transition_previous)
+        entry_direction = ""
+        pending_reversal = False
+    elif (
+        rapid_rebuild_pending
+        and aligned
+        and candidate_direction in {"BULLISH", "BEARISH"}
+        and entry_candidate_direction == candidate_direction
+    ):
+        # The new post-shock structure is now confirmed on both timeframes.
+        rapid_rebuild_pending = False
+
     official_reason = str(
         direction_signal.get("market_direction_reason")
         or direction_signal.get("reason")
         or "15분봉 구조 대기"
     )
-    if accepted_direction == "WAIT":
+    if rapid_active:
+        reason = (
+            f"급락·급등 최우선 필터={rapid_direction} — 기존 역피봇 이력 폐기, "
+            "급변동 이벤트 이후 데이터로 V2 재계산 중; 신규 BUY는 급변동 안정 확인까지 차단"
+        )
+    elif rapid_rebuild_pending and not aligned:
+        reason = (
+            f"급변동 우선 방향 {rapid_priority.get('direction') or previous_direction} 유지 — "
+            f"이벤트 이후 V2 구조 정렬 대기 (15분봉={candidate_direction}, 1분봉={entry_candidate_direction})"
+        )
+    elif accepted_direction == "WAIT":
         reason = (
             f"15분봉={candidate_direction}, 1분봉={entry_candidate_direction} "
             "방향 일치 대기 — 최초 공식 방향 설정 보류"
@@ -4611,9 +4647,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "direction": accepted_direction,
         "candidate_15m_direction": candidate_direction,
         "entry_1m_direction": entry_candidate_direction,
-        "previous_direction": previous_direction or "WAIT",
+        "previous_direction": rapid_transition_previous or "WAIT",
         "new_vertex": bool(
-            pending_reversal or (
+            (rapid_active and direction_changed) or pending_reversal or (
                 aligned and (
                     direction_vertex.get("new_vertex") or entry_vertex.get("new_vertex")
                 )
@@ -4622,6 +4658,16 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "direction_changed": direction_changed,
         "bootstrap": bootstrap,
         "entry_direction": entry_direction,
+        "pivot_high_count": len(direction_vertex.get("pivot_highs") or []),
+        "pivot_low_count": len(direction_vertex.get("pivot_lows") or []),
+        "rapid_move_override": rapid_active,
+        "rapid_move_guard_active": rapid_active,
+        "rapid_move_direction": str(rapid_priority.get("direction") or ""),
+        "rapid_move_event_id": str(rapid_priority.get("event_id") or ""),
+        "rapid_move_reason": str(rapid_priority.get("reason") or ""),
+        "rapid_move_thresholds": dict(rapid_priority.get("thresholds") or {}),
+        "rapid_move_reset_timestamp": rapid_reset_timestamp or None,
+        "rapid_move_rebuild_pending": bool(rapid_rebuild_pending or rapid_active),
         "entry_pivot_key": str(entry_vertex.get("pivot_key") or ""),
         "entry_latest_pivot_high": entry_vertex.get("latest_pivot_high"),
         "entry_latest_pivot_low": entry_vertex.get("latest_pivot_low"),
@@ -4644,14 +4690,14 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     })
     exit_by_direction = {
         "BULLISH": {
-            "triggered": bool(direction_changed and previous_direction == "BULLISH"),
+            "triggered": bool(direction_changed and rapid_transition_previous == "BULLISH"),
             "signal_direction": accepted_direction if direction_changed else "",
             "signal_key": str(direction_vertex.get("pivot_key") or "") if direction_changed else "",
             "reason_code": "VERTEX_15M_DIRECTION_REVERSAL" if direction_changed else "",
             "reason": "확정 15분봉 구조와 1분봉 방향 일치 — BULLISH에서 BEARISH로 전환" if direction_changed else "",
         },
         "BEARISH": {
-            "triggered": bool(direction_changed and previous_direction == "BEARISH"),
+            "triggered": bool(direction_changed and rapid_transition_previous == "BEARISH"),
             "signal_direction": accepted_direction if direction_changed else "",
             "signal_key": str(direction_vertex.get("pivot_key") or "") if direction_changed else "",
             "reason_code": "VERTEX_15M_DIRECTION_REVERSAL" if direction_changed else "",
@@ -4701,8 +4747,14 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "market_direction": accepted_direction,
         "market_direction_reason": reason,
         "entry_direction": entry_direction,
-        "exit_bullish_position": bool(direction_changed and previous_direction == "BULLISH"),
-        "exit_bearish_position": bool(direction_changed and previous_direction == "BEARISH"),
+        "exit_bullish_position": bool(direction_changed and rapid_transition_previous == "BULLISH"),
+        "exit_bearish_position": bool(direction_changed and rapid_transition_previous == "BEARISH"),
+        "rapid_move_guard": {
+            **dict(rapid_priority),
+            "active": rapid_active,
+            "rebuild_pending": bool(rapid_rebuild_pending or rapid_active),
+            "thresholds": dict(rapid_priority.get("thresholds") or {}),
+        },
         "setup_key": str(entry_vertex.get("pivot_key") or "") if entry_direction else str(direction_vertex.get("pivot_key") or ""),
         "source_key": source_key,
         "session": session,
