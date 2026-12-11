@@ -4306,7 +4306,7 @@ def _market_regime_usa_rapid_move_strategy_signal(
             market_state["last_vertex_pivot_snapshot"] = {
                 "algorithm": "VERTEX_DETECTION_V3",
                 "symbol": "SOXL",
-                "version": 3,
+                "version": 4,
                 "timeframe": "1M_4L_3R",
                 "cycle_key": str(cycle_key or ""),
                 "direction": target_direction,
@@ -4889,7 +4889,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     history_snapshot.update({
         "algorithm": "VERTEX_DETECTION_V3",
         "symbol": "SOXL",
-        "version": 3,
+        "version": 4,
         "timeframe": "1M_4L_3R",
         "cycle_key": str(cycle_key),
         "direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "",
