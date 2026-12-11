@@ -570,6 +570,7 @@ def handle_telegram_command(text, chat_id):
             if not selected:
                 lines.append("⚠️ SETTING의 CURRENT_MODE 및 DUAL_MARKET_MONITOR_ENABLED를 확인하세요.")
             lines.extend([
+                "[공통] KIS 잔고조회·주문·체결대조는 AUTO ON 상태에서만 허용",
                 "[공통] 기존 보유분: AUTO ON 후 첫 유효한 확정 방향과 반대이면 즉시 매도 우선",
                 "[공통] 모든 주문은 시장별 SETTING 허용 시간과 잔고·주문·위험관리 검증을 거쳐 실행",
             ])
