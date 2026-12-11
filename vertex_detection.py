@@ -1246,10 +1246,11 @@ def analyze_vertex_detection_v3(
 
     # The helper's left_bars counts bars strictly before the candidate.
     # 3 prior + candidate + 3 later = 7 completed 1-minute candles.
-    detected_highs = confirmed_pivot_highs(
+    detected_highs = confirmed_inverse_pivot_highs(
         rows,
         left_bars=V3_LEFT_COMPARISON_BARS,
         right_bars=V3_RIGHT_SIDE_BARS,
+        min_reversal_pct=MIN_REVERSAL_PCT,
     )
     detected_lows = confirmed_pivot_lows(
         rows,
@@ -1293,7 +1294,7 @@ def analyze_vertex_detection_v3(
     high_change_pct = None
 
     latest_close = float(rows[-1]["close"])
-    if prior_high is None and len(highs) >= 2:
+    if not saved_direction and len(highs) >= 2:
         prior_high = dict(highs[-2])
         latest_high = dict(highs[-1])
         high_change = float(latest_high["price"]) - float(prior_high["price"])
@@ -1344,6 +1345,18 @@ def analyze_vertex_detection_v3(
                 f"완료 1분봉 종가 {latest_close:.4f}가 이전 역피봇 기준선 "
                 f"{breakdown_level:.4f} 아래로 하향 통과 — BEARISH"
             )
+            if new_pivot is not None:
+                # Consume a pivot confirmed on the breakdown candle so the
+                # same pivot cannot be replayed as a fresh reversal next cycle.
+                latest_high = dict(new_pivot)
+                result["latest_pivot_high"] = dict(new_pivot)
+                result["high_change"] = round(
+                    float(new_pivot["price"]) - float(prior_high["price"]), 8
+                )
+                result["high_change_pct"] = round(
+                    (float(new_pivot["price"]) / float(prior_high["price"]) - 1.0) * 100.0,
+                    6,
+                )
         elif new_pivot is not None and prior_high is not None:
             high_change = float(new_pivot["price"]) - float(prior_high["price"])
             high_change_pct = high_change / float(prior_high["price"]) * 100.0
@@ -1379,6 +1392,10 @@ def analyze_vertex_detection_v3(
                 "새 역피봇 미확정 — 마지막 공식 방향 유지"
             )
             result["structure_pattern"] = "NO_NEW_INVERSE_PIVOT"
+            if prior_high is None and highs:
+                latest_high = dict(highs[-1])
+                result["latest_pivot_high"] = dict(latest_high)
+                result["previous_pivot_high"] = None
 
     if breakdown:
         new_vertex = True
