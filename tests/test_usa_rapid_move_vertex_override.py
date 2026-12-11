@@ -141,9 +141,10 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         snapshot = state["last_vertex_pivot_snapshot"]
         self.assertEqual(snapshot["direction"], "BEARISH")
         self.assertEqual(snapshot["pivot_highs"], [])
-        self.assertEqual(snapshot["version"], 3)
+        self.assertEqual(snapshot["version"], 4)
         self.assertEqual(snapshot["timeframe"], "1M_4L_3R")
-        self.assertNotIn("pivot_lows", snapshot)
+        self.assertEqual(snapshot["pivot_lows"], [])
+        self.assertIsNone(snapshot["low"])
         self.assertNotIn("pivot_highs_1m", snapshot)
         self.assertNotIn("pivot_lows_1m", snapshot)
         self.assertTrue(signal["vertex"]["rapid_move_confirmed"])
