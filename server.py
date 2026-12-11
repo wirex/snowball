@@ -13085,8 +13085,9 @@ if __name__ == "__main__":
     # After restart, independently restore the last saved direction/structure
     # for every market enabled by the current KOR/USA selection. In AUTO +
     # dual-monitor mode this includes both markets; explicit KOR/USA remains
-    # single-market. USA restores the SOXX HH/HL or LH/LL structure before
-    # fresh candles arrive; the notice is informational and never submits an order.
+    # single-market. USA restores the last SOXL Vertex Detection V3 direction
+    # for status display; fresh direction is confirmed from completed 1m pivots.
+    # The notice is informational and never submits an order.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
         if _market_regime_mode_selected(mode)
@@ -13103,7 +13104,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
-        "USA SOXL Vertex Detection V2 (USA-cycle accumulated confirmed pivots; compare the latest two highs and lows); six ETF score is reference-only. "
+        "USA SOXL VERTEX_DETECTION_V3 (completed 1m pivots; higher inverse-pivot high=BULLISH / lower standard-pivot low=BEARISH); six ETF score is reference-only. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
