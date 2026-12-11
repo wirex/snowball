@@ -4345,15 +4345,150 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             },
         )
 
-    bars_15m = aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)
-    if not isinstance(bars_15m, list) or len(bars_15m) < 6:
-        count = len(bars_15m) if isinstance(bars_15m, list) else 0
+    rapid_guard = _market_regime_usa_rapid_move_guard_state(bars_1m)
+    if not bool(rapid_guard.get("available")):
         return _wait(
-            f"SOXL 완료 15분봉 부족({count}/6) — 각 15분봉은 15개 완료 1분봉으로 구성",
+            str(rapid_guard.get("reason") or "급락·급등 최우선 필터 평가 불가"),
             diagnostics={
                 "one_minute_count": len(bars_1m),
                 "latest_1m_timestamp": stamp_1m,
+                "latest_1m_age_sec": round(age, 1),
+            },
+        )
+
+    rapid_active = bool(rapid_guard.get("active"))
+    rapid_direction = str(rapid_guard.get("direction") or "").upper().strip()
+    rapid_direction = rapid_direction if rapid_direction in {"BULLISH", "BEARISH"} else ""
+    rapid_event_id = str(rapid_guard.get("event_id") or "")
+    saved_rapid_event_id = str(saved_snapshot.get("rapid_move_event_id") or "")
+    if rapid_active and rapid_direction and rapid_event_id and rapid_event_id != saved_rapid_event_id:
+        direction_before_shock = previous_direction
+        rapid_reset_timestamp = stamp_1m
+        rapid_reason = str(rapid_guard.get("reason") or rapid_guard.get("direction_label") or "급락·급등 감지")
+        rapid_thresholds = dict(rapid_guard.get("thresholds") or {})
+        saved_snapshot = {
+            "algorithm": "VERTEX_DETECTION_V2",
+            "symbol": "SOXL",
+            "version": 2,
+            "timeframe": "15M_DIRECTION_1M_ENTRY",
+            "cycle_key": str(cycle_key),
+            "direction": rapid_direction,
+            "high": None,
+            "low": None,
+            "high_1m": None,
+            "low_1m": None,
+            "pivot_highs": [],
+            "pivot_lows": [],
+            "pivot_highs_1m": [],
+            "pivot_lows_1m": [],
+            "pending_direction": "",
+            "structure_key": "",
+            "rapid_move_event_id": rapid_event_id,
+            "rapid_move_reset_timestamp": rapid_reset_timestamp,
+            "rapid_move_direction": rapid_direction,
+            "rapid_move_previous_direction": direction_before_shock,
+            "rapid_move_reason": rapid_reason,
+            "rapid_move_thresholds": rapid_thresholds,
+            "rapid_move_rebuild_pending": True,
+            "rapid_move_started_at": _safe_float(rapid_guard.get("started_at"), now_ts),
+            "history_updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
+        }
+        market_state["last_vertex_pivot_snapshot"] = saved_snapshot
+        market_state["last_vertex_entry_direction"] = ""
+        market_state["vertex_entry_candidate_direction"] = ""
+        market_state["vertex_entry_candidate_count"] = 0
+        market_state["vertex_entry_candidate_key"] = ""
+        previous_direction = rapid_direction
+        previous_pivot = None
+        previous_pivot_low = None
+        pivot_high_history = []
+        pivot_low_history = []
+        entry_previous_pivot_high = None
+        entry_previous_pivot_low = None
+        entry_pivot_high_history = []
+        entry_pivot_low_history = []
+        last_entry_direction = ""
+        same_cycle_history = True
+        rapid_priority.update({
+            "active": True,
+            "direction": rapid_direction,
+            "previous_direction": direction_before_shock,
+            "event_id": rapid_event_id,
+            "reset_timestamp": rapid_reset_timestamp,
+            "reason": rapid_reason,
+            "thresholds": rapid_thresholds,
+            "rebuild_pending": True,
+        })
+        saver = globals().get("_market_regime_state_save")
+        if callable(saver):
+            saver()
+        file_logger = globals().get("log_to_file")
+        if callable(file_logger):
+            file_logger(
+                "🚨 [USA VERTEX] 급락·급등 최우선 방향 확정 — 기존 V2 피봇 이력 초기화 "
+                f"| direction={rapid_direction} | previous={direction_before_shock or 'WAIT'} "
+                f"| reset_bar={int(rapid_reset_timestamp)} | reason={rapid_reason} "
+                f"| thresholds={rapid_thresholds}"
+            )
+    else:
+        rapid_priority.update({
+            "active": rapid_active,
+            "direction": (
+                rapid_direction if rapid_active
+                else str(saved_snapshot.get("rapid_move_direction") or "").upper().strip()
+            ),
+            "previous_direction": str(
+                saved_snapshot.get("rapid_move_previous_direction") or ""
+            ).upper().strip(),
+            "event_id": str(saved_snapshot.get("rapid_move_event_id") or ""),
+            "reset_timestamp": _safe_float(
+                saved_snapshot.get("rapid_move_reset_timestamp"), 0.0
+            ) or 0.0,
+            "reason": str(saved_snapshot.get("rapid_move_reason") or ""),
+            "thresholds": dict(saved_snapshot.get("rapid_move_thresholds") or rapid_guard.get("thresholds") or {}),
+            "rebuild_pending": bool(saved_snapshot.get("rapid_move_rebuild_pending")),
+        })
+        if rapid_active and rapid_direction and rapid_priority.get("rebuild_pending"):
+            previous_direction = rapid_direction
+
+    rapid_reset_timestamp = _safe_float(
+        rapid_priority.get("reset_timestamp"), 0.0
+    ) or 0.0
+    pivot_source_bars_1m = list(bars_1m)
+    if rapid_reset_timestamp > 0.0:
+        pivot_source_bars_1m = [
+            item for item in bars_1m
+            if isinstance(item, dict)
+            and (_safe_float(item.get("timestamp"), 0.0) or 0.0) > rapid_reset_timestamp
+        ]
+        if len(pivot_source_bars_1m) < 6:
+            return _wait(
+                f"급락·급등 이후 완료 1분봉 부족({len(pivot_source_bars_1m)}/6) — "
+                "기존 피봇은 폐기했고 이벤트 이후 데이터로 다시 계산합니다",
+                diagnostics={
+                    "one_minute_count": len(pivot_source_bars_1m),
+                    "latest_1m_timestamp": stamp_1m,
+                    "latest_1m_age_sec": round(age, 1),
+                    "rapid_move_reset_timestamp": rapid_reset_timestamp,
+                },
+            )
+
+    bars_15m = aggregate_completed_15m_bars(pivot_source_bars_1m, now_ts=now_ts)
+    if not isinstance(bars_15m, list) or len(bars_15m) < 6:
+        count = len(bars_15m) if isinstance(bars_15m, list) else 0
+        wait_reason = (
+            f"급락·급등 이후 완료 15분봉 부족({count}/6) — "
+            "이벤트 이전 피봇은 제외하고 이후 15분봉만 누적 중"
+            if rapid_reset_timestamp > 0.0 else
+            f"SOXL 완료 15분봉 부족({count}/6) — 각 15분봉은 15개 완료 1분봉으로 구성"
+        )
+        return _wait(
+            wait_reason,
+            diagnostics={
+                "one_minute_count": len(pivot_source_bars_1m),
+                "latest_1m_timestamp": stamp_1m,
                 "fifteen_minute_count": count,
+                "rapid_move_reset_timestamp": rapid_reset_timestamp or None,
             },
         )
     latest_15m = bars_15m[-1] if isinstance(bars_15m[-1], dict) else {}
@@ -4393,7 +4528,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     # 1m structure is used only to time entries and to corroborate a 15m reversal.
     entry_previous_direction = previous_direction or candidate_direction
     entry_signal = analyze_usa_vertex_detection(
-        bars_1m,
+        pivot_source_bars_1m,
         soxl_price=price,
         min_reversal_pct=None,
         source_key=source_key,
