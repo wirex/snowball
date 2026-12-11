@@ -105,6 +105,10 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         capture_equity = _function(SERVER, "capture_daily_equity_baseline")
         self.assertLess(capture_equity.index("if is_observation_mode():"), capture_equity.index("account_balance("))
 
+        equity_risk = _function(SERVER, "update_daily_equity_risk")
+        self.assertLess(equity_risk.index("if is_observation_mode():"), equity_risk.index("account_balance("))
+
+        self.assertIn("UNKNOWN(timestamp=0)", ACCOUNT)
         legacy_adoption = _function(SERVER, "_daily_single_trade_adopt_legacy_position")
         self.assertLess(legacy_adoption.index("if is_observation_mode():"), legacy_adoption.index("_decision_engine_market_holdings("))
 
