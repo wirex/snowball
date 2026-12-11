@@ -40,7 +40,7 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
     def test_v3_uses_standard_pivot_high_and_five_down_closes_without_pivot_lows(self):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
         start = source.index("def analyze_vertex_detection_v3(")
-        end = source.index("\\ndef analyze_usa_vertex_detection_v3(", start)
+        end = source.index("\ndef analyze_usa_vertex_detection_v3(", start)
         v3 = source[start:end]
         self.assertIn("V3_LEFT_SIDE_BARS = 4", source)
         self.assertIn("V3_RIGHT_SIDE_BARS = 3", source)
@@ -68,14 +68,14 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
     def test_rapid_move_is_evaluated_before_vertex_v3_and_returns_as_override(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = runtime.index("\\ndef _market_regime_usa_soxl_reference_quote(", start)
+        end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime[start:end]
         rapid_pos = snapshot.index("rapid_move = evaluate_usa_rapid_move(bars_1m")
         override_pos = snapshot.index("_market_regime_usa_rapid_move_strategy_signal(")
         vertex_pos = snapshot.index("direction_signal = analyze_usa_vertex_detection(")
         self.assertLess(rapid_pos, override_pos)
         self.assertLess(override_pos, vertex_pos)
-        self.assertIn("if isinstance(rapid_signal, dict):\\n        return rapid_signal", snapshot)
+        self.assertIn("if isinstance(rapid_signal, dict):\n        return rapid_signal", snapshot)
 
     def test_direction_change_remains_gated_by_confirmed_vertex_reversal(self):
         installed = install_market_regime_runtime({})
