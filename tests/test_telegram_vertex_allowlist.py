@@ -40,9 +40,8 @@ class TelegramVertexAllowlistTests(unittest.TestCase):
         self.assertTrue(self.is_allowed(self._message("BEARISH")))
 
     def test_v1_and_v2_notices_are_not_allowed(self):
-        self.assertFalse(
-            self.is_allowed(self._message("BEARISH", "VERTEX_DETECTION_V1"))
-        )
+        self.assertFalse(self.is_allowed(self._message("BEARISH", "VERTEX_DETECTION_V1")))
+        self.assertFalse(self.is_allowed(self._message("BEARISH", "VERTEX_DETECTION_V2")))
 
     def test_malformed_or_wait_notice_is_not_allowed(self):
         self.assertFalse(
