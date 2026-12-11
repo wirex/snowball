@@ -93,6 +93,44 @@ def aggregate_completed_15m_bars(minute_bars, *, now_ts=None):
     return completed
 
 
+
+def filter_vertex_bars_after_rapid_move(minute_bars, event_timestamp, *, now_ts=None):
+    """Discard every pre-shock candle and rebuild only fully post-shock 15m bars.
+
+    The shock minute is considered complete at timestamp + 60 seconds. The first
+    eligible direction candle is the next 15m bucket that starts at or after that
+    completion boundary; partial buckets spanning the shock are intentionally
+    excluded so pre-shock pivots cannot leak into the new structure.
+    """
+    event_ts = _finite(event_timestamp, None)
+    if event_ts is None or event_ts <= 0:
+        raise ValueError("rapid-move event timestamp must be a positive epoch value")
+
+    rows = _clean_bars(minute_bars)
+    first_post_shock_minute = event_ts + 60.0
+    first_full_15m_bucket = math.ceil(first_post_shock_minute / 900.0) * 900.0
+    post_shock_1m = [
+        row for row in rows
+        if float(row["timestamp"]) >= first_post_shock_minute
+    ]
+    post_shock_15m = aggregate_completed_15m_bars(
+        post_shock_1m, now_ts=now_ts
+    )
+    post_shock_15m = [
+        row for row in post_shock_15m
+        if float(row["timestamp"]) >= first_full_15m_bucket
+    ]
+    return {
+        "minute_bars": post_shock_1m,
+        "fifteen_minute_bars": post_shock_15m,
+        "first_post_shock_minute_timestamp": first_post_shock_minute,
+        "first_full_15m_timestamp": first_full_15m_bucket,
+        "source_1m_count": len(rows),
+        "post_shock_1m_count": len(post_shock_1m),
+        "post_shock_15m_count": len(post_shock_15m),
+    }
+
+
 def resolve_vertex_timeframe_alignment(
     direction_15m, direction_1m, previous_direction="", pending_direction=""
 ):
