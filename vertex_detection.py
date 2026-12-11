@@ -930,13 +930,18 @@ def analyze_vertex_detection_v3(
         "reason": "",
         "diagnostic": "",
     }
-    if len(rows) < V3_CONFIRMATION_WINDOW:
+    minimum_bars = (
+        V3_CONFIRMATION_WINDOW
+        if saved_direction else V3_BEARISH_CONFIRMATION_BARS + 1
+    )
+    if len(rows) < minimum_bars:
         result["reason"] = (
-            f"완료 1분봉 부족({len(rows)}/{V3_CONFIRMATION_WINDOW}) "
-            "| 좌측 4개(후보 포함) + 우측 3개 필요"
+            f"완료 1분봉 부족({len(rows)}/{minimum_bars}) "
+            "| 방향 복원 전 5회 연속 하락 판정에는 6개 종가, "
+            "정피봇 확정에는 좌측 4개(후보 포함)+우측 3개 필요"
         )
         result["diagnostic"] = (
-            f"VERTEX_V3_WAIT bars={len(rows)}/{V3_CONFIRMATION_WINDOW} "
+            f"VERTEX_V3_WAIT bars={len(rows)}/{minimum_bars} "
             "left=4(including_candidate) right=3"
         )
         return result
@@ -954,8 +959,9 @@ def analyze_vertex_detection_v3(
         min_reversal_pct=MIN_REVERSAL_PCT,
     )
     highs = _merge_confirmed_pivot_history(pivot_high_history, detected_highs)
-    # V3 deliberately has no normal-pivot dependency. The inverse-pivot high
-    # sequence is the only structural input to official direction.
+    # Inverse-pivot highs establish bullish structure. Confirmed standard
+    # pivot highs are used separately below for the five-decline bearish exit;
+    # standard pivot lows are not part of the official direction calculation.
     result.update({
         "pivot_highs": highs,
         "pivot_high_count": len(highs),
