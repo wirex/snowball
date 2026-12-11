@@ -2046,6 +2046,24 @@ class MarketDataRuntimeTests(unittest.TestCase):
             )
 
 
+    def test_soxl_after_session_uses_standard_and_daytime_routes(self):
+        routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
+
+        self.assertEqual(
+            routes("SOXL", "AFTER"),
+            ("AMS", "BAA"),
+        )
+        self.assertEqual(
+            routes("SOXS", "AFTER"),
+            ("AMS", "BAA"),
+        )
+        # The additional feed is deliberately limited to leveraged
+        # semiconductor trading symbols; other listings keep their route.
+        self.assertEqual(
+            routes("QQQ", "AFTER"),
+            ("NAS",),
+        )
+
     def test_refresh_usa_symbol_market_db_collects_soxl_separately_for_vertex(self):
         now_ts = datetime(
             2026, 12, 10, 23, 10, tzinfo=ZoneInfo("Asia/Seoul")
