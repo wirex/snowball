@@ -100,10 +100,13 @@ def handle_telegram_command(text, chat_id):
 
     # AUTO OFF is a complete broker/account disconnect. Direct Telegram trading
     # commands cannot bypass it; analysis and non-broker controls remain available.
-    if is_observation_mode() and cmd in {
-        "/b", "/bu", "/buy", "/sell", "/se", "/sw", "/switch", "/swich",
-        "/clearpending",
-    }:
+    if is_observation_mode() and (
+        cmd in {
+            "/b", "/bu", "/buy", "/sell", "/se", "/sw", "/switch", "/swich",
+            "/clearpending",
+        }
+        or (cmd in ("/range", "/rg") and len(parts) >= 3)
+    ):
         send_telegram_message(
             "🔒 AUTO OFF — KIS 계좌/주문 API가 차단되어 있습니다.\n"
             "• 잔고조회·주문·체결/미체결 조회·주문취소 모두 실행하지 않았습니다.\n"
@@ -245,7 +248,7 @@ def handle_telegram_command(text, chat_id):
             "• 모든 직접 주문도 /auto on이 필요합니다. AUTO OFF에서는 KIS 계좌/주문 API가 차단됩니다.\n"
             "• /manual 설정은 AUTO의 KIS 접근 권한을 변경하지 않습니다.\n"
             "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 AUTO ON에서 그대로 적용\n"
-            "• /b 등록 포지션은 설정된 손절/익절 기준으로 별도 감시\n"
+            "• /b 등록 포지션의 KIS 손절/익절 감시는 AUTO ON 상태에서만 작동\n"
             "• /manual 또는 /man은 구버전 호환 상태 조회/설정이며 직접 주문 권한에 영향 없음\n\n"
             "💰 기존 수동 매도\n"
             "• /sell 또는 /se : 고정 KOR/USA 모드의 보유 종목 전량 시장가 청산\n"
@@ -1359,7 +1362,7 @@ def handle_telegram_command(text, chat_id):
             f"🟢 [USA RANGE GUARD] 감시 시작\n"
             f"• 하한: ${_range_min_new:,.2f} 미만 → 해당 종목 전량 매도\n"
             f"• 상한: ${_range_max_new:,.2f} 초과 → 해당 종목 전량 매도\n"
-            "• /auto 및 /exit ON/OFF와 독립적으로 작동합니다.\n"
+            "• 계좌조회와 자동매도는 /auto on 상태에서만 작동합니다.\n"
             "• 현재 미국 계좌 보유 종목:"
             + ("\n" + "\n".join(_rg_display_lines) if _rg_display_lines else "")
         )
