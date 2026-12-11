@@ -134,6 +134,15 @@ def detect_rapid_move(
     for minutes, label, threshold in thresholds:
         if len(rows) < minutes + 1:
             continue
+        window = rows[-(minutes + 1):]
+        timestamps = [_finite(item.get("timestamp"), None) for item in window]
+        # A longer move is valid only if every intervening completed minute exists.
+        if any(
+            stamp is None
+            or (index > 0 and abs((stamp - timestamps[index - 1]) - 60.0) > 2.0)
+            for index, stamp in enumerate(timestamps)
+        ):
+            continue
         base_close = _finite(rows[-(minutes + 1)].get("close"), None)
         if base_close is None or base_close <= 0:
             continue
