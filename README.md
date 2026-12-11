@@ -593,7 +593,9 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.11.27 — verified in server.py as VERSION = "12.11.27".
+12.11.28 — verified in server.py as VERSION = "12.11.28".
+
+**SOXL seven-bar traffic lights — 12.11.28:** Each completed 1-minute bar now shows 🟢 when its close is above the preceding close, 🔴 when below, ⚪ when unchanged, and ⚫ when no previous close is available. The summary counts these close-to-close signals separately from candle-body bullish/bearish/flat counts.
 
 
 ## Legacy market-tag compatibility — 11.30.01
