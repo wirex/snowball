@@ -1,8 +1,9 @@
 """SOXL Vertex Detection helpers.
 
-V2 compares confirmed HH/HL and LH/LL pivot pairs. The USA runtime uses completed
-15-minute bars for official direction and aligned completed 1-minute bars for
-entry timing. Legacy V1 helpers remain available for compatibility.
+V3 uses completed SOXL 1-minute candles only. Inverse pivots are confirmed
+with a four-candle left side (candidate included), at least three completed
+right-side candles, and the existing 0.3% close-reversal filter. Legacy V1
+helpers remain inactive compatibility code; V3 is the live USA authority.
 """
 from __future__ import annotations
 
@@ -82,7 +83,12 @@ def confirmed_inverse_pivot_highs(
     for index, row in enumerate(rows):
         close = row["close"]
         if seeking_high:
-            if index >= left and (
+            left_window = rows[index - left:index + 1] if index >= left else []
+            left_high_confirmed = bool(
+                left_window
+                and row["high"] >= max(item["high"] for item in left_window)
+            )
+            if left_high_confirmed and (
                 candidate_high is None or row["high"] >= candidate_high["price"]
             ):
                 candidate_high = {
@@ -847,7 +853,6 @@ def analyze_vertex_detection_v3(
     previous_pivot_high=None,
     last_entry_direction="",
     pivot_high_history=None,
-    pivot_low_history=None,
 ):
     """Confirm 1m pivots with 4-left-including-candidate + 3-right completed bars.
 
@@ -875,13 +880,9 @@ def analyze_vertex_detection_v3(
         "current_price": price,
         "bar_count": len(rows),
         "pivot_highs": [],
-        "pivot_lows": [],
         "pivot_high_count": 0,
-        "pivot_low_count": 0,
         "previous_pivot_high": saved_high,
         "latest_pivot_high": saved_high,
-        "previous_pivot_low": None,
-        "latest_pivot_low": None,
         "new_vertex": False,
         "direction_changed": False,
         "bootstrap": not bool(saved_direction),
@@ -923,11 +924,7 @@ def analyze_vertex_detection_v3(
     # sequence is the only structural input to official direction.
     result.update({
         "pivot_highs": highs,
-        "pivot_lows": [],
         "pivot_high_count": len(highs),
-        "pivot_low_count": 0,
-        "previous_pivot_low": None,
-        "latest_pivot_low": None,
         "last_bar_timestamp": rows[-1]["timestamp"],
         "last_completed_close": rows[-1]["close"],
         "inverse_pivot_confirmation_pct": MIN_REVERSAL_PCT,
@@ -1102,7 +1099,7 @@ def analyze_vertex_detection_v3(
     result["diagnostic"] = (
         f"VERTEX_DETECTION_V3 | 1M 7-bar pivot (left=4 incl. candidate, right=3) "
         f"| inverse_high={previous_text}->{latest_text} "
-        f"| normal_low_count={len(lows)} | close={latest_close:.4f} "
+        f"| close={latest_close:.4f} "
         f"| trigger={trigger_type} | direction={direction}"
     )
     return result
@@ -1111,7 +1108,7 @@ def analyze_vertex_detection_v3(
 def analyze_usa_vertex_detection_v3(
     soxl_bars, *, soxl_price, source_key="", previous_direction="",
     previous_pivot_high=None, last_entry_direction="",
-    pivot_high_history=None, pivot_low_history=None,
+    pivot_high_history=None,
 ):
     """Create the USA trade signal for V3's 1m 4-left/3-right Vertex strategy."""
     vertex = analyze_vertex_detection_v3(
@@ -1121,7 +1118,6 @@ def analyze_usa_vertex_detection_v3(
         previous_pivot_high=previous_pivot_high,
         last_entry_direction=last_entry_direction,
         pivot_high_history=pivot_high_history,
-        pivot_low_history=pivot_low_history,
     )
     direction = str(vertex.get("direction") or "WAIT").upper().strip()
     entry_direction = str(vertex.get("entry_direction") or "").upper().strip()
@@ -1179,7 +1175,6 @@ def analyze_usa_vertex_detection_v3(
                 "currency": "$",
                 "previous_inverse_pivot": _finite((vertex.get("previous_pivot_high") or {}).get("price")),
                 "latest_inverse_pivot": _finite((vertex.get("latest_pivot_high") or {}).get("price")),
-                "normal_pivot_low": _finite((vertex.get("latest_pivot_low") or {}).get("price")),
             }],
             "confirmation": str(vertex.get("diagnostic") or ""),
         },
