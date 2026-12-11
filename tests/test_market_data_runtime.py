@@ -726,6 +726,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
         regime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn("stored_rows={stored_count}", runtime)
         self.assertIn("[SOXL KIS FEED]", runtime)
+        self.assertIn('"_diagnostic_only": True', runtime)
+        self.assertIn("not bool(soxl_snapshot.get(\"_diagnostic_only\"))", runtime)
         self.assertIn("latest_completed_1m_timestamp", runtime)
         self.assertIn("SOXL VERTEX DATA WAIT", regime)
         self.assertIn("soxl_completed_1m_count", regime)
