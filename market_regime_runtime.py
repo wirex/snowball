@@ -4576,8 +4576,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if state_unavailable:
         market_state = {}
     process_start_ts = globals().get("USA_VERTEX_PROCESS_START_TS")
-    fresh_bar_start_ts = _market_regime_usa_vertex_reset_for_process_start(
-        market_state, process_start_ts
+    fresh_bar_start_ts = (
+        0.0 if state_unavailable
+        else _market_regime_usa_vertex_reset_for_process_start(
+            market_state, process_start_ts
+        )
     )
     saved_snapshot = market_state.get("last_vertex_pivot_snapshot")
     saved_snapshot = (
@@ -4750,7 +4753,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if count < minimum_bars:
         return _wait(
             f"SOXL 완료 1분봉 부족({count}/{minimum_bars}) — "
-            "방향 복원 전 5회 연속 하락은 6개 종가, 정피봇 확정은 좌4·우3 필요",
+            "재시작 이후 새 분봉만 사용 — 5회 연속 하락은 6개 종가, 역피봇 확정은 좌4·우3 필요",
             diagnostics={"one_minute_count": count, "latest_1m_timestamp": latest_1m.get("timestamp")},
         )
     stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
