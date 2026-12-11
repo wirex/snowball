@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.18
+# Version: 12.11.19
 # 12.11.15: Throttle shared KIS balance refreshes and reduce stale pending-order wait noise without auto-clearing broker state.
 # 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
 # 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify V2 and KIS route clocks.
