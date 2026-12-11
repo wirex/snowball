@@ -68,7 +68,7 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         self.assertEqual(calls[0][1]["interval_sec"], 60)
         self.assertIn("최근 7개] 7/7", message)
         self.assertIn("양봉=7", message)
-        self.assertIn("01-15", message)
+        self.assertIn("2027-01-15", message)
         self.assertIn("O=101.0000 H=102.0000 L=100.0000 C=101.5000", message)
         self.assertIn("종가↑", message)
 
