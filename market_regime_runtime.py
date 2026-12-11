@@ -4,6 +4,7 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
+from usa_rapid_move import evaluate_usa_rapid_move
 from vertex_detection import (
     STRATEGY_ID_V2 as USA_VERTEX_DETECTION_STRATEGY_ID,
     aggregate_completed_15m_bars,
@@ -3967,6 +3968,93 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 
+
+def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
+    """Notify once per rapid-move episode; never changes Vertex direction or orders."""
+    rapid_move = rapid_move if isinstance(rapid_move, dict) else {}
+    if not bool(rapid_move.get("ready")):
+        return False
+
+    _local_now, _local_clock, session_date = _market_regime_local_clock(
+        "USA", _as_kst_datetime(now_kst)
+    )
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return False
+
+    category = str(rapid_move.get("category") or "").upper().strip()
+    active_direction = str(
+        market_state.get("usa_rapid_move_active_direction") or ""
+    ).upper().strip()
+    if category == "NORMAL":
+        if active_direction:
+            market_state["usa_rapid_move_active_direction"] = ""
+            market_state["usa_rapid_move_active_source_key"] = str(
+                rapid_move.get("source_key") or ""
+            )
+            _market_regime_state_save()
+        return False
+
+    if category not in {"RAPID_DOWN", "RAPID_UP"}:
+        return False
+    direction = str(rapid_move.get("direction") or "").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        return False
+    source_key = str(rapid_move.get("source_key") or "").strip()
+    if not source_key:
+        return False
+    if active_direction == direction:
+        return False
+
+    movement = "급락" if direction == "BEARISH" else "급등"
+    light = "🔴" if direction == "BEARISH" else "🟢"
+    horizon = int(_safe_float(rapid_move.get("horizon_minutes"), 0.0))
+    threshold = _safe_float(rapid_move.get("threshold_pct"), 0.0)
+    move_pct = _safe_float(rapid_move.get("move_pct"), 0.0)
+    price = _safe_float(rapid_move.get("price"), None)
+    price_text = "$" + f"{price:,.2f}" if price is not None and price > 0 else "N/A"
+    message = "\n".join([
+        f"🚨 [USA] {light} [RAPID MOVE] SOXL {movement} 감지",
+        f"• SOXL 현재가: {price_text}",
+        f"• 감지 구간: {horizon}분 변화 {move_pct:+.2f}% (기준 ±{threshold:.2f}%)",
+        f"• 완료봉 변화: 1분 {_safe_float(rapid_move.get('change_1m_pct'), 0.0):+.2f}% "
+        f"| 2분 {_safe_float(rapid_move.get('change_2m_pct'), 0.0):+.2f}% "
+        f"| 3분 {_safe_float(rapid_move.get('change_3m_pct'), 0.0):+.2f}%",
+        "• 판정 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% (3분까지만)",
+        "• 처리: Vertex 피봇 확정과 독립된 급변 감지 알림입니다.",
+        "• 공식 방향·실제 주문은 변경하지 않으며 기존 AUTO/세션/잔고/주문 보호를 유지합니다.",
+    ])
+    sender = globals().get("send_telegram_message")
+    if not callable(sender):
+        return False
+    try:
+        sent = bool(sender(message, apply_direction_light=False))
+    except Exception as exc:
+        sent = False
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_RAPID_MOVE_TELEGRAM_ERROR",
+                f"⚠️ [USA RAPID MOVE] Telegram 전송 오류 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}",
+                interval_sec=60,
+            )
+    if not sent:
+        return False
+
+    market_state["usa_rapid_move_active_direction"] = direction
+    market_state["usa_rapid_move_active_source_key"] = source_key
+    _market_regime_state_save()
+    logger = globals().get("log_to_file")
+    if callable(logger):
+        logger(
+            f"🚨 [USA RAPID MOVE] {direction} | SOXL | "
+            f"horizon={horizon}m | move={move_pct:+.2f}% | "
+            f"threshold=±{threshold:.2f}% | source={source_key} | "
+            "Vertex direction/order unchanged"
+        )
+    return True
+
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Use completed 15m SOXL structure for direction and 1m structure for entry timing."""
     now_kst = _as_kst_datetime(now_kst)
@@ -4038,6 +4126,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if last_entry_direction not in {"BULLISH", "BEARISH"}:
         last_entry_direction = ""
 
+    rapid_move = evaluate_usa_rapid_move([], now_ts=now_ts)
+
     def _wait(reason, source_key="", diagnostics=None):
         reason = str(reason or "역피봇 데이터 대기")
         diagnostics = diagnostics if isinstance(diagnostics, dict) else {}
@@ -4107,6 +4197,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             "soxl_completed_1m_age_sec": diagnostics.get("latest_1m_age_sec"),
             "data_status": "DATA_WAIT",
             "trade_signal": trade_signal,
+            "rapid_move": rapid_move,
         }
 
     if state_unavailable:
@@ -4124,6 +4215,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         )
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
+    rapid_move = evaluate_usa_rapid_move(
+        bars_1m if isinstance(bars_1m, list) else [],
+        now_ts=now_ts,
+    )
     if not isinstance(bars_1m, list) or len(bars_1m) < 6:
         count = len(bars_1m) if isinstance(bars_1m, list) else 0
         latest = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
@@ -4369,6 +4464,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "exit_bearish_position": bool(direction_changed and previous_direction == "BEARISH"),
         "setup_key": str(entry_vertex.get("pivot_key") or "") if entry_direction else str(direction_vertex.get("pivot_key") or ""),
         "source_key": source_key,
+        "rapid_move": rapid_move,
         "session": session,
         "cycle_key": str(cycle_key),
         "soxl_age_sec": age,
@@ -5680,6 +5776,14 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result["vertex_detection"] = _market_regime_usa_vertex_detection_snapshot(
         snapshot, now_kst=now_kst
     )
+    vertex_observation = result.get("vertex_detection")
+    rapid_observation = (
+        vertex_observation.get("rapid_move")
+        if isinstance(vertex_observation, dict) else None
+    )
+    _market_regime_notify_usa_rapid_move(
+        rapid_observation, now_kst=now_kst
+    )
     score_elapsed = time.perf_counter() - score_started
 
     # Compare the AI candidate in parallel only. The baseline result above
@@ -5794,6 +5898,7 @@ def usa_market_regime_thread():
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
         "| 공식 방향=SOXL Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인) "
+        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (피봇 독립·관찰 전용) "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
@@ -5882,6 +5987,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_kor_tick",
         "_market_regime_usa_flash_crash_snapshot",
         "_market_regime_apply_usa_flash_crash",
+        "_market_regime_notify_usa_rapid_move",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     # Rebound functions resolve globals from server.py, not this module.
@@ -5900,6 +6006,7 @@ def install_market_regime_runtime(namespace):
         "resolve_vertex_timeframe_alignment": resolve_vertex_timeframe_alignment,
         "analyze_usa_vertex_detection": analyze_usa_vertex_detection,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
+        "evaluate_usa_rapid_move": evaluate_usa_rapid_move,
         "dispatch_trade_event": dispatch_trade_event,
         "format_strategy_snapshot": format_strategy_snapshot,
         "is_strategy_signal": is_strategy_signal,
