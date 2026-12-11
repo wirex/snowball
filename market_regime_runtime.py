@@ -4384,7 +4384,7 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
             stamp /= 1000.0
         try:
             bar_time = (
-                datetime.fromtimestamp(stamp, tz=kst).strftime("%m-%d %H:%M")
+                datetime.fromtimestamp(stamp, tz=kst).strftime("%Y-%m-%d %H:%M")
                 if stamp > 0 else "시각 N/A"
             )
         except (OverflowError, OSError, ValueError):
