@@ -13,3 +13,6 @@
 ## Diagnostics
 - Rapid-move status reports the triggering 1m/2m/3m window, signed move, and configured threshold.
 - Regression coverage includes exact threshold boundaries, alternating direction sequences, and rejection of 4m-only moves.
+
+## Version
+- server.py, decision_engine.py, and forecast_engine.py declare VERSION = "12.11.20".
