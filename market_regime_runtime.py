@@ -1028,6 +1028,11 @@ def _market_regime_status_message(
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
             "• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산",
             (
+                f"• SOXL 데이터: 완료 1분봉 {vertex_signal.get('soxl_completed_1m_count', 'N/A')}개 "
+                f"| 완료 15분봉 {vertex_signal.get('soxl_completed_15m_count', 'N/A')}개 "
+                f"| 최신 1분봉 시각 {vertex_signal.get('soxl_completed_bar_timestamp') or vertex_signal.get('soxl_completed_1m_timestamp') or 'N/A'}"
+            ),
+            (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
                 "• 구조 판정: 당일 누적 피봇 HH+HL=BULLISH / LH+LL=BEARISH / 혼합·피봇 부족=WAIT"
@@ -3993,8 +3998,18 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if last_entry_direction not in {"BULLISH", "BEARISH"}:
         last_entry_direction = ""
 
-    def _wait(reason, source_key=""):
+    def _wait(reason, source_key="", diagnostics=None):
         reason = str(reason or "역피봇 데이터 대기")
+        diagnostics = diagnostics if isinstance(diagnostics, dict) else {}
+        wait_diag = {"session": session, "cycle_key": str(cycle_key or ""), **diagnostics}
+        keepalive = globals().get("log_event_keepalive")
+        if callable(keepalive):
+            keepalive(
+                "USA_VERTEX_SOXL_DATA_WAIT",
+                "⏳ [USA] [SOXL VERTEX DATA WAIT] " + reason + " | "
+                + " ".join(f"{key}={value}" for key, value in wait_diag.items()),
+                interval_sec=60,
+            )
         ready = previous_direction in {"BULLISH", "BEARISH"}
         vertex = {
             "ready": ready,
@@ -4039,6 +4054,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             "soxl": {"reason": reason, "diagnostic": vertex["diagnostic"]},
             "reason": reason,
             "session": session,
+            "soxl_completed_1m_count": diagnostics.get("one_minute_count"),
+            "soxl_completed_1m_timestamp": diagnostics.get("latest_1m_timestamp"),
+            "soxl_completed_15m_count": diagnostics.get("fifteen_minute_count"),
             "trade_signal": trade_signal,
         }
 
@@ -4059,17 +4077,35 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
     if not isinstance(bars_1m, list) or len(bars_1m) < 6:
         count = len(bars_1m) if isinstance(bars_1m, list) else 0
-        return _wait(f"SOXL 완료 1분봉 부족({count}/6)")
+        latest = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
+        return _wait(
+            f"SOXL 완료 1분봉 부족({count}/6)",
+            diagnostics={"one_minute_count": count, "latest_1m_timestamp": latest.get("timestamp")},
+        )
     latest_1m = bars_1m[-1] if isinstance(bars_1m[-1], dict) else {}
     stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
     age = max(0.0, now_ts - (stamp_1m + 60.0)) if stamp_1m > 0 else 999999.0
     if stamp_1m <= 0.0 or age > USA_VERTEX_SOXL_MAX_BAR_AGE_SEC:
-        return _wait(f"SOXL 완료 1분봉 지연({age:.0f}s)")
+        return _wait(
+            f"SOXL 완료 1분봉 지연({age:.0f}s)",
+            diagnostics={
+                "one_minute_count": len(bars_1m),
+                "latest_1m_timestamp": stamp_1m,
+                "latest_1m_age_sec": round(age, 1),
+            },
+        )
 
     bars_15m = aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)
     if not isinstance(bars_15m, list) or len(bars_15m) < 6:
         count = len(bars_15m) if isinstance(bars_15m, list) else 0
-        return _wait(f"SOXL 완료 15분봉 부족({count}/6) — 각 15분봉은 15개 완료 1분봉으로 구성")
+        return _wait(
+            f"SOXL 완료 15분봉 부족({count}/6) — 각 15분봉은 15개 완료 1분봉으로 구성",
+            diagnostics={
+                "one_minute_count": len(bars_1m),
+                "latest_1m_timestamp": stamp_1m,
+                "fifteen_minute_count": count,
+            },
+        )
     latest_15m = bars_15m[-1] if isinstance(bars_15m[-1], dict) else {}
     stamp_15m = _safe_float(latest_15m.get("timestamp"), 0.0)
     quote = snapshot.get("SOXL") if isinstance(snapshot, dict) else {}
@@ -4290,6 +4326,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "soxl_source_timestamp": stamp_1m,
         "soxl_completed_bar_timestamp": stamp_1m,
         "soxl_completed_bar_close": _safe_float(latest_1m.get("close"), 0.0),
+        "soxl_completed_1m_count": len(bars_1m),
         "soxl_completed_15m_timestamp": stamp_15m,
         "soxl_completed_15m_count": len(bars_15m),
         "vertex": vertex,
