@@ -183,7 +183,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.11"
+VERSION = "12.11.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
