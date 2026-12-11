@@ -1960,6 +1960,19 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             route.update({
                 "timestamp": route_1m[-1]["timestamp"] if route_1m else None,
                 "completed_bars": len(route_1m),
+                "latest_source_timezone": (
+                    route_1m[-1].get("_source_timezone") if route_1m else None
+                ),
+                "latest_raw_local_clock": (
+                    f"{route_1m[-1].get('_raw_local_date') or ''} "
+                    f"{route_1m[-1].get('_raw_local_time') or ''}".strip()
+                    if route_1m else None
+                ),
+                "latest_raw_kst_clock": (
+                    f"{route_1m[-1].get('_raw_kst_date') or ''} "
+                    f"{route_1m[-1].get('_raw_kst_time') or ''}".strip()
+                    if route_1m else None
+                ),
                 "trend_ready": bool(route_trend.get("ready")),
                 "trend_bars": route_trend.get("five_minute_bars", 0),
                 "status": (

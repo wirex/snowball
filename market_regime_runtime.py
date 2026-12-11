@@ -900,8 +900,17 @@ def _market_regime_usa_vertex_direction_result(result):
         direction = "WAIT"
     output["composite_reference"] = reference
     output["direction_source"] = "VERTEX_DETECTION_V2"
+    output["last_confirmed_direction"] = str(
+        vertex_signal.get("last_confirmed_direction")
+        or (vertex_signal.get("vertex") or {}).get("previous_direction")
+        or ""
+    ).upper().strip()
+    output["data_status"] = str(vertex_signal.get("data_status") or "").upper()
     output["direction"] = direction
-    output["status"] = "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT"
+    output["status"] = (
+        "DATA_WAIT" if output["data_status"] == "DATA_WAIT"
+        else "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT"
+    )
     output["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
     source_key = str(vertex_signal.get("source_key") or "").strip()
     if source_key:
@@ -1010,10 +1019,22 @@ def _market_regime_status_message(
             else:
                 progress = "• 진입 단계: BEARISH 유지 — 최근 고점·저점 피봇 하락 구조 유지 (추가 매수 없음)"
         else:
-            progress = (
-                "• 진입 단계: 역피봇 감시 대기 — "
-                + str(vertex.get("reason") or "최근 10개 완료 1분봉의 피봇 HH/HL 또는 LH/LL 비교 대기")
-            )
+            last_confirmed = str(
+                vertex_signal.get("last_confirmed_direction")
+                or vertex.get("last_confirmed_direction")
+                or vertex.get("previous_direction")
+                or "WAIT"
+            ).upper().strip()
+            if status == "DATA_WAIT" and last_confirmed in {"BULLISH", "BEARISH"}:
+                progress = (
+                    f"• 현재 데이터: DATA_WAIT — 마지막 확정 방향 {last_confirmed} 보존 "
+                    "| 신규 방향·진입·반전 판정 및 주문 신호 없음"
+                )
+            else:
+                progress = (
+                    "• 진입 단계: 역피봇 감시 대기 — "
+                    + str(vertex.get("reason") or "최근 2개 확정 피봇 고점·저점 비교 대기")
+                )
         previous_pivot = vertex.get("previous_pivot_high")
         latest_pivot = vertex.get("latest_pivot_high")
         previous_price = _safe_float((previous_pivot or {}).get("price"), None)
@@ -1024,6 +1045,11 @@ def _market_regime_status_message(
             f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: {labels.get(direction, direction)}",
             f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
             progress,
+            (
+                f"• 마지막 확정 방향: {vertex_signal.get('last_confirmed_direction')}"
+                if status == "DATA_WAIT" and vertex_signal.get("last_confirmed_direction")
+                else "• 현재 공식 방향은 최신 완료봉으로 확인됨"
+            ),
             f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
             "• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산",
@@ -1031,6 +1057,11 @@ def _market_regime_status_message(
                 f"• SOXL 데이터: 완료 1분봉 {vertex_signal.get('soxl_completed_1m_count', 'N/A')}개 "
                 f"| 완료 15분봉 {vertex_signal.get('soxl_completed_15m_count', 'N/A')}개 "
                 f"| 최신 1분봉 시각 {vertex_signal.get('soxl_completed_bar_timestamp') or vertex_signal.get('soxl_completed_1m_timestamp') or 'N/A'}"
+                + (
+                    f" | 최신 완료봉 지연 {float(vertex_signal.get('soxl_completed_1m_age_sec')):.0f}초"
+                    if _safe_float(vertex_signal.get("soxl_completed_1m_age_sec"), None) is not None
+                    else ""
+                )
             ),
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
@@ -1368,6 +1399,15 @@ def _market_regime_status_message(
                     route_status = str(route.get("status") or "UNKNOWN")
                     route_bars = int(_safe_float(route.get("trend_bars"), 0) or 0)
                     route_summary = f"{route_exchange}:{route_status}/{route_bars}x5m"
+                    source_timezone = str(route.get("latest_source_timezone") or "").strip()
+                    raw_local_clock = str(route.get("latest_raw_local_clock") or "").strip()
+                    raw_kst_clock = str(route.get("latest_raw_kst_clock") or "").strip()
+                    if source_timezone or raw_local_clock or raw_kst_clock:
+                        route_summary += (
+                            f" latest_source={source_timezone or '?'}"
+                            f" local={raw_local_clock or '-'}"
+                            f" kst={raw_kst_clock or '-'}"
+                        )
                     for label, fetch_key in (("5m", "five_minute_fetch"), ("1m", "one_minute_fetch")):
                         fetch = route.get(fetch_key)
                         if not isinstance(fetch, dict) or not fetch:
@@ -4010,11 +4050,15 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                 + " ".join(f"{key}={value}" for key, value in wait_diag.items()),
                 interval_sec=60,
             )
-        ready = previous_direction in {"BULLISH", "BEARISH"}
+        # A retained direction is historical context, not a fresh live verdict.
+        # Stale/missing candles must publish DATA_WAIT and never authorize a trade.
+        ready = False
         vertex = {
-            "ready": ready,
-            "direction": previous_direction or "WAIT",
+            "ready": False,
+            "direction": "WAIT",
             "previous_direction": previous_direction or "WAIT",
+            "last_confirmed_direction": previous_direction or "WAIT",
+            "data_status": "DATA_WAIT",
             "previous_pivot_high": dict(previous_pivot) if previous_pivot else None,
             "latest_pivot_high": dict(previous_pivot) if previous_pivot else None,
             "previous_pivot_low": dict(previous_pivot_low) if previous_pivot_low else None,
@@ -4025,15 +4069,16 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             "entry_direction": "",
             "reason": reason,
             "diagnostic": (
-                f"VERTEX_DETECTION_V2 | 15분봉 방향={previous_direction or 'WAIT'} "
-                f"| 1분봉 진입 대기 | {reason}"
+                f"VERTEX_DETECTION_V2 | 현재 데이터=DATA_WAIT "
+                f"| 마지막 확정 방향={previous_direction or 'WAIT'} "
+                f"| 신규 15분봉 판정 미실행 | {reason}"
             ),
         }
         trade_signal = make_strategy_signal(
             market="USA",
             strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
             source_key=source_key,
-            status="READY" if ready else "WAIT",
+            status="WAIT",
             reason=reason,
             evidence={
                 "summary": reason,
@@ -4042,8 +4087,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             },
         )
         return {
-            "ready": ready,
-            "market_direction": previous_direction or "WAIT",
+            "ready": False,
+            "market_direction": "WAIT",
+            "last_confirmed_direction": previous_direction or "WAIT",
+            "data_status": "DATA_WAIT",
             "market_direction_reason": reason,
             "entry_direction": "",
             "exit_bullish_position": False,
@@ -4057,6 +4104,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             "soxl_completed_1m_count": diagnostics.get("one_minute_count"),
             "soxl_completed_1m_timestamp": diagnostics.get("latest_1m_timestamp"),
             "soxl_completed_15m_count": diagnostics.get("fifteen_minute_count"),
+            "soxl_completed_1m_age_sec": diagnostics.get("latest_1m_age_sec"),
+            "data_status": "DATA_WAIT",
             "trade_signal": trade_signal,
         }
 
@@ -5744,7 +5793,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXL Vertex Detection V1 역피봇 고점 "
+        "| 공식 방향=SOXL Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인) "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
