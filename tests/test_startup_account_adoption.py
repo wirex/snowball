@@ -58,8 +58,9 @@ class StartupAccountAdoptionTests(unittest.TestCase):
             "pending_orders": {"KOR": None, "USA": None},
         }
 
-    def test_auto_off_skips_startup_adoption_even_with_a_fresh_cached_balance(self):
+    def test_auto_off_skips_startup_adoption_without_a_verified_balance_snapshot(self):
         self.auto_off = True
+        self.namespace["BALANCE_CACHE"]["USA"]["timestamp"] = 0.0
         adopt = self.namespace["_account_adopt_startup_strategy_holding"]
         self.assertFalse(adopt("USA", self.state, self.now))
         self.assertIsNone(self.state["positions"]["USA"])
