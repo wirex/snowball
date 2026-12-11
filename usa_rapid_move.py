@@ -1,14 +1,15 @@
 """Independent 1m/2m/3m rapid-move classifier for completed USA SOXL bars.
 
-This module only classifies price movement. It does not change Vertex direction
-or submit, approve, or cancel broker orders.
+This module classifies completed-bar price movement only. The runtime consumes
+its result as an official Vertex override and routes any trade through the
+existing AUTO, account, session, order, and risk safeguards.
 """
 from __future__ import annotations
 
 from typing import Any, Mapping
 
 
-RAPID_MOVE_THRESHOLDS = ((1, 1.00), (2, 1.25), (3, 1.50))
+RAPID_MOVE_THRESHOLDS = ((1, 1.00), (2, 1.40), (3, 1.70))
 MAX_GAP_SECONDS = 90.0
 MAX_BAR_AGE_SECONDS = 180.0
 THRESHOLD_EPSILON_PCT = 1e-9
