@@ -49,8 +49,8 @@ class VertexDetectionV3Tests(unittest.TestCase):
 
     def test_v3_waits_when_only_six_completed_bars_are_available(self):
         rows = make_bars([9.8, 10.2, 11.0, 12.0, 11.8, 11.5])
-        result = analyze_vertex_detection_v3(rows, 11.5)
-        self.assertEqual(result["direction"], "WAIT")
+        result = analyze_vertex_detection_v3(rows, 11.5, previous_direction="BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
         self.assertIn("6/7", result["reason"])
         self.assertEqual(result["timeframe"], "1M_4L_3R")
 
@@ -115,6 +115,24 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertFalse(result["direction_changed"])
         self.assertFalse(result["breakout_confirmed"])
 
+    def test_lower_inverse_pivot_and_one_close_below_baseline_do_not_bootstrap_bearish(self):
+        rows = make_bars([101.0] * 7, closes=[99.0] * 7)
+        history = [
+            pivot(BASE_TS - 600, 10, 100.0),
+            pivot(BASE_TS - 300, 15, 99.0),
+        ]
+        result = analyze_vertex_detection_v3(
+            rows,
+            99.0,
+            previous_direction="",
+            previous_pivot_high=None,
+            pivot_high_history=history,
+        )
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["trigger_type"], "PIVOT_BASELINE_WAIT")
+        self.assertEqual(result["entry_direction"], "")
+
     def test_higher_inverse_pivot_reverses_bearish_to_bullish(self):
         rows = make_bars([99.0] * 7, closes=[98.9] * 7)
         previous = pivot(BASE_TS - 600, 10, 100.0)
@@ -130,20 +148,58 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertTrue(result["direction_changed"])
         self.assertEqual(result["entry_direction"], "BULLISH")
 
-    def test_usa_adapter_maps_v3_bullish_to_soxl_and_bearish_to_soxs(self):
+    def test_usa_adapter_does_not_flip_on_one_inverse_pivot_close(self):
         rows = make_bars([100.5] * 7, lows=[100.0] * 6 + [98.0],
                          closes=[100.2] * 6 + [99.9])
-        bearish = analyze_usa_vertex_detection_v3(
+        signal = analyze_usa_vertex_detection_v3(
             rows,
             soxl_price=99.9,
-            source_key="SOXL:V3:test",
+            source_key="SOXL:V3:single-close",
             previous_direction="BULLISH",
             previous_pivot_high=pivot(BASE_TS - 60, 20, 100.0),
         )
         self.assertEqual(STRATEGY_ID_V3, "VERTEX_DETECTION_V3")
-        self.assertEqual(bearish["trade_signal"]["strategy_id"], STRATEGY_ID_V3)
-        self.assertEqual(bearish["trade_signal"]["entry"]["ticker"], "SOXS")
-        self.assertEqual(bearish["trade_signal"]["entry"]["direction"], "BEARISH")
+        self.assertEqual(signal["market_direction"], "BULLISH")
+        self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "")
+        self.assertEqual(signal["trade_signal"]["entry"]["direction"], "")
+        self.assertFalse(signal["trade_signal"]["exit_by_direction"]["BULLISH"]["triggered"])
+
+    def test_usa_adapter_maps_five_decline_reversal_to_soxs_without_trigger_type_error(self):
+        highs = [10, 11, 12, 13, 12, 11, 10, 9, 8]
+        lows = [9, 10, 11, 12, 11, 10, 9, 8, 7]
+        closes = [9.5, 10.5, 11.5, 12.5, 11.5, 10.5, 9.5, 8.5, 7.5]
+        signal = analyze_usa_vertex_detection_v3(
+            make_bars(highs, lows, closes),
+            soxl_price=7.5,
+            source_key="SOXL:V3:five-declines",
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS - 60, 20, 100.0),
+        )
+        self.assertEqual(signal["market_direction"], "BEARISH")
+        self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "SOXS")
+        self.assertEqual(signal["trade_signal"]["entry"]["direction"], "BEARISH")
+        self.assertEqual(
+            signal["trade_signal"]["entry"]["reason_code"],
+            "VERTEX_V3_STANDARD_PIVOT_5_BAR_DECLINE",
+        )
+        self.assertTrue(signal["exit_by_direction"]["BULLISH"]["triggered"])
+        self.assertEqual(
+            signal["trade_signal"]["exit_by_direction"]["BULLISH"]["reason_code"],
+            "VERTEX_V3_STANDARD_PIVOT_5_BAR_DECLINE",
+        )
+
+    def test_adapter_initializes_trigger_type_before_exit_reason_mapping(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1] / "vertex_detection.py"
+        code = source.read_text(encoding="utf-8")
+        start = code.index("def analyze_usa_vertex_detection_v3(")
+        end = code.find("\ndef ", start + 1)
+        adapter = code[start:end if end >= 0 else None]
+        self.assertLess(
+            adapter.index('trigger_type = str(vertex.get("trigger_type") or "")'),
+            adapter.index("exit_by_direction = {"),
+        )
+
 
 
     def test_five_consecutive_declines_after_standard_pivot_confirm_bearish(self):
@@ -246,6 +302,7 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertNotIn("confirmed_pivot_lows(", v3)
         self.assertNotIn("pivot_low_history", v3)
         self.assertNotIn("ATR", v3)
+        self.assertNotIn("latest_close < float(prior_high[\"price\"])", v3)
 
     def test_v3_has_no_pivot_low_or_atr_exit_dependency(self):
         result = analyze_vertex_detection_v3(

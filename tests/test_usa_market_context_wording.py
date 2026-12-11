@@ -28,10 +28,12 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime[start:end]
         self.assertIn('"SOXL", 1, max_bars=1600', snapshot)
-        self.assertIn("len(bars_1m) < 7", snapshot)
+        self.assertIn("minimum_bars = 6 if not previous_direction else 7", snapshot)
         self.assertIn("pivot_high_history=pivot_high_history", snapshot)
         self.assertIn('"1M_4L_3R"', snapshot)
         self.assertIn('f"SOXL:1m:{int(stamp_1m)}"', snapshot)
+        self.assertIn("_market_regime_usa_vertex_seven_bar_state_log(bars_1m)", snapshot)
+        self.assertLess(snapshot.index("_market_regime_usa_vertex_seven_bar_state_log(bars_1m)"), snapshot.index("evaluate_usa_rapid_move(bars_1m"))
         self.assertNotIn("bars_15m", snapshot)
         self.assertNotIn("aggregate_completed_15m_bars", snapshot)
         self.assertNotIn("resolve_vertex_timeframe_alignment", snapshot)
