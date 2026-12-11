@@ -94,6 +94,54 @@ def aggregate_completed_15m_bars(minute_bars, *, now_ts=None):
 
 
 
+
+def detect_rapid_move_1m(candles, *, threshold_pct=1.5):
+    """Classify a completed one-minute close-to-close shock, and nothing else.
+
+    Three/five-minute returns and candle ranges intentionally do not participate
+    in the strategy router. Equality with the configured threshold is a shock.
+    """
+    rows = _clean_bars(candles)
+    threshold = max(0.01, _finite(threshold_pct, 1.5))
+    if len(rows) < 2:
+        return {
+            "detected": False, "direction": "", "move_pct": None,
+            "threshold_pct": threshold, "timestamp": None,
+            "reason": "완료 1분봉 2개 미만",
+        }
+    previous = rows[-2]
+    latest = rows[-1]
+    previous_close = _finite(previous.get("close"), None)
+    latest_close = _finite(latest.get("close"), None)
+    if previous_close is None or latest_close is None or previous_close <= 0:
+        return {
+            "detected": False, "direction": "", "move_pct": None,
+            "threshold_pct": threshold, "timestamp": latest.get("timestamp"),
+            "reason": "완료 1분봉 종가 데이터 오류",
+        }
+    move_pct = (latest_close / previous_close - 1.0) * 100.0
+    detected = abs(move_pct) >= threshold
+    direction = (
+        "BULLISH" if detected and move_pct > 0
+        else "BEARISH" if detected and move_pct < 0
+        else ""
+    )
+    return {
+        "detected": detected,
+        "direction": direction,
+        "move_pct": round(move_pct, 6),
+        "threshold_pct": round(threshold, 6),
+        "timestamp": float(latest["timestamp"]),
+        "previous_close": previous_close,
+        "latest_close": latest_close,
+        "reason": (
+            "1분 급등" if direction == "BULLISH"
+            else "1분 급락" if direction == "BEARISH"
+            else "정상 변동"
+        ),
+    }
+
+
 def filter_vertex_bars_after_rapid_move(minute_bars, event_timestamp, *, now_ts=None):
     """Discard every pre-shock candle and rebuild only fully post-shock 15m bars.
 
