@@ -4083,6 +4083,144 @@ def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key
     }
 
 
+
+def _market_regime_usa_vertex_rapid_move_override_signal(
+    event, *, session, completed_1m_count, guard_active, new_event
+):
+    """Publish the rapid-move direction before V2, without creating a BUY during the guard."""
+    event = event if isinstance(event, dict) else {}
+    direction = str(event.get("direction") or "").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        return None
+    previous_direction = str(event.get("previous_direction") or "").upper().strip()
+    if previous_direction not in {"BULLISH", "BEARISH"}:
+        previous_direction = ""
+    direction_changed = bool(
+        new_event and previous_direction and previous_direction != direction
+    )
+    event_key = str(event.get("key") or "").strip()
+    event_key = event_key or (
+        f"USA_RAPID_MOVE:{_safe_float(event.get('timestamp'), 0.0):.0f}:{direction}"
+    )
+    move_4m = _safe_float(event.get("move_4m_pct"), None)
+    move_4m_from = _safe_float(event.get("move_4m_from_price"), None)
+    move_4m_to = _safe_float(event.get("move_4m_to_price"), None)
+    move_text = (
+        f"4분 누적 {move_4m:+.2f}%"
+        if move_4m is not None else str(event.get("reason") or "급변동 기준 충족")
+    )
+    if move_4m_from is not None and move_4m_to is not None:
+        move_text += f" ({move_4m_from:.4f}→{move_4m_to:.4f})"
+    reason = (
+        f"급락·급등 필터 최우선 적용 — {direction} | {move_text} "
+        "| 기존 역피봇 이력 초기화, 급변동 이후 데이터로 V2 재계산"
+    )
+    if guard_active:
+        reason += " | 급변동 안정화 대기 — 신규 자동매수 차단, 청산·손절 허용"
+    else:
+        reason += " | 급변동 보호 해제 — 새 역피봇 구조 재구축 대기"
+
+    exit_by_direction = {
+        "BULLISH": {
+            "triggered": bool(direction_changed and previous_direction == "BULLISH"),
+            "signal_direction": direction if direction_changed else "",
+            "signal_key": event_key if direction_changed else "",
+            "reason_code": "VERTEX_RAPID_MOVE_REVERSAL" if direction_changed else "",
+            "reason": reason if direction_changed else "",
+        },
+        "BEARISH": {
+            "triggered": bool(direction_changed and previous_direction == "BEARISH"),
+            "signal_direction": direction if direction_changed else "",
+            "signal_key": event_key if direction_changed else "",
+            "reason_code": "VERTEX_RAPID_MOVE_REVERSAL" if direction_changed else "",
+            "reason": reason if direction_changed else "",
+        },
+    }
+    icon = "🟢" if direction == "BULLISH" else "🔴"
+    structure = "RAPID_MOVE_UP" if direction == "BULLISH" else "RAPID_MOVE_DOWN"
+    diagnostic = (
+        f"VERTEX_DETECTION_V2 | RAPID_MOVE_PRIORITY | direction={direction} "
+        f"| {move_text} | event={event_key} | post-shock pivot history reset"
+    )
+    vertex = {
+        "algorithm": "VERTEX_DETECTION_V2",
+        "timeframe": "15M_DIRECTION_1M_ENTRY",
+        "ready": True,
+        "direction": direction,
+        "previous_direction": previous_direction or "WAIT",
+        "last_confirmed_direction": direction,
+        "data_status": "RAPID_MOVE_OVERRIDE",
+        "structure_pattern": structure,
+        "previous_pivot_high": None,
+        "latest_pivot_high": None,
+        "previous_pivot_low": None,
+        "latest_pivot_low": None,
+        "pivot_highs": [],
+        "pivot_lows": [],
+        "new_vertex": False,
+        "direction_changed": direction_changed,
+        "bootstrap": not bool(previous_direction),
+        "entry_direction": "",
+        "rapid_move_override": True,
+        "rapid_move_guard_active": bool(guard_active),
+        "rapid_move_event": dict(event),
+        "reason": reason,
+        "diagnostic": diagnostic,
+    }
+    trade_signal = make_strategy_signal(
+        market="USA",
+        strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
+        source_key=event_key,
+        status="READY",
+        entry={
+            "direction": "",
+            "ticker": "",
+            "signal_key": "",
+            "reason_code": "",
+            "reason": "",
+        },
+        exit_by_direction=exit_by_direction,
+        evidence={
+            "summary": reason,
+            "observations": [{
+                "symbol": "SOXL",
+                "structure": structure,
+                "price": move_4m_to,
+                "currency": "$",
+                "rapid_move_4m_pct": move_4m,
+                "rapid_move_start_price": move_4m_from,
+                "rapid_move_end_price": move_4m_to,
+            }],
+            "confirmation": diagnostic,
+        },
+        reason=reason,
+    )
+    return {
+        "ready": True,
+        "market_direction": direction,
+        "last_confirmed_direction": direction,
+        "data_status": "RAPID_MOVE_OVERRIDE",
+        "market_direction_reason": reason,
+        "entry_direction": "",
+        "exit_bullish_position": bool(direction_changed and previous_direction == "BULLISH"),
+        "exit_bearish_position": bool(direction_changed and previous_direction == "BEARISH"),
+        "setup_key": event_key,
+        "source_key": event_key,
+        "session": session,
+        "soxl_completed_1m_count": int(completed_1m_count or 0),
+        "soxl_completed_15m_count": 0,
+        "vertex": vertex,
+        "soxl": {
+            "ready": True,
+            "structure_pattern": structure,
+            "reason": reason,
+            "diagnostic": diagnostic,
+        },
+        "reason": reason,
+        "trade_signal": trade_signal,
+    }
+
+
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Use completed 15m SOXL structure for direction and 1m structure for entry timing."""
     now_kst = _as_kst_datetime(now_kst)
