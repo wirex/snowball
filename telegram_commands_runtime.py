@@ -98,21 +98,19 @@ def handle_telegram_command(text, chat_id):
         parts, LIVE_CONFIG
     )
 
-    # AUTO OFF is a complete broker/account disconnect. Direct Telegram trading
-    # commands cannot bypass it; analysis and non-broker controls remain available.
+    # AUTO OFF blocks internal reconciliation and range-guard controls.
+    # Explicit manual-order commands are allowed through the server's temporary
+    # thread-local KIS scope; /clearpending and /range remain AUTO ON-only.
     if is_observation_mode() and (
-        cmd in {
-            "/b", "/bu", "/buy", "/sell", "/se", "/sw", "/switch", "/swich",
-            "/clearpending",
-        }
+        cmd in {"/clearpending"}
         or (cmd in ("/range", "/rg") and len(parts) >= 3)
     ):
         send_telegram_message(
-            "🔒 AUTO OFF — KIS 계좌/주문 API가 차단되어 있습니다.\n"
-            "• 잔고조회·주문·체결/미체결 조회·주문취소 모두 실행하지 않았습니다.\n"
-            "• KIS 계좌 기능을 사용하려면 먼저 /auto on 을 실행하세요."
+            "🔒 AUTO OFF — 일반 KIS 계좌/거래 API가 차단되어 있습니다.\n"
+            "• 자동 잔고조회·자동주문·자동 체결/미체결 대조·자동주문 취소는 중단되어 있습니다.\n"
+            "• 내부 미체결 대조/초기화와 가격범위 자동청산은 /auto on 이후에 사용할 수 있습니다."
         )
-        log_to_file(f"⛔ [AUTO OFF COMMAND GATE] KIS 명령 미실행 | {cmd}")
+        log_to_file(f"⛔ [AUTO OFF COMMAND GATE] 일반 KIS 명령 미실행 | {cmd}")
         return
 
     # 11.12.19: Persist manual trading/control commands even when validation,
@@ -219,7 +217,7 @@ def handle_telegram_command(text, chat_id):
             "⚙️ 자동매매 / 엔진 제어\n"
             "• /auto 또는 /at : 자동매매 ON/OFF 상태 조회\n"
             "• /auto on 또는 /at on : 자동매매 ON (실주문 허용)\n"
-            "• /auto off 또는 /at off : AUTO OFF (잔고·주문·체결조회·취소 등 KIS 계좌/거래 API 차단)\n"
+            "• /auto off 또는 /at off : 자동 잔고조회·자동주문·자동 체결대조 차단 (수동 /b·/buy·/sell·/switch는 계속 허용)\n"
             "• /fast : 빠른 반대 방향 자동 스위칭 설정 조회\n"
             "• /fast on : FAST SWITCH 경고 시 자동 /sw 전환\n"
             "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
@@ -573,8 +571,9 @@ def handle_telegram_command(text, chat_id):
             if not selected:
                 lines.append("⚠️ SETTING의 CURRENT_MODE 및 DUAL_MARKET_MONITOR_ENABLED를 확인하세요.")
             lines.extend([
-                "[공통] KIS 잔고조회·주문·체결대조는 AUTO ON 상태에서만 허용",
-                "[공통] 기존 보유분: AUTO ON 후 첫 유효한 확정 방향과 반대이면 즉시 매도 우선",
+                "[공통] 자동 KIS 잔고조회·자동주문·자동 체결대조는 AUTO ON 상태에서만 허용",
+                "[공통] AUTO OFF에서도 명시적 수동 /b·/buy·/sell·/switch 및 해당 주문의 잔고/체결 확인은 허용",
+                "[공통] 기존 보유분 자동 대조·자동 매도는 AUTO ON 후 첫 유효한 확정 방향에서 재개",
                 "[공통] 모든 주문은 시장별 SETTING 허용 시간과 잔고·주문·위험관리 검증을 거쳐 실행",
             ])
             return "\n".join(lines)
@@ -794,11 +793,11 @@ def handle_telegram_command(text, chat_id):
                     "⚠️ [/auto off] KIS 자동주문 차단은 적용됐지만 AUTO OFF 영구저장 실패"
                 )
             send_telegram_message(
-                f"{_auto_on_direction_light()} 자동매매 OFF — KIS 계좌/거래 API 완전 차단"
+                f"{_auto_on_direction_light()} 자동매매 OFF — 자동 KIS 계좌/거래 작업 차단"
                 + _auto_off_warning + "\n"
-                "잔고조회·주문·체결/미체결 조회·주문취소를 모두 중단합니다.\n"
-                "시장 시세/분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속됩니다.\n"
-                "모든 KIS 계좌/주문 기능은 /auto on 이후에만 사용할 수 있습니다.",
+                "자동 잔고조회·자동주문·자동 체결/미체결 대조·자동주문 취소를 중단합니다.\n"
+                "수동 /b·/buy·/sell·/switch는 AUTO OFF에서도 해당 명령의 잔고조회·주문·체결확인을 허용합니다.\n"
+                "시장 시세/분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속됩니다.",
                 apply_direction_light=False,
             )
         else:
@@ -855,7 +854,7 @@ def handle_telegram_command(text, chat_id):
         msg = (
             f"📊 SnowBall 시스템 상태 보고\n\n"
             f"• 시장 모드: {CURRENT_MODE}\n"
-            f"• 자동매매: {'🟢 ON (KIS 계좌/주문 허용)' if not is_observation_mode() else '🔴 OFF (KIS 계좌/주문 차단)'}\n"
+            f"• 자동매매: {'🟢 ON (자동 KIS 계좌/주문 허용)' if not is_observation_mode() else '🔴 OFF (자동 KIS 접근 차단 / 수동주문 허용)'}\n"
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 적용 엔진: {LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE', 'UNKNOWN')}\n"
@@ -971,16 +970,16 @@ def handle_telegram_command(text, chat_id):
         if manual_arg == "on":
             send_telegram_message(
                 "ℹ️ [MANUAL LEGACY SETTING] ON 기록 완료\n"
-                "• /manual 설정은 AUTO 권한과 별개이며, 실제 KIS 계좌/주문 기능은 /auto on이 필요합니다.\n"
-                "• AUTO OFF에서는 수동 명령을 포함한 모든 KIS 거래 API가 차단됩니다.\n"
+                "• /manual 설정은 자동매매 권한과 별개입니다.\n"
+                "• AUTO OFF에서도 명시적 수동 /b·/buy·/sell·/switch 주문은 허용됩니다.\n"
                 "• /auto 상태는 변경하지 않았습니다.",
                 apply_direction_light=False,
             )
         else:
             send_telegram_message(
                 "ℹ️ [MANUAL LEGACY SETTING] OFF 기록 완료\n"
-                "• /manual 설정과 관계없이 KIS 계좌/주문 기능은 /auto on에서만 허용됩니다.\n"
-                f"• 기존 수동 포지션 {tracked_count}개는 AUTO ON이 될 때까지 KIS 감시를 중단합니다.\n"
+                "• /manual 설정과 관계없이 자동 KIS 계좌/주문 기능은 /auto on에서만 허용됩니다.\n"
+                f"• 기존 수동 포지션 {tracked_count}개는 AUTO ON에서 KIS 손절/익절 감시를 재개합니다.\n"
                 "• /auto 상태는 변경하지 않았습니다.",
                 apply_direction_light=False,
             )
