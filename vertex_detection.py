@@ -1109,61 +1109,27 @@ def analyze_vertex_detection_v3(
             direction = "BULLISH"
             trigger_type = "BOOTSTRAP_HIGHER_INVERSE_PIVOT"
             result["structure_pattern"] = "HIGHER_INVERSE_PIVOT"
-        elif latest_close < float(prior_high["price"]):
-            direction = "BEARISH"
-            trigger_type = "BOOTSTRAP_INVERSE_PIVOT_CLOSE_BREAKDOWN"
-            breakdown = True
-            breakdown_level = float(prior_high["price"])
-            result["structure_pattern"] = "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+            result["reason"] = "초기 역피봇 고점 상승으로 BULLISH 기준 방향 설정"
         else:
+            # A lower inverse-pivot high is observational only. It must not
+            # establish BEARISH without the five completed close declines.
             direction = "WAIT"
             trigger_type = "PIVOT_BASELINE_WAIT"
             result["structure_pattern"] = "LOWER_INVERSE_PIVOT_NOT_BROKEN"
+            result["reason"] = (
+                "초기 역피봇 고점 하락만으로는 BEARISH 확정하지 않음 — "
+                "정피봇 고점 이후 5회 연속 종가 하락 또는 재시작 5회 연속 하락 확인 대기"
+            )
         result["bootstrap"] = True
         new_vertex = True
         result["previous_pivot_high"] = prior_high
         result["latest_pivot_high"] = latest_high
         result["high_change"] = round(high_change, 8)
         result["high_change_pct"] = round(high_change_pct, 6)
-        result["reason"] = (
-            "초기 역피봇 고점 상승으로 BULLISH 기준 방향 설정"
-            if direction == "BULLISH" else
-            f"초기 기준 역피봇 {breakdown_level:.4f} 아래 완료 1분봉 종가 — BEARISH 기준 방향 설정"
-            if direction == "BEARISH" else
-            "초기 역피봇 고점 하락만으로는 BEARISH 확정하지 않음 — 기준선 종가 이탈 대기"
-        )
     else:
-        # Check the old, already-confirmed horizontal level before advancing
-        # the baseline to a newly completed pivot. A single completed close
-        # below the level is sufficient; the intrabar low is never consulted.
-        if (
-            saved_direction == "BULLISH"
-            and prior_high is not None
-            and latest_close < float(prior_high["price"])
-        ):
-            direction = "BEARISH"
-            direction_changed = True
-            breakdown = True
-            breakdown_level = float(prior_high["price"])
-            trigger_type = "INVERSE_PIVOT_CLOSE_BREAKDOWN"
-            result["structure_pattern"] = "INVERSE_PIVOT_CLOSE_BREAKDOWN"
-            result["reason"] = (
-                f"완료 1분봉 종가 {latest_close:.4f}가 이전 역피봇 기준선 "
-                f"{breakdown_level:.4f} 아래로 하향 통과 — BEARISH"
-            )
-            if new_pivot is not None:
-                # Consume a pivot confirmed on the breakdown candle so the
-                # same pivot cannot be replayed as a fresh reversal next cycle.
-                latest_high = dict(new_pivot)
-                result["latest_pivot_high"] = dict(new_pivot)
-                result["high_change"] = round(
-                    float(new_pivot["price"]) - float(prior_high["price"]), 8
-                )
-                result["high_change_pct"] = round(
-                    (float(new_pivot["price"]) / float(prior_high["price"]) - 1.0) * 100.0,
-                    6,
-                )
-        elif new_pivot is not None and prior_high is not None:
+        # In V3 a one-close break of an inverse-pivot price is not a bearish
+        # trigger. BEARISH is emitted only by the five-close-decline block above.
+        if new_pivot is not None and prior_high is not None:
             high_change = float(new_pivot["price"]) - float(prior_high["price"])
             high_change_pct = high_change / float(prior_high["price"]) * 100.0
             if high_change > 0:
@@ -1181,7 +1147,7 @@ def analyze_vertex_detection_v3(
                 result["structure_pattern"] = "LOWER_INVERSE_PIVOT"
                 result["reason"] = (
                     "새 역피봇 고점 하락 관찰 — 이것만으로 BEARISH 전환하지 않고 "
-                    "이전 역피봇 기준선의 완료봉 종가 하향 이탈을 대기"
+                    "정피봇 고점 이후 완료 1분봉 종가 5회 연속 하락 확인 대기"
                     if direction == "BULLISH" else
                     "새 역피봇 고점 하락 관찰 — BEARISH 방향 유지"
                 )
