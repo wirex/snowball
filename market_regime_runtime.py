@@ -5981,11 +5981,24 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         if (
             auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
             and auto_flip_direction in {"BULLISH", "BEARISH"}
+            and official_direction in {"BULLISH", "BEARISH"}
             and auto_flip_direction != official_direction
         ):
             market_state["pending_flip_direction"] = ""
             market_state["pending_flip_reason"] = ""
             _market_regime_state_save()
+        if (
+            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and auto_flip_direction in {"BULLISH", "BEARISH"}
+            and official_direction not in {"BULLISH", "BEARISH"}
+        ):
+            # Keep the explicit startup switch while fresh official direction
+            # bars are temporarily unavailable; never buy from DATA_WAIT.
+            market_state["vertex_entry_candidate_direction"] = ""
+            market_state["vertex_entry_candidate_count"] = 0
+            market_state["vertex_entry_candidate_key"] = ""
+            _market_regime_state_save()
+            return False
         if (
             auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
             and auto_flip_direction in {"BULLISH", "BEARISH"}
