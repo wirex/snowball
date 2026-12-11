@@ -2211,6 +2211,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             "symbol": ticker,
             "source_symbol": ticker,
             "source": "KIS OpenAPI per-symbol SQLite",
+            "_diagnostic_only": True,
             "session": session,
             "request_pinc": pinc,
             "exchange_diagnostics": route_diagnostics,
@@ -3123,7 +3124,10 @@ def _refresh_usa_symbol_market_db(now_ts=None):
     _symbol_market_db_upsert_snapshot(
         "SOXL",
         soxl_snapshot if isinstance(soxl_snapshot, dict) else None,
-        fetch_status="READY" if isinstance(soxl_snapshot, dict) else "NO_DATA",
+        fetch_status=(
+            "READY" if isinstance(soxl_snapshot, dict)
+            and not bool(soxl_snapshot.get("_diagnostic_only")) else "NO_DATA"
+        ),
         last_error=soxl_error,
         now_ts=current_ts,
     )
