@@ -5979,6 +5979,14 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         if (
             auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
             and auto_flip_direction in {"BULLISH", "BEARISH"}
+            and auto_flip_direction != official_direction
+        ):
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
+            _market_regime_state_save()
+        if (
+            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and auto_flip_direction in {"BULLISH", "BEARISH"}
             and auto_flip_direction == official_direction
         ):
             # The startup grace expired, the old ETF is verified flat, and no
