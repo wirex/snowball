@@ -32,8 +32,10 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         first_off_check = balance.index("if is_observation_mode():")
         account_impl = balance.index("_account_balance_impl(mode=mode, force=force)")
         self.assertLess(first_off_check, account_impl)
-        self.assertIn("return 0.0, 0.0, {}", balance)
-        self.assertIn("return 0.0, 0.0, {}, 0.0, 0.0, {}", balance)
+        off_path = balance[:balance.index("return _account_balance_impl(mode=mode, force=force)")]
+        self.assertIn('BALANCE_CACHE.get("KOR", {})', off_path)
+        self.assertIn('BALANCE_CACHE.get("USA", {})', off_path)
+        self.assertNotIn("_account_balance_impl(", off_path)
         reset = _function(ACCOUNT, "reset_account_balance_cache")
         self.assertIn('for market in ("KOR", "USA")', reset)
         self.assertIn('"timestamp": 0.0', reset)
@@ -57,11 +59,15 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("with KIS_API_LOCK:", handler)
         self.assertIn("reset_account_balance_cache()", handler)
         self.assertIn("account_balance(mode=_candidate, force=True)", handler)
+        on_start = handler.index('if arg in ("on", "true", "1", "auto", "자동"):')
         off_start = handler.index('elif arg in ("off", "false", "0", "관망"):')
         off_end = handler.index("send_telegram_message(", off_start)
+        on_block = handler[on_start:off_start]
         off_block = handler[off_start:off_end]
+        self.assertIn("OBSERVATION_MODE = False", on_block)
+        self.assertIn("reset_account_balance_cache()", on_block)
         self.assertIn("OBSERVATION_MODE = True", off_block)
-        self.assertIn("reset_account_balance_cache()", off_block)
+        self.assertNotIn("reset_account_balance_cache()", off_block)
 
     def test_status_does_not_query_or_misreport_zero_balances_when_off(self):
         handler = _function(COMMANDS, "handle_telegram_command")
