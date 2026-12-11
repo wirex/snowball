@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.18
+# Version: 12.11.19
+# 12.11.19: Give USA rapid-move direction priority and restart V2 pivot history strictly after each shock.
 # 12.11.15: Throttle shared KIS balance refreshes and reduce stale pending-order wait noise without auto-clearing broker state.
 # 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
 # 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify V2 and KIS route clocks.
@@ -187,7 +188,7 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.18"
+VERSION = "12.11.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -966,9 +967,11 @@ LIVE_CONFIG = {
     "RAPID_MOVE_GUARD_RANGE_PCT_USA": 2.00,
     "_RAPID_MOVE_GUARD_STATE": {
         "KOR": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
-                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
+                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": "",
+                "event_bar": "", "event_timestamp": 0.0, "event_direction": ""},
         "USA": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
-                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
+                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": "",
+                "event_bar": "", "event_timestamp": 0.0, "event_direction": ""},
     },
     "PRICE_PATTERN_EXTREME_LOOKBACK_BARS": 10,
     "PRICE_PATTERN_CONFIRM_STEP_BARS": 5,
@@ -7934,6 +7937,7 @@ def update_rapid_move_guard(mode, source_df=None):
     st = states.setdefault(mode, {
         "active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
         "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": "",
+        "event_bar": "", "event_timestamp": 0.0, "event_direction": "",
     })
     now = time.time()
     if not LIVE_CONFIG.get("RAPID_MOVE_GUARD_ENABLED", True):
@@ -8025,6 +8029,14 @@ def update_rapid_move_guard(mode, source_df=None):
                 pause = max(30.0, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_PAUSE_SEC", 180.0) or 180.0))
                 prior_direction = str(st.get("direction") or "NEUTRAL").upper()
                 direction_changed = prior_direction != direction_info["direction"]
+                new_episode = bool(not prior_active or direction_changed)
+                event_timestamp = (
+                    float(pd.Timestamp(w["ts"].iloc[-1]).tz_localize(
+                        ZoneInfo("Asia/Seoul")
+                    ).timestamp())
+                    if new_episode and not pd.isna(w["ts"].iloc[-1])
+                    else float(st.get("event_timestamp", 0.0) or 0.0)
+                )
                 st.update({
                     "active": True,
                     "until": max(float(st.get("until", 0) or 0), now + pause),
@@ -8035,6 +8047,15 @@ def update_rapid_move_guard(mode, source_df=None):
                     "direction_label": direction_info["label"],
                     "direction_basis": direction_info["basis"],
                     "direction_move_pct": direction_info["move_pct"],
+                    # Keep one immutable timestamp for the whole shock episode.
+                    # A same-direction shock on later bars does not keep moving
+                    # the Vertex reset anchor; a new episode or direction flip does.
+                    "event_bar": key if new_episode else str(st.get("event_bar") or key),
+                    "event_timestamp": event_timestamp,
+                    "event_direction": (
+                        direction_info["direction"]
+                        if new_episode else str(st.get("event_direction") or direction_info["direction"])
+                    ),
                 })
                 _direction_value = direction_info.get("move_pct")
                 _direction_detail = (
