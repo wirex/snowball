@@ -6140,6 +6140,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_status_message", "_market_regime_read_last_usa_status_message_from_log",
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
+        "_market_regime_usa_vertex_seven_bar_state_log",
         "_market_regime_usa_vertex_detection_snapshot",
         "_market_regime_usa_rapid_move_strategy_signal",
         "_market_regime_usa_vertex_detection_basis_line",
