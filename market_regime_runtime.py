@@ -1030,7 +1030,7 @@ def _market_regime_status_message(
             (
                 f"• SOXL 데이터: 완료 1분봉 {vertex_signal.get('soxl_completed_1m_count', 'N/A')}개 "
                 f"| 완료 15분봉 {vertex_signal.get('soxl_completed_15m_count', 'N/A')}개 "
-                f"| 최신 1분봉 시각 {vertex_signal.get('soxl_completed_bar_timestamp') or 'N/A'}"
+                f"| 최신 1분봉 시각 {vertex_signal.get('soxl_completed_bar_timestamp') or vertex_signal.get('soxl_completed_1m_timestamp') or 'N/A'}"
             ),
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
