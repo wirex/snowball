@@ -86,7 +86,7 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertEqual(result["trigger_type"], "LOWER_INVERSE_PIVOT_OBSERVATION")
         self.assertEqual(result["entry_direction"], "")
 
-    def test_one_completed_close_below_previous_inverse_pivot_confirms_bearish(self):
+    def test_one_completed_close_below_inverse_pivot_does_not_confirm_bearish(self):
         rows = make_bars([100.5] * 7, lows=[100.0] * 6 + [98.0],
                          closes=[100.2] * 6 + [99.9])
         previous = pivot(BASE_TS - 60, 20, 100.0)
@@ -96,12 +96,11 @@ class VertexDetectionV3Tests(unittest.TestCase):
             previous_direction="BULLISH",
             previous_pivot_high=previous,
         )
-        self.assertEqual(result["direction"], "BEARISH")
-        self.assertTrue(result["direction_changed"])
-        self.assertTrue(result["breakout_confirmed"])
-        self.assertEqual(result["trigger_type"], "INVERSE_PIVOT_CLOSE_BREAKDOWN")
-        self.assertEqual(result["breakout_level"], 100.0)
-        self.assertEqual(result["entry_direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["direction_changed"])
+        self.assertFalse(result["breakout_confirmed"])
+        self.assertNotEqual(result["trigger_type"], "INVERSE_PIVOT_CLOSE_BREAKDOWN")
+        self.assertEqual(result["entry_direction"], "")
 
     def test_wick_below_inverse_pivot_does_not_confirm_bearish(self):
         rows = make_bars([100.5] * 7, lows=[100.0] * 6 + [98.0],
@@ -147,8 +146,108 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertEqual(bearish["trade_signal"]["entry"]["direction"], "BEARISH")
 
 
+    def test_five_consecutive_declines_after_standard_pivot_confirm_bearish(self):
+        highs = [10, 11, 12, 13, 12, 11, 10, 9, 8]
+        lows = [9, 10, 11, 12, 11, 10, 9, 8, 7]
+        closes = [9.5, 10.5, 11.5, 12.5, 11.5, 10.5, 9.5, 8.5, 7.5]
+        result = analyze_vertex_detection_v3(
+            make_bars(highs, lows, closes),
+            7.5,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS - 60, 20, 100.0),
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["direction_changed"])
+        self.assertTrue(result["breakout_confirmed"])
+        self.assertEqual(result["trigger_type"], "STANDARD_PIVOT_5_BAR_DECLINE")
+        self.assertEqual(result["standard_pivot_high"]["index"], 3)
+        self.assertEqual(result["bearish_declining_bar_count"], 5)
+        self.assertEqual(result["entry_direction"], "BEARISH")
 
-    def test_v3_has_no_standard_pivot_or_atr_exit_dependency(self):
+    def test_four_consecutive_declines_after_standard_pivot_do_not_confirm_bearish(self):
+        highs = [10, 11, 12, 13, 12, 11, 10, 9]
+        lows = [9, 10, 11, 12, 11, 10, 9, 8]
+        closes = [9.5, 10.5, 11.5, 12.5, 11.5, 10.5, 9.5, 8.5]
+        result = analyze_vertex_detection_v3(
+            make_bars(highs, lows, closes),
+            8.5,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS - 60, 20, 100.0),
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["bearish_declining_bar_count"], 4)
+
+    def test_restart_with_exactly_five_declines_bootstraps_bearish_after_six_bars(self):
+        closes = [20, 19, 18, 17, 16, 15]
+        result = analyze_vertex_detection_v3(
+            make_bars(closes, [value - 0.5 for value in closes], closes),
+            15,
+            previous_direction="",
+            previous_pivot_high=None,
+            pivot_high_history=[],
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["trigger_type"], "RESTART_5_BAR_DECLINE")
+        self.assertEqual(result["bearish_declining_bar_count"], 5)
+        self.assertEqual(result["entry_direction"], "BEARISH")
+
+    def test_restart_with_five_consecutive_declines_bootstraps_bearish(self):
+        closes = [20, 19, 18, 17, 16, 15, 14]
+        result = analyze_vertex_detection_v3(
+            make_bars(closes, [value - 0.5 for value in closes], closes),
+            14,
+            previous_direction="",
+            previous_pivot_high=None,
+            pivot_high_history=[],
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["bootstrap"])
+        self.assertTrue(result["direction_changed"])
+        self.assertEqual(result["trigger_type"], "RESTART_5_BAR_DECLINE")
+        self.assertEqual(result["bearish_declining_bar_count"], 6)
+        self.assertEqual(result["entry_direction"], "BEARISH")
+
+    def test_restart_decline_counter_resets_after_an_up_close(self):
+        closes = [20, 19, 18, 17, 18, 17, 16, 15]
+        result = analyze_vertex_detection_v3(
+            make_bars(closes, [value - 0.5 for value in closes], closes),
+            15,
+            previous_direction="",
+            previous_pivot_high=None,
+            pivot_high_history=[],
+        )
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["bearish_declining_bar_count"], 3)
+        self.assertEqual(result["entry_direction"], "")
+
+    def test_same_bearish_direction_does_not_repeat_five_bar_entry(self):
+        closes = [20, 19, 18, 17, 16, 15, 14]
+        result = analyze_vertex_detection_v3(
+            make_bars(closes, [value - 0.5 for value in closes], closes),
+            14,
+            previous_direction="BEARISH",
+            previous_pivot_high=None,
+            last_entry_direction="BEARISH",
+            pivot_high_history=[],
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+
+    def test_v3_uses_standard_pivot_high_only_for_five_bar_bearish_confirmation(self):
+        source = __import__("pathlib").Path(__file__).resolve().parents[1] / "vertex_detection.py"
+        code = source.read_text(encoding="utf-8")
+        start = code.index("def analyze_vertex_detection_v3(")
+        end = code.index("def analyze_usa_vertex_detection_v3(", start)
+        v3 = code[start:end]
+        self.assertIn("confirmed_pivot_highs(", v3)
+        self.assertIn("V3_BEARISH_CONFIRMATION_BARS = 5", code)
+        self.assertNotIn("confirmed_pivot_lows(", v3)
+        self.assertNotIn("pivot_low_history", v3)
+        self.assertNotIn("ATR", v3)
+
+    def test_v3_has_no_pivot_low_or_atr_exit_dependency(self):
         result = analyze_vertex_detection_v3(
             make_bars([100.5] * 7, closes=[100.2] * 7),
             100.2,
