@@ -51,7 +51,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         self.startup_notice = self.installed["_market_regime_startup_direction_notice"]
         self.market_state = self.installed["_market_regime_market_state"]
 
-    def usa_result(self, bucket, direction="BEARISH", confidence=70.0, source="VERTEX_DETECTION_V2"):
+    def usa_result(self, bucket, direction="BEARISH", confidence=70.0, source="VERTEX_DETECTION_V3"):
         score = -11.2 if direction == "BEARISH" else 18.5
         return {
             "evaluated": True,
@@ -129,7 +129,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
                 "created_at": "2026-12-10T17:40:00+09:00",
                 "direction": "BULLISH",
                 "status": "READY",
-                "direction_source": "VERTEX_DETECTION_V2",
+                "direction_source": "VERTEX_DETECTION_V3",
             }
         }
         result = {
