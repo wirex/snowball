@@ -2279,7 +2279,7 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Send one startup notice, restoring the last saved USA Vertex V2 status when available."""
+    """Send one startup notice and restore the last saved USA Vertex V3 status when available."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending:
