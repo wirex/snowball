@@ -128,6 +128,8 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertIn("AUTO_ON_OPPOSITE_HOLDING_EXIT", helper)
         self.assertIn("grace_remaining > 0.0", helper)
         self.assertIn("180.0 - grace_elapsed", helper)
+        self.assertIn('"pending_flip_reason"', helper)
+        self.assertIn('"AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"', helper)
         self.assertIn("pending_orders", helper)
 
         apply_start = REGIME.index("def _market_regime_apply_direction(")
@@ -144,6 +146,12 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         reversal_at = vertex_adapter.index("direction_reversal = _market_regime_usa_vertex_is_direction_reversal(")
         self.assertLess(grace_at, reversal_at)
         self.assertIn('auto_reconcile_pending.get("USA")', vertex_adapter)
+        no_entry_start = vertex_adapter.index("if not entry_direction:")
+        no_entry_end = vertex_adapter.index("    trade_result = {", no_entry_start)
+        no_entry_branch = vertex_adapter[no_entry_start:no_entry_end]
+        self.assertIn("AUTO_ON_ACCOUNT_DIRECTION_RECONCILE", no_entry_branch)
+        self.assertIn('_market_regime_apply_direction("USA", auto_flip_result', no_entry_branch)
+        self.assertIn("verified flat", no_entry_branch)
 
     def test_regime_adopts_opposite_account_holding_before_same_direction_adoption(self):
         opposite = REGIME.index("_daily_single_trade_adopt_opposite_account_holding(")
