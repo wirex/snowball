@@ -845,6 +845,26 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
         value = _safe_float(item.get("price"), None)
         return f"{value:,.4f}" if value is not None and value > 0 else "N/A"
 
+    if bool(vertex.get("rapid_move_override")):
+        period = str(vertex.get("rapid_move_trigger_period") or "급변동")
+        move = _safe_float(vertex.get("rapid_move_trigger_move_pct"), None)
+        threshold = _safe_float(vertex.get("rapid_move_trigger_threshold_pct"), None)
+        detail = (
+            f"{period} {move:+.2f}%"
+            + (f" (기준 {threshold:.2f}%)" if threshold is not None else "")
+            if move is not None else period
+        )
+        action = (
+            "안정화 대기 — 신규 자동매수 차단, 기존 보유 청산·손절 허용"
+            if vertex.get("rapid_move_guard_active")
+            else "충격 이전 피봇 폐기 — 이후 완료봉으로 V2 재구축"
+        )
+        diagnostic = str(vertex.get("diagnostic") or signal.get("reason") or "").strip()
+        return (
+            f"• 공식 방향: {direction} — 급락·급등 필터 최우선 | {detail} | {action}"
+            + (f" | 진단: {diagnostic}" if diagnostic else "")
+        )
+
     label = {
         "BULLISH": (
             "BULLISH — 저항 돌파 확인"
@@ -987,7 +1007,24 @@ def _market_regime_status_message(
         )
         vertex = vertex_signal.get("vertex") if isinstance(vertex_signal.get("vertex"), dict) else {}
         entry_direction = str(vertex_signal.get("entry_direction") or "").upper()
-        if vertex.get("pivot_early_exit_triggered"):
+        if vertex.get("rapid_move_override"):
+            trigger_period = str(vertex.get("rapid_move_trigger_period") or "급변동")
+            trigger_move = _safe_float(vertex.get("rapid_move_trigger_move_pct"), None)
+            trigger_threshold = _safe_float(vertex.get("rapid_move_trigger_threshold_pct"), None)
+            trigger_detail = (
+                f"{trigger_period} {trigger_move:+.2f}%"
+                + (f" (기준 {trigger_threshold:.2f}%)" if trigger_threshold is not None else "")
+                if trigger_move is not None else trigger_period
+            )
+            progress = (
+                f"• 진입 단계: 급락·급등 필터 최우선 — {trigger_detail} | "
+                + (
+                    "급변동 안정화 대기, 신규 자동매수 차단 (청산·손절 허용)"
+                    if vertex.get("rapid_move_guard_active")
+                    else "충격 이후 피봇 재구축 대기"
+                )
+            )
+        elif vertex.get("pivot_early_exit_triggered"):
             early_direction = str(vertex.get("pivot_early_exit_direction") or "").upper()
             if early_direction == "BULLISH":
                 progress = (
@@ -1051,9 +1088,20 @@ def _market_regime_status_message(
                 if status == "DATA_WAIT" and vertex_signal.get("last_confirmed_direction")
                 else "• 현재 공식 방향은 최신 완료봉으로 확인됨"
             ),
-            f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
+            (
+                f"• 급변동 기준: {vertex.get('rapid_move_trigger_period')} "
+                f"{_safe_float(vertex.get('rapid_move_trigger_move_pct'), 0.0):+.2f}% "
+                f"(설정 {_safe_float(vertex.get('rapid_move_trigger_threshold_pct'), 0.0):.2f}%) "
+                "| 충격 이전 피봇은 폐기됨"
+                if vertex.get("rapid_move_override") else
+                f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}"
+            ),
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
-            "• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산",
+            (
+                "• 공식 기준: 급락·급등 1분/2분/3분 필터가 최우선 | 안정화 후 충격 이후 데이터만으로 V2 재계산"
+                if vertex.get("rapid_move_override") else
+                "• 공식 기준: 역피봇은 방향 판정 전용 | 일반 피봇은 ATR 0.1배 완충폭 포함 완료봉 종가 이탈 시 조기 청산"
+            ),
             (
                 f"• SOXL 데이터: 완료 1분봉 {vertex_signal.get('soxl_completed_1m_count', 'N/A')}개 "
                 f"| 완료 15분봉 {vertex_signal.get('soxl_completed_15m_count', 'N/A')}개 "
@@ -1067,7 +1115,11 @@ def _market_regime_status_message(
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
-                "• 구조 판정: 당일 누적 피봇 HH+HL=BULLISH / LH+LL=BEARISH / 혼합·피봇 부족=WAIT"
+                (
+                    "• 구조 판정: 급변동 방향 우선 — 안정화 후 충격 이후 피봇 HH+HL/LH+LL 재판정"
+                    if vertex.get("rapid_move_override") else
+                    "• 구조 판정: 당일 누적 피봇 HH+HL=BULLISH / LH+LL=BEARISH / 혼합·피봇 부족=WAIT"
+                )
             ),
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
@@ -4121,8 +4173,6 @@ def _market_regime_usa_vertex_rapid_move_override_signal(
     move_1m = _safe_float(event.get("move_1m_pct"), None)
     move_2m = _safe_float(event.get("move_2m_pct"), None)
     move_3m = _safe_float(event.get("move_3m_pct"), None)
-    move_4m_from = None
-    move_4m_to = None
     reason = (
         f"급락·급등 필터 최우선 적용 — {direction} | {move_text} "
         "| 기존 역피봇 이력 초기화, 충격 이후 데이터로 V2 재계산"
