@@ -826,15 +826,13 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
 
 
 def _market_regime_usa_vertex_detection_basis_line(signal):
-    """Explain the latest SOXL inverse-pivot-high comparison."""
+    """Explain V3's inverse-pivot-only 1-minute direction rule."""
     signal = signal if isinstance(signal, dict) else {}
     direction = str(signal.get("market_direction") or "WAIT").upper().strip()
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
     previous = vertex.get("previous_pivot_high")
     latest = vertex.get("latest_pivot_high")
     entry_direction = str(signal.get("entry_direction") or "").upper().strip()
-    early_exit = bool(vertex.get("pivot_early_exit_triggered"))
-    early_exit_direction = str(vertex.get("pivot_early_exit_direction") or "").upper()
 
     def _price(item):
         if not isinstance(item, dict):
@@ -842,43 +840,42 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
         value = _safe_float(item.get("price"), None)
         return f"{value:,.4f}" if value is not None and value > 0 else "N/A"
 
-    label = {
-        "BULLISH": (
-            "BULLISH — 저항 돌파 확인"
-            if vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
-            else "BULLISH — 피봇 고점·저점 동반 상승(HH/HL)"
-        ),
-        "BEARISH": (
-            "BEARISH — 지지 이탈 확인"
-            if vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
-            else "BEARISH — 피봇 고점·저점 동반 하락(LH/LL)"
-        ),
-    }.get(direction, "WAIT — 최근 2개 고점·저점 피봇 비교 대기")
+    if direction == "BULLISH":
+        label = (
+            "BULLISH — 새 확정 역피봇 고점 상승"
+            if vertex.get("trigger_type") == "HIGHER_INVERSE_PIVOT"
+            else "BULLISH — 역피봇 고점 상승 구조 유지"
+        )
+    elif direction == "BEARISH":
+        label = (
+            "BEARISH — 완료 1분봉 종가가 이전 역피봇 기준선 아래로 하향 통과"
+            if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+            else "BEARISH — 역피봇 기준선 하향 이탈 이후 유지"
+        )
+    else:
+        label = "WAIT — 확정 역피봇 두 개 또는 기준선 종가 이탈 대기"
+
     change = _safe_float(vertex.get("high_change_pct"), None)
     change_text = f"{change:+.4f}%" if change is not None else "N/A"
-    if early_exit and early_exit_direction == "BULLISH":
-        action = "일반 피봇 저점 이탈: 보유 SOXL 조기 매도(SELL) — 공식 BULLISH 방향은 유지"
-    elif early_exit and early_exit_direction == "BEARISH":
-        action = "일반 피봇 고점 돌파: 보유 SOXS 조기 매도(SELL) — 공식 BEARISH 방향은 유지"
-    elif entry_direction == "BULLISH" and bool(vertex.get("direction_changed")):
-        action = "방향 전환: SOXL 매수(BUY), 보유 SOXS 매도(SELL)"
+    if entry_direction == "BULLISH" and bool(vertex.get("direction_changed")):
+        action = "방향 전환: 보유 SOXS 매도 후 SOXL 매수(BUY)"
     elif entry_direction == "BEARISH" and bool(vertex.get("direction_changed")):
-        action = "방향 전환: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
+        action = "방향 전환: 보유 SOXL 매도 후 SOXS 매수(BUY)"
     elif entry_direction == "BULLISH":
-        action = "복원된 BULLISH 방향의 첫 진입 신호: SOXL 매수(BUY)"
+        action = "BULLISH 첫 진입 신호: SOXL 매수(BUY)"
     elif entry_direction == "BEARISH":
-        action = "복원된 BEARISH 방향의 첫 진입 신호: SOXS 매수(BUY)"
+        action = "BEARISH 첫 진입 신호: SOXS 매수(BUY)"
     elif direction in {"BULLISH", "BEARISH"}:
-        action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
+        action = f"{direction} 유지 — 동일 방향 추가 매수 없음"
     else:
-        action = "당일 누적 확정 SOXL 피봇의 최근 2개 고점·저점 비교 대기"
+        action = "완료 1분봉 7개(좌4·우3) 역피봇 확정 대기"
+
     detail = str(vertex.get("diagnostic") or signal.get("reason") or "").strip()
     return (
-        f"• 공식 방향: {label} | 이전 고점 피봇={_price(previous)} "
-        f"→ 새 고점 피봇={_price(latest)} | 변화={change_text} | {action}"
+        f"• 공식 방향: {label} | 이전 역피봇={_price(previous)} "
+        f"→ 최신 역피봇={_price(latest)} | 변화={change_text} | {action}"
         + (f" | 진단: {detail}" if detail else "")
     )
-
 
 def _market_regime_usa_vertex_direction_result(result):
     """Use SOXL Vertex Detection V2 as the sole official USA direction authority."""
@@ -4174,7 +4171,7 @@ def _market_regime_usa_rapid_move_strategy_signal(
             market_state["last_vertex_pivot_snapshot"] = {
                 "algorithm": "VERTEX_DETECTION_V3",
                 "symbol": "SOXL",
-                "version": 2,
+                "version": 3,
                 "timeframe": "1M_4L_3R",
                 "cycle_key": str(cycle_key or ""),
                 "direction": target_direction,
@@ -4631,7 +4628,6 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     history_changed = (
         not same_cycle_history
         or history_snapshot.get("pivot_highs") != accumulated_highs
-        or history_snapshot.get("pivot_lows") != accumulated_lows
         or str(history_snapshot.get("direction") or "") != str(direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "")
         or str(history_snapshot.get("source_key") or "") != source_key
     )
@@ -4901,10 +4897,10 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
 
     comparison = (
-        "저항 상향 돌파" if vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
-        else "지지 하향 이탈" if vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
-        else "상승" if latest_price > previous_price
-        else "하락" if latest_price < previous_price else "동일"
+        "이전 역피봇 기준선 종가 하향 통과"
+        if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+        else "역피봇 고점 상승" if latest_price > previous_price
+        else "역피봇 고점 하락" if latest_price < previous_price else "동일"
     )
     change_pct = (latest_price / previous_price - 1.0) * 100.0
     quote_text = "가격 N/A | 전일 대비 N/A"
@@ -4923,17 +4919,17 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             "• 알림 유형: 최초 역피봇 기준 방향 설정"
             if is_bootstrap else
             "• 알림 유형: 역피봇 기준선 종가 하향 통과"
-            if vertex.get("breakout_confirmed") else
+            if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN" else
             "• 알림 유형: 새 역피봇 확정"
         ),
         "• 알고리즘: VERTEX_DETECTION_V3",
-        "• 기준: 완료 1분봉 7개 | 좌측 4개(후보 봉 포함) + 우측 3개 완료 시 역피봇 확정",
+        "• 기준: 완료 1분봉 7개 | 좌측 4개(후보 봉 포함) + 우측 3개 완료 후 역피봇 확정",
         f"• 이전 역피봇 고점: {previous_price:,.4f}",
         f"• 새 역피봇 고점: {latest_price:,.4f}",
         f"• 비교 결과: {comparison}"
         + (
             f" | 역피봇 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
-            if vertex.get("breakout_confirmed") else
+            if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN" else
             f" ({change_pct:+.4f}%)"
         ),
         f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
@@ -5361,9 +5357,6 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
     position = (fast_state.get("positions") or {}).get("USA")
     if not isinstance(position, dict):
-        # A completed SELL/flat reconciliation ends the early-exit latch.
-        if market_state.pop("vertex_pivot_exit_latch", None) is not None:
-            _market_regime_state_save()
     entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
     entry_direction = str(entry.get("direction") or "").upper().strip()
     entry_ticker = str(entry.get("ticker") or "").upper().strip()
