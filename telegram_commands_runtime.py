@@ -573,7 +573,7 @@ def handle_telegram_command(text, chat_id):
             lines.extend([
                 "[공통] 자동 KIS 잔고조회·자동주문·자동 체결대조는 AUTO ON 상태에서만 허용",
                 "[공통] AUTO OFF에서도 명시적 수동 /b·/buy·/sell·/switch 및 해당 주문의 잔고/체결 확인은 허용",
-                "[공통] 기존 보유분 자동 대조·자동 매도는 AUTO ON 후 첫 유효한 확정 방향에서 재개",
+                "[공통] 기존 보유분은 AUTO ON 직후 최신 잔고와 대조하며, 방향이 일치하면 유지하고 반대면 3분간 유지 후 방향이 계속 반대일 때만 전환",
                 "[공통] 모든 주문은 시장별 SETTING 허용 시간과 잔고·주문·위험관리 검증을 거쳐 실행",
             ])
             return "\n".join(lines)
@@ -644,7 +644,7 @@ def handle_telegram_command(text, chat_id):
                     log_to_file(
                         "🔎 [/auto on] 기존 보유분 방향 대조 예약 "
                         f"| markets={','.join(_auto_reconcile_modes)} "
-                        "| 다음 유효한 새 방향 표본에서 반대 보유분 즉시 매도"
+                        "| 다음 유효 방향 표본에서 계좌 방향 일치 여부 확인; 반대 보유분은 3분 유예 후에도 불일치할 때 매도"
                     )
             except Exception as _auto_reconcile_error:
                 log_to_file(
@@ -746,7 +746,7 @@ def handle_telegram_command(text, chat_id):
                 )
             )
             # Emergency Hard Stop starts immediately; account/quote/session guards remain active.
-            # Keep only the separate 180s anti-whipsaw delay for automatic opposite-ETF switching.
+            # Keep the 180s startup grace for an opposite ETF holding; matching holdings remain invested.
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
             try:
                 _auto_on_kst = _as_kst_datetime()

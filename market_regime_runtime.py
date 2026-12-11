@@ -2618,10 +2618,12 @@ def _market_regime_exit_request_matches(position, reason):
 
 
 def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state):
-    """Exit a retained opposite-direction USA holding on the first fresh qualified sample after /auto on.
+    """Reconcile opposite startup holdings after the 180-second USA AUTO ON grace.
 
-    This is an exit-only recovery check. It does not bypass broker reconciliation,
-    manual-position protection, session gates, or the order manager's duplicate guards.
+    Matching holdings are adopted and kept. Opposite holdings are preserved during
+    the grace period and sold only if a fresh official direction still conflicts.
+    Broker reconciliation, manual-position protection, session gates, and all
+    order-manager duplicate guards remain authoritative.
     """
     mode = str(mode or "").upper().strip()
     pending_key = "_AUTO_ON_POSITION_RECONCILE_PENDING"
@@ -2645,6 +2647,18 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     if direction not in ("BULLISH", "BEARISH"):
         # NEUTRAL is not evidence that an existing directional holding is wrong.
         return False
+
+    reconcile_market_state = None
+    if mode == "USA":
+        reconcile_clock = _as_kst_datetime(now_kst)
+        reconcile_date = _market_regime_local_clock(
+            "USA", reconcile_clock
+        )[2]
+        reconcile_market_state = _market_regime_market_state(
+            "USA", reconcile_date
+        )
+        if not isinstance(reconcile_market_state, dict):
+            return True
 
     position = (state.get("positions") or {}).get(mode)
     if mode == "USA" and not isinstance(position, dict):
@@ -2674,7 +2688,20 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
                 interval_sec=60,
             )
             return True
-        if opposite_qty > 0:
+        if target_qty > 0:
+            if not _daily_single_trade_adopt_matching_account_holding(
+                "USA", state, direction, now_kst
+            ):
+                # Do not add to or take over a protected/unverified matching holding.
+                log_event_keepalive(
+                    "AUTO_ON_POSITION_RECONCILE_MATCHING_ADOPTION_WAIT_USA",
+                    f"⏳ [/auto on] [USA] 방향 일치 보유분 인수 확인 대기 "
+                    f"| ticker={target_ticker} | 신규 자동주문 보류",
+                    interval_sec=60,
+                )
+                return True
+            position = (state.get("positions") or {}).get("USA")
+        elif opposite_qty > 0:
             if not _daily_single_trade_adopt_opposite_account_holding(
                 "USA", state, direction, now_kst
             ):
@@ -2686,7 +2713,53 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     if isinstance(position, dict):
         held_direction = _market_regime_position_direction(position)
         ticker = str(position.get("ticker") or "").upper().strip()
+        if held_direction == direction:
+            # A previously queued startup switch is obsolete if the official
+            # direction returns to the ETF already held and its SELL is unsent.
+            if (
+                bool(position.get("exit_requested"))
+                and str(position.get("exit_reason") or "")
+                    == "AUTO_ON_OPPOSITE_HOLDING_EXIT"
+            ):
+                position["exit_requested"] = False
+                position["exit_reason"] = ""
+                position.pop("exit_source", None)
+                state.setdefault("positions", {})[mode] = position
+                _decision_engine_trade_state_save()
+                log_event_keepalive(
+                    f"AUTO_ON_OPPOSITE_HOLDING_EXIT_CANCEL_{mode}_{ticker}",
+                    f"🛡️ [/auto on] [{mode}] 공식 방향이 보유 ETF와 다시 일치 "
+                    f"| {ticker} 매도 요청 취소",
+                    interval_sec=60,
+                )
+            if (
+                mode == "USA"
+                and str(reconcile_market_state.get("pending_flip_reason") or "")
+                    == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            ):
+                reconcile_market_state["pending_flip_direction"] = ""
+                reconcile_market_state["pending_flip_reason"] = ""
+                _market_regime_state_save()
         if held_direction in ("BULLISH", "BEARISH") and held_direction != direction:
+            grace_started_at = _safe_float(pending_modes.get(mode), 0.0)
+            grace_elapsed = max(0.0, time.time() - grace_started_at) if grace_started_at > 0 else 180.0
+            grace_remaining = max(0.0, 180.0 - grace_elapsed) if mode == "USA" and grace_started_at > 0 else 0.0
+            if grace_remaining > 0.0:
+                log_event_keepalive(
+                    f"AUTO_ON_OPPOSITE_HOLDING_GRACE_{mode}_{ticker}",
+                    f"⏳ [/auto on] [{mode}] 방향 불일치 보유분 3분 유예 "
+                    f"| 공식 방향={direction} | 보유={ticker}({held_direction}) "
+                    f"| {int(grace_remaining + 0.999)}초 후 재확인 — 현재 보유 유지",
+                    interval_sec=30,
+                )
+                return True
+            if mode == "USA":
+                reconcile_market_state["pending_flip_direction"] = direction
+                reconcile_market_state["pending_flip_reason"] = (
+                    "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+                )
+                _market_regime_state_save()
+
             reason = "AUTO_ON_OPPOSITE_HOLDING_EXIT"
             if not _market_regime_exit_request_matches(position, reason):
                 log_event_keepalive(
@@ -2710,6 +2783,17 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
             return True
 
     # The account is flat or already aligned with the latest qualified direction.
+    # Preserve the USA AUTO ON target until its BUY is accepted after verified flat.
+    if mode == "USA" and isinstance(reconcile_market_state, dict):
+        if (
+            str(reconcile_market_state.get("pending_flip_reason") or "")
+            == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and str(reconcile_market_state.get("pending_flip_direction") or "").upper()
+            != direction
+        ):
+            reconcile_market_state["pending_flip_direction"] = ""
+            reconcile_market_state["pending_flip_reason"] = ""
+            _market_regime_state_save()
     pending_modes.pop(mode, None)
     if pending_modes:
         LIVE_CONFIG[pending_key] = pending_modes
@@ -3970,7 +4054,7 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
-    """Notify once per rapid-move episode; never changes Vertex direction or orders."""
+    """Notify once per rapid-move episode and describe its official Vertex/order effect."""
     rapid_move = rapid_move if isinstance(rapid_move, dict) else {}
     if not bool(rapid_move.get("ready")):
         return False
@@ -4020,9 +4104,10 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
         f"• 완료봉 변화: 1분 {_safe_float(rapid_move.get('change_1m_pct'), 0.0):+.2f}% "
         f"| 2분 {_safe_float(rapid_move.get('change_2m_pct'), 0.0):+.2f}% "
         f"| 3분 {_safe_float(rapid_move.get('change_3m_pct'), 0.0):+.2f}%",
-        "• 판정 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% (3분까지만)",
-        "• 처리: Vertex 피봇 확정과 독립된 급변 감지 알림입니다.",
-        "• 공식 방향·실제 주문은 변경하지 않으며 기존 AUTO/세션/잔고/주문 보호를 유지합니다.",
+        "• 판정 기준: 1분 ±1.00% / 2분 ±1.40% / 3분 ±1.70% (3분까지만)",
+        "• 처리: 공식 Vertex 방향 전환 신호로 적용하고 기존 피봇 이력을 초기화한 뒤 새 구조를 다시 쌓습니다.",
+        "• /auto on: 반대 보유분은 AUTO ON 후 3분 유예가 끝나고 방향이 유지될 때 매도·반대 ETF 매수를 진행합니다.",
+        "• /auto off: 알림·신호 기록만 수행하며 실제 주문은 하지 않습니다. 기존 세션·잔고·미체결·위험 보호는 유지합니다.",
     ])
     sender = globals().get("send_telegram_message")
     if not callable(sender):
@@ -4051,9 +4136,255 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
             f"🚨 [USA RAPID MOVE] {direction} | SOXL | "
             f"horizon={horizon}m | move={move_pct:+.2f}% | "
             f"threshold=±{threshold:.2f}% | source={source_key} | "
-            "Vertex direction/order unchanged"
+            "rapid signal applied to Vertex direction; AUTO/order gates remain enforced"
         )
     return True
+
+def _market_regime_usa_rapid_move_strategy_signal(
+    rapid_move, market_state, previous_direction, now_ts, session, cycle_key,
+    latest_bar_timestamp=0.0,
+):
+    """Turn a confirmed rapid move into an actionable Vertex override and reset old pivots."""
+    rapid_move = rapid_move if isinstance(rapid_move, dict) else {}
+    market_state = market_state if isinstance(market_state, dict) else {}
+    target_direction = str(rapid_move.get("direction") or "").upper().strip()
+    if target_direction not in {"BULLISH", "BEARISH"}:
+        target_direction = ""
+
+    saved_pending = str(
+        market_state.get("usa_rapid_move_pending_direction") or ""
+    ).upper().strip()
+    confirmed_rapid = bool(
+        rapid_move.get("ready")
+        and rapid_move.get("confirmed")
+        and target_direction in {"BULLISH", "BEARISH"}
+    )
+    new_rapid_event = False
+    if confirmed_rapid:
+        current_direction = str(previous_direction or "").upper().strip()
+        if current_direction not in {"BULLISH", "BEARISH"}:
+            current_direction = ""
+        if target_direction != current_direction and target_direction != saved_pending:
+            bar_timestamp = _safe_float(
+                latest_bar_timestamp or rapid_move.get("timestamp"), 0.0
+            )
+            episode_source = str(
+                rapid_move.get("source_key")
+                or (int(bar_timestamp) if bar_timestamp > 0 else int(now_ts // 60))
+            )
+            episode_key = f"SOXL:RAPID:{episode_source}:{target_direction}"
+            new_rapid_event = True
+            market_state["usa_rapid_move_pending_direction"] = target_direction
+            market_state["usa_rapid_move_pending_source_key"] = episode_key
+            market_state["usa_rapid_move_previous_direction"] = current_direction
+            market_state["usa_rapid_move_pending_started_at"] = float(now_ts)
+            market_state["usa_rapid_move_pending_details"] = {
+                "category": str(rapid_move.get("category") or ""),
+                "direction": target_direction,
+                "horizon_minutes": int(_safe_float(rapid_move.get("horizon_minutes"), 0.0)),
+                "threshold_pct": _safe_float(rapid_move.get("threshold_pct"), 0.0),
+                "move_pct": _safe_float(rapid_move.get("move_pct"), 0.0),
+                "price": _safe_float(rapid_move.get("price"), 0.0),
+                "source_key": episode_source,
+            }
+            reset_timestamp = (
+                bar_timestamp if bar_timestamp > 0
+                else _safe_float(rapid_move.get("timestamp"), 0.0)
+            )
+            market_state["usa_vertex_reset_after_timestamp"] = reset_timestamp
+            market_state["last_vertex_pivot_snapshot"] = {
+                "algorithm": "VERTEX_DETECTION_V2",
+                "symbol": "SOXL",
+                "version": 2,
+                "timeframe": "15M_DIRECTION_1M_ENTRY",
+                "cycle_key": str(cycle_key or ""),
+                "direction": target_direction,
+                "high": None,
+                "low": None,
+                "high_1m": None,
+                "low_1m": None,
+                "structure_key": "",
+                "pivot_highs": [],
+                "pivot_lows": [],
+                "pivot_highs_1m": [],
+                "pivot_lows_1m": [],
+                "pending_direction": "",
+                "rapid_reset_after_timestamp": reset_timestamp,
+                "history_updated_at": _as_kst_datetime().isoformat(timespec="seconds"),
+            }
+            market_state["candidate_direction"] = ""
+            market_state["candidate_count"] = 0
+            market_state["vertex_entry_candidate_direction"] = ""
+            market_state["vertex_entry_candidate_count"] = 0
+            market_state["vertex_entry_candidate_key"] = ""
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
+            saver = globals().get("_market_regime_state_save")
+            if callable(saver):
+                saver()
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"🚨 [USA RAPID MOVE] Vertex 기준 전환 및 피봇 초기화 "
+                    f"| {current_direction or 'WAIT'} → {target_direction} "
+                    f"| reset_after={reset_timestamp:.0f} | episode={episode_key}"
+                )
+
+    pending_direction = str(
+        market_state.get("usa_rapid_move_pending_direction") or ""
+    ).upper().strip()
+    if pending_direction not in {"BULLISH", "BEARISH"}:
+        return None
+    pending_source = str(
+        market_state.get("usa_rapid_move_pending_source_key") or ""
+    ).strip()
+    pending_previous = str(
+        market_state.get("usa_rapid_move_previous_direction") or ""
+    ).upper().strip()
+    if pending_previous not in {"BULLISH", "BEARISH"}:
+        pending_previous = ""
+
+    # Keep the rapid override active until the account actually holds the target
+    # side. An accepted SELL therefore carries its target BUY through balance
+    # reconciliation, even after the original 1m shock has passed.
+    trade_state_loader = globals().get("_decision_engine_trade_state_load")
+    if callable(trade_state_loader):
+        try:
+            trade_state = trade_state_loader()
+        except Exception:
+            trade_state = None
+        if isinstance(trade_state, dict) and not bool(trade_state.get("state_load_error")):
+            positions = trade_state.get("positions") or {}
+            position = positions.get("USA")
+            held_direction = _market_regime_position_direction(position)
+            if held_direction == pending_direction:
+                for key in (
+                    "usa_rapid_move_pending_direction",
+                    "usa_rapid_move_pending_source_key",
+                    "usa_rapid_move_previous_direction",
+                    "usa_rapid_move_pending_started_at",
+                    "usa_rapid_move_pending_details",
+                ):
+                    market_state.pop(key, None)
+                saver = globals().get("_market_regime_state_save")
+                if callable(saver):
+                    saver()
+                return None
+
+    live_config = globals().get("LIVE_CONFIG")
+    auto_enabled = bool(
+        isinstance(live_config, dict)
+        and not bool(live_config.get("OBSERVATION_MODE", True))
+    )
+    # AUTO OFF records the completed rapid signal once, then lets new post-shock
+    # Vertex pivots accumulate. AUTO ON keeps retrying the same persisted target
+    # through SELL -> verified flat -> BUY reconciliation.
+    if not auto_enabled and not new_rapid_event:
+        return None
+
+    details = market_state.get("usa_rapid_move_pending_details")
+    details = details if isinstance(details, dict) else {}
+    move_pct = _safe_float(details.get("move_pct"), 0.0)
+    threshold_pct = _safe_float(details.get("threshold_pct"), 0.0)
+    horizon = int(_safe_float(details.get("horizon_minutes"), 0.0))
+    reason = (
+        f"SOXL {horizon}분 급변 {move_pct:+.2f}% (기준 ±{threshold_pct:.2f}%) "
+        f"— {pending_direction} 공식 Vertex 전환, 기존 피봇 초기화"
+    )
+    episode_key = pending_source or f"SOXL:RAPID:{int(now_ts // 60)}:{pending_direction}"
+    bar_timestamp = _safe_float(latest_bar_timestamp, 0.0)
+    retry_bucket = int(bar_timestamp if bar_timestamp > 0 else now_ts // 60)
+    source_key = f"{episode_key}:RECHECK:{retry_bucket}"
+    entry_ticker = "SOXL" if pending_direction == "BULLISH" else "SOXS"
+    trade_signal = make_strategy_signal(
+        market="USA",
+        strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
+        source_key=source_key,
+        status="READY",
+        entry={
+            "direction": pending_direction,
+            "ticker": entry_ticker,
+            "signal_key": episode_key,
+            "reason_code": "USA_RAPID_MOVE_VERTEX_REVERSAL",
+            "reason": reason,
+        },
+        exit_by_direction={
+            "BULLISH": {
+                "triggered": bool(pending_previous == "BULLISH" and pending_direction != "BULLISH"),
+                "signal_direction": pending_direction,
+                "signal_key": episode_key,
+                "reason_code": "USA_RAPID_MOVE_REVERSAL",
+                "reason": reason,
+            },
+            "BEARISH": {
+                "triggered": bool(pending_previous == "BEARISH" and pending_direction != "BEARISH"),
+                "signal_direction": pending_direction,
+                "signal_key": episode_key,
+                "reason_code": "USA_RAPID_MOVE_REVERSAL",
+                "reason": reason,
+            },
+        },
+        evidence={
+            "summary": reason,
+            "observations": [{
+                "symbol": "SOXL",
+                "structure": "RAPID_MOVE_UP" if pending_direction == "BULLISH" else "RAPID_MOVE_DOWN",
+                "price": _safe_float(details.get("price"), None),
+                "currency": "$",
+            }],
+            "confirmation": (
+                f"완료 1분봉 {horizon}분 기준 ±{threshold_pct:.2f}% 급변 확정 "
+                "| AUTO ON 반대 보유분은 180초 유예 후 재확인"
+            ),
+        },
+        reason=reason,
+    )
+    vertex = {
+        "algorithm": "VERTEX_DETECTION_V2",
+        "timeframe": "RAPID_MOVE_BYPASS",
+        "ready": True,
+        "direction": pending_direction,
+        "previous_direction": pending_previous or "WAIT",
+        "new_vertex": False,
+        "direction_changed": bool(
+            pending_previous in {"BULLISH", "BEARISH"}
+            and pending_previous != pending_direction
+        ),
+        "rapid_move_confirmed": True,
+        "rapid_move_source_key": episode_key,
+        "entry_direction": pending_direction,
+        "reason": reason,
+        "diagnostic": (
+            f"VERTEX_DETECTION_V2 | RAPID_MOVE_BYPASS | "
+            f"{pending_previous or 'WAIT'} → {pending_direction} | {reason}"
+        ),
+    }
+    return {
+        "ready": True,
+        "market_direction": pending_direction,
+        "last_confirmed_direction": pending_direction,
+        "data_status": "READY",
+        "market_direction_reason": reason,
+        "entry_direction": pending_direction,
+        "exit_bullish_position": bool(pending_previous == "BULLISH" and pending_direction == "BEARISH"),
+        "exit_bearish_position": bool(pending_previous == "BEARISH" and pending_direction == "BULLISH"),
+        "setup_key": episode_key,
+        "source_key": source_key,
+        "rapid_move": rapid_move,
+        "session": session,
+        "cycle_key": str(cycle_key or ""),
+        "soxl_completed_1m_timestamp": bar_timestamp or None,
+        "vertex": vertex,
+        "soxl": {
+            "ready": True,
+            "structure_pattern": "RAPID_MOVE_BYPASS",
+            "reason": reason,
+            "diagnostic": vertex["diagnostic"],
+        },
+        "reason": reason,
+        "trade_signal": trade_signal,
+    }
+
 
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Use completed 15m SOXL structure for direction and 1m structure for entry timing."""
@@ -4215,10 +4546,31 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         )
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
-    rapid_move = evaluate_usa_rapid_move(
-        bars_1m if isinstance(bars_1m, list) else [],
-        now_ts=now_ts,
+    bars_1m = bars_1m if isinstance(bars_1m, list) else []
+    reset_after = _safe_float(
+        market_state.get("usa_vertex_reset_after_timestamp"), 0.0
     )
+    if reset_after > 0.0:
+        bars_1m = [
+            item for item in bars_1m
+            if isinstance(item, dict)
+            and _safe_float(item.get("timestamp"), 0.0) > reset_after
+        ]
+    rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
+    latest_rapid_bar = (
+        bars_1m[-1] if bars_1m and isinstance(bars_1m[-1], dict) else {}
+    )
+    rapid_signal = _market_regime_usa_rapid_move_strategy_signal(
+        rapid_move,
+        market_state,
+        previous_direction,
+        now_ts,
+        session,
+        cycle_key,
+        latest_bar_timestamp=_safe_float(latest_rapid_bar.get("timestamp"), 0.0),
+    )
+    if isinstance(rapid_signal, dict):
+        return rapid_signal
     if not isinstance(bars_1m, list) or len(bars_1m) < 6:
         count = len(bars_1m) if isinstance(bars_1m, list) else 0
         latest = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
@@ -4870,14 +5222,16 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
 
 
 def _market_regime_usa_vertex_is_direction_reversal(vertex):
-    """Only a newly confirmed opposite structure break may reverse a holding."""
+    """Only a confirmed structure break or rapid override may reverse a holding."""
     if not isinstance(vertex, dict):
         return False
+    if bool(vertex.get("rapid_move_confirmed")):
+        return str(vertex.get("entry_direction") or "").upper().strip() in {"BULLISH", "BEARISH"}
     return bool(vertex.get("new_vertex")) and bool(vertex.get("direction_changed"))
 
 
 def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
-    """Trade only on a newly confirmed opposite structure break or first entry."""
+    """Route confirmed Vertex pivots and rapid-move overrides through the order adapter."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -5336,6 +5690,28 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
     held_direction = _market_regime_position_direction(position)
 
+    # AUTO ON startup reconciliation is a three-minute stability window only
+    # for an account holding opposite to the current official direction. A
+    # matching SOXL/SOXS holding is adopted and kept without a duplicate BUY.
+    auto_reconcile_pending = LIVE_CONFIG.get("_AUTO_ON_POSITION_RECONCILE_PENDING")
+    auto_target_direction = str(
+        signal.get("market_direction") or vertex.get("direction") or entry_direction
+    ).upper().strip()
+    if (
+        isinstance(auto_reconcile_pending, dict)
+        and auto_reconcile_pending.get("USA")
+        and auto_target_direction in {"BULLISH", "BEARISH"}
+    ):
+        if _market_regime_auto_on_mismatch_exit(
+            "USA",
+            auto_target_direction,
+            {"status": "READY", "confidence": 100.0},
+            now_kst,
+            fast_state,
+        ):
+            _market_regime_state_save()
+            return True
+
     # A confirmed direction reversal is a SELL action followed by a BUY action,
     # even in observation mode (AUTO OFF) when no strategy position exists.
     # Record the intended old-side SELL in TRADING only; AUTO/order gates remain
@@ -5595,6 +5971,87 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         return True
 
     if not entry_direction:
+        auto_flip_direction = str(
+            market_state.get("pending_flip_direction") or ""
+        ).upper().strip()
+        auto_flip_reason = str(
+            market_state.get("pending_flip_reason") or ""
+        ).strip()
+        official_direction = str(signal.get("market_direction") or "").upper().strip()
+        if (
+            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and auto_flip_direction in {"BULLISH", "BEARISH"}
+            and official_direction in {"BULLISH", "BEARISH"}
+            and auto_flip_direction != official_direction
+        ):
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
+            _market_regime_state_save()
+        if (
+            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and auto_flip_direction in {"BULLISH", "BEARISH"}
+            and official_direction not in {"BULLISH", "BEARISH"}
+        ):
+            # Keep the explicit startup switch while fresh official direction
+            # bars are temporarily unavailable; never buy from DATA_WAIT.
+            market_state["vertex_entry_candidate_direction"] = ""
+            market_state["vertex_entry_candidate_count"] = 0
+            market_state["vertex_entry_candidate_key"] = ""
+            _market_regime_state_save()
+            return False
+        if (
+            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and auto_flip_direction in {"BULLISH", "BEARISH"}
+            and auto_flip_direction == official_direction
+        ):
+            # The startup grace expired, the old ETF is verified flat, and no
+            # fresh entry pivot is required to finish this explicit account switch.
+            auto_flip_result = {
+                "market": "USA",
+                "direction": auto_flip_direction,
+                "status": "READY",
+                "score": 20.0 if auto_flip_direction == "BULLISH" else -20.0,
+                "confidence": 100.0,
+                "data_key": source_key,
+                "bar_key": source_key,
+                "evaluated": True,
+                "duplicate_bar": False,
+                "reason": (
+                    "AUTO ON 계좌 방향 대조 완료 — 반대 ETF 매도 후 "
+                    "KIS 잔고 0주 확인, 목표 ETF 진입"
+                ),
+                "structure_confirmed": True,
+            }
+            _market_regime_apply_direction(
+                "USA", auto_flip_result, now_kst=now_kst
+            )
+            refreshed_market_state = _market_regime_market_state(
+                "USA", session_date
+            ) or {}
+            refreshed_trade_state = _decision_engine_trade_state_load()
+            refreshed_position = (
+                (refreshed_trade_state.get("positions") or {}).get("USA")
+                if isinstance(refreshed_trade_state, dict) else None
+            )
+            refreshed_pending = (
+                (refreshed_trade_state.get("pending_orders") or {}).get("USA")
+                if isinstance(refreshed_trade_state, dict) else None
+            )
+            target_accepted = bool(
+                str(refreshed_market_state.get("last_trade_direction") or "").upper()
+                    == auto_flip_direction
+                or _market_regime_position_direction(refreshed_position)
+                    == auto_flip_direction
+                or isinstance(refreshed_pending, dict)
+            )
+            if target_accepted:
+                refreshed_market_state["last_vertex_entry_direction"] = auto_flip_direction
+                refreshed_market_state["pending_flip_direction"] = ""
+                refreshed_market_state["pending_flip_reason"] = ""
+                persist_vertex_baseline()
+            _market_regime_state_save()
+            return bool(target_accepted)
+
         market_state["vertex_entry_candidate_direction"] = ""
         market_state["vertex_entry_candidate_count"] = 0
         market_state["vertex_entry_candidate_key"] = ""
@@ -5898,7 +6355,8 @@ def usa_market_regime_thread():
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
         "| 공식 방향=SOXL Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인) "
-        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (피봇 독립·관찰 전용) "
+        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.40/1.70% (공식 Vertex 전환·피봇 재설정·실제 매매 신호) "
+        "| /auto on 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
@@ -5969,6 +6427,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
         "_market_regime_usa_vertex_detection_snapshot",
+        "_market_regime_usa_rapid_move_strategy_signal",
         "_market_regime_usa_vertex_detection_basis_line",
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
