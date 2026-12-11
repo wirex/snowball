@@ -186,7 +186,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.15"
+VERSION = "12.11.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2456,9 +2456,9 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 def is_observation_mode() -> bool:
     """
-    Return whether automatic KIS order submission is disabled.
-    AUTO OFF does not pause market data, analysis, signals, alerts, worksheets,
-    risk checks, or account reconciliation.
+    Return whether all KIS account/trading API access is disabled.
+    AUTO OFF blocks every /trading/ endpoint, including balance, order, fill,
+    pending-order, and cancellation requests. Market-data quotations continue.
     """
     return bool(OBSERVATION_MODE)
 
@@ -5199,6 +5199,16 @@ def kis_request(method, url, **kwargs):
         return safe_detail
 
     with KIS_API_LOCK:
+        # AUTO OFF is a hard broker boundary. Keep market-data quotation
+        # endpoints available, but never send account/order/fill/cancel requests.
+        if "/trading/" in request_target.lower() and is_observation_mode():
+            log_event_keepalive(
+                "AUTO_OFF_KIS_TRADING_API_BLOCK",
+                f"⛔ [AUTO OFF] KIS 거래 API 차단 — 요청 미전송 | {method} {request_target}",
+                interval_sec=60,
+            )
+            raise RuntimeError("AUTO_OFF: KIS trading/account endpoint is disabled")
+
         now = time.monotonic()
 
         # OPEN 상태에서는 네트워크 호출을 보내지 않고 즉시 실패시킨다.
@@ -8500,9 +8510,8 @@ def _range_guard_remove_ticker(ticker, reason=""):
 
 
 def range_guard_thread():
-    """Independent, persistent USA account-wide price-range SELL monitor.
+    """Persistent USA price-range monitor; KIS access is available only while AUTO ON.
 
-    It is deliberately independent of /auto, /exit, /manual and IS_ENGINE_RUNNING.
     Only holdings captured when /rg <low> <high> is entered are monitored.
     """
     state = _range_guard_load_state()
@@ -8521,6 +8530,10 @@ def range_guard_thread():
 
     while True:
         try:
+            if is_observation_mode():
+                time.sleep(5.0)
+                continue
+
             state = _range_guard_get_state()
             with RANGE_GUARD_STATE_LOCK:
                 active = bool(state.get("active", False))
@@ -8836,7 +8849,7 @@ def range_guard_thread():
 
 
 def manual_position_guard_thread():
-    """Monitor only /b-tracked positions, independently of /manual and /auto switches."""
+    """Monitor /b-tracked positions only while AUTO ON authorizes KIS account access."""
     state = _manual_position_load_state()
     LIVE_CONFIG["_MANUAL_POSITION_STATE"] = state
     for tracked_ticker in (state.get("positions") or {}):
@@ -8844,12 +8857,15 @@ def manual_position_guard_thread():
 
     log_to_file(
         "🛡️ [MANUAL POSITION GUARD] 시작 "
-        "| /b 전용 | /manual OFF 및 /auto OFF와 독립 "
-        "| HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절"
+        "| /b 전용 | AUTO ON에서만 KIS 잔고조회·손절/익절 주문 허용"
     )
 
     while True:
         try:
+            if is_observation_mode():
+                time.sleep(5.0)
+                continue
+
             state = _manual_position_get_state()
             positions = state.setdefault("positions", {})
             if not positions:
@@ -9114,16 +9130,18 @@ def stop_loss_thread():
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
 
-            # Daily shutdown blocks new entries, but emergency Hard Stop monitoring
-            # continues whenever the engine is running, regardless of AUTO state.
-            # execute_order applies the separate final AUTO gate to KIS order submission.
             if not is_running:
+                time.sleep(5)
+                continue
+
+            # AUTO OFF has no KIS account, position, quote-risk, or order interaction.
+            # The market-direction/data workers remain active independently.
+            if is_observation_mode():
                 time.sleep(5)
                 continue
 
             # 9.29.1: 당일 Equity 손실한도는 실제 자동매매 BUY 직전의
             # Risk Gate에서만 확인한다. 보유 평가액 변동을 15초마다 감시하지 않는다.
-            # AUTO OFF does not disable quote/balance monitoring or stop-condition detection.
             # ★ 장마감 강제 청산이 진행 중이면 손절/잔고 조회를 완전히 멈춘다.
             if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
                 time.sleep(5)
@@ -11887,6 +11905,13 @@ def _market_close_liquidation_tick(mode, now_kst=None):
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return False
+    if is_observation_mode():
+        log_event_keepalive(
+            f"MARKET_CLOSE_AUTO_OFF_{mode}",
+            f"⏸️ [{mode} MARKET CLOSE] AUTO OFF — KIS 잔고·주문·취소 API 호출 생략",
+            interval_sec=300,
+        )
+        return False
 
     now_kst = _as_kst_datetime(now_kst)
     state = _decision_engine_trade_state_load()
@@ -13031,10 +13056,9 @@ if __name__ == "__main__":
         "저장 파일=auto_mode_state.json | 잔고·세션·위험·미체결 주문 확인 후에만 실주문"
     )
     log_to_file(
-        "🔐 [TRADING POLICY] 일반 자동매매="
-        + "OFF (관망; 재시작 시 항상 OFF) — /auto on은 명시적 명령으로만 활성화 | "
-        "/manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | "
-        "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립"
+        "🔐 [TRADING POLICY] AUTO OFF (재시작 기본값) — 모든 KIS 계좌/주문 API 차단 | "
+        + "/auto on 이후 잔고 확인·주문·체결대조 허용 | "
+        + "시장 시세/분봉 분석과 Telegram/워크시트 진단은 AUTO OFF에서도 유지"
     )
     t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngineThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
