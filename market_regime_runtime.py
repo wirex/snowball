@@ -4052,7 +4052,23 @@ def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key
             frame["timestamp"] = _pd.to_datetime(
                 frame["timestamp"], unit="s", utc=True, errors="coerce"
             )
-        guard = updater("USA", frame)
+        guard = updater(
+            "USA",
+            frame,
+            state_scope="VERTEX",
+            restore_state={
+                "active": bool(saved_snapshot.get("rapid_move_guard_active")),
+                "until": _safe_float(saved_snapshot.get("rapid_move_guard_until"), 0.0),
+                "stable": int(saved_snapshot.get("rapid_move_guard_stable_bars", 0) or 0),
+                "direction": str(saved_snapshot.get("rapid_move_guard_direction") or ""),
+                "reason": str(saved_snapshot.get("rapid_move_guard_reason") or ""),
+                "event_bar": str(saved_snapshot.get("rapid_move_event", {}).get("bar") or "")
+                    if isinstance(saved_snapshot.get("rapid_move_event"), dict) else "",
+                "event_timestamp": _safe_float(
+                    (saved_snapshot.get("rapid_move_event") or {}).get("timestamp"), 0.0
+                ) if isinstance(saved_snapshot.get("rapid_move_event"), dict) else 0.0,
+            },
+        )
         guard = guard if isinstance(guard, dict) else {}
     except Exception as exc:
         logger = globals().get("log_event_keepalive")
@@ -4137,6 +4153,7 @@ def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key
         "trigger_threshold_pct": _safe_float(guard.get("trigger_threshold_pct"), None),
         "stable_bars": int(guard.get("stable", 0) or 0),
         "until": _safe_float(guard.get("until"), 0.0),
+        "state_scope": "VERTEX",
     }
 
 
@@ -4516,6 +4533,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                 "rapid_move_event": dict(rapid_event),
                 "rapid_move_guard_active": True,
                 "rapid_move_guard_direction": shock_direction,
+                "rapid_move_guard_until": _safe_float(rapid_context.get("until"), 0.0),
+                "rapid_move_guard_stable_bars": int(rapid_context.get("stable_bars", 0) or 0),
+                "rapid_move_guard_reason": str(rapid_context.get("reason") or ""),
                 "rapid_move_reset_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
             }
             market_state["last_vertex_pivot_snapshot"] = saved_snapshot
@@ -4539,6 +4559,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             saved_snapshot["rapid_move_guard_direction"] = str(
                 rapid_context.get("direction") or saved_snapshot.get("rapid_move_guard_direction") or ""
             ).upper().strip()
+            saved_snapshot["rapid_move_guard_until"] = _safe_float(rapid_context.get("until"), 0.0)
+            saved_snapshot["rapid_move_guard_stable_bars"] = int(rapid_context.get("stable_bars", 0) or 0)
+            saved_snapshot["rapid_move_guard_reason"] = str(rapid_context.get("reason") or "")
             market_state["last_vertex_pivot_snapshot"] = saved_snapshot
             same_cycle_history = bool(
                 str(saved_snapshot.get("cycle_key") or "") == str(cycle_key or "")
@@ -4580,6 +4603,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                 saved_snapshot["rapid_move_guard_direction"] = str(
                     rapid_context.get("direction")
                 ).upper().strip()
+            saved_snapshot["rapid_move_guard_until"] = _safe_float(rapid_context.get("until"), 0.0)
+            saved_snapshot["rapid_move_guard_stable_bars"] = int(rapid_context.get("stable_bars", 0) or 0)
+            saved_snapshot["rapid_move_guard_reason"] = str(rapid_context.get("reason") or "")
             market_state["last_vertex_pivot_snapshot"] = saved_snapshot
 
         if rapid_event and bool(rapid_context.get("active")):
