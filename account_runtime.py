@@ -404,18 +404,31 @@ def account_balance(mode=None, force=False):
         mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
     ).upper().strip()
 
-    if is_observation_mode():
-        if requested_mode in ("ALL", "INTEGRATED"):
-            return 0.0, 0.0, {}, 0.0, 0.0, {}
-        return 0.0, 0.0, {}
-
     with BALANCE_QUERY_LOCK:
-        # Recheck after taking the lock so an AUTO OFF transition cannot race
-        # a caller that passed the first check while waiting for serialization.
+        # AUTO OFF returns only the last local snapshot. It never refreshes the
+        # account ledger or contacts KIS; callers must treat its timestamp as stale.
         if is_observation_mode():
             if requested_mode in ("ALL", "INTEGRATED"):
-                return 0.0, 0.0, {}, 0.0, 0.0, {}
-            return 0.0, 0.0, {}
+                kor = BALANCE_CACHE.get("KOR", {}) or {}
+                usa = BALANCE_CACHE.get("USA", {}) or {}
+                return (
+                    kor.get("total_eval", 0.0), kor.get("cash", 0.0),
+                    kor.get("holdings", {}) or {},
+                    usa.get("total_eval", 0.0), usa.get("cash", 0.0),
+                    usa.get("holdings", {}) or {},
+                )
+            if requested_mode not in ("KOR", "USA"):
+                requested_mode = (
+                    str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper()
+                )
+                if requested_mode not in ("KOR", "USA"):
+                    requested_mode = "KOR"
+            cached = BALANCE_CACHE.get(requested_mode, {}) or {}
+            return (
+                cached.get("total_eval", 0.0),
+                cached.get("cash", 0.0),
+                cached.get("holdings", {}) or {},
+            )
         return _account_balance_impl(mode=mode, force=force)
 
 
