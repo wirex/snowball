@@ -1421,9 +1421,9 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
     mode = str(mode or "").upper().strip()
 
-    # AUTO OFF blocks every broker order, including explicitly requested
-    # Telegram/manual orders. Stop before preflight, balance reads, or KIS calls.
-    if is_observation_mode():
+    # AUTO OFF blocks background/automatic orders. Explicit Telegram manual
+    # commands pass only while their thread-local KIS scope is active.
+    if is_observation_mode() and not _manual_kis_access_active():
         _off_result = LIVE_CONFIG.get("LAST_ORDER_RESULT")
         if not isinstance(_off_result, dict):
             _off_result = {}
@@ -1440,13 +1440,13 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         })
         LIVE_CONFIG["LAST_ORDER_RESULT"] = _off_result
         log_to_file(
-            f"⛔ [KIS ORDER GATE] AUTO OFF — 모든 KIS {side} 주문 차단 "
+            f"⛔ [KIS ORDER GATE] AUTO OFF — 자동/백그라운드 KIS {side} 주문 차단 "
             f"| manual={bool(is_manual)} | {ticker}"
         )
         return False
 
     def _auto_off_blocks_kis_submit(stage):
-        if is_observation_mode():
+        if is_observation_mode() and not _manual_kis_access_active():
             LIVE_CONFIG["LAST_ORDER_RESULT"].update({
                 "status": "BLOCKED",
                 "reason": "AUTO_OFF",

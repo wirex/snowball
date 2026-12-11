@@ -399,7 +399,7 @@ def reset_account_balance_cache():
 
 
 def account_balance(mode=None, force=False):
-    """Read a KIS account balance only while the explicit AUTO switch is ON."""
+    """Read balances in AUTO ON or inside an explicit manual-order KIS scope."""
     requested_mode = str(
         mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
     ).upper().strip()
@@ -407,7 +407,7 @@ def account_balance(mode=None, force=False):
     with BALANCE_QUERY_LOCK:
         # AUTO OFF returns only the last local snapshot. It never refreshes the
         # account ledger or contacts KIS; callers must treat its timestamp as stale.
-        if is_observation_mode():
+        if is_observation_mode() and not _manual_kis_access_active():
             if requested_mode in ("ALL", "INTEGRATED"):
                 kor = BALANCE_CACHE.get("KOR", {}) or {}
                 usa = BALANCE_CACHE.get("USA", {}) or {}
