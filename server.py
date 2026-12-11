@@ -8753,7 +8753,7 @@ def range_guard_thread():
                 send_telegram_message(
                     f"🚨 [USA RANGE GUARD] {ticker} {trigger_side_text} — 전량 매도 실행\\n"
                     f"• 현재가: ${trigger_price:,.2f} | 범위: ${low:,.2f} 미만 / ${high:,.2f} 초과\\n"
-                    f"• KIS 보유수량: {sell_qty:g}주 | /auto 및 /exit와 독립"
+                    f"• KIS 보유수량: {sell_qty:g}주 | AUTO ON에서만 계좌/매도 감시"
                 )
                 log_to_file(
                     f"🚨 [USA RANGE GUARD] trigger | {ticker} price={trigger_price:.4f} "
