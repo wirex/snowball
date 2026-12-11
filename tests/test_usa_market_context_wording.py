@@ -51,7 +51,7 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         self.assertNotIn("pivot_low_history", v3)
         self.assertNotIn("ATR", v3)
 
-    def test_bearish_runtime_status_uses_prior_inverse_pivot_close_break(self):
+    def test_bearish_runtime_status_explains_five_declines_and_restart_fallback(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn("좌측 4개(후보 포함) + 우측 3개", runtime)
         self.assertIn("정피봇 고점 이후 완료 1분봉 종가 5회 연속 하락=BEARISH", runtime)
