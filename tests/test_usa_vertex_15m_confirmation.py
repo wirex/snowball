@@ -4,6 +4,7 @@ from pathlib import Path
 
 from vertex_detection import (
     aggregate_completed_15m_bars,
+    filter_vertex_bars_after_rapid_move,
     resolve_vertex_timeframe_alignment,
 )
 
@@ -60,6 +61,49 @@ class Completed15mAggregationTests(unittest.TestCase):
         )
         self.assertEqual(len(completed), 1)
         self.assertEqual(completed[0]["timestamp"], float(self.start + 900))
+
+
+class RapidMovePostShockHistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.start = (1_800_000_000 // 900) * 900
+
+    def test_only_full_fifteen_minute_buckets_after_shock_are_rebuilt(self):
+        rows = minute_bars(self.start, 75)
+        shock_timestamp = float(self.start + 900)
+        result = filter_vertex_bars_after_rapid_move(
+            rows,
+            shock_timestamp,
+            now_ts=self.start + 4500,
+        )
+        # The shock candle and its partly formed 15m bucket are excluded.
+        self.assertEqual(
+            result["first_post_shock_minute_timestamp"],
+            float(self.start + 960),
+        )
+        self.assertEqual(
+            result["first_full_15m_timestamp"],
+            float(self.start + 1800),
+        )
+        self.assertEqual(
+            [bar["timestamp"] for bar in result["fifteen_minute_bars"]],
+            [
+                float(self.start + 1800),
+                float(self.start + 2700),
+                float(self.start + 3600),
+            ],
+        )
+        self.assertTrue(
+            all(bar["timestamp"] >= result["first_full_15m_timestamp"]
+                for bar in result["fifteen_minute_bars"])
+        )
+
+    def test_zero_or_missing_shock_time_is_rejected(self):
+        with self.assertRaises(ValueError):
+            filter_vertex_bars_after_rapid_move(
+                minute_bars(self.start, 30),
+                0,
+                now_ts=self.start + 1800,
+            )
 
 
 class VertexTimeframeWiringTests(unittest.TestCase):
