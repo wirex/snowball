@@ -10,6 +10,7 @@ from vertex_detection import (
     resolve_vertex_timeframe_alignment,
     analyze_usa_vertex_detection_v2 as analyze_usa_vertex_detection,
     format_daily_pivot_low_sequence,
+    filter_vertex_bars_after_rapid_move,
 )
 from trade_signal_contract import (
     dispatch_trade_event,
@@ -3965,6 +3966,121 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 
+
+
+
+def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key, saved_snapshot):
+    """Refresh the existing USA Rapid Move Guard and expose a stable shock episode."""
+    updater = globals().get("update_rapid_move_guard")
+    if not callable(updater):
+        return {"available": False, "active": False, "new_event": False, "event": None}
+
+    saved_snapshot = saved_snapshot if isinstance(saved_snapshot, dict) else {}
+    try:
+        import pandas as _pd
+
+        rows = []
+        for item in list(bars_1m or []):
+            if not isinstance(item, dict):
+                continue
+            stamp = _safe_float(item.get("timestamp"), None)
+            close = _safe_float(item.get("close"), None)
+            high = _safe_float(item.get("high"), close)
+            low = _safe_float(item.get("low"), close)
+            if stamp is None or close is None or close <= 0 or high is None or low is None:
+                continue
+            rows.append({
+                "timestamp": stamp,
+                "close": close,
+                "high": high,
+                "low": low,
+            })
+        frame = _pd.DataFrame(rows)
+        if not frame.empty:
+            frame["timestamp"] = _pd.to_datetime(
+                frame["timestamp"], unit="s", utc=True, errors="coerce"
+            )
+        guard = updater("USA", frame)
+        guard = guard if isinstance(guard, dict) else {}
+    except Exception as exc:
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_VERTEX_RAPID_MOVE_FILTER_ERROR",
+                "⚠️ [USA] Vertex 급변동 필터 갱신 실패 — "
+                f"{type(exc).__name__}: {str(exc)[:140]}",
+                interval_sec=120,
+            )
+        return {"available": False, "active": False, "new_event": False, "event": None}
+
+    active = bool(guard.get("active"))
+    direction = str(guard.get("direction") or "").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = ""
+    previous_active = bool(saved_snapshot.get("rapid_move_guard_active"))
+    previous_guard_direction = str(
+        saved_snapshot.get("rapid_move_guard_direction") or ""
+    ).upper().strip()
+    prior_event = saved_snapshot.get("rapid_move_event")
+    prior_event = (
+        dict(prior_event)
+        if isinstance(prior_event, dict)
+        and str(prior_event.get("cycle_key") or "") == str(cycle_key or "")
+        else None
+    )
+    new_episode = bool(
+        active
+        and direction in {"BULLISH", "BEARISH"}
+        and (
+            not previous_active
+            or previous_guard_direction != direction
+        )
+    )
+    event = prior_event
+    new_event = False
+    if new_episode:
+        event_timestamp = _safe_float(guard.get("event_timestamp"), None)
+        event_bar = str(guard.get("event_bar") or "").strip()
+        if event_timestamp is None or event_timestamp <= 0:
+            latest = rows[-1] if rows else {}
+            event_timestamp = _safe_float(latest.get("timestamp"), 0.0)
+            event_bar = event_bar or str(int(event_timestamp // 60))
+        event_key = f"{cycle_key}:{event_bar}:{direction}"
+        if not prior_event or str(prior_event.get("key") or "") != event_key:
+            event = {
+                "key": event_key,
+                "cycle_key": str(cycle_key or ""),
+                "bar": event_bar,
+                "timestamp": float(event_timestamp),
+                "direction": direction,
+                "previous_direction": str(
+                    saved_snapshot.get("direction") or ""
+                ).upper().strip(),
+                "reason": str(guard.get("reason") or "급등/급락 기준 충족"),
+                "move_1m_pct": _safe_float(guard.get("move_1m_pct"), None),
+                "move_3m_pct": _safe_float(guard.get("move_3m_pct"), None),
+                "move_5m_pct": _safe_float(guard.get("move_5m_pct"), None),
+                "candle_range_pct": _safe_float(guard.get("candle_range_pct"), None),
+            }
+            new_event = True
+
+    return {
+        "available": True,
+        "active": active,
+        "direction": direction,
+        "new_event": new_event,
+        "event": event,
+        "reason": str(guard.get("reason") or ""),
+        "direction_label": str(guard.get("direction_label") or ""),
+        "direction_icon": str(guard.get("direction_icon") or "🟡"),
+        "direction_basis": str(guard.get("direction_basis") or ""),
+        "move_1m_pct": _safe_float(guard.get("move_1m_pct"), None),
+        "move_3m_pct": _safe_float(guard.get("move_3m_pct"), None),
+        "move_5m_pct": _safe_float(guard.get("move_5m_pct"), None),
+        "candle_range_pct": _safe_float(guard.get("candle_range_pct"), None),
+        "stable_bars": int(guard.get("stable", 0) or 0),
+        "until": _safe_float(guard.get("until"), 0.0),
+    }
 
 
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
