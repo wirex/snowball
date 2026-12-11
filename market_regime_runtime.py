@@ -1399,6 +1399,15 @@ def _market_regime_status_message(
                     route_status = str(route.get("status") or "UNKNOWN")
                     route_bars = int(_safe_float(route.get("trend_bars"), 0) or 0)
                     route_summary = f"{route_exchange}:{route_status}/{route_bars}x5m"
+                    source_timezone = str(route.get("latest_source_timezone") or "").strip()
+                    raw_local_clock = str(route.get("latest_raw_local_clock") or "").strip()
+                    raw_kst_clock = str(route.get("latest_raw_kst_clock") or "").strip()
+                    if source_timezone or raw_local_clock or raw_kst_clock:
+                        route_summary += (
+                            f" latest_source={source_timezone or '?'}"
+                            f" local={raw_local_clock or '-'}"
+                            f" kst={raw_kst_clock or '-'}"
+                        )
                     for label, fetch_key in (("5m", "five_minute_fetch"), ("1m", "one_minute_fetch")):
                         fetch = route.get(fetch_key)
                         if not isinstance(fetch, dict) or not fetch:
