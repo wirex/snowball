@@ -410,7 +410,7 @@ def execute_decision(
             )
         )
         # 11.07.04: A confirmed BOS is mandatory for new entries when BOS owns final direction.
-        # Exits, hard/soft stops and other risk-management paths remain independent.
+        # Strategy exit signals remain independent of the entry filter, but KIS execution still requires AUTO ON.
         _bos_authority_enabled = bool(
             quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)
             or (
