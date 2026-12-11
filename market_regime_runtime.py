@@ -878,7 +878,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     )
 
 def _market_regime_usa_vertex_direction_result(result):
-    """Use SOXL Vertex Detection V2 as the sole official USA direction authority."""
+    """Use SOXL Vertex Detection V3 as the sole official USA direction authority."""
     output = dict(result) if isinstance(result, dict) else {}
     vertex_signal = (
         output.get("vertex_detection")
@@ -919,7 +919,7 @@ def _market_regime_usa_vertex_direction_result(result):
     output["reason"] = str(
         vertex_signal.get("market_direction_reason")
         or vertex_signal.get("reason")
-        or "SOXL 최근 2개 고점·저점 피봇 비교 대기"
+        or "SOXL 1분봉 7개(좌4·우3) 역피봇 검출 및 종가 기준선 판정 대기"
     )
     return output
 
@@ -2314,9 +2314,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         if mode in wait_sent:
             return False
         guidance = (
-            "• 공식 방향: SOXL 완료 15분봉 HH+HL=BULLISH / LH+LL=BEARISH\n"
-            "• 진입 시점: 완료 1분봉 구조가 15분봉 방향과 일치할 때만 확인\n"
-            "• 15분봉·1분봉 불일치 시 기존 방향 유지, 신규 진입 및 반전은 대기합니다.\n"
+            "• 공식 방향: SOXL 완료 1분봉 7개(좌4·우3)로 역피봇 확정\n"
+            "• BULLISH: 새로 확정된 역피봇 고점이 이전보다 높을 때\n"
+            "• BEARISH: 완료 1분봉 종가가 이전 확정 역피봇 가격 아래로 내려왔을 때\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
@@ -5482,44 +5482,15 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
         exit_spec = exit_by_direction.get(held_direction)
         exit_spec = dict(exit_spec) if isinstance(exit_spec, dict) else {}
-        early_exit_active = bool(
-            exit_spec.get("triggered")
-            and str(exit_spec.get("reason_code") or "") == "PIVOT_EARLY_EXIT"
-        )
-        early_exit_latch = market_state.get("vertex_pivot_exit_latch")
-        if early_exit_active:
-            market_state["vertex_pivot_exit_latch"] = {
-                "direction": held_direction,
-                "reason_code": "PIVOT_EARLY_EXIT",
-                "reason": str(exit_spec.get("reason") or "일반 피봇 ATR 이탈 조기 청산"),
-                "signal_key": str(exit_spec.get("signal_key") or source_key),
-                "level": _safe_float(vertex.get("pivot_early_exit_level"), None),
-                "buffer": _safe_float(vertex.get("pivot_early_exit_buffer"), None),
-            }
-            _market_regime_state_save()
-        elif (
-            isinstance(early_exit_latch, dict)
-            and str(early_exit_latch.get("direction") or "").upper() == held_direction
-        ):
-            # Keep a confirmed early exit active until broker reconciliation
-            # verifies flat; a temporary price recovery cannot cancel liquidation.
-            exit_spec.update({
-                "triggered": True,
-                "signal_direction": held_direction,
-                "signal_key": str(early_exit_latch.get("signal_key") or source_key),
-                "reason_code": "PIVOT_EARLY_EXIT",
-                "reason": str(early_exit_latch.get("reason") or "일반 피봇 ATR 이탈 조기 청산"),
-            })
-            early_exit_active = True
+        early_exit_active = False
+        market_state.pop("vertex_pivot_exit_latch", None)
         # A restored direction or a same-direction first-entry candidate is
         # not a reversal. Never liquidate an existing position unless a NEW
         # confirmed inverse-pivot high actually changes the official direction.
         direction_reversal = _market_regime_usa_vertex_is_direction_reversal(vertex)
         should_exit = bool(
-            early_exit_active
-            or (
-                direction_reversal
-                and (
+            direction_reversal
+            and (
                     exit_spec.get("triggered")
                     or (
                         entry_direction
@@ -5527,7 +5498,6 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                         and entry_direction != held_direction
                     )
                 )
-            )
         )
         if not should_exit:
             # Cancel only an obsolete Vertex reversal request when the real held
@@ -5827,10 +5797,10 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         if not signal_already_sent or not sheet_already_written:
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
             pattern = (
-                "저항선 2개 완료봉 종가 상향 돌파"
-                if vertex.get("trigger_type") == "RESISTANCE_BREAKOUT"
-                else "지지선 2개 완료봉 종가 하향 이탈"
-                if vertex.get("trigger_type") == "SUPPORT_BREAKDOWN"
+                "새 역피봇 고점 상승"
+                if entry_direction == "BULLISH"
+                else "완료 1분봉 종가의 이전 역피봇 기준선 하향 이탈"
+                if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
                 else "초기 방향 설정"
             )
             event = make_trade_event(
@@ -6067,7 +6037,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXL Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인) "
+        "| 공식 방향=SOXL VERTEX_DETECTION_V3 (완료 1분봉 7개, 좌4·우3 역피봇) "
         "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (공식 Vertex 전환·피봇 재설정·실제 매매 신호) "
         "| /auto on 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
         "| 6개 ETF 점수=참고용 진단 "
