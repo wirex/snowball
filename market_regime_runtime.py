@@ -4525,9 +4525,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
 
     count = len(bars_1m)
     latest_1m = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
-    if count < 7:
+    minimum_bars = 6 if not previous_direction else 7
+    if count < minimum_bars:
         return _wait(
-            f"SOXL 완료 1분봉 부족({count}/7) — 피봇 확정에는 좌측 4개(후보 포함)+우측 3개 필요",
+            f"SOXL 완료 1분봉 부족({count}/{minimum_bars}) — "
+            "방향 복원 전 5회 연속 하락은 6개 종가, 정피봇 확정은 좌4·우3 필요",
             diagnostics={"one_minute_count": count, "latest_1m_timestamp": latest_1m.get("timestamp")},
         )
     stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
