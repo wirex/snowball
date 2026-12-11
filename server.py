@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.19
+# Version: 12.11.20
+# 12.11.20: Use only configured 1m/2m/3m USA rapid-move thresholds before rebuilding V2 pivots.
 # 12.11.19: Give USA rapid-move direction priority and restart V2 pivot history strictly after each shock.
 # 12.11.15: Throttle shared KIS balance refreshes and reduce stale pending-order wait noise without auto-clearing broker state.
 # 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
@@ -961,8 +962,11 @@ LIVE_CONFIG = {
     "RAPID_MOVE_GUARD_3M_PCT_KOR": 1.00,
     "RAPID_MOVE_GUARD_5M_PCT_KOR": 1.50,
     "RAPID_MOVE_GUARD_RANGE_PCT_KOR": 0.90,
-    "RAPID_MOVE_GUARD_1M_PCT_USA": 1.50,
-    "RAPID_MOVE_GUARD_3M_PCT_USA": 2.50,
+    # USA Vertex priority: only signed completed 1m/2m/3m moves participate.
+    "RAPID_MOVE_GUARD_1M_PCT_USA": 1.00,
+    "RAPID_MOVE_GUARD_2M_PCT_USA": 1.25,
+    "RAPID_MOVE_GUARD_3M_PCT_USA": 1.50,
+    # Retained only for compatibility with existing SETTING rows; ignored by USA Vertex.
     "RAPID_MOVE_GUARD_5M_PCT_USA": 3.50,
     "RAPID_MOVE_GUARD_RANGE_PCT_USA": 2.00,
     "_RAPID_MOVE_GUARD_STATE": {
@@ -7929,7 +7933,7 @@ def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=Tru
 
 
 def update_rapid_move_guard(mode, source_df=None):
-    """Pause new automatic BUYs after a sharp completed-bar move; never block exits/stops."""
+    """Guard entries after completed-bar shocks; USA direction is based only on 1m/2m/3m."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return {"active": False}
@@ -7938,6 +7942,7 @@ def update_rapid_move_guard(mode, source_df=None):
         "active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
         "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": "",
         "event_bar": "", "event_timestamp": 0.0, "event_direction": "",
+        "trigger_period": "", "trigger_move_pct": None, "trigger_threshold_pct": None,
     })
     now = time.time()
     if not LIVE_CONFIG.get("RAPID_MOVE_GUARD_ENABLED", True):
@@ -7947,44 +7952,57 @@ def update_rapid_move_guard(mode, source_df=None):
         return dict(st)
     try:
         raw = source_df.copy()
+
         def nums(names):
             for name in names:
                 if name in raw.columns:
-                    v = pd.to_numeric(raw[name].astype(str).str.replace(",", "", regex=False), errors="coerce")
-                    if v.notna().any():
-                        return v.reset_index(drop=True)
+                    values = pd.to_numeric(
+                        raw[name].astype(str).str.replace(",", "", regex=False),
+                        errors="coerce",
+                    )
+                    if values.notna().any():
+                        return values.reset_index(drop=True)
             return pd.Series([float("nan")] * len(raw))
-        c = nums(["stck_prpr", "close", "Close", "last"])
-        h = nums(["stck_hgpr", "high", "High"])
-        l = nums(["stck_lwpr", "low", "Low"])
-        h = h.fillna(c); l = l.fillna(c)
+
+        closes = nums(["stck_prpr", "close", "Close", "last"])
+        highs = nums(["stck_hgpr", "high", "High"])
+        lows = nums(["stck_lwpr", "low", "Low"])
+        highs = highs.fillna(closes)
+        lows = lows.fillna(closes)
         source_tz = ZoneInfo("America/New_York" if mode == "USA" else "Asia/Seoul")
         now_min = _as_kst_datetime().replace(second=0, microsecond=0, tzinfo=None)
         stamps = []
         for i in range(len(raw)):
-            row = raw.iloc[i]; stamp = pd.NaT
+            row = raw.iloc[i]
+            stamp = pd.NaT
             digits = re.sub(r"\D", "", str(row.get("minute_key", "") or ""))
             if len(digits) >= 12:
                 stamp = pd.to_datetime(digits[:12], format="%Y%m%d%H%M", errors="coerce")
             if pd.isna(stamp):
-                d = re.sub(r"\D", "", str(row.get("stck_bsop_date", "") or ""))[:8]
-                t = re.sub(r"\D", "", str(row.get("stck_cntg_hour", "") or ""))
-                if len(d) == 8 and t:
-                    if len(t) <= 4:
-                        stamp = pd.to_datetime(d + t.zfill(4), format="%Y%m%d%H%M", errors="coerce")
+                date_text = re.sub(r"\D", "", str(row.get("stck_bsop_date", "") or ""))[:8]
+                time_text = re.sub(r"\D", "", str(row.get("stck_cntg_hour", "") or ""))
+                if len(date_text) == 8 and time_text:
+                    if len(time_text) <= 4:
+                        stamp = pd.to_datetime(
+                            date_text + time_text.zfill(4),
+                            format="%Y%m%d%H%M",
+                            errors="coerce",
+                        )
                     else:
-                        stamp = pd.to_datetime(d + t.zfill(6)[-6:], format="%Y%m%d%H%M%S", errors="coerce")
+                        stamp = pd.to_datetime(
+                            date_text + time_text.zfill(6)[-6:],
+                            format="%Y%m%d%H%M%S",
+                            errors="coerce",
+                        )
             if pd.isna(stamp):
-                for col in ("datetime", "timestamp", "time"):
-                    v = row.get(col)
-                    if v is not None and not isinstance(v, (int, float)):
-                        stamp = pd.to_datetime(v, errors="coerce")
+                for column in ("datetime", "timestamp", "time"):
+                    value = row.get(column)
+                    if value is not None and not isinstance(value, (int, float)):
+                        stamp = pd.to_datetime(value, errors="coerce")
                         if pd.notna(stamp):
-                            # Normalize the source timestamp to KST after parsing.
                             break
             if pd.isna(stamp) and isinstance(source_df.index[i], (datetime, pd.Timestamp)):
                 stamp = pd.to_datetime(source_df.index[i], errors="coerce")
-                # Normalize the source timestamp to KST after parsing.
             if pd.notna(stamp):
                 stamp = pd.Timestamp(stamp)
                 if stamp.tzinfo is None:
@@ -7994,62 +8012,149 @@ def update_rapid_move_guard(mode, source_df=None):
                 if pd.notna(stamp) and stamp.tzinfo is not None:
                     stamp = stamp.tz_convert(ZoneInfo("Asia/Seoul")).tz_localize(None)
             stamps.append(stamp)
-        w = pd.DataFrame({"ts": pd.to_datetime(stamps, errors="coerce"), "c": c, "h": h, "l": l})
-        w = w.dropna(subset=["ts", "c", "h", "l"])
-        if not w.empty:
-            w["ts"] = w["ts"].dt.floor("min")
-            w = w[w["ts"] < now_min].sort_values("ts").drop_duplicates("ts", keep="last").reset_index(drop=True)
-        if len(w) < 6:
+
+        frame = pd.DataFrame({
+            "ts": pd.to_datetime(stamps, errors="coerce"),
+            "c": closes,
+            "h": highs,
+            "l": lows,
+        })
+        frame = frame.dropna(subset=["ts", "c", "h", "l"])
+        if not frame.empty:
+            frame["ts"] = frame["ts"].dt.floor("min")
+            frame = (
+                frame[frame["ts"] < now_min]
+                .sort_values("ts")
+                .drop_duplicates("ts", keep="last")
+                .reset_index(drop=True)
+            )
+
+        minimum_rows = 2 if mode == "USA" else 6
+        if len(frame) < minimum_rows:
             return dict(st)
-        key = w["ts"].iloc[-1].strftime("%Y%m%d%H%M")
-        closes = w["c"].astype(float).reset_index(drop=True)
-        prev, cur, c3, c4, c5 = map(
-            float,
-            (closes.iloc[-2], closes.iloc[-1], closes.iloc[-4], closes.iloc[-5], closes.iloc[-6]),
+
+        key = frame["ts"].iloc[-1].strftime("%Y%m%d%H%M")
+        values = frame["c"].astype(float).reset_index(drop=True)
+        current = float(values.iloc[-1])
+        previous = float(values.iloc[-2])
+        if min(current, previous) <= 0:
+            return dict(st)
+
+        move_1m = (current / previous - 1.0) * 100.0
+        move_2m = (
+            (current / float(values.iloc[-3]) - 1.0) * 100.0
+            if len(values) >= 3 and float(values.iloc[-3]) > 0 else None
         )
-        if min(prev, cur, c3, c4, c5) <= 0:
-            return dict(st)
-        m1 = (cur / prev - 1) * 100
-        m3 = (cur / c3 - 1) * 100
-        # Four-minute net displacement catches alternating 1m candles too.
-        m4 = (cur / c4 - 1) * 100
-        m5 = (cur / c5 - 1) * 100
-        rng = max(0.0, (float(w["h"].iloc[-1]) - float(w["l"].iloc[-1])) / prev * 100)
-        suf = "USA" if mode == "USA" else "KOR"
-        dflt = (1.50, 2.50, 3.50, 2.00) if mode == "USA" else (0.60, 1.00, 1.50, 0.90)
-        t1, t3, t5, tr = [
-            max(0.01, float(LIVE_CONFIG.get(f"RAPID_MOVE_GUARD_{k}_PCT_{suf}", d) or d))
-            for k, d in zip(("1M", "3M", "5M", "RANGE"), dflt)
-        ]
-        ratios = [
-            ("1분 변화", abs(m1) / t1, abs(m1), t1),
-            ("3분 변화", abs(m3) / t3, abs(m3), t3),
-            ("4분 변화", abs(m4) / t1, abs(m4), t1),
-            ("5분 변화", abs(m5) / t5, abs(m5), t5),
-            ("1분 고저폭", rng / tr, rng, tr),
-        ]
-        worst = max(ratios, key=lambda x: x[1])
-        shock = worst[1] >= 1
-        reason = f"{worst[0]} {worst[2]:.2f}% (기준 {worst[3]:.2f}%)" if shock else ""
-        direction_info = classify_rapid_move_direction(worst[0], m1, m3, m5, move_4m_pct=m4) if shock else None
+        move_3m = (
+            (current / float(values.iloc[-4]) - 1.0) * 100.0
+            if len(values) >= 4 and float(values.iloc[-4]) > 0 else None
+        )
+        candle_range = max(
+            0.0,
+            (float(frame["h"].iloc[-1]) - float(frame["l"].iloc[-1])) / previous * 100.0,
+        )
+
+        trigger_name = ""
+        trigger_move = None
+        trigger_threshold = None
+        shock = False
+        reason = ""
+        direction_info = None
+
+        if mode == "USA":
+            thresholds = {
+                "1분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_1M_PCT_USA", 1.00) or 1.00)),
+                "2분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_2M_PCT_USA", 1.25) or 1.25)),
+                "3분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_3M_PCT_USA", 1.50) or 1.50)),
+            }
+            window_moves = (
+                ("1분 변화", move_1m),
+                ("2분 변화", move_2m),
+                ("3분 변화", move_3m),
+            )
+            # Shortest qualifying window wins so the latest impulse controls the
+            # sign when a down/up/down/up sequence finishes with a sharp up bar.
+            selected = next(
+                (
+                    (label, value, thresholds[label])
+                    for label, value in window_moves
+                    if value is not None and abs(value) >= thresholds[label]
+                ),
+                None,
+            )
+            if selected is not None:
+                trigger_name, trigger_move, trigger_threshold = selected
+                shock = True
+                reason = (
+                    f"{trigger_name} {abs(trigger_move):.2f}% "
+                    f"(기준 {trigger_threshold:.2f}%)"
+                )
+                direction_info = classify_rapid_move_direction(
+                    trigger_name,
+                    move_1m,
+                    move_3m if move_3m is not None else 0.0,
+                    0.0,
+                    move_2m_pct=move_2m,
+                )
+        else:
+            value_3m = float(values.iloc[-4])
+            value_4m = float(values.iloc[-5])
+            value_5m = float(values.iloc[-6])
+            if min(value_3m, value_4m, value_5m) <= 0:
+                return dict(st)
+            move_4m = (current / value_4m - 1.0) * 100.0
+            move_5m = (current / value_5m - 1.0) * 100.0
+            suffix = "KOR"
+            defaults = (0.60, 1.00, 1.50, 0.90)
+            t1, t3, t5, t_range = [
+                max(0.01, float(LIVE_CONFIG.get(f"RAPID_MOVE_GUARD_{name}_PCT_{suffix}", default) or default))
+                for name, default in zip(("1M", "3M", "5M", "RANGE"), defaults)
+            ]
+            ratios = [
+                ("1분 변화", abs(move_1m) / t1, abs(move_1m), t1),
+                ("3분 변화", abs(move_3m or 0.0) / t3, abs(move_3m or 0.0), t3),
+                ("4분 변화", abs(move_4m) / t1, abs(move_4m), t1),
+                ("5분 변화", abs(move_5m) / t5, abs(move_5m), t5),
+                ("1분 고저폭", candle_range / t_range, candle_range, t_range),
+            ]
+            worst = max(ratios, key=lambda item: item[1])
+            shock = worst[1] >= 1.0
+            if shock:
+                trigger_name = worst[0]
+                trigger_move = (
+                    move_1m if trigger_name == "1분 변화"
+                    else move_3m if trigger_name == "3분 변화"
+                    else move_4m if trigger_name == "4분 변화"
+                    else move_5m if trigger_name == "5분 변화"
+                    else None
+                )
+                trigger_threshold = worst[3]
+                reason = f"{worst[0]} {worst[2]:.2f}% (기준 {worst[3]:.2f}%)"
+                direction_info = classify_rapid_move_direction(
+                    worst[0], move_1m, move_3m or 0.0, move_5m,
+                    move_4m_pct=move_4m,
+                )
+
         prior_active = bool(st.get("active"))
         if key != st.get("bar", ""):
             st["bar"] = key
-            if shock:
-                pause = max(30.0, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_PAUSE_SEC", 180.0) or 180.0))
+            if shock and direction_info:
+                pause = max(
+                    30.0,
+                    float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_PAUSE_SEC", 180.0) or 180.0),
+                )
                 prior_direction = str(st.get("direction") or "NEUTRAL").upper()
                 direction_changed = prior_direction != direction_info["direction"]
                 new_episode = bool(not prior_active or direction_changed)
                 event_timestamp = (
-                    float(pd.Timestamp(w["ts"].iloc[-1]).tz_localize(
+                    float(pd.Timestamp(frame["ts"].iloc[-1]).tz_localize(
                         ZoneInfo("Asia/Seoul")
                     ).timestamp())
-                    if new_episode and not pd.isna(w["ts"].iloc[-1])
-                    else float(st.get("event_timestamp", 0.0) or 0.0)
+                    if new_episode else float(st.get("event_timestamp", 0.0) or 0.0)
                 )
                 st.update({
                     "active": True,
-                    "until": max(float(st.get("until", 0) or 0), now + pause),
+                    "until": max(float(st.get("until", 0.0) or 0.0), now + pause),
                     "stable": 0,
                     "reason": reason,
                     "direction": direction_info["direction"],
@@ -8057,51 +8162,94 @@ def update_rapid_move_guard(mode, source_df=None):
                     "direction_label": direction_info["label"],
                     "direction_basis": direction_info["basis"],
                     "direction_move_pct": direction_info["move_pct"],
-                    # Keep one immutable timestamp for the whole shock episode.
-                    # A same-direction shock on later bars does not keep moving
-                    # the Vertex reset anchor; a new episode or direction flip does.
                     "event_bar": key if new_episode else str(st.get("event_bar") or key),
                     "event_timestamp": event_timestamp,
                     "event_direction": (
                         direction_info["direction"]
                         if new_episode else str(st.get("event_direction") or direction_info["direction"])
                     ),
+                    "trigger_period": trigger_name,
+                    "trigger_move_pct": trigger_move,
+                    "trigger_threshold_pct": trigger_threshold,
                 })
-                _direction_value = direction_info.get("move_pct")
-                _direction_detail = (
-                    f"{_direction_value:+.2f}% / {direction_info['basis']}"
-                    if _direction_value is not None else direction_info["basis"]
+                if mode == "USA":
+                    metrics_text = (
+                        f"1m={move_1m:+.2f}% "
+                        f"2m={move_2m:+.2f}%" if move_2m is not None else f"1m={move_1m:+.2f}% 2m=N/A"
+                    )
+                    metrics_text += (
+                        f" 3m={move_3m:+.2f}%" if move_3m is not None else " 3m=N/A"
+                    )
+                else:
+                    metrics_text = (
+                        f"1m={move_1m:+.2f}% 3m={move_3m:+.2f}% "
+                        f"5m={move_5m:+.2f}% range={candle_range:.2f}%"
+                    )
+                direction_value = direction_info.get("move_pct")
+                direction_detail = (
+                    f"{direction_value:+.2f}% / {direction_info['basis']}"
+                    if direction_value is not None else direction_info["basis"]
                 )
-                if not prior_active or direction_changed or now - float(st.get("alert", 0) or 0) >= pause:
+                if (
+                    not prior_active
+                    or direction_changed
+                    or now - float(st.get("alert", 0.0) or 0.0) >= pause
+                ):
                     st["alert"] = now
                     log_to_file(
                         f"🚨 [RAPID MOVE GUARD] {mode} ON | "
-                        f"{direction_info['icon']} {direction_info['label']} ({_direction_detail}) | "
-                        f"{reason} | 1m={m1:+.2f}% 3m={m3:+.2f}% 5m={m5:+.2f}% range={rng:.2f}%"
+                        f"{direction_info['icon']} {direction_info['label']} ({direction_detail}) | "
+                        f"{reason} | {metrics_text}"
                     )
                     try:
-                        send_telegram_message(
-                            f"{direction_info['icon']} [RAPID MOVE GUARD] {mode}\n"
-                            f"• 급변동 방향: {direction_info['icon']} {direction_info['label']} ({_direction_detail})\n"
-                            f"• 1분 {m1:+.2f}% / 3분 {m3:+.2f}% / 5분 {m5:+.2f}%\n"
-                            f"• 최근 1분 고저폭: {rng:.2f}% | 감지 기준: {reason}\n"
-                            f"• 신규 자동매수 최소 {pause:.0f}초 차단, 이후 완료봉 안정 확인\n"
-                            "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다.\n"
-                            "• 방향 표시는 급변동 방향이며 BOS 최종 방향 신호와는 별개입니다."
-                        )
-                    except Exception as e:
-                        log_to_file(f"⚠️ [RAPID MOVE GUARD] Telegram 실패: {e}")
+                        if mode == "USA":
+                            send_telegram_message(
+                                f"{direction_info['icon']} [RAPID MOVE GUARD] USA\n"
+                                f"• 급변동 방향: {direction_info['icon']} {direction_info['label']} ({direction_detail})\n"
+                                f"• 1분 {move_1m:+.2f}% / "
+                                f"2분 {move_2m:+.2f}% / "
+                                f"3분 {move_3m:+.2f}%\n"
+                                f"• 감지 기준: {reason}\n"
+                                f"• 신규 자동매수 최소 {pause:.0f}초 차단, 이후 안정 완료봉 확인\n"
+                                "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다.\n"
+                                "• 급변동 해제 후에는 충격 이전 피봇을 버리고 이후 데이터로 V2를 다시 계산합니다."
+                            )
+                        else:
+                            send_telegram_message(
+                                f"{direction_info['icon']} [RAPID MOVE GUARD] {mode}\n"
+                                f"• 급변동 방향: {direction_info['icon']} {direction_info['label']} ({direction_detail})\n"
+                                f"• 1분 {move_1m:+.2f}% / 3분 {move_3m:+.2f}% / 5분 {move_5m:+.2f}%\n"
+                                f"• 최근 1분 고저폭: {candle_range:.2f}% | 감지 기준: {reason}\n"
+                                f"• 신규 자동매수 최소 {pause:.0f}초 차단, 이후 완료봉 안정 확인\n"
+                                "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다."
+                            )
+                    except Exception as exc:
+                        log_to_file(f"⚠️ [RAPID MOVE GUARD] Telegram 실패: {exc}")
             elif st.get("active"):
-                calm = (
-                    abs(m1) < t1 * 0.5
-                    and abs(m4) < t1
-                    and rng < tr * 0.6
-                    and abs(m3) < t3
-                    and abs(m5) < t5
-                )
+                if mode == "USA":
+                    calm = (
+                        move_2m is not None
+                        and move_3m is not None
+                        and abs(move_1m) < thresholds["1분 변화"] * 0.5
+                        and abs(move_2m) < thresholds["2분 변화"]
+                        and abs(move_3m) < thresholds["3분 변화"]
+                    )
+                else:
+                    calm = (
+                        abs(move_1m) < t1 * 0.5
+                        and abs(move_4m) < t1
+                        and candle_range < t_range * 0.6
+                        and abs(move_3m or 0.0) < t3
+                        and abs(move_5m) < t5
+                    )
                 st["stable"] = int(st.get("stable", 0) or 0) + 1 if calm else 0
+
         required = max(1, int(LIVE_CONFIG.get("RAPID_MOVE_GUARD_STABLE_BARS", 2) or 2))
-        if st.get("active") and now >= float(st.get("until", 0) or 0) and int(st.get("stable", 0) or 0) >= required:
+        if (
+            st.get("active")
+            and now >= float(st.get("until", 0.0) or 0.0)
+            and int(st.get("stable", 0) or 0) >= required
+        ):
             st.update({"active": False, "until": 0.0, "stable": 0, "reason": ""})
             try:
                 send_telegram_message(
@@ -8109,23 +8257,33 @@ def update_rapid_move_guard(mode, source_df=None):
                     f"• 최소 차단시간 경과 + 완료봉 {required}개 안정 확인 → 신규 자동매수 차단 해제\n"
                     "• 기존 추세·주문 필터는 그대로 적용됩니다."
                 )
-            except Exception as e:
-                log_to_file(f"⚠️ [RAPID MOVE GUARD] 복구 알림 실패: {e}")
+            except Exception as exc:
+                log_to_file(f"⚠️ [RAPID MOVE GUARD] 복구 알림 실패: {exc}")
             log_to_file(f"✅ [RAPID MOVE GUARD] {mode} OFF | stable_bars={required}")
+
         states[mode] = st
         return {
             **st,
-            "move_1m_pct": m1,
-            "move_3m_pct": m3,
-            "move_4m_pct": m4,
-            "move_4m_from_price": c4,
-            "move_4m_to_price": cur,
-            "move_5m_pct": m5,
-            "candle_range_pct": rng,
+            "move_1m_pct": move_1m,
+            "move_2m_pct": move_2m,
+            "move_3m_pct": move_3m,
+            "move_4m_pct": move_4m if mode == "KOR" else None,
+            "move_5m_pct": move_5m if mode == "KOR" else None,
+            "candle_range_pct": candle_range,
+            "trigger_period": str(st.get("trigger_period") or ""),
+            "trigger_move_pct": st.get("trigger_move_pct"),
+            "trigger_threshold_pct": st.get("trigger_threshold_pct"),
         }
     except Exception as exc:
-        log_event_keepalive(f"RAPID_MOVE_GUARD_ERROR_{mode}", f"⚠️ [RAPID MOVE GUARD] {mode} 계산 실패: {type(exc).__name__}: {exc}", interval_sec=120)
+        log_event_keepalive(
+            f"RAPID_MOVE_GUARD_ERROR_{mode}",
+            f"⚠️ [RAPID MOVE GUARD] {mode} 계산 실패: {type(exc).__name__}: {exc}",
+            interval_sec=120,
+        )
         return dict(st)
+
+
+
 
 
 
