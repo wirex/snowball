@@ -105,7 +105,7 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
                 latest_bar_timestamp=bar_ts,
             )
             subsequent = runtime._market_regime_usa_rapid_move_strategy_signal(
-                {"ready": True, "confirmed": False, "category": "NORMAL"},
+                _rapid_down(bar_ts + 60),
                 state,
                 "BEARISH",
                 bar_ts + 120,
