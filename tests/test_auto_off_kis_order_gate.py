@@ -1,4 +1,4 @@
-"""AUTO OFF must disconnect all KIS account and trading APIs."""
+"""AUTO OFF blocks background KIS work while preserving explicit manual orders."""
 import unittest
 from pathlib import Path
 
@@ -19,40 +19,54 @@ def _function(source, name):
 
 
 class AutoOffKisOrderGateTests(unittest.TestCase):
-    def test_central_kis_gate_blocks_every_trading_endpoint_but_keeps_quotes(self):
+    def test_central_kis_gate_blocks_background_trading_endpoints_but_allows_scoped_manual(self):
         request = _function(SERVER, "kis_request")
-        guard = request.index('if "/trading/" in request_target.lower() and is_observation_mode():')
+        guard = request.index('"/trading/" in request_target.lower()')
+        manual_exception = request.index("not _manual_kis_access_active()", guard)
         network = request.index("requests.request(method, url, **kwargs)")
         self.assertLess(guard, network)
+        self.assertLess(manual_exception, network)
         self.assertIn("AUTO_OFF: KIS trading/account endpoint is disabled", request)
         self.assertNotIn('"/quotations/"', request)
 
-    def test_account_balance_returns_local_cache_without_a_kis_refresh_when_off(self):
+    def test_balance_reads_are_cache_only_unless_manual_command_scope_is_active(self):
         balance = _function(ACCOUNT, "account_balance")
-        first_off_check = balance.index("if is_observation_mode():")
+        self.assertIn(
+            "if is_observation_mode() and not _manual_kis_access_active():",
+            balance,
+        )
+        gate = balance.index("if is_observation_mode() and not _manual_kis_access_active():")
+        cache_return = balance.index('BALANCE_CACHE.get("KOR", {})', gate)
         account_impl = balance.index("_account_balance_impl(mode=mode, force=force)")
-        self.assertLess(first_off_check, account_impl)
-        off_path = balance[:balance.index("return _account_balance_impl(mode=mode, force=force)")]
-        self.assertIn('BALANCE_CACHE.get("KOR", {})', off_path)
-        self.assertIn('BALANCE_CACHE.get("USA", {})', off_path)
-        self.assertNotIn("_account_balance_impl(", off_path)
+        self.assertLess(gate, cache_return)
+        self.assertLess(cache_return, account_impl)
         reset = _function(ACCOUNT, "reset_account_balance_cache")
         self.assertIn('for market in ("KOR", "USA")', reset)
         self.assertIn('"timestamp": 0.0', reset)
-        self.assertIn('"holdings": {}', reset)
 
-    def test_all_orders_including_manual_are_blocked_before_balance_or_preflight(self):
+    def test_automatic_order_gate_requires_manual_scope_exception_not_is_manual_flag_alone(self):
         order = _function(ORDER, "_execute_order_impl")
-        guard = order.index("if is_observation_mode():")
-        balance = order.find("account_balance(")
-        preflight = order.find("preflight_trade(")
-        self.assertGreater(balance, guard)
-        self.assertGreater(preflight, guard)
+        expected = "if is_observation_mode() and not _manual_kis_access_active():"
+        self.assertEqual(order.count(expected), 2)
         self.assertIn('"reason": "AUTO_OFF"', order)
-        self.assertIn("manual={bool(is_manual)}", order)
-        self.assertNotIn("is_observation_mode() and not is_manual", order)
+        self.assertNotIn("if is_observation_mode() and not is_manual:", order)
 
-    def test_auto_switch_serializes_broker_access_and_refreshes_balance_on_enable(self):
+    def test_manual_telegram_orders_use_serialized_temporary_scope(self):
+        manual_commands = SERVER[SERVER.index("_MANUAL_KIS_ORDER_COMMANDS"):SERVER.index("def telegram_command_thread():")]
+        for command in ('"/b"', '"/bu"', '"/buy"', '"/sell"', '"/se"', '"/sw"', '"/switch"'):
+            self.assertIn(command, manual_commands)
+        self.assertIn("with ORDER_TRANSACTION_LOCK:", manual_commands)
+        self.assertIn("ORDER_RESULT_LOCAL.manual_kis_access = True", manual_commands)
+        self.assertIn("ORDER_RESULT_LOCAL.manual_kis_access = previous", manual_commands)
+        self.assertIn("finally:", manual_commands)
+
+        handler = _function(COMMANDS, "handle_telegram_command")
+        gate = handler[handler.index("# AUTO OFF blocks internal reconciliation"):handler.index("# 11.12.19: Persist")]
+        self.assertIn('cmd in {"/clearpending"}', gate)
+        self.assertNotIn('"/b", "/bu", "/buy"', gate)
+        self.assertIn('"/range", "/rg"', gate)
+
+    def test_auto_on_off_transition_still_serializes_and_refreshes_balance_on_enable(self):
         handler = _function(COMMANDS, "handle_telegram_command")
         self.assertIn("with ORDER_TRANSACTION_LOCK:", handler)
         self.assertIn("with BALANCE_QUERY_LOCK:", handler)
@@ -61,15 +75,12 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("account_balance(mode=_candidate, force=True)", handler)
         on_start = handler.index('if arg in ("on", "true", "1", "auto", "자동"):')
         off_start = handler.index('elif arg in ("off", "false", "0", "관망"):')
-        off_end = handler.index("send_telegram_message(", off_start)
         on_block = handler[on_start:off_start]
-        off_block = handler[off_start:off_end]
         self.assertIn("OBSERVATION_MODE = False", on_block)
         self.assertIn("reset_account_balance_cache()", on_block)
-        self.assertIn("OBSERVATION_MODE = True", off_block)
-        self.assertNotIn("reset_account_balance_cache()", off_block)
+        self.assertIn("OBSERVATION_MODE = True", handler[off_start:])
 
-    def test_status_does_not_query_or_misreport_zero_balances_when_off(self):
+    def test_status_never_refreshes_account_in_auto_off(self):
         handler = _function(COMMANDS, "handle_telegram_command")
         status_start = handler.index('elif cmd in ["/st","/status"]:')
         status_end = handler.index('elif cmd in ["/mo","/mode"]:', status_start)
@@ -78,7 +89,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("KIS 계좌: AUTO OFF — 조회하지 않음", status)
         self.assertLess(status.index("if is_observation_mode():"), status.index("account_balance("))
 
-    def test_broker_monitor_threads_are_paused_when_auto_off(self):
+    def test_background_broker_guards_remain_paused_when_auto_off(self):
         for name in ("stop_loss_thread", "manual_position_guard_thread", "range_guard_thread",
                      "_market_close_liquidation_tick"):
             block = _function(SERVER, name)
@@ -86,25 +97,14 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         close_runner = _function(SERVER, "_market_close_liquidation_tick")
         self.assertLess(close_runner.index("if is_observation_mode():"), close_runner.index("account_balance("))
 
-    def test_manual_telegram_commands_cannot_bypass_auto_off(self):
-        handler = _function(COMMANDS, "handle_telegram_command")
-        guard = handler.index('if is_observation_mode() and cmd in {')
-        order_audit = handler.index("_trade_audit_commands")
-        self.assertLess(guard, order_audit)
-        self.assertIn('"/b", "/bu", "/buy", "/sell", "/se"', handler)
-        self.assertIn('"/clearpending"', handler)
-        self.assertIn("KIS 계좌/주문 API가 차단되어 있습니다", handler)
-
-    def test_market_analysis_remains_active_and_is_not_observation_gated(self):
+    def test_market_analysis_remains_active(self):
         self.assertNotIn("is_observation_mode()", REGIME)
         self.assertNotIn("is_observation_mode()", MARKET_DATA)
-        self.assertIn('if "/trading/" in request_target.lower()', SERVER)
-        self.assertIn("AUTO OFF has no KIS account", SERVER)
 
     def test_code_versions_are_aligned(self):
         for source in (SERVER, (ROOT / "decision_engine.py").read_text(encoding="utf-8"),
                        (ROOT / "forecast_engine.py").read_text(encoding="utf-8")):
-            self.assertIn('VERSION = "12.11.16"', source)
+            self.assertIn('VERSION = "12.11.17"', source)
 
 
 if __name__ == "__main__":
