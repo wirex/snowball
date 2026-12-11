@@ -1421,8 +1421,32 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
     mode = str(mode or "").upper().strip()
 
+    # AUTO OFF blocks every broker order, including explicitly requested
+    # Telegram/manual orders. Stop before preflight, balance reads, or KIS calls.
+    if is_observation_mode():
+        _off_result = LIVE_CONFIG.get("LAST_ORDER_RESULT")
+        if not isinstance(_off_result, dict):
+            _off_result = {}
+        _off_result.update({
+            "ticker": ticker,
+            "side": side,
+            "requested_qty": float(qty or 0),
+            "filled_qty": 0.0,
+            "avg_fill_price": 0.0,
+            "order_no": "",
+            "status": "BLOCKED",
+            "fully_filled": False,
+            "reason": "AUTO_OFF",
+        })
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = _off_result
+        log_to_file(
+            f"⛔ [KIS ORDER GATE] AUTO OFF — 모든 KIS {side} 주문 차단 "
+            f"| manual={bool(is_manual)} | {ticker}"
+        )
+        return False
+
     def _auto_off_blocks_kis_submit(stage):
-        if is_observation_mode() and not is_manual:
+        if is_observation_mode():
             LIVE_CONFIG["LAST_ORDER_RESULT"].update({
                 "status": "BLOCKED",
                 "reason": "AUTO_OFF",
@@ -1683,9 +1707,8 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         else:
             asset_type = "일반"
 
-        # AUTO OFF never disables manual Telegram orders; this is unchanged.
-        if is_observation_mode() and is_manual:
-            log_to_file(f"👤 [AUTO OFF] 수동 Telegram KIS 주문은 기존 권한대로 허용: {ticker} {side} {qty}주")
+        # AUTO OFF is checked again at the final KIS POST boundary to catch
+        # a concurrent toggle after the preflight checks.
 
         # 실시간 주문 파라미터
         if not is_usa:
