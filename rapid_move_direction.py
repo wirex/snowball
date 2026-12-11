@@ -14,7 +14,10 @@ def _as_finite_pct(value):
     return number
 
 
-def classify_rapid_move_direction(trigger_name, move_1m_pct, move_3m_pct, move_5m_pct, min_move_pct=0.02):
+def classify_rapid_move_direction(
+    trigger_name, move_1m_pct, move_3m_pct, move_5m_pct,
+    min_move_pct=0.02, move_4m_pct=None,
+):
     """Return a traffic-light label based on the signed move that triggered the guard.
 
     If the trigger is a high-low range (which has no sign), use the most recent
@@ -25,6 +28,7 @@ def classify_rapid_move_direction(trigger_name, move_1m_pct, move_3m_pct, move_5
     moves = {
         "1분 변화": ("1분", _as_finite_pct(move_1m_pct)),
         "3분 변화": ("3분", _as_finite_pct(move_3m_pct)),
+        "4분 변화": ("4분", _as_finite_pct(move_4m_pct)),
         "5분 변화": ("5분", _as_finite_pct(move_5m_pct)),
     }
 
@@ -33,7 +37,7 @@ def classify_rapid_move_direction(trigger_name, move_1m_pct, move_3m_pct, move_5
         selected = next(
             (
                 moves[name]
-                for name in ("1분 변화", "3분 변화", "5분 변화")
+                for name in ("1분 변화", "4분 변화", "3분 변화", "5분 변화")
                 if moves[name][1] is not None and abs(moves[name][1]) >= min_move_pct
             ),
             None,
