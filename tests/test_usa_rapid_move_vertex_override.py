@@ -36,7 +36,7 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
     def test_rapid_move_override_is_evaluated_before_vertex_v3(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
         start = runtime_source.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = runtime_source.index("\\ndef _market_regime_usa_soxl_reference_quote(", start)
+        end = runtime_source.index("def _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime_source[start:end]
         rapid_eval = snapshot.index("evaluate_usa_rapid_move(bars_1m")
         rapid_override = snapshot.index("_market_regime_usa_rapid_move_strategy_signal(")
