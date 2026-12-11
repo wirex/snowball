@@ -239,7 +239,7 @@ class VertexDetectionV3Tests(unittest.TestCase):
         source = __import__("pathlib").Path(__file__).resolve().parents[1] / "vertex_detection.py"
         code = source.read_text(encoding="utf-8")
         start = code.index("def analyze_vertex_detection_v3(")
-        end = code.index("\\ndef analyze_usa_vertex_detection_v3(", start)
+        end = code.index("def analyze_usa_vertex_detection_v3(", start)
         v3 = code[start:end]
         self.assertIn("confirmed_pivot_highs(", v3)
         self.assertIn("V3_BEARISH_CONFIRMATION_BARS = 5", code)
