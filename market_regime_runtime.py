@@ -818,11 +818,11 @@ def _market_regime_signal_message(mode, direction, result, action_text):
         USA_LEV: "SOXL", USA_INV: "SOXS",
     }.get(ticker, "관망")
     return (
-        f"🧭 [{mode} 시장 종합판단] {direction}\\n"
-        f"• 평가: {score_text} | 가중치={_safe_float(result.get('weight'), 0.0):.1f}/100\\n"
-        f"• 선택: {target}{f' ({ticker})' if ticker else ''}\\n"
-        f"• 처리: {action_text}\\n"
-        f"• 근거: {detail[:420]}\\n"
+        f"🧭 [{mode} 시장 종합판단] {direction}\n"
+        f"• 평가: {score_text} | 가중치={_safe_float(result.get('weight'), 0.0):.1f}/100\n"
+        f"• 선택: {target}{f' ({ticker})' if ticker else ''}\n"
+        f"• 처리: {action_text}\n"
+        f"• 근거: {detail[:420]}\n"
         f"• 평가 주기: 새 데이터 기준 매 1분 | 시각 기준: {local_label}"
     )
 
@@ -4491,7 +4491,8 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
         _safe_float(rows[start_index - 1].get("close"), 0.0)
         if start_index > 0 else 0.0
     )
-    bullish = bearish = neutral = 0
+    candle_bullish = candle_bearish = candle_neutral = 0
+    light_up = light_down = light_flat = light_unavailable = 0
     details = []
     kst = timezone(timedelta(hours=9))
 
@@ -4514,36 +4515,45 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
 
         if close_price > open_price:
             candle_state = "양봉"
-            bullish += 1
+            candle_bullish += 1
         elif close_price < open_price:
             candle_state = "음봉"
-            bearish += 1
+            candle_bearish += 1
         else:
             candle_state = "보합"
-            neutral += 1
+            candle_neutral += 1
 
         if previous_close > 0 and close_price > 0:
             change_pct = (close_price / previous_close - 1.0) * 100.0
-            close_state = (
-                f"종가↑ {change_pct:+.3f}%"
-                if change_pct > 0 else
-                f"종가↓ {change_pct:+.3f}%"
-                if change_pct < 0 else
-                "종가= 0.000%"
-            )
+            if change_pct > 0:
+                traffic_light = "🟢"
+                close_state = f"{traffic_light} 종가↑ {change_pct:+.3f}%"
+                light_up += 1
+            elif change_pct < 0:
+                traffic_light = "🔴"
+                close_state = f"{traffic_light} 종가↓ {change_pct:+.3f}%"
+                light_down += 1
+            else:
+                traffic_light = "⚪"
+                close_state = f"{traffic_light} 종가= 0.000%"
+                light_flat += 1
         else:
-            close_state = "종가 기준 N/A"
+            traffic_light = "⚫"
+            close_state = f"{traffic_light} 종가 기준 N/A"
+            light_unavailable += 1
         previous_close = close_price
 
         details.append(
-            f"• {bar_time} {candle_state} | {close_state} | "
+            f"• {bar_time} {close_state} | 캔들={candle_state} | "
             f"O={open_price:.4f} H={high_price:.4f} "
             f"L={low_price:.4f} C={close_price:.4f}"
         )
 
     message = (
         f"📊 [USA] [SOXL 완료 1분봉 최근 7개] {len(recent)}/7 "
-        f"| 양봉={bullish} 음봉={bearish} 보합={neutral}\n"
+        f"| 신호등 🟢 상승={light_up} 🔴 하락={light_down} "
+        f"⚪ 보합={light_flat} ⚫ 기준없음={light_unavailable} "
+        f"| 캔들 양봉={candle_bullish} 음봉={candle_bearish} 보합={candle_neutral}\n"
         + "\n".join(details)
     )
     keepalive = globals().get("log_event_keepalive")
