@@ -232,7 +232,7 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
             "pending_broker_order": {"id": "broker-order-1"},
             "risk_guard": {"active": True},
         }
-        with patch.object(runtime, "log_to_file", lambda *args, **kwargs: None, create=True), \\
+        with patch.object(runtime, "log_to_file", lambda *args, **kwargs: None, create=True), patch.object(runtime, "_market_regime_state_save", lambda: True, create=True):
              patch.object(runtime, "_market_regime_state_save", lambda: True, create=True):
             cutoff = runtime._market_regime_usa_vertex_reset_for_process_start(
                 state, started_at
