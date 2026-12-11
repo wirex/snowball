@@ -1440,7 +1440,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         })
         LIVE_CONFIG["LAST_ORDER_RESULT"] = _off_result
         log_to_file(
-            f"⛔ [KIS ORDER GATE] AUTO OFF — 모든 KIS {side} 주문 차단 "
+            f"⛔ [KIS ORDER GATE] AUTO OFF — 자동/백그라운드 KIS {side} 주문 차단 "
             f"| manual={bool(is_manual)} | {ticker}"
         )
         return False
