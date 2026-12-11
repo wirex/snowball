@@ -849,7 +849,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     elif direction == "BEARISH":
         label = (
             "BEARISH — 정피봇 고점 이후 완료 1분봉 종가 5개 연속 하락"
-            if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+            if vertex.get("trigger_type") == "STANDARD_PIVOT_5_DOWN_CLOSES"
             else "BEARISH — 정피봇 5개 연속 하락 확인 이후 유지"
         )
     else:
@@ -4929,8 +4929,8 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         f"• 새 역피봇 고점: {latest_price:,.4f}",
         f"• 비교 결과: {comparison}"
         + (
-            f" | 역피봇 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
-            if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN" else
+            f" | 정피봇 고점={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
+            if vertex.get("trigger_type") == "STANDARD_PIVOT_5_DOWN_CLOSES" else
             f" ({change_pct:+.4f}%)"
         ),
         f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
@@ -5739,8 +5739,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             pattern = (
                 "새 역피봇 고점 상승"
                 if entry_direction == "BULLISH"
-                else "완료 1분봉 종가의 이전 역피봇 기준선 하향 이탈"
-                if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+                else "정피봇 고점 이후 1분봉 5개 연속 종가 하락"
+                if vertex.get("trigger_type") == "STANDARD_PIVOT_5_DOWN_CLOSES"
                 else "초기 방향 설정"
             )
             event = make_trade_event(
