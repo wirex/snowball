@@ -70,7 +70,28 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         self.assertIn("양봉=7", message)
         self.assertIn("2027-01-15", message)
         self.assertIn("O=101.0000 H=102.0000 L=100.0000 C=101.5000", message)
-        self.assertIn("종가↑", message)
+        self.assertIn("🟢 종가↑", message)
+        self.assertIn("신호등 🟢 상승=7 🔴 하락=0 ⚪ 보합=0 ⚫ 기준없음=0", message)
+
+    def test_seven_bar_state_log_colors_close_to_close_down_flat_and_up(self):
+        closes = [100.5, 101.0, 100.5, 100.5, 102.0, 101.0, 101.0, 100.9]
+        rows = [
+            {
+                "timestamp": 1_800_000_000 + index * 60,
+                "open": close,
+                "high": close + 0.1,
+                "low": close - 0.1,
+                "close": close,
+            }
+            for index, close in enumerate(closes)
+        ]
+        with patch.object(runtime, "_safe_float", _safe_float, create=True):
+            message = runtime._market_regime_usa_vertex_seven_bar_state_log(rows)
+
+        self.assertIn("신호등 🟢 상승=2 🔴 하락=3 ⚪ 보합=2 ⚫ 기준없음=0", message)
+        self.assertIn("🟢 종가↑ +0.498%", message)
+        self.assertIn("🔴 종가↓ -0.495%", message)
+        self.assertIn("⚪ 종가= 0.000%", message)
 
     def _patch_runtime(self, *, auto_on=False, positions=None):
         return patch.multiple(
