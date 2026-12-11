@@ -37,7 +37,7 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         self.assertNotIn("resolve_vertex_timeframe_alignment", snapshot)
         self.assertNotIn("pivot_low_history", snapshot)
 
-    def test_v3_has_no_regular_pivot_or_pivot_low_direction_dependency(self):
+    def test_v3_uses_standard_pivot_high_for_five_bar_bearish_confirmation(self):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
         start = source.index("def analyze_vertex_detection_v3(")
         end = source.index("\ndef analyze_usa_vertex_detection_v3(", start)
@@ -45,8 +45,8 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         self.assertIn("V3_LEFT_SIDE_BARS = 4", source)
         self.assertIn("V3_RIGHT_SIDE_BARS = 3", source)
         self.assertIn("confirmed_inverse_pivot_highs(", v3)
-        self.assertIn('latest_close < float(prior_high["price"])', v3)
-        self.assertNotIn("confirmed_pivot_highs(", v3)
+        self.assertIn("confirmed_pivot_highs(", v3)
+        self.assertIn("V3_BEARISH_CONFIRMATION_BARS = 5", source)
         self.assertNotIn("confirmed_pivot_lows(", v3)
         self.assertNotIn("pivot_low_history", v3)
         self.assertNotIn("ATR", v3)
@@ -54,8 +54,8 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
     def test_bearish_runtime_status_uses_prior_inverse_pivot_close_break(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn("좌측 4개(후보 포함) + 우측 3개", runtime)
-        self.assertIn("이전 역피봇 기준선 아래 완료 1분봉 종가=BEARISH", runtime)
-        self.assertIn("정피봇 미사용", runtime)
+        self.assertIn("정피봇 고점 이후 완료 1분봉 종가 5회 연속 하락=BEARISH", runtime)
+        self.assertIn("재시작 시 최근 5회 연속 하락도 BEARISH 초기 판정", runtime)
         self.assertNotIn("완료 15분봉", runtime)
         self.assertNotIn("HH+HL=BULLISH", runtime)
         self.assertNotIn("LH+LL=BEARISH", runtime)
