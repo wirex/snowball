@@ -2714,6 +2714,22 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
                     interval_sec=30,
                 )
                 return True
+            if mode == "USA":
+                _reconcile_clock = _as_kst_datetime(now_kst)
+                _reconcile_date = _market_regime_local_clock(
+                    "USA", _reconcile_clock
+                )[2]
+                _reconcile_market_state = _market_regime_market_state(
+                    "USA", _reconcile_date
+                )
+                if not isinstance(_reconcile_market_state, dict):
+                    return True
+                _reconcile_market_state["pending_flip_direction"] = direction
+                _reconcile_market_state["pending_flip_reason"] = (
+                    "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+                )
+                _market_regime_state_save()
+
             reason = "AUTO_ON_OPPOSITE_HOLDING_EXIT"
             if not _market_regime_exit_request_matches(position, reason):
                 log_event_keepalive(
@@ -2737,6 +2753,25 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
             return True
 
     # The account is flat or already aligned with the latest qualified direction.
+    # Preserve the USA AUTO ON target until its BUY is accepted after verified flat.
+    if mode == "USA":
+        _reconcile_clock = _as_kst_datetime(now_kst)
+        _reconcile_date = _market_regime_local_clock(
+            "USA", _reconcile_clock
+        )[2]
+        _reconcile_market_state = _market_regime_market_state(
+            "USA", _reconcile_date
+        )
+        if isinstance(_reconcile_market_state, dict):
+            if (
+                str(_reconcile_market_state.get("pending_flip_reason") or "")
+                == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+                and str(_reconcile_market_state.get("pending_flip_direction") or "").upper()
+                != direction
+            ):
+                _reconcile_market_state["pending_flip_direction"] = ""
+                _reconcile_market_state["pending_flip_reason"] = ""
+                _market_regime_state_save()
     pending_modes.pop(mode, None)
     if pending_modes:
         LIVE_CONFIG[pending_key] = pending_modes
@@ -5912,6 +5947,66 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         return True
 
     if not entry_direction:
+        auto_flip_direction = str(
+            market_state.get("pending_flip_direction") or ""
+        ).upper().strip()
+        auto_flip_reason = str(
+            market_state.get("pending_flip_reason") or ""
+        ).strip()
+        official_direction = str(signal.get("market_direction") or "").upper().strip()
+        if (
+            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
+            and auto_flip_direction in {"BULLISH", "BEARISH"}
+            and auto_flip_direction == official_direction
+        ):
+            # The startup grace expired, the old ETF is verified flat, and no
+            # fresh entry pivot is required to finish this explicit account switch.
+            auto_flip_result = {
+                "market": "USA",
+                "direction": auto_flip_direction,
+                "status": "READY",
+                "score": 20.0 if auto_flip_direction == "BULLISH" else -20.0,
+                "confidence": 100.0,
+                "data_key": source_key,
+                "bar_key": source_key,
+                "evaluated": True,
+                "duplicate_bar": False,
+                "reason": (
+                    "AUTO ON 계좌 방향 대조 완료 — 반대 ETF 매도 후 "
+                    "KIS 잔고 0주 확인, 목표 ETF 진입"
+                ),
+                "structure_confirmed": True,
+            }
+            _market_regime_apply_direction(
+                "USA", auto_flip_result, now_kst=now_kst
+            )
+            refreshed_market_state = _market_regime_market_state(
+                "USA", session_date
+            ) or {}
+            refreshed_trade_state = _decision_engine_trade_state_load()
+            refreshed_position = (
+                (refreshed_trade_state.get("positions") or {}).get("USA")
+                if isinstance(refreshed_trade_state, dict) else None
+            )
+            refreshed_pending = (
+                (refreshed_trade_state.get("pending_orders") or {}).get("USA")
+                if isinstance(refreshed_trade_state, dict) else None
+            )
+            target_accepted = bool(
+                str(refreshed_market_state.get("last_trade_direction") or "").upper()
+                    == auto_flip_direction
+                or _market_regime_position_direction(refreshed_position)
+                    == auto_flip_direction
+                or isinstance(refreshed_pending, dict)
+            )
+            if target_accepted:
+                refreshed_market_state["last_vertex_entry_direction"] = auto_flip_direction
+                refreshed_market_state["pending_flip_direction"] = ""
+                refreshed_market_state["pending_flip_reason"] = ""
+                persist_vertex_baseline()
+            _market_regime_state_save()
+            return bool(target_accepted)
+
         market_state["vertex_entry_candidate_direction"] = ""
         market_state["vertex_entry_candidate_count"] = 0
         market_state["vertex_entry_candidate_key"] = ""
