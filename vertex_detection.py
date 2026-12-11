@@ -1252,24 +1252,19 @@ def analyze_vertex_detection_v3(
         right_bars=V3_RIGHT_SIDE_BARS,
         min_reversal_pct=MIN_REVERSAL_PCT,
     )
-    detected_lows = confirmed_pivot_lows(
-        rows,
-        left_bars=V3_LEFT_COMPARISON_BARS,
-        right_bars=V3_RIGHT_SIDE_BARS,
-    )
     highs = _merge_confirmed_pivot_history(pivot_high_history, detected_highs)
-    lows = _merge_confirmed_pivot_history(pivot_low_history, detected_lows)
+    # V3 deliberately has no normal-pivot dependency. The inverse-pivot high
+    # sequence is the only structural input to official direction.
     result.update({
         "pivot_highs": highs,
-        "pivot_lows": lows,
+        "pivot_lows": [],
         "pivot_high_count": len(highs),
-        "pivot_low_count": len(lows),
-        "previous_pivot_low": lows[-2] if len(lows) >= 2 else (lows[-1] if lows else None),
-        "latest_pivot_low": lows[-1] if lows else None,
-        "regular_pivot_highs": highs[-8:],
-        "regular_pivot_lows": lows[-8:],
+        "pivot_low_count": 0,
+        "previous_pivot_low": None,
+        "latest_pivot_low": None,
         "last_bar_timestamp": rows[-1]["timestamp"],
         "last_completed_close": rows[-1]["close"],
+        "inverse_pivot_confirmation_pct": MIN_REVERSAL_PCT,
     })
 
     previous_high_timestamp = _finite((saved_high or {}).get("timestamp"), 0.0) or 0.0
