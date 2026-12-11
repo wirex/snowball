@@ -1,7 +1,7 @@
 # 12.11.20 — USA rapid-move override, Vertex reset, and AUTO reconciliation
 
 ## Rapid-move direction and trade routing
-- Use completed SOXL 1-minute candles to detect symmetric rapid moves: 1-minute ±1.00%, 2-minute ±1.40%, and 3-minute ±1.70%.
+- Use completed SOXL 1-minute candles to detect symmetric rapid moves: 1-minute ±1.00%, 2-minute ±1.25%, and 3-minute ±1.50%.
 - Keep the classifier capped at three minutes. There is no 4-minute or 5-minute threshold.
 - A confirmed rapid move that differs from the current official SOXL Vertex direction creates an actionable VERTEX_DETECTION_V2 strategy signal. BULLISH maps to SOXL BUY; BEARISH maps to SOXS BUY, with the opposite holding routed through the existing SELL-to-verified-flat path.
 - The rapid signal is delivered in Telegram and the TRADING worksheet as a normal directional trade event. AUTO OFF continues to block live automatic orders; AUTO ON still requires the existing session, account, pending-order, manual-position, broker, and risk checks.
