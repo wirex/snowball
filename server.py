@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.13
+# Version: 12.11.14
+# 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
 # 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify V2 and KIS route clocks.
 # 12.11.11: Diagnose SOXL KIS raw/parsed/stored candles and Vertex 1m/15m read counts.
 # 12.11.09: Use completed SOXL 15m pivots for direction and aligned 1m pivots for entry timing.
@@ -184,7 +185,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.13"
+VERSION = "12.11.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12098,15 +12099,40 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         retry_after = {}
         session["retry_after"] = retry_after
 
+    # The supervisor ticks every two seconds. Reuse the shared broker snapshot
+    # and request a forced refresh at most once per ten seconds for this runner.
+    # This keeps fill reconciliation active without flooding the KIS account ledger.
+    balance_refresh_times = LIVE_CONFIG.setdefault(
+        "_MARKET_CLOSE_BALANCE_REFRESH_TS", {}
+    )
     try:
-        account_balance(mode=mode, force=True)
-    except Exception as exc:
-        log_event_keepalive(
-            f"MARKET_CLOSE_BALANCE_{mode}",
-            f"⚠️ [{mode} MARKET CLOSE] 잔고 갱신 실패: {type(exc).__name__}: {exc}",
-            interval_sec=10,
+        last_close_refresh = float(balance_refresh_times.get(mode, 0.0) or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        last_close_refresh = 0.0
+    balance_cache = BALANCE_CACHE.get(mode, {}) or {}
+    try:
+        cached_balance_ts = float(balance_cache.get("timestamp", 0) or 0)
+        cached_balance_age = (
+            max(0.0, time.time() - cached_balance_ts)
+            if cached_balance_ts > 0 else float("inf")
         )
-        return False
+    except (TypeError, ValueError, OverflowError):
+        cached_balance_ts = 0.0
+        cached_balance_age = float("inf")
+    if (
+        cached_balance_ts <= 0.0
+        or cached_balance_age >= 10.0
+    ) and time.time() - last_close_refresh >= 10.0:
+        balance_refresh_times[mode] = time.time()
+        try:
+            account_balance(mode=mode, force=True)
+        except Exception as exc:
+            log_event_keepalive(
+                f"MARKET_CLOSE_BALANCE_{mode}",
+                f"⚠️ [{mode} MARKET CLOSE] 잔고 갱신 실패: {type(exc).__name__}: {exc}",
+                interval_sec=10,
+            )
+            return False
 
     balance_cache = BALANCE_CACHE.get(mode, {}) or {}
     balance_ts = float(balance_cache.get("timestamp", 0) or 0)
@@ -12218,6 +12244,19 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             continue
 
         is_manual = ticker in manual_tickers
+
+        # AUTO OFF is an observation mode for strategy-owned positions: keep
+        # balance/order reconciliation and deadline reporting active, but do not
+        # enter the liquidation execution path. /b-managed positions retain their
+        # independent manual-exit authorization.
+        if not is_manual and is_observation_mode():
+            log_event_keepalive(
+                f"MARKET_CLOSE_AUTO_OFF_MONITOR_{mode}_{ticker}",
+                f"👁️ [{mode} MARKET CLOSE] {ticker} 보유 {remaining_qty:g}주 감시만 수행 "
+                "| AUTO OFF — 전략 자동청산 주문 미실행",
+                interval_sec=300,
+            )
+            continue
 
         order_qty = int(remaining_qty)
         if order_qty <= 0:
