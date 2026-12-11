@@ -1,13 +1,14 @@
 """Direction labeling for Snowball's rapid-move entry guard.
 
-This module is presentation-only. It does not approve trades or change guard thresholds.
+The USA profile uses only the signed 1m, 2m, and 3m completed-bar moves.
+The KOR profile retains its separate legacy 1m/3m/4m/5m labeling inputs.
 """
 
 
 def _as_finite_pct(value):
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if number != number or number in (float("inf"), float("-inf")):
         return None
@@ -15,18 +16,23 @@ def _as_finite_pct(value):
 
 
 def classify_rapid_move_direction(
-    trigger_name, move_1m_pct, move_3m_pct, move_5m_pct,
-    min_move_pct=0.02, move_4m_pct=None,
+    trigger_name,
+    move_1m_pct,
+    move_3m_pct,
+    move_5m_pct,
+    min_move_pct=0.02,
+    move_4m_pct=None,
+    move_2m_pct=None,
 ):
-    """Return a traffic-light label based on the signed move that triggered the guard.
+    """Return the signed direction for the exact completed-bar window that triggered.
 
-    If the trigger is a high-low range (which has no sign), use the most recent
-    meaningful signed move in 1m, 3m, then 5m order. A missing/flat direction is
-    explicitly yellow rather than guessed.
+    When the trigger is unavailable or unsigned, fall back to the most recent
+    meaningful signed move in 1m, 2m, 3m, 4m, then 5m order.
     """
     min_move_pct = max(0.0, float(min_move_pct))
     moves = {
         "1분 변화": ("1분", _as_finite_pct(move_1m_pct)),
+        "2분 변화": ("2분", _as_finite_pct(move_2m_pct)),
         "3분 변화": ("3분", _as_finite_pct(move_3m_pct)),
         "4분 변화": ("4분", _as_finite_pct(move_4m_pct)),
         "5분 변화": ("5분", _as_finite_pct(move_5m_pct)),
@@ -37,7 +43,7 @@ def classify_rapid_move_direction(
         selected = next(
             (
                 moves[name]
-                for name in ("1분 변화", "4분 변화", "3분 변화", "5분 변화")
+                for name in ("1분 변화", "2분 변화", "3분 변화", "4분 변화", "5분 변화")
                 if moves[name][1] is not None and abs(moves[name][1]) >= min_move_pct
             ),
             None,
