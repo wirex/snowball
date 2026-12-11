@@ -147,5 +147,17 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertEqual(bearish["trade_signal"]["entry"]["direction"], "BEARISH")
 
 
+
+    def test_v3_has_no_standard_pivot_or_atr_exit_dependency(self):
+        result = analyze_vertex_detection_v3(
+            make_bars([100.5] * 7, closes=[100.2] * 7),
+            100.2,
+            previous_direction="BULLISH",
+            previous_pivot_high=pivot(BASE_TS - 60, 20, 100.0),
+        )
+        self.assertNotIn("pivot_lows", result)
+        self.assertNotIn("latest_pivot_low", result)
+        self.assertNotIn("pivot_early_exit_triggered", result)
+
 if __name__ == "__main__":
     unittest.main()
