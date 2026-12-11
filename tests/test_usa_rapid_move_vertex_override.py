@@ -1,0 +1,172 @@
+"""USA rapid-move override persistence and AUTO behavior tests."""
+from datetime import datetime, timezone
+from unittest.mock import patch
+import unittest
+
+import market_regime_runtime as runtime
+
+
+def _safe_float(value, default=0.0):
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return result if result == result and abs(result) != float("inf") else default
+
+
+def _rapid_down(timestamp=1_800_000_240):
+    return {
+        "ready": True,
+        "confirmed": True,
+        "category": "RAPID_DOWN",
+        "direction": "BEARISH",
+        "source_key": str(int(timestamp)),
+        "timestamp": timestamp,
+        "horizon_minutes": 1,
+        "threshold_pct": 1.0,
+        "move_pct": -1.1,
+        "price": 49.0,
+        "change_1m_pct": -1.1,
+        "change_2m_pct": -1.2,
+        "change_3m_pct": -1.4,
+    }
+
+
+class USARapidMoveVertexOverrideTests(unittest.TestCase):
+    def _patch_runtime(self, *, auto_on=False, positions=None):
+        return patch.multiple(
+            runtime,
+            _safe_float=_safe_float,
+            _as_kst_datetime=lambda *args, **kwargs: datetime(
+                2026, 12, 11, 12, 0, tzinfo=timezone.utc
+            ),
+            _market_regime_state_save=lambda: True,
+            log_to_file=lambda *args, **kwargs: None,
+            _decision_engine_trade_state_load=lambda: {
+                "state_load_error": False,
+                "positions": positions or {},
+                "pending_orders": {},
+            },
+            _market_regime_position_direction=lambda position: (
+                str(position.get("direction") or "").upper()
+                if isinstance(position, dict) else ""
+            ),
+            LIVE_CONFIG={"OBSERVATION_MODE": not auto_on},
+            create=True,
+        )
+
+    def test_confirmed_rapid_direction_resets_both_pivot_histories(self):
+        state = {
+            "last_vertex_pivot_snapshot": {
+                "algorithm": "VERTEX_DETECTION_V2",
+                "symbol": "SOXL",
+                "direction": "BULLISH",
+                "pivot_highs": [{"price": 60.0}],
+                "pivot_lows": [{"price": 55.0}],
+                "pivot_highs_1m": [{"price": 59.0}],
+                "pivot_lows_1m": [{"price": 56.0}],
+            }
+        }
+        bar_ts = 1_800_000_240
+        with self._patch_runtime(auto_on=False):
+            signal = runtime._market_regime_usa_rapid_move_strategy_signal(
+                _rapid_down(bar_ts),
+                state,
+                "BULLISH",
+                bar_ts + 60,
+                "REGULAR",
+                "USA-CYCLE",
+                latest_bar_timestamp=bar_ts,
+            )
+
+        self.assertEqual(state["usa_rapid_move_pending_direction"], "BEARISH")
+        self.assertEqual(state["usa_vertex_reset_after_timestamp"], bar_ts)
+        snapshot = state["last_vertex_pivot_snapshot"]
+        self.assertEqual(snapshot["direction"], "BEARISH")
+        self.assertEqual(snapshot["pivot_highs"], [])
+        self.assertEqual(snapshot["pivot_lows"], [])
+        self.assertEqual(snapshot["pivot_highs_1m"], [])
+        self.assertEqual(snapshot["pivot_lows_1m"], [])
+        self.assertTrue(signal["vertex"]["rapid_move_confirmed"])
+        self.assertEqual(signal["trade_signal"]["entry"]["direction"], "BEARISH")
+        self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "SOXS")
+
+    def test_auto_off_records_rapid_event_once_then_releases_vertex_analysis(self):
+        state = {}
+        bar_ts = 1_800_000_240
+        with self._patch_runtime(auto_on=False):
+            first = runtime._market_regime_usa_rapid_move_strategy_signal(
+                _rapid_down(bar_ts),
+                state,
+                "BULLISH",
+                bar_ts + 60,
+                "REGULAR",
+                "USA-CYCLE",
+                latest_bar_timestamp=bar_ts,
+            )
+            subsequent = runtime._market_regime_usa_rapid_move_strategy_signal(
+                {"ready": True, "confirmed": False, "category": "NORMAL"},
+                state,
+                "BEARISH",
+                bar_ts + 120,
+                "REGULAR",
+                "USA-CYCLE",
+                latest_bar_timestamp=bar_ts + 60,
+            )
+
+        self.assertIsNotNone(first)
+        self.assertIsNone(subsequent)
+        self.assertEqual(state["usa_rapid_move_pending_direction"], "BEARISH")
+
+    def test_auto_on_keeps_retrying_same_rapid_trade_until_target_is_held(self):
+        state = {}
+        bar_ts = 1_800_000_240
+        with self._patch_runtime(auto_on=True):
+            first = runtime._market_regime_usa_rapid_move_strategy_signal(
+                _rapid_down(bar_ts),
+                state,
+                "BULLISH",
+                bar_ts + 60,
+                "REGULAR",
+                "USA-CYCLE",
+                latest_bar_timestamp=bar_ts,
+            )
+            retry = runtime._market_regime_usa_rapid_move_strategy_signal(
+                {"ready": True, "confirmed": False, "category": "NORMAL"},
+                state,
+                "BEARISH",
+                bar_ts + 120,
+                "REGULAR",
+                "USA-CYCLE",
+                latest_bar_timestamp=bar_ts + 60,
+            )
+
+        self.assertEqual(first["trade_signal"]["entry"]["signal_key"], retry["trade_signal"]["entry"]["signal_key"])
+        self.assertNotEqual(first["source_key"], retry["source_key"])
+        self.assertEqual(retry["trade_signal"]["entry"]["ticker"], "SOXS")
+
+    def test_matching_account_position_clears_pending_rapid_trade(self):
+        state = {
+            "usa_rapid_move_pending_direction": "BEARISH",
+            "usa_rapid_move_pending_source_key": "SOXL:RAPID:1800000240:BEARISH",
+            "usa_rapid_move_previous_direction": "BULLISH",
+            "usa_rapid_move_pending_details": {"move_pct": -1.1},
+        }
+        with self._patch_runtime(auto_on=True, positions={"USA": {"direction": "BEARISH"}}):
+            signal = runtime._market_regime_usa_rapid_move_strategy_signal(
+                {"ready": True, "confirmed": False, "category": "NORMAL"},
+                state,
+                "BEARISH",
+                1_800_000_360,
+                "REGULAR",
+                "USA-CYCLE",
+                latest_bar_timestamp=1_800_000_300,
+            )
+
+        self.assertIsNone(signal)
+        self.assertNotIn("usa_rapid_move_pending_direction", state)
+        self.assertNotIn("usa_rapid_move_pending_source_key", state)
+
+
+if __name__ == "__main__":
+    unittest.main()
