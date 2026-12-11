@@ -89,6 +89,20 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertLess(file_only_start, sender_start)
         self.assertIn("return True", timing[file_only_start:sender_start])
 
+    def test_startup_direction_notices_match_v3_pivot_rules(self):
+        source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
+        startup_start = source.index("def _market_regime_startup_direction_notice(")
+        startup_end = source.find("\\ndef ", startup_start + 1)
+        startup = source[startup_start:startup_end]
+
+        self.assertIn("새로 확정된 역피봇 고점이 이전 역피봇 고점보다 높을 때", startup)
+        self.assertIn("새로 확정된 정피봇 저점이 이전 정피봇 저점보다 낮을 때", startup)
+        self.assertIn("새 확정 역피봇 고점 상승=BULLISH", startup)
+        self.assertIn("새 확정 정피봇 저점 하락=BEARISH", startup)
+        self.assertIn("stale_bearish_criteria", startup)
+        self.assertNotIn("이전 확정 역피봇 가격 아래로 내려왔을 때", startup)
+        self.assertNotIn("기준선 종가 하향 이탈=BEARISH", startup)
+
     def test_runtime_installer_exports_soxl_bar_age_setting(self):
         import market_regime_runtime as runtime
         installed = runtime.install_market_regime_runtime({})
