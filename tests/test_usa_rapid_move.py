@@ -55,7 +55,7 @@ class UsaRapidMoveTests(unittest.TestCase):
         self.assertAlmostEqual(result["change_2m_pct"], 1.40, places=4)
 
     def test_three_minute_down_threshold_is_one_point_seven_percent(self):
-        closes = [100.0] * 24 + [100.0, 99.7, 99.3, 98.3]
+        closes = [100.0] * 24 + [100.0, 99.5, 99.0, 98.3]
         result = evaluate_usa_rapid_move(make_bars(closes))
         self.assertEqual(result["category"], "RAPID_DOWN")
         self.assertEqual(result["horizon_minutes"], 3)
@@ -63,7 +63,7 @@ class UsaRapidMoveTests(unittest.TestCase):
         self.assertAlmostEqual(result["change_3m_pct"], -1.70, places=4)
 
     def test_three_minute_up_threshold_is_one_point_seven_percent(self):
-        closes = [100.0] * 24 + [100.0, 100.3, 100.7, 101.7]
+        closes = [100.0] * 24 + [100.0, 100.5, 101.0, 101.7]
         result = evaluate_usa_rapid_move(make_bars(closes))
         self.assertEqual(result["category"], "RAPID_UP")
         self.assertEqual(result["horizon_minutes"], 3)
