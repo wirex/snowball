@@ -11,6 +11,7 @@ from typing import Any, Mapping
 RAPID_MOVE_THRESHOLDS = ((1, 1.00), (2, 1.25), (3, 1.50))
 MAX_GAP_SECONDS = 90.0
 MAX_BAR_AGE_SECONDS = 180.0
+THRESHOLD_EPSILON_PCT = 1e-9
 
 
 def _finite(value: Any) -> float | None:
@@ -116,12 +117,12 @@ def evaluate_usa_rapid_move(
     down_hits = [
         (minutes, float(changes[minutes]), threshold)
         for minutes, threshold in RAPID_MOVE_THRESHOLDS
-        if float(changes[minutes]) <= -threshold
+        if float(changes[minutes]) <= -threshold + THRESHOLD_EPSILON_PCT
     ]
     up_hits = [
         (minutes, float(changes[minutes]), threshold)
         for minutes, threshold in RAPID_MOVE_THRESHOLDS
-        if float(changes[minutes]) >= threshold
+        if float(changes[minutes]) >= threshold - THRESHOLD_EPSILON_PCT
     ]
 
     result: dict[str, Any] = {
