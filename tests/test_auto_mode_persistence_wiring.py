@@ -36,7 +36,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn("안전을 위해 자동매매 OFF 유지", command)
         self.assertIn('LIVE_CONFIG["_AUTO_ON_POSITION_RECONCILE_PENDING"]', command)
         self.assertIn("_market_regime_mode_selected(_candidate)", command)
-        self.assertIn("다음 유효한 새 방향 표본에서 반대 보유분 즉시 매도", command)
+        self.assertIn("다음 유효 방향 표본에서 계좌 방향 일치 여부 확인; 반대 보유분은 3분 유예 후에도 불일치할 때 매도", command)
 
     def test_auto_off_persists_even_though_runtime_turns_off_immediately(self):
         command = _block(
