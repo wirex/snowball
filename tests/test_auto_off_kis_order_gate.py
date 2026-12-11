@@ -27,7 +27,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("AUTO_OFF: KIS trading/account endpoint is disabled", request)
         self.assertNotIn('"/quotations/"', request)
 
-    def test_account_balance_returns_no_cached_or_live_account_data_when_off(self):
+    def test_account_balance_returns_local_cache_without_a_kis_refresh_when_off(self):
         balance = _function(ACCOUNT, "account_balance")
         first_off_check = balance.index("if is_observation_mode():")
         account_impl = balance.index("_account_balance_impl(mode=mode, force=force)")
