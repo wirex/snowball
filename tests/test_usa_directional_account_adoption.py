@@ -122,6 +122,8 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertNotIn("is_observation_mode()", helper)
         self.assertIn('status in {"READY", "PARTIAL"}', helper)
         self.assertIn("_daily_single_trade_adopt_opposite_account_holding(", helper)
+        self.assertIn("_daily_single_trade_adopt_matching_account_holding(", helper)
+        self.assertIn("if target_qty > 0:", helper)
         self.assertIn("_decision_engine_process_exit(mode, ticker, reason, now_kst)", helper)
         self.assertIn("AUTO_ON_OPPOSITE_HOLDING_EXIT", helper)
         self.assertIn("grace_remaining > 0.0", helper)
