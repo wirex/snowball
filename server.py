@@ -186,7 +186,7 @@ are installed from focused runtime modules.
 # 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.16"
+VERSION = "12.11.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2456,11 +2456,17 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 def is_observation_mode() -> bool:
     """
-    Return whether all KIS account/trading API access is disabled.
-    AUTO OFF blocks every /trading/ endpoint, including balance, order, fill,
-    pending-order, and cancellation requests. Market-data quotations continue.
+    Return whether default/background KIS account and trading access is disabled.
+    AUTO OFF blocks all background /trading/ calls. Only an explicit Telegram
+    manual-order command may temporarily authorize its own balance/order/fill calls.
+    Market-data quotations continue.
     """
     return bool(OBSERVATION_MODE)
+
+
+def _manual_kis_access_active() -> bool:
+    """True only inside the serialized, explicit Telegram manual-order scope."""
+    return bool(getattr(ORDER_RESULT_LOCAL, "manual_kis_access", False))
 
 
 # ==============================================================================
@@ -5201,7 +5207,11 @@ def kis_request(method, url, **kwargs):
     with KIS_API_LOCK:
         # AUTO OFF is a hard broker boundary. Keep market-data quotation
         # endpoints available, but never send account/order/fill/cancel requests.
-        if "/trading/" in request_target.lower() and is_observation_mode():
+        if (
+            "/trading/" in request_target.lower()
+            and is_observation_mode()
+            and not _manual_kis_access_active()
+        ):
             log_event_keepalive(
                 "AUTO_OFF_KIS_TRADING_API_BLOCK",
                 f"⛔ [AUTO OFF] KIS 거래 API 차단 — 요청 미전송 | {method} {request_target}",
@@ -9594,7 +9604,7 @@ def check_market_time():
                     auto_off_status_msg = (
                         "🟡 [AUTO OFF] KIS 계좌/거래 API 차단 상태\n"
                         "• 시장 시세·분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속 수행합니다.\n"
-                        "• 잔고·체결/미체결 조회·주문·주문취소는 /auto on 이후에만 수행합니다."
+                        "• 자동 잔고·체결/미체결 조회·자동주문·자동주문 취소는 /auto on 이후에만 수행합니다. 수동 주문 명령은 예외적으로 해당 주문 확인만 수행합니다."
                     )
                     log_to_all(COL_SUMM, auto_off_status_msg)
                     send_telegram_message(auto_off_status_msg)
@@ -10930,6 +10940,39 @@ def build_usa_after_to_day_backtest(thresholds=None):
 
 from telegram_commands_runtime import install_telegram_commands as _install_telegram_commands
 globals().update(_install_telegram_commands(globals()))
+
+# AUTO OFF blocks background KIS access, but explicit Telegram manual-order
+# commands get a narrowly scoped, serialized exception for their own pre/post
+# balance reads, order submit, and fill verification. The scope is thread-local
+# and is always removed when the command handler returns or raises.
+_HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE = handle_telegram_command
+_MANUAL_KIS_ORDER_COMMANDS = frozenset({
+    "/b", "/bu", "/buy", "/sell", "/se", "/sw", "/switch", "/swich",
+})
+
+
+def handle_telegram_command(text, chat_id):
+    command = str(text or "").strip().split(maxsplit=1)
+    command = command[0].split("@", 1)[0].lower() if command else ""
+    if command not in _MANUAL_KIS_ORDER_COMMANDS:
+        return _HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE(text, chat_id)
+
+    # Serialize with /auto on/off so a manual order cannot outlive its explicit
+    # authorization window or race an AUTO OFF transition.
+    with ORDER_TRANSACTION_LOCK:
+        if not is_observation_mode():
+            return _HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE(text, chat_id)
+
+        previous = bool(getattr(ORDER_RESULT_LOCAL, "manual_kis_access", False))
+        ORDER_RESULT_LOCAL.manual_kis_access = True
+        try:
+            log_to_file(
+                f"👤 [MANUAL KIS SCOPE] AUTO OFF 예외 허용 — {command} "
+                "| 이 명령의 잔고·주문·체결 확인만 허용"
+            )
+            return _HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE(text, chat_id)
+        finally:
+            ORDER_RESULT_LOCAL.manual_kis_access = previous
 
 
 def telegram_command_thread():
@@ -13054,8 +13097,8 @@ if __name__ == "__main__":
         "저장 파일=auto_mode_state.json | 잔고·세션·위험·미체결 주문 확인 후에만 실주문"
     )
     log_to_file(
-        "🔐 [TRADING POLICY] AUTO OFF (재시작 기본값) — 모든 KIS 계좌/주문 API 차단 | "
-        + "/auto on 이후 잔고 확인·주문·체결대조 허용 | "
+        "🔐 [TRADING POLICY] AUTO OFF (재시작 기본값) — 자동 KIS 잔고/주문/체결대조 차단 | "
+        + "명시적 Telegram 수동주문(/b, /buy, /sell, /switch)은 해당 명령의 잔고·주문·체결확인만 임시 허용 | "
         + "시장 시세/분봉 분석과 Telegram/워크시트 진단은 AUTO OFF에서도 유지"
     )
     t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngineThread", daemon=True)
