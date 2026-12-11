@@ -49,7 +49,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertGreater(balance, guard)
         self.assertGreater(preflight, guard)
         self.assertIn('"reason": "AUTO_OFF"', order)
-        self.assertIn('"manual={bool(is_manual)}"', order)
+        self.assertIn("manual={bool(is_manual)}", order)
         self.assertNotIn("is_observation_mode() and not is_manual", order)
 
     def test_auto_switch_serializes_broker_access_and_refreshes_balance_on_enable(self):
