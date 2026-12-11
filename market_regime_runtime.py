@@ -33,6 +33,114 @@ USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
 USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
 
+# Set once when this runtime module is imported by a new server process.
+# Only fully completed 1-minute candles that start after the next minute boundary
+# are eligible for a fresh Vertex analysis cycle.
+USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+
+
+def _market_regime_usa_vertex_reset_for_process_start(market_state, process_start_ts=None):
+    """Discard restored Vertex/minute-signal state once per server process.
+
+    Broker positions, pending broker orders, last executed trade direction, and
+    risk guards are intentionally preserved. Historical SQLite bars are not
+    deleted; the Vertex reader filters them out below.
+    """
+    if not isinstance(market_state, dict):
+        return 0.0
+    try:
+        started_at = float(process_start_ts)
+    except (TypeError, ValueError, OverflowError):
+        started_at = 0.0
+    if not (started_at > 0.0 and started_at < float("inf")):
+        return 0.0
+
+    fresh_bar_start = float((int(started_at // 60) + 1) * 60)
+    try:
+        saved_start = float(market_state.get("usa_vertex_process_start_timestamp") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        saved_start = 0.0
+    if saved_start > 0.0 and abs(saved_start - started_at) < 0.5:
+        try:
+            saved_cutoff = float(
+                market_state.get("usa_vertex_fresh_bar_start_timestamp") or 0.0
+            )
+        except (TypeError, ValueError, OverflowError):
+            saved_cutoff = 0.0
+        return saved_cutoff if saved_cutoff > 0.0 else fresh_bar_start
+
+    # Everything below is derived from prior Vertex bars/signals and must be
+    # recalculated from candles collected after this process started.
+    reset_keys = (
+        "last_vertex_pivot_snapshot", "last_vertex_direction",
+        "last_vertex_notice_key", "last_vertex_detected_log_key",
+        "last_vertex_entry_direction", "last_vertex_entry_alert_key",
+        "last_vertex_entry_alert_direction", "last_vertex_entry_sheet_key",
+        "last_vertex_entry_sheet_direction",
+        "last_vertex_unheld_sell_telegram_direction",
+        "last_vertex_unheld_sell_sheet_direction",
+        "vertex_pivot_exit_latch", "usa_vertex_reset_after_timestamp",
+        "last_confirmed_direction", "last_confirmed_status",
+        "last_confirmed_score", "last_confirmed_confidence",
+        "last_confirmed_at", "last_confirmed_direction_source",
+        "last_confirmed_source_key", "last_confirmed_sample_count",
+        "last_confirmed_sample_bucket", "direction_candidate",
+        "direction_candidate_count", "direction_candidate_last_5m_bucket",
+        "last_direction", "last_notified_direction", "last_notified_status",
+        "last_source_key", "last_strategy_source_key", "last_eval_key",
+        "candidate_direction", "candidate_count", "pending_initial_direction",
+        "pending_flip_direction", "pending_flip_reason",
+        "vertex_entry_candidate_direction", "vertex_entry_candidate_count",
+        "vertex_entry_candidate_key",
+    )
+    for key in reset_keys:
+        market_state.pop(key, None)
+    for key in tuple(market_state):
+        if key.startswith("last_vertex_") or key.startswith("usa_rapid_move_pending_"):
+            market_state.pop(key, None)
+
+    market_state["last_direction"] = "WAIT"
+    market_state["last_notified_direction"] = ""
+    market_state["last_notified_status"] = ""
+    market_state["usa_vertex_process_start_timestamp"] = started_at
+    market_state["usa_vertex_fresh_bar_start_timestamp"] = fresh_bar_start
+
+    logger = globals().get("log_to_file")
+    if callable(logger):
+        logger(
+            "🧹 [USA VERTEX RESTART RESET] 이전 방향·역피봇·진입 상태 초기화 "
+            f"| process_start={started_at:.3f} "
+            f"| fresh_1m_bar_from={int(fresh_bar_start)} "
+            "| 과거 SQLite 분봉은 보존하되 Vertex 분석에서 전부 제외"
+        )
+    saver = globals().get("_market_regime_state_save")
+    if callable(saver):
+        saver()
+    return fresh_bar_start
+
+
+def _market_regime_usa_vertex_filter_process_bars(bars, fresh_bar_start_ts):
+    """Keep only completed SOXL bars whose minute began after process startup."""
+    try:
+        cutoff = float(fresh_bar_start_ts)
+    except (TypeError, ValueError, OverflowError):
+        cutoff = 0.0
+    if not (cutoff > 0.0 and cutoff < float("inf")):
+        return []
+    rows = bars if isinstance(bars, list) else []
+    fresh = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            stamp = float(row.get("timestamp") or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if stamp >= cutoff:
+            fresh.append(row)
+    return fresh
+
+
 
 def _market_regime_usa_timing_5m_alignment(snapshot, now_ts=None):
     """Build the eligible completed 5m sample bucket from the six-ETF diagnostic context."""
@@ -400,6 +508,15 @@ def _market_regime_market_state(mode, session_date):
         # market-date resets so a process restart can report the true last
         # structure state before fresh candles arrive.
         previous_vertex_state = {}
+        # Keep this process's fresh-bar epoch across NY date rollover. Only a
+        # new Python process may discard the Vertex analysis history.
+        for process_key in (
+            "usa_vertex_process_start_timestamp",
+            "usa_vertex_fresh_bar_start_timestamp",
+        ):
+            process_value = market.get(process_key)
+            if process_value is not None:
+                previous_vertex_state[process_key] = process_value
         previous_pivot_exit_latch = market.get("vertex_pivot_exit_latch")
         if (
             isinstance(previous_pivot_exit_latch, dict)
@@ -4458,6 +4575,13 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     state_unavailable = not isinstance(market_state, dict)
     if state_unavailable:
         market_state = {}
+    process_start_ts = globals().get("USA_VERTEX_PROCESS_START_TS")
+    fresh_bar_start_ts = (
+        0.0 if state_unavailable
+        else _market_regime_usa_vertex_reset_for_process_start(
+            market_state, process_start_ts
+        )
+    )
     saved_snapshot = market_state.get("last_vertex_pivot_snapshot")
     saved_snapshot = (
         saved_snapshot
@@ -4580,6 +4704,22 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     except Exception as exc:
         return _wait(f"SOXL 완료 1분봉 조회 오류({type(exc).__name__})")
     bars_1m = bars_1m if isinstance(bars_1m, list) else []
+    fetched_bar_count = len(bars_1m)
+    bars_1m = _market_regime_usa_vertex_filter_process_bars(
+        bars_1m, fresh_bar_start_ts
+    )
+    discarded_prestart_count = max(0, fetched_bar_count - len(bars_1m))
+    if discarded_prestart_count:
+        keepalive = globals().get("log_event_keepalive")
+        if callable(keepalive):
+            keepalive(
+                "USA_VERTEX_PRESTART_BARS_DISCARDED",
+                "🧹 [USA VERTEX] 재시작 이전 SOXL 1분봉 제외 "
+                f"| discarded={discarded_prestart_count} "
+                f"| fresh={len(bars_1m)} "
+                f"| fresh_from={int(fresh_bar_start_ts)}",
+                interval_sec=60,
+            )
     reset_after = _safe_float(
         market_state.get("usa_vertex_reset_after_timestamp"), 0.0
     )
@@ -4613,7 +4753,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     if count < minimum_bars:
         return _wait(
             f"SOXL 완료 1분봉 부족({count}/{minimum_bars}) — "
-            "방향 복원 전 5회 연속 하락은 6개 종가, 정피봇 확정은 좌4·우3 필요",
+            "재시작 이후 새 분봉만 사용 — 5회 연속 하락은 6개 종가, 역피봇 확정은 좌4·우3 필요",
             diagnostics={"one_minute_count": count, "latest_1m_timestamp": latest_1m.get("timestamp")},
         )
     stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
@@ -6127,6 +6267,8 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("USA_TIMING_CONFIRM_BARS", USA_TIMING_CONFIRM_BARS)
     names = (
         "_market_regime_record_confirmed_direction", "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
+        "_market_regime_usa_vertex_reset_for_process_start",
+        "_market_regime_usa_vertex_filter_process_bars",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
         "_market_regime_usa_vertex_direction_result",
@@ -6175,6 +6317,7 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_MIN_SCORE": USA_TIMING_MIN_SCORE,
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
         "USA_VERTEX_SOXL_MAX_BAR_AGE_SEC": USA_VERTEX_SOXL_MAX_BAR_AGE_SEC,
+        "USA_VERTEX_PROCESS_START_TS": USA_VERTEX_PROCESS_START_TS,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
         "analyze_usa_vertex_detection": analyze_usa_vertex_detection,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
