@@ -848,12 +848,14 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
         )
     elif direction == "BEARISH":
         label = (
-            "BEARISH — 완료 1분봉 종가가 이전 역피봇 기준선 아래로 하향 통과"
-            if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
-            else "BEARISH — 역피봇 기준선 하향 이탈 이후 유지"
+            "BEARISH — 정피봇 고점 이후 1분봉 종가 5회 연속 하락"
+            if vertex.get("trigger_type") == "STANDARD_PIVOT_5_BAR_DECLINE"
+            else "BEARISH — 재시작 후 최근 1분봉 종가 5회 연속 하락"
+            if vertex.get("trigger_type") == "RESTART_5_BAR_DECLINE"
+            else "BEARISH — 역피봇 기준선 종가 하향 이탈 이후 유지"
         )
     else:
-        label = "WAIT — 확정 역피봇 두 개 또는 기준선 종가 이탈 대기"
+        label = "WAIT — 역피봇·5개 연속 하락 확인 대기"
 
     change = _safe_float(vertex.get("high_change_pct"), None)
     change_text = f"{change:+.4f}%" if change is not None else "N/A"
@@ -868,11 +870,11 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     elif direction in {"BULLISH", "BEARISH"}:
         action = f"{direction} 유지 — 동일 방향 추가 매수 없음"
     else:
-        action = "완료 1분봉 7개(좌4·우3) 역피봇 확정 대기"
+        action = "역피봇 고점 및 5개 연속 하락 완료봉 확인 대기"
 
     detail = str(vertex.get("diagnostic") or signal.get("reason") or "").strip()
     return (
-        f"• 공식 방향: {label} | 이전 역피봇={_price(previous)} "
+        f"• 공식 방향: {label} | 정피봇 고점={_price(vertex.get('standard_pivot_high'))} | 연속 하락={vertex.get('bearish_declining_bar_count', 0)}/5 | 이전 역피봇={_price(previous)} "
         f"→ 최신 역피봇={_price(latest)} | 변화={change_text} | {action}"
         + (f" | 진단: {detail}" if detail else "")
     )
@@ -989,7 +991,9 @@ def _market_regime_status_message(
             else:
                 progress = "• 진입 단계: BULLISH 유지 — 다음 역피봇 고점 비교 대기 (추가 매수 없음)"
         elif direction == "BEARISH":
-            if bool(vertex.get("direction_changed")):
+            if bool(vertex.get("direction_changed")) and str(vertex.get("trigger_type") or "") in {"STANDARD_PIVOT_5_BAR_DECLINE", "RESTART_5_BAR_DECLINE"}:
+                progress = "• 진입 단계: 정피봇 이후 1분봉 종가 5회 연속 하락 — 보유 SOXL 매도 후 SOXS 매수(BUY)"
+            elif bool(vertex.get("direction_changed")):
                 progress = "• 진입 단계: 이전 역피봇 기준선 종가 하향 이탈 — 보유 SOXL 매도 후 SOXS 매수(BUY)"
             elif entry_direction == "BEARISH":
                 progress = "• 진입 단계: 복원된 BEARISH 방향의 첫 진입 — SOXS 매수(BUY)"
@@ -1029,7 +1033,7 @@ def _market_regime_status_message(
             ),
             f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
-            "• 공식 기준: 정피봇 미사용 | 역피봇 고점 상승=BULLISH | 이전 역피봇 기준선 아래 완료 1분봉 종가=BEARISH",
+            "• 공식 기준: 역피봇 고점 상승=BULLISH | 정피봇 고점 이후 완료 1분봉 종가 5회 연속 하락=BEARISH | 재시작 시 최근 5회 연속 하락도 BEARISH 초기 판정",
             (
                 f"• SOXL 데이터: 완료 1분봉 {vertex_signal.get('soxl_completed_1m_count', 'N/A')}개 "
                 f"| 피봇 확인 좌4(후보 포함)·우3 "
@@ -1043,7 +1047,7 @@ def _market_regime_status_message(
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
-                "• 구조 판정: 완료 1분봉 7개 | 좌측 4개(후보 포함) + 우측 3개 | 역피봇 고점 상승=BULLISH | 이전 역피봇 기준선 종가 하향 이탈=BEARISH"
+                "• 구조 판정: 역피봇 고점 상승=BULLISH | 정피봇 고점 이후 5회 연속 종가 하락=BEARISH | 재시작 후 최근 5회 연속 종가 하락=BEARISH | 역피봇 확정은 좌4·우3 완료봉"
             ),
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
@@ -4521,9 +4525,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
 
     count = len(bars_1m)
     latest_1m = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
-    if count < 7:
+    minimum_bars = 6 if not previous_direction else 7
+    if count < minimum_bars:
         return _wait(
-            f"SOXL 완료 1분봉 부족({count}/7) — 피봇 확정에는 좌측 4개(후보 포함)+우측 3개 필요",
+            f"SOXL 완료 1분봉 부족({count}/{minimum_bars}) — "
+            "방향 복원 전 5회 연속 하락은 6개 종가, 정피봇 확정은 좌4·우3 필요",
             diagnostics={"one_minute_count": count, "latest_1m_timestamp": latest_1m.get("timestamp")},
         )
     stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
