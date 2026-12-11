@@ -4104,7 +4104,7 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
         f"• 완료봉 변화: 1분 {_safe_float(rapid_move.get('change_1m_pct'), 0.0):+.2f}% "
         f"| 2분 {_safe_float(rapid_move.get('change_2m_pct'), 0.0):+.2f}% "
         f"| 3분 {_safe_float(rapid_move.get('change_3m_pct'), 0.0):+.2f}%",
-        "• 판정 기준: 1분 ±1.00% / 2분 ±1.40% / 3분 ±1.70% (3분까지만)",
+        "• 판정 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% (3분까지만)",
         "• 처리: 공식 Vertex 방향 전환 신호로 적용하고 기존 피봇 이력을 초기화한 뒤 새 구조를 다시 쌓습니다.",
         "• /auto on: 반대 보유분은 AUTO ON 후 3분 유예가 끝나고 방향이 유지될 때 매도·반대 ETF 매수를 진행합니다.",
         "• /auto off: 알림·신호 기록만 수행하며 실제 주문은 하지 않습니다. 기존 세션·잔고·미체결·위험 보호는 유지합니다.",
@@ -6355,7 +6355,7 @@ def usa_market_regime_thread():
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
         "| 공식 방향=SOXL Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인) "
-        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.40/1.70% (공식 Vertex 전환·피봇 재설정·실제 매매 신호) "
+        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (공식 Vertex 전환·피봇 재설정·실제 매매 신호) "
         "| /auto on 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
