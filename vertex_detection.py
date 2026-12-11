@@ -1162,3 +1162,368 @@ def analyze_usa_vertex_detection_v2(
         },
         "reason": reason, "trade_signal": trade_signal,
     }
+
+
+# Vertex Detection V3: rolling 7-completed-1m-bar pivot confirmation.
+STRATEGY_ID_V3 = "VERTEX_DETECTION_V3"
+V3_LEFT_SIDE_BARS = 4  # includes the candidate candle itself
+V3_RIGHT_SIDE_BARS = 3
+V3_LEFT_COMPARISON_BARS = V3_LEFT_SIDE_BARS - 1
+V3_CONFIRMATION_WINDOW = V3_LEFT_SIDE_BARS + V3_RIGHT_SIDE_BARS
+
+
+def analyze_vertex_detection_v3(
+    candles,
+    current_price,
+    *,
+    previous_direction="",
+    previous_pivot_high=None,
+    last_entry_direction="",
+    pivot_high_history=None,
+    pivot_low_history=None,
+):
+    """Confirm 1m pivots with 4-left-including-candidate + 3-right completed bars.
+
+    A higher newly confirmed inverse-pivot high establishes/retakes BULLISH.
+    While BULLISH, one completed 1m close below the previously confirmed
+    inverse-pivot-high price establishes BEARISH. Wick-only breaks are ignored.
+    Regular pivot lows are also detected and retained for diagnostics/history.
+    """
+    rows = _clean_bars(candles)
+    price = _finite(current_price)
+    saved_direction = str(previous_direction or "").upper().strip()
+    if saved_direction not in {"BULLISH", "BEARISH"}:
+        saved_direction = ""
+    saved_entry = str(last_entry_direction or "").upper().strip()
+    if saved_entry not in {"BULLISH", "BEARISH"}:
+        saved_entry = ""
+    saved_high = dict(previous_pivot_high) if isinstance(previous_pivot_high, dict) else None
+
+    result = {
+        "algorithm": STRATEGY_ID_V3,
+        "timeframe": "1M_4L_3R",
+        "ready": False,
+        "direction": saved_direction or "WAIT",
+        "previous_direction": saved_direction or "WAIT",
+        "structure_pattern": "UNCONFIRMED",
+        "current_price": price,
+        "bar_count": len(rows),
+        "pivot_highs": [],
+        "pivot_lows": [],
+        "pivot_high_count": 0,
+        "pivot_low_count": 0,
+        "previous_pivot_high": saved_high,
+        "latest_pivot_high": saved_high,
+        "previous_pivot_low": None,
+        "latest_pivot_low": None,
+        "new_vertex": False,
+        "direction_changed": False,
+        "bootstrap": not bool(saved_direction),
+        "entry_direction": "",
+        "breakout_confirmed": False,
+        "breakout_level": None,
+        "trigger_type": "PIVOT_WAIT",
+        "pivot_key": "",
+        "high_change": None,
+        "high_change_pct": None,
+        "reason": "",
+        "diagnostic": "",
+    }
+    if len(rows) < V3_CONFIRMATION_WINDOW:
+        result["reason"] = (
+            f"완료 1분봉 부족({len(rows)}/{V3_CONFIRMATION_WINDOW}) "
+            "| 좌측 4개(후보 포함) + 우측 3개 필요"
+        )
+        result["diagnostic"] = (
+            f"VERTEX_V3_WAIT bars={len(rows)}/{V3_CONFIRMATION_WINDOW} "
+            "left=4(including_candidate) right=3"
+        )
+        return result
+    if price is None or price <= 0:
+        result["reason"] = "SOXL 현재가 없음"
+        result["diagnostic"] = "VERTEX_V3_WAIT price=N/A"
+        return result
+
+    # The helper's left_bars counts bars strictly before the candidate.
+    # 3 prior + candidate + 3 later = 7 completed 1-minute candles.
+    detected_highs = confirmed_pivot_highs(
+        rows,
+        left_bars=V3_LEFT_COMPARISON_BARS,
+        right_bars=V3_RIGHT_SIDE_BARS,
+    )
+    detected_lows = confirmed_pivot_lows(
+        rows,
+        left_bars=V3_LEFT_COMPARISON_BARS,
+        right_bars=V3_RIGHT_SIDE_BARS,
+    )
+    highs = _merge_confirmed_pivot_history(pivot_high_history, detected_highs)
+    lows = _merge_confirmed_pivot_history(pivot_low_history, detected_lows)
+    result.update({
+        "pivot_highs": highs,
+        "pivot_lows": lows,
+        "pivot_high_count": len(highs),
+        "pivot_low_count": len(lows),
+        "previous_pivot_low": lows[-2] if len(lows) >= 2 else (lows[-1] if lows else None),
+        "latest_pivot_low": lows[-1] if lows else None,
+        "regular_pivot_highs": highs[-8:],
+        "regular_pivot_lows": lows[-8:],
+        "last_bar_timestamp": rows[-1]["timestamp"],
+        "last_completed_close": rows[-1]["close"],
+    })
+
+    previous_high_timestamp = _finite((saved_high or {}).get("timestamp"), 0.0) or 0.0
+    new_highs = [
+        item for item in highs
+        if (_finite(item.get("timestamp"), 0.0) or 0.0) > previous_high_timestamp
+    ]
+    new_pivot = new_highs[0] if new_highs else None
+    prior_high = saved_high
+    latest_high = dict(new_pivot) if new_pivot else dict(saved_high) if saved_high else (
+        dict(highs[-1]) if highs else None
+    )
+    direction = saved_direction or "WAIT"
+    direction_changed = False
+    bootstrap = not bool(saved_direction)
+    new_vertex = bool(new_pivot)
+    breakdown = False
+    breakdown_level = None
+    trigger_type = "PIVOT_WAIT"
+    entry_direction = ""
+    high_change = None
+    high_change_pct = None
+
+    latest_close = float(rows[-1]["close"])
+    if prior_high is None and len(highs) >= 2:
+        prior_high = dict(highs[-2])
+        latest_high = dict(highs[-1])
+        high_change = float(latest_high["price"]) - float(prior_high["price"])
+        high_change_pct = high_change / float(prior_high["price"]) * 100.0
+        if high_change > 0:
+            direction = "BULLISH"
+            trigger_type = "BOOTSTRAP_HIGHER_INVERSE_PIVOT"
+            result["structure_pattern"] = "HIGHER_INVERSE_PIVOT"
+        elif latest_close < float(prior_high["price"]):
+            direction = "BEARISH"
+            trigger_type = "BOOTSTRAP_INVERSE_PIVOT_CLOSE_BREAKDOWN"
+            breakdown = True
+            breakdown_level = float(prior_high["price"])
+            result["structure_pattern"] = "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+        else:
+            direction = "WAIT"
+            trigger_type = "PIVOT_BASELINE_WAIT"
+            result["structure_pattern"] = "LOWER_INVERSE_PIVOT_NOT_BROKEN"
+        result["bootstrap"] = True
+        new_vertex = True
+        result["previous_pivot_high"] = prior_high
+        result["latest_pivot_high"] = latest_high
+        result["high_change"] = round(high_change, 8)
+        result["high_change_pct"] = round(high_change_pct, 6)
+        result["reason"] = (
+            "초기 역피봇 고점 상승으로 BULLISH 기준 방향 설정"
+            if direction == "BULLISH" else
+            f"초기 기준 역피봇 {breakdown_level:.4f} 아래 완료 1분봉 종가 — BEARISH 기준 방향 설정"
+            if direction == "BEARISH" else
+            "초기 역피봇 고점 하락만으로는 BEARISH 확정하지 않음 — 기준선 종가 이탈 대기"
+        )
+    else:
+        # Check the old, already-confirmed horizontal level before advancing
+        # the baseline to a newly completed pivot. A single completed close
+        # below the level is sufficient; the intrabar low is never consulted.
+        if (
+            saved_direction == "BULLISH"
+            and prior_high is not None
+            and latest_close < float(prior_high["price"])
+        ):
+            direction = "BEARISH"
+            direction_changed = True
+            breakdown = True
+            breakdown_level = float(prior_high["price"])
+            trigger_type = "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+            result["structure_pattern"] = "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+            result["reason"] = (
+                f"완료 1분봉 종가 {latest_close:.4f}가 이전 역피봇 기준선 "
+                f"{breakdown_level:.4f} 아래로 하향 통과 — BEARISH"
+            )
+        elif new_pivot is not None and prior_high is not None:
+            high_change = float(new_pivot["price"]) - float(prior_high["price"])
+            high_change_pct = high_change / float(prior_high["price"]) * 100.0
+            if high_change > 0:
+                direction = "BULLISH"
+                direction_changed = bool(saved_direction == "BEARISH")
+                trigger_type = "HIGHER_INVERSE_PIVOT"
+                result["structure_pattern"] = "HIGHER_INVERSE_PIVOT"
+                result["reason"] = (
+                    f"새 역피봇 고점 {float(new_pivot['price']):.4f}이 이전 "
+                    f"{float(prior_high['price']):.4f}보다 높음 — BULLISH"
+                )
+            else:
+                direction = saved_direction or "WAIT"
+                trigger_type = "LOWER_INVERSE_PIVOT_OBSERVATION"
+                result["structure_pattern"] = "LOWER_INVERSE_PIVOT"
+                result["reason"] = (
+                    "새 역피봇 고점 하락 관찰 — 이것만으로 BEARISH 전환하지 않고 "
+                    "이전 역피봇 기준선의 완료봉 종가 하향 이탈을 대기"
+                    if direction == "BULLISH" else
+                    "새 역피봇 고점 하락 관찰 — BEARISH 방향 유지"
+                )
+            latest_high = dict(new_pivot)
+            result["previous_pivot_high"] = dict(prior_high)
+            result["latest_pivot_high"] = dict(new_pivot)
+            result["high_change"] = round(high_change, 8)
+            result["high_change_pct"] = round(high_change_pct, 6)
+        else:
+            direction = saved_direction or "WAIT"
+            result["reason"] = (
+                "확정 역피봇 고점 없음 — 7개 완료 1분봉(좌4·우3) 검출 대기"
+                if not highs else
+                "새 역피봇 미확정 — 마지막 공식 방향 유지"
+            )
+            result["structure_pattern"] = "NO_NEW_INVERSE_PIVOT"
+
+    if breakdown:
+        new_vertex = True
+        direction_changed = bool(saved_direction == "BULLISH")
+        entry_direction = "BEARISH" if direction_changed else ""
+        result["breakout_confirmed"] = True
+        result["breakout_level"] = round(float(breakdown_level), 8)
+        result["pivot_key"] = (
+            f"VERTEX_V3_BREAKDOWN:{_pivot_identity(prior_high)}"
+        )
+    elif new_pivot is not None:
+        result["pivot_key"] = _pivot_key(prior_high, new_pivot)
+        if direction_changed:
+            entry_direction = direction
+        elif (
+            direction == "BULLISH"
+            and saved_direction == "BULLISH"
+            and saved_entry != "BULLISH"
+        ):
+            # One first-entry opportunity after a restored/bootstrap direction;
+            # same-direction subsequent pivots do not create duplicate buys.
+            entry_direction = "BULLISH"
+
+    result.update({
+        "ready": direction in {"BULLISH", "BEARISH"},
+        "direction": direction,
+        "previous_direction": saved_direction or "WAIT",
+        "direction_changed": direction_changed,
+        "new_vertex": new_vertex,
+        "bootstrap": bootstrap,
+        "entry_direction": entry_direction,
+        "trigger_type": trigger_type,
+        "high_change": round(high_change, 8) if high_change is not None else None,
+        "high_change_pct": round(high_change_pct, 6) if high_change_pct is not None else None,
+        "pivot_key": result.get("pivot_key") or (
+            _pivot_identity(latest_high) if latest_high else ""
+        ),
+    })
+    if direction == "WAIT":
+        result["entry_direction"] = ""
+    previous_text = f"{float(prior_high['price']):.4f}" if prior_high else "N/A"
+    latest_text = f"{float(latest_high['price']):.4f}" if latest_high else "N/A"
+    result["diagnostic"] = (
+        f"VERTEX_DETECTION_V3 | 1M 7-bar pivot (left=4 incl. candidate, right=3) "
+        f"| inverse_high={previous_text}->{latest_text} "
+        f"| normal_low_count={len(lows)} | close={latest_close:.4f} "
+        f"| trigger={trigger_type} | direction={direction}"
+    )
+    return result
+
+
+def analyze_usa_vertex_detection_v3(
+    soxl_bars, *, soxl_price, source_key="", previous_direction="",
+    previous_pivot_high=None, last_entry_direction="",
+    pivot_high_history=None, pivot_low_history=None,
+):
+    """Create the USA trade signal for V3's 1m 4-left/3-right Vertex strategy."""
+    vertex = analyze_vertex_detection_v3(
+        soxl_bars,
+        soxl_price,
+        previous_direction=previous_direction,
+        previous_pivot_high=previous_pivot_high,
+        last_entry_direction=last_entry_direction,
+        pivot_high_history=pivot_high_history,
+        pivot_low_history=pivot_low_history,
+    )
+    direction = str(vertex.get("direction") or "WAIT").upper().strip()
+    entry_direction = str(vertex.get("entry_direction") or "").upper().strip()
+    previous_direction = str(vertex.get("previous_direction") or "WAIT").upper().strip()
+    signal_key = str(vertex.get("pivot_key") or source_key) if entry_direction else str(vertex.get("pivot_key") or "")
+
+    direction_changed = bool(vertex.get("direction_changed"))
+    exit_by_direction = {
+        "BULLISH": {
+            "triggered": bool(direction_changed and previous_direction == "BULLISH" and direction == "BEARISH"),
+            "signal_direction": direction if direction_changed else "",
+            "signal_key": signal_key,
+            "reason_code": "VERTEX_V3_INVERSE_PIVOT_BREAKDOWN" if direction_changed and direction == "BEARISH" else "",
+            "reason": str(vertex.get("reason") or "") if direction_changed and direction == "BEARISH" else "",
+        },
+        "BEARISH": {
+            "triggered": bool(direction_changed and previous_direction == "BEARISH" and direction == "BULLISH"),
+            "signal_direction": direction if direction_changed else "",
+            "signal_key": signal_key,
+            "reason_code": "VERTEX_V3_HIGHER_INVERSE_PIVOT" if direction_changed and direction == "BULLISH" else "",
+            "reason": str(vertex.get("reason") or "") if direction_changed and direction == "BULLISH" else "",
+        },
+    }
+    ticker = "SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else ""
+    entry_reason = (
+        f"새 역피봇 고점 상승 확인 — SOXL 매수"
+        if entry_direction == "BULLISH" else
+        f"완료 1분봉 종가가 이전 역피봇 기준선 {_finite(vertex.get('breakout_level'), 0.0):.4f} 하향 통과 — SOXS 매수"
+        if entry_direction == "BEARISH" else ""
+    )
+    reason = f"SOXL {vertex.get('reason') or '역피봇 대기'}"
+    trade_signal = make_strategy_signal(
+        market="USA",
+        strategy_id=STRATEGY_ID_V3,
+        source_key=source_key,
+        status="READY" if vertex.get("ready") else "WAIT",
+        entry={
+            "direction": entry_direction,
+            "ticker": ticker,
+            "signal_key": signal_key if entry_direction else "",
+            "reason_code": (
+                "VERTEX_V3_HIGHER_INVERSE_PIVOT" if entry_direction == "BULLISH"
+                else "VERTEX_V3_INVERSE_PIVOT_CLOSE_BREAKDOWN" if entry_direction == "BEARISH"
+                else ""
+            ),
+            "reason": entry_reason,
+        },
+        exit_by_direction=exit_by_direction,
+        evidence={
+            "summary": reason,
+            "observations": [{
+                "symbol": "SOXL",
+                "structure": vertex.get("structure_pattern") or "UNCONFIRMED",
+                "price": _finite(vertex.get("current_price")),
+                "currency": "$",
+                "previous_inverse_pivot": _finite((vertex.get("previous_pivot_high") or {}).get("price")),
+                "latest_inverse_pivot": _finite((vertex.get("latest_pivot_high") or {}).get("price")),
+                "normal_pivot_low": _finite((vertex.get("latest_pivot_low") or {}).get("price")),
+            }],
+            "confirmation": str(vertex.get("diagnostic") or ""),
+        },
+        reason=reason,
+    )
+    return {
+        "ready": bool(vertex.get("ready")),
+        "market_direction": direction,
+        "market_direction_reason": str(vertex.get("reason") or ""),
+        "last_confirmed_direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction,
+        "entry_direction": entry_direction,
+        "exit_bullish_position": bool(direction_changed and previous_direction == "BULLISH" and direction == "BEARISH"),
+        "exit_bearish_position": bool(direction_changed and previous_direction == "BEARISH" and direction == "BULLISH"),
+        "setup_key": signal_key,
+        "source_key": source_key,
+        "vertex": vertex,
+        "soxl": {
+            "ready": bool(vertex.get("ready")),
+            "structure_pattern": vertex.get("structure_pattern") or "UNCONFIRMED",
+            "reason": str(vertex.get("reason") or ""),
+            "diagnostic": str(vertex.get("diagnostic") or ""),
+        },
+        "reason": reason,
+        "trade_signal": trade_signal,
+    }
