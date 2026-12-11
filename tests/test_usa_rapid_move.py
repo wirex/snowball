@@ -39,19 +39,19 @@ class UsaRapidMoveTests(unittest.TestCase):
         self.assertEqual(result["threshold_pct"], 1.00)
 
     def test_two_minute_down_threshold_is_one_point_two_five_percent(self):
-        closes = [100.0] * 24 + [100.0, 99.5, 98.6]
+        closes = [100.0] * 24 + [100.0, 99.5, 98.75]
         result = evaluate_usa_rapid_move(make_bars(closes))
         self.assertEqual(result["category"], "RAPID_DOWN")
         self.assertEqual(result["horizon_minutes"], 2)
         self.assertEqual(result["threshold_pct"], 1.25)
         self.assertAlmostEqual(result["change_2m_pct"], -1.25, places=4)
 
-    def test_two_minute_up_threshold_is_one_point_four_percent(self):
+    def test_two_minute_up_threshold_is_one_point_two_five_percent(self):
         closes = [100.0] * 24 + [100.0, 100.5, 101.25]
         result = evaluate_usa_rapid_move(make_bars(closes))
         self.assertEqual(result["category"], "RAPID_UP")
         self.assertEqual(result["horizon_minutes"], 2)
-        self.assertEqual(result["threshold_pct"], 1.40)
+        self.assertEqual(result["threshold_pct"], 1.25)
         self.assertAlmostEqual(result["change_2m_pct"], 1.25, places=4)
 
     def test_three_minute_down_threshold_is_one_point_five_percent(self):
@@ -62,12 +62,12 @@ class UsaRapidMoveTests(unittest.TestCase):
         self.assertEqual(result["threshold_pct"], 1.50)
         self.assertAlmostEqual(result["change_3m_pct"], -1.50, places=4)
 
-    def test_three_minute_up_threshold_is_one_point_seven_percent(self):
+    def test_three_minute_up_threshold_is_one_point_five_percent(self):
         closes = [100.0] * 24 + [100.0, 100.5, 101.0, 101.5]
         result = evaluate_usa_rapid_move(make_bars(closes))
         self.assertEqual(result["category"], "RAPID_UP")
         self.assertEqual(result["horizon_minutes"], 3)
-        self.assertEqual(result["threshold_pct"], 1.70)
+        self.assertEqual(result["threshold_pct"], 1.50)
         self.assertAlmostEqual(result["change_3m_pct"], 1.50, places=4)
 
     def test_five_minute_move_alone_does_not_trigger(self):
