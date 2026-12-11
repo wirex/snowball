@@ -46,6 +46,32 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         self.assertLess(rapid_override, rapid_return)
         self.assertLess(rapid_return, vertex_v3)
 
+    def test_seven_bar_state_log_emits_kst_ohlc_candle_and_close_states(self):
+        rows = [
+            {
+                "timestamp": 1_800_000_000 + index * 60,
+                "open": 100.0 + index,
+                "high": 101.0 + index,
+                "low": 99.0 + index,
+                "close": 100.5 + index,
+            }
+            for index in range(8)
+        ]
+        calls = []
+        with patch.object(runtime, "_safe_float", _safe_float, create=True), \
+             patch.object(runtime, "log_event_keepalive",
+                           lambda *args, **kwargs: calls.append((args, kwargs)), create=True):
+            message = runtime._market_regime_usa_vertex_seven_bar_state_log(rows)
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0][0], "USA_VERTEX_SOXL_7_BAR_STATE")
+        self.assertEqual(calls[0][1]["interval_sec"], 60)
+        self.assertIn("최근 7개] 7/7", message)
+        self.assertIn("양봉=7", message)
+        self.assertIn("2027-", message)
+        self.assertIn("O=101.0000 H=102.0000 L=100.0000 C=101.5000", message)
+        self.assertIn("종가↑", message)
+
     def _patch_runtime(self, *, auto_on=False, positions=None):
         return patch.multiple(
             runtime,
