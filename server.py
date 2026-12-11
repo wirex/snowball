@@ -8003,11 +8003,16 @@ def update_rapid_move_guard(mode, source_df=None):
             return dict(st)
         key = w["ts"].iloc[-1].strftime("%Y%m%d%H%M")
         closes = w["c"].astype(float).reset_index(drop=True)
-        prev, cur, c3, c5 = map(float, (closes.iloc[-2], closes.iloc[-1], closes.iloc[-4], closes.iloc[-6]))
-        if min(prev, cur, c3, c5) <= 0:
+        prev, cur, c3, c4, c5 = map(
+            float,
+            (closes.iloc[-2], closes.iloc[-1], closes.iloc[-4], closes.iloc[-5], closes.iloc[-6]),
+        )
+        if min(prev, cur, c3, c4, c5) <= 0:
             return dict(st)
         m1 = (cur / prev - 1) * 100
         m3 = (cur / c3 - 1) * 100
+        # Four-minute net displacement catches alternating 1m candles too.
+        m4 = (cur / c4 - 1) * 100
         m5 = (cur / c5 - 1) * 100
         rng = max(0.0, (float(w["h"].iloc[-1]) - float(w["l"].iloc[-1])) / prev * 100)
         suf = "USA" if mode == "USA" else "KOR"
@@ -8016,12 +8021,17 @@ def update_rapid_move_guard(mode, source_df=None):
             max(0.01, float(LIVE_CONFIG.get(f"RAPID_MOVE_GUARD_{k}_PCT_{suf}", d) or d))
             for k, d in zip(("1M", "3M", "5M", "RANGE"), dflt)
         ]
-        ratios = [("1분 변화", abs(m1) / t1, abs(m1), t1), ("3분 변화", abs(m3) / t3, abs(m3), t3),
-                  ("5분 변화", abs(m5) / t5, abs(m5), t5), ("1분 고저폭", rng / tr, rng, tr)]
+        ratios = [
+            ("1분 변화", abs(m1) / t1, abs(m1), t1),
+            ("3분 변화", abs(m3) / t3, abs(m3), t3),
+            ("4분 변화", abs(m4) / t1, abs(m4), t1),
+            ("5분 변화", abs(m5) / t5, abs(m5), t5),
+            ("1분 고저폭", rng / tr, rng, tr),
+        ]
         worst = max(ratios, key=lambda x: x[1])
         shock = worst[1] >= 1
         reason = f"{worst[0]} {worst[2]:.2f}% (기준 {worst[3]:.2f}%)" if shock else ""
-        direction_info = classify_rapid_move_direction(worst[0], m1, m3, m5) if shock else None
+        direction_info = classify_rapid_move_direction(worst[0], m1, m3, m5, move_4m_pct=m4) if shock else None
         prior_active = bool(st.get("active"))
         if key != st.get("bar", ""):
             st["bar"] = key
@@ -8082,7 +8092,13 @@ def update_rapid_move_guard(mode, source_df=None):
                     except Exception as e:
                         log_to_file(f"⚠️ [RAPID MOVE GUARD] Telegram 실패: {e}")
             elif st.get("active"):
-                calm = abs(m1) < t1 * 0.5 and rng < tr * 0.6 and abs(m3) < t3 and abs(m5) < t5
+                calm = (
+                    abs(m1) < t1 * 0.5
+                    and abs(m4) < t1
+                    and rng < tr * 0.6
+                    and abs(m3) < t3
+                    and abs(m5) < t5
+                )
                 st["stable"] = int(st.get("stable", 0) or 0) + 1 if calm else 0
         required = max(1, int(LIVE_CONFIG.get("RAPID_MOVE_GUARD_STABLE_BARS", 2) or 2))
         if st.get("active") and now >= float(st.get("until", 0) or 0) and int(st.get("stable", 0) or 0) >= required:
@@ -8097,7 +8113,14 @@ def update_rapid_move_guard(mode, source_df=None):
                 log_to_file(f"⚠️ [RAPID MOVE GUARD] 복구 알림 실패: {e}")
             log_to_file(f"✅ [RAPID MOVE GUARD] {mode} OFF | stable_bars={required}")
         states[mode] = st
-        return {**st, "move_1m_pct": m1, "move_3m_pct": m3, "move_5m_pct": m5, "candle_range_pct": rng}
+        return {
+            **st,
+            "move_1m_pct": m1,
+            "move_3m_pct": m3,
+            "move_4m_pct": m4,
+            "move_5m_pct": m5,
+            "candle_range_pct": rng,
+        }
     except Exception as exc:
         log_event_keepalive(f"RAPID_MOVE_GUARD_ERROR_{mode}", f"⚠️ [RAPID MOVE GUARD] {mode} 계산 실패: {type(exc).__name__}: {exc}", interval_sec=120)
         return dict(st)
