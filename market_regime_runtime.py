@@ -2618,10 +2618,12 @@ def _market_regime_exit_request_matches(position, reason):
 
 
 def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state):
-    """Exit a retained opposite-direction USA holding on the first fresh qualified sample after /auto on.
+    """Reconcile opposite startup holdings after the 180-second USA AUTO ON grace.
 
-    This is an exit-only recovery check. It does not bypass broker reconciliation,
-    manual-position protection, session gates, or the order manager's duplicate guards.
+    Matching holdings are adopted and kept. Opposite holdings are preserved during
+    the grace period and sold only if a fresh official direction still conflicts.
+    Broker reconciliation, manual-position protection, session gates, and all
+    order-manager duplicate guards remain authoritative.
     """
     mode = str(mode or "").upper().strip()
     pending_key = "_AUTO_ON_POSITION_RECONCILE_PENDING"
@@ -4196,6 +4198,17 @@ def _market_regime_usa_rapid_move_strategy_signal(
                 if callable(saver):
                     saver()
                 return None
+
+    live_config = globals().get("LIVE_CONFIG")
+    auto_enabled = bool(
+        isinstance(live_config, dict)
+        and not bool(live_config.get("OBSERVATION_MODE", True))
+    )
+    # AUTO OFF records the completed rapid signal once, then lets new post-shock
+    # Vertex pivots accumulate. AUTO ON keeps retrying the same persisted target
+    # through SELL -> verified flat -> BUY reconciliation.
+    if not confirmed_rapid and not auto_enabled:
+        return None
 
     details = market_state.get("usa_rapid_move_pending_details")
     details = details if isinstance(details, dict) else {}
