@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.28
+# Version: 12.11.29
+# 12.11.29: Keep AUTO OFF market-close supervision silent while preserving all KIS API and order guards.
 # 12.11.28: Show green/red/white traffic lights for each completed SOXL 1m close-to-close move.
 # 12.11.27: Discard pre-restart SOXL 1m candles and rebuild Vertex direction only from fresh completed bars.
 # 12.11.26: Fix Vertex V3 trigger_type initialization, enforce five-close bearish confirmation only, and log the latest seven completed SOXL 1m bars.
@@ -194,7 +195,7 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.28"
+VERSION = "12.11.29"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11979,11 +11980,6 @@ def _market_close_liquidation_tick(mode, now_kst=None):
     if mode not in ("KOR", "USA"):
         return False
     if is_observation_mode():
-        log_event_keepalive(
-            f"MARKET_CLOSE_AUTO_OFF_{mode}",
-            f"⏸️ [{mode} MARKET CLOSE] AUTO OFF — KIS 잔고·주문·취소 API 호출 생략",
-            interval_sec=300,
-        )
         return False
 
     now_kst = _as_kst_datetime(now_kst)
@@ -12348,11 +12344,6 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         # /b-managed liquidation paths; the central KIS gate rejects any race
         # that reaches an order/fill/cancel request after the switch.
         if is_observation_mode():
-            log_event_keepalive(
-                f"MARKET_CLOSE_AUTO_OFF_MONITOR_{mode}_{ticker}",
-                f"⏸️ [{mode} MARKET CLOSE] AUTO OFF — KIS 주문·취소·대조 중단",
-                interval_sec=300,
-            )
             continue
 
         order_qty = int(remaining_qty)
@@ -12414,12 +12405,6 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             pending_orders.pop(ticker, None)
             retry_after[ticker] = time.time() + 15.0
             _save()
-            log_event_keepalive(
-                f"MARKET_CLOSE_AUTO_OFF_{mode}_{ticker}",
-                f"🟡 [{mode} MARKET CLOSE] {ticker} 청산 조건·잔고 확인 완료 — "
-                "AUTO OFF로 KIS 주문만 차단, 세션/보유 감시는 계속",
-                interval_sec=60,
-            )
             continue
 
         if fully_filled:

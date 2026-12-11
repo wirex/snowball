@@ -97,6 +97,22 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         close_runner = _function(SERVER, "_market_close_liquidation_tick")
         self.assertLess(close_runner.index("if is_observation_mode():"), close_runner.index("account_balance("))
 
+    def test_market_close_supervision_is_silent_when_auto_off(self):
+        close_runner = _function(SERVER, "_market_close_liquidation_tick")
+        first_guard = close_runner.index("if is_observation_mode():")
+        early_return = close_runner.index("return False", first_guard)
+        market_state = close_runner.index("now_kst = _as_kst_datetime", first_guard)
+        self.assertLess(first_guard, early_return)
+        self.assertLess(early_return, market_state)
+        self.assertNotIn("log_event_keepalive", close_runner[first_guard:market_state])
+        self.assertNotIn("MARKET_CLOSE_AUTO_OFF", close_runner)
+        self.assertNotIn("AUTO OFF로 KIS 주문만 차단", close_runner)
+
+        mid_cycle_marker = close_runner.index("# If AUTO is turned off during this cycle")
+        mid_cycle_guard = close_runner.index("if is_observation_mode():", mid_cycle_marker)
+        mid_cycle_continue = close_runner.index("continue", mid_cycle_guard)
+        self.assertNotIn("log_event_keepalive", close_runner[mid_cycle_guard:mid_cycle_continue])
+
     def test_auto_off_skips_equity_baselines_and_startup_account_reconciliation(self):
         ensure_equity = _function(SERVER, "ensure_session_equity_baseline")
         self.assertIn("if is_observation_mode():", ensure_equity)
@@ -125,7 +141,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
     def test_code_versions_are_aligned(self):
         for source in (SERVER, (ROOT / "decision_engine.py").read_text(encoding="utf-8"),
                        (ROOT / "forecast_engine.py").read_text(encoding="utf-8")):
-            self.assertIn('VERSION = "12.11.28"', source)
+            self.assertIn('VERSION = "12.11.29"', source)
 
 
 if __name__ == "__main__":
