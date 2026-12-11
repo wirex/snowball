@@ -848,12 +848,12 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
         )
     elif direction == "BEARISH":
         label = (
-            "BEARISH — 완료 1분봉 종가가 이전 역피봇 기준선 아래로 하향 통과"
+            "BEARISH — 정피봇 고점 이후 완료 1분봉 종가 5개 연속 하락"
             if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
-            else "BEARISH — 역피봇 기준선 하향 이탈 이후 유지"
+            else "BEARISH — 정피봇 5개 연속 하락 확인 이후 유지"
         )
     else:
-        label = "WAIT — 확정 역피봇 두 개 또는 기준선 종가 이탈 대기"
+        label = "WAIT — 역피봇 고점 구조 또는 정피봇 고점 이후 5개 연속 하락 확인 대기"
 
     change = _safe_float(vertex.get("high_change_pct"), None)
     change_text = f"{change:+.4f}%" if change is not None else "N/A"
@@ -868,7 +868,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
     elif direction in {"BULLISH", "BEARISH"}:
         action = f"{direction} 유지 — 동일 방향 추가 매수 없음"
     else:
-        action = "완료 1분봉 7개(좌4·우3) 역피봇 확정 대기"
+        action = "역피봇 7개 구조 및 정피봇 고점 이후 5개 연속 하락봉 확인 대기"
 
     detail = str(vertex.get("diagnostic") or signal.get("reason") or "").strip()
     return (
@@ -4647,7 +4647,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             latest_price = _safe_float((latest or {}).get("price"), None)
             comparison = (
                 "상승" if previous_price is not None and latest_price is not None and latest_price > previous_price
-                else "하향 기준선 이탈" if vertex.get("breakout_confirmed")
+                else "정피봇 고점 이후 5개 연속 하락" if vertex.get("trigger_type") == "STANDARD_PIVOT_5_DOWN_CLOSES"
                 else "하락" if previous_price is not None and latest_price is not None and latest_price < previous_price
                 else "동일/비교불가"
             )
@@ -4887,7 +4887,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         )
     elif direction_changed and direction == "BEARISH":
         action = (
-            "이전 역피봇 기준선 종가 하향 이탈: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
+            "정피봇 고점 이후 1분봉 5개 연속 종가 하락: SOXS 매수(BUY), 보유 SOXL 매도(SELL)"
         )
     elif entry_direction == "BULLISH":
         action = "복원된 BULLISH 방향의 첫 진입 신호: SOXL 매수(BUY)"
@@ -4897,8 +4897,8 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         action = f"{direction} 유지 — 같은 방향 추가 매수 없음"
 
     comparison = (
-        "이전 역피봇 기준선 종가 하향 통과"
-        if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN"
+        "정피봇 고점 이후 5개 연속 하락"
+        if vertex.get("trigger_type") == "STANDARD_PIVOT_5_DOWN_CLOSES"
         else "역피봇 고점 상승" if latest_price > previous_price
         else "역피봇 고점 하락" if latest_price < previous_price else "동일"
     )
@@ -4918,12 +4918,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             if startup_restore else
             "• 알림 유형: 최초 역피봇 기준 방향 설정"
             if is_bootstrap else
-            "• 알림 유형: 역피봇 기준선 종가 하향 통과"
-            if vertex.get("trigger_type") == "INVERSE_PIVOT_CLOSE_BREAKDOWN" else
+            "• 알림 유형: 정피봇 고점 이후 5개 연속 하락"
+            if vertex.get("trigger_type") == "STANDARD_PIVOT_5_DOWN_CLOSES" else
             "• 알림 유형: 새 역피봇 확정"
         ),
         "• 알고리즘: VERTEX_DETECTION_V3",
-        "• 기준: 완료 1분봉 7개 | 좌측 4개(후보 봉 포함) + 우측 3개 완료 후 역피봇 확정",
+        "• 역피봇 기준: 완료 1분봉 7개 | 좌측 4개(후보 포함) + 우측 3개 완료 후 고점 확정",
+        "• 정피봇 기준: 좌측 3개 + 우측 3개 완료 후 고점 확정, 이후 종가 5개 연속 하락 시 BEARISH",
         f"• 이전 역피봇 고점: {previous_price:,.4f}",
         f"• 새 역피봇 고점: {latest_price:,.4f}",
         f"• 비교 결과: {comparison}"
@@ -4933,12 +4934,13 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             f" ({change_pct:+.4f}%)"
         ),
         f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
+        f"• 정피봇 하락봉: {_safe_float(vertex.get('standard_pivot_down_close_count'), 0.0):.0f}/5",
         f"• 매매 방향: {action}",
         f"• SOXL 참고 시세: {quote_text}",
         (
             f"• 구조 돌파: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
             if vertex.get("breakout_confirmed") else
-            "• 구조 판정: 역피봇 고점 상승=BULLISH | 이전 역피봇 가격 아래 완료 1분봉 종가=BEARISH"
+            "• 구조 판정: 역피봇 고점 상승=BULLISH | 정피봇 고점 이후 완료 1분봉 종가 5개 연속 하락=BEARISH"
         ),
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
     ])
