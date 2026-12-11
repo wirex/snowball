@@ -98,7 +98,7 @@ class TestRapidMoveDirection(unittest.TestCase):
 
     def test_three_minute_threshold_is_exactly_one_point_five_percent(self):
         result = detect_rapid_move(
-            close_bars([100.0, 100.2, 100.6, 101.5]),
+            close_bars([100.0, 100.4, 100.6, 101.5]),
             threshold_1m_pct=1.0,
             threshold_2m_pct=1.25,
             threshold_3m_pct=1.5,
