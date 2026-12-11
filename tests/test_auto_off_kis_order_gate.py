@@ -97,6 +97,27 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         close_runner = _function(SERVER, "_market_close_liquidation_tick")
         self.assertLess(close_runner.index("if is_observation_mode():"), close_runner.index("account_balance("))
 
+    def test_auto_off_skips_equity_baselines_and_startup_account_reconciliation(self):
+        ensure_equity = _function(SERVER, "ensure_session_equity_baseline")
+        self.assertIn("if is_observation_mode():", ensure_equity)
+        self.assertLess(ensure_equity.index("if is_observation_mode():"), ensure_equity.index("capture_daily_equity_baseline("))
+
+        capture_equity = _function(SERVER, "capture_daily_equity_baseline")
+        self.assertLess(capture_equity.index("if is_observation_mode():"), capture_equity.index("account_balance("))
+
+        equity_risk = _function(SERVER, "update_daily_equity_risk")
+        self.assertLess(equity_risk.index("if is_observation_mode():"), equity_risk.index("account_balance("))
+
+        self.assertIn("UNKNOWN(timestamp=0)", ACCOUNT)
+        legacy_adoption = _function(SERVER, "_daily_single_trade_adopt_legacy_position")
+        self.assertLess(legacy_adoption.index("if is_observation_mode():"), legacy_adoption.index("_decision_engine_market_holdings("))
+
+        position_poll = _function(SERVER, "_decision_engine_poll_positions")
+        self.assertLess(position_poll.index("if is_observation_mode():"), position_poll.index("_decision_engine_reconcile_pending("))
+
+        startup_adoption = _function(ACCOUNT, "_account_adopt_startup_strategy_holding")
+        self.assertLess(startup_adoption.index("if is_observation_mode():"), startup_adoption.index("_decision_engine_market_holdings("))
+
     def test_market_analysis_remains_active(self):
         self.assertNotIn("is_observation_mode()", REGIME)
         self.assertNotIn("is_observation_mode()", MARKET_DATA)
@@ -104,7 +125,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
     def test_code_versions_are_aligned(self):
         for source in (SERVER, (ROOT / "decision_engine.py").read_text(encoding="utf-8"),
                        (ROOT / "forecast_engine.py").read_text(encoding="utf-8")):
-            self.assertIn('VERSION = "12.11.17"', source)
+            self.assertIn('VERSION = "12.11.18"', source)
 
 
 if __name__ == "__main__":

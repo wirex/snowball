@@ -466,11 +466,14 @@ def _decision_engine_market_holdings(mode):
         except (TypeError, ValueError, OverflowError):
             received_at = 0.0
             age_sec = float("inf")
+        age_label = (
+            f"{age_sec:.1f}s" if received_at > 0.0 else "UNKNOWN(timestamp=0)"
+        )
         if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
             log_event_keepalive(
                 "DECISION_ENGINE_USA_BALANCE_NOT_VERIFIED",
                 "⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 "
-                f"| age={age_sec:.1f}s | 보유분 인수·청산·신규진입 보류",
+                f"| age={age_label} | 보유분 인수·청산·신규진입 보류",
                 interval_sec=60,
             )
             return None
@@ -495,6 +498,9 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
     """
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA") or not isinstance(state, dict):
+        return False
+    # Startup adoption is automatic account reconciliation, never an AUTO OFF task.
+    if is_observation_mode():
         return False
     if bool(state.get("state_load_error")):
         return False
@@ -571,11 +577,14 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
     if not isinstance(holdings, dict):
         _block("KIS_BALANCE_UNVERIFIED", [])
         return False
+    age_label = (
+        f"{age_sec:.1f}s" if received_at > 0.0 else "UNKNOWN(timestamp=0)"
+    )
     if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
         _block("KIS_BALANCE_UNVERIFIED", [])
         log_event_keepalive(
             f"STARTUP_ACCOUNT_ADOPTION_STALE_{mode}",
-            f"⏳ [STARTUP POSITION] [{mode}] KIS 잔고 미확인/오래된 스냅샷 | age={age_sec:.1f}s | 기존 보유분 인수 대기",
+            f"⏳ [STARTUP POSITION] [{mode}] KIS 잔고 미확인/오래된 스냅샷 | age={age_label} | 기존 보유분 인수 대기",
             interval_sec=60,
         )
         return False
