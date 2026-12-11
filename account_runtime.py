@@ -496,6 +496,9 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA") or not isinstance(state, dict):
         return False
+    # Startup adoption is automatic account reconciliation, never an AUTO OFF task.
+    if is_observation_mode():
+        return False
     if bool(state.get("state_load_error")):
         return False
 
