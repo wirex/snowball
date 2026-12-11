@@ -187,7 +187,7 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.18"
+VERSION = "12.11.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
