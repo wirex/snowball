@@ -2334,13 +2334,31 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 and "SOXL" in saved_message
                 and "SOXX" not in saved_message
             ):
+                # A saved status may predate the V3 standard-pivot-low bearish
+                # rule. Remove obsolete BEARISH explanations before replaying
+                # the historical status, then state the current rule explicitly.
+                saved_message_lines = []
+                for saved_line in saved_message.splitlines():
+                    compact_line = "".join(saved_line.split())
+                    stale_bearish_criteria = (
+                        "BEARISH" in saved_line
+                        and "정피봇저점" not in compact_line
+                        and (
+                            "종가" in saved_line
+                            or "기준선" in saved_line
+                            or "역피봇고점하락" in compact_line
+                        )
+                    )
+                    if not stale_bearish_criteria:
+                        saved_message_lines.append(saved_line)
+                saved_message = "\n".join(saved_message_lines).strip()
                 restore_message = "\n".join([
                     "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
                     f"• 원본 평가 시각: {saved_at or '기록 없음'} KST",
                     "• 아래 본문은 SOXL Vertex Detection V3의 마지막 공식 방향 상태입니다.",
                     "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
                     saved_message,
-                    "• 공식 방향은 완료 1분봉 7개(좌4·우3) 역피봇과 이전 역피봇 가격의 완료봉 종가 이탈로 판정합니다.",
+                    "• 현재 공식 기준: 새 확정 역피봇 고점 상승=BULLISH | 새 확정 정피봇 저점 하락=BEARISH (SOXL 완료 1분봉 좌4·우3)",
                 ])
                 if len(restore_message) > 3900:
                     restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
@@ -2449,9 +2467,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         if mode in wait_sent:
             return False
         guidance = (
-            "• 공식 방향: SOXL 완료 1분봉 7개(좌4·우3)로 역피봇 확정\n"
-            "• BULLISH: 새로 확정된 역피봇 고점이 이전보다 높을 때\n"
-            "• BEARISH: 완료 1분봉 종가가 이전 확정 역피봇 가격 아래로 내려왔을 때\n"
+            "• 공식 방향: SOXL 완료 1분봉의 확정 피봇 비교 (좌4·우3)\n"
+            "• BULLISH: 새로 확정된 역피봇 고점이 이전 역피봇 고점보다 높을 때\n"
+            "• BEARISH: 새로 확정된 정피봇 저점이 이전 정피봇 저점보다 낮을 때\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
@@ -2470,7 +2488,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
         restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
         guidance = (
-            "• 공식 기준: SOXL VERTEX_DETECTION_V3 — 좌4·우3 역피봇 고점 상승=BULLISH, 기준선 종가 하향 이탈=BEARISH\n"
+            "• 공식 기준: SOXL VERTEX_DETECTION_V3 — 좌4·우3 확정 역피봇 고점 상승=BULLISH, 정피봇 저점 하락=BEARISH\n"
             "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
             if mode == "USA"
             else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
