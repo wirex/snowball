@@ -4404,7 +4404,160 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             },
         )
 
-    bars_15m = aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)
+    rapid_context = _market_regime_update_usa_vertex_rapid_move(
+        bars_1m, market_state, cycle_key, saved_snapshot
+    )
+    rapid_event = rapid_context.get("event") if isinstance(rapid_context, dict) else None
+    rapid_event = (
+        dict(rapid_event)
+        if isinstance(rapid_event, dict)
+        and str(rapid_event.get("cycle_key") or "") == str(cycle_key or "")
+        else None
+    )
+    rapid_context_available = bool(
+        isinstance(rapid_context, dict) and rapid_context.get("available")
+    )
+    if rapid_context_available:
+        if bool(rapid_context.get("new_event")) and rapid_event:
+            # A new shock is a hard structure boundary: discard all pre-shock
+            # 15m/1m pivots and make its direction the new V2 baseline.
+            shock_direction = str(rapid_event.get("direction") or "").upper().strip()
+            saved_snapshot = {
+                "algorithm": "VERTEX_DETECTION_V2",
+                "symbol": "SOXL",
+                "version": 2,
+                "timeframe": "15M_DIRECTION_1M_ENTRY",
+                "cycle_key": str(cycle_key),
+                "direction": shock_direction,
+                "high": None,
+                "low": None,
+                "high_1m": None,
+                "low_1m": None,
+                "pivot_highs": [],
+                "pivot_lows": [],
+                "pivot_highs_1m": [],
+                "pivot_lows_1m": [],
+                "pending_direction": "",
+                "rapid_move_event": dict(rapid_event),
+                "rapid_move_guard_active": True,
+                "rapid_move_guard_direction": shock_direction,
+                "rapid_move_reset_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
+            }
+            market_state["last_vertex_pivot_snapshot"] = saved_snapshot
+            previous_direction = shock_direction
+            same_cycle_history = True
+            previous_pivot = None
+            previous_pivot_low = None
+            pivot_high_history = []
+            pivot_low_history = []
+            entry_previous_pivot_high = None
+            entry_previous_pivot_low = None
+            entry_pivot_high_history = []
+            entry_pivot_low_history = []
+            saver = globals().get("_market_regime_state_save")
+            if callable(saver):
+                saver()
+        elif rapid_event:
+            saved_snapshot = dict(saved_snapshot)
+            saved_snapshot["rapid_move_event"] = dict(rapid_event)
+            saved_snapshot["rapid_move_guard_active"] = bool(rapid_context.get("active"))
+            saved_snapshot["rapid_move_guard_direction"] = str(
+                rapid_context.get("direction") or saved_snapshot.get("rapid_move_guard_direction") or ""
+            ).upper().strip()
+            market_state["last_vertex_pivot_snapshot"] = saved_snapshot
+            same_cycle_history = bool(
+                str(saved_snapshot.get("cycle_key") or "") == str(cycle_key or "")
+                and str(saved_snapshot.get("timeframe") or "") == "15M_DIRECTION_1M_ENTRY"
+            )
+            saved_direction = str(saved_snapshot.get("direction") or "").upper().strip()
+            if saved_direction in {"BULLISH", "BEARISH"}:
+                previous_direction = saved_direction
+            if same_cycle_history:
+                previous_pivot = saved_snapshot.get("high")
+                previous_pivot = previous_pivot if isinstance(previous_pivot, dict) else None
+                previous_pivot_low = saved_snapshot.get("low")
+                previous_pivot_low = previous_pivot_low if isinstance(previous_pivot_low, dict) else None
+                pivot_high_history = (
+                    saved_snapshot.get("pivot_highs", [])
+                    if isinstance(saved_snapshot.get("pivot_highs"), list) else []
+                )
+                pivot_low_history = (
+                    saved_snapshot.get("pivot_lows", [])
+                    if isinstance(saved_snapshot.get("pivot_lows"), list) else []
+                )
+                entry_previous_pivot_high = saved_snapshot.get("high_1m")
+                entry_previous_pivot_low = saved_snapshot.get("low_1m")
+                entry_pivot_high_history = (
+                    saved_snapshot.get("pivot_highs_1m", [])
+                    if isinstance(saved_snapshot.get("pivot_highs_1m"), list) else []
+                )
+                entry_pivot_low_history = (
+                    saved_snapshot.get("pivot_lows_1m", [])
+                    if isinstance(saved_snapshot.get("pivot_lows_1m"), list) else []
+                )
+            saver = globals().get("_market_regime_state_save")
+            if callable(saver):
+                saver()
+        elif isinstance(saved_snapshot, dict):
+            saved_snapshot = dict(saved_snapshot)
+            saved_snapshot["rapid_move_guard_active"] = bool(rapid_context.get("active"))
+            if rapid_context.get("direction"):
+                saved_snapshot["rapid_move_guard_direction"] = str(
+                    rapid_context.get("direction")
+                ).upper().strip()
+            market_state["last_vertex_pivot_snapshot"] = saved_snapshot
+
+        if rapid_event and bool(rapid_context.get("active")):
+            # Priority direction is published immediately; the existing guard
+            # blocks fresh automatic BUYs while still permitting risk exits.
+            return _market_regime_usa_vertex_rapid_move_override_signal(
+                rapid_event,
+                session=session,
+                completed_1m_count=len(bars_1m),
+                guard_active=True,
+                new_event=bool(rapid_context.get("new_event")),
+            )
+
+    rapid_rebase = None
+    if rapid_event:
+        try:
+            rapid_rebase = filter_vertex_bars_after_rapid_move(
+                bars_1m,
+                rapid_event.get("timestamp"),
+                now_ts=now_ts,
+            )
+            bars_1m = rapid_rebase.get("minute_bars") or []
+            bars_15m = rapid_rebase.get("fifteen_minute_bars") or []
+        except Exception as exc:
+            return _wait(
+                f"급변동 이후 SOXL 분봉 재구성 오류({type(exc).__name__})",
+                diagnostics={"rapid_move_event": rapid_event.get("key")},
+            )
+        if len(bars_1m) < 6:
+            return _wait(
+                f"급변동 이후 완료 1분봉 부족({len(bars_1m)}/6) — 이전 분봉·피봇 재사용 안 함",
+                diagnostics={
+                    "one_minute_count": len(bars_1m),
+                    "rapid_move_event": rapid_event.get("key"),
+                    "first_post_shock_minute_timestamp": rapid_rebase.get("first_post_shock_minute_timestamp"),
+                },
+            )
+        latest_1m = bars_1m[-1] if isinstance(bars_1m[-1], dict) else {}
+        stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
+        age = max(0.0, now_ts - (stamp_1m + 60.0)) if stamp_1m > 0 else 999999.0
+        if stamp_1m <= 0.0 or age > USA_VERTEX_SOXL_MAX_BAR_AGE_SEC:
+            return _wait(
+                f"급변동 이후 SOXL 완료 1분봉 지연({age:.0f}s)",
+                diagnostics={
+                    "one_minute_count": len(bars_1m),
+                    "latest_1m_timestamp": stamp_1m,
+                    "latest_1m_age_sec": round(age, 1),
+                    "rapid_move_event": rapid_event.get("key"),
+                },
+            )
+    else:
+        bars_15m = aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)
+
     if not isinstance(bars_15m, list) or len(bars_15m) < 6:
         count = len(bars_15m) if isinstance(bars_15m, list) else 0
         return _wait(
