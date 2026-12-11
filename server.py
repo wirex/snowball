@@ -7932,19 +7932,44 @@ def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=Tru
     return not bool(state.get("paused", False))
 
 
-def update_rapid_move_guard(mode, source_df=None):
+def update_rapid_move_guard(mode, source_df=None, state_scope=None, restore_state=None):
     """Guard entries after completed-bar shocks; USA direction is based only on 1m/2m/3m."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return {"active": False}
+    scope = str(state_scope or "").strip().upper()
+    state_key = f"{mode}:{scope}" if scope else mode
     states = LIVE_CONFIG.setdefault("_RAPID_MOVE_GUARD_STATE", {})
-    st = states.setdefault(mode, {
+    st = states.setdefault(state_key, {
         "active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
         "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": "",
         "event_bar": "", "event_timestamp": 0.0, "event_direction": "",
         "trigger_period": "", "trigger_move_pct": None, "trigger_threshold_pct": None,
     })
     now = time.time()
+    restore = restore_state if isinstance(restore_state, dict) else {}
+    if bool(restore.get("active")) and not bool(st.get("active")):
+        restore_until = _safe_float(restore.get("until"), 0.0)
+        restore_direction = str(restore.get("direction") or "NEUTRAL").upper().strip()
+        if restore_direction not in {"BULLISH", "BEARISH"}:
+            restore_direction = "NEUTRAL"
+        # A process restart must not silently clear an unfinished shock cooldown.
+        # If an older snapshot lacks an expiry, conservatively restart the pause.
+        if restore_until <= 0.0:
+            restore_until = now + max(
+                30.0,
+                float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_PAUSE_SEC", 180.0) or 180.0),
+            )
+        st.update({
+            "active": True,
+            "until": restore_until,
+            "stable": max(0, int(restore.get("stable", 0) or 0)),
+            "direction": restore_direction,
+            "reason": str(restore.get("reason") or "재시작 후 급변동 안정화 상태 복원"),
+            "event_bar": str(restore.get("event_bar") or st.get("event_bar") or ""),
+            "event_timestamp": _safe_float(restore.get("event_timestamp"), st.get("event_timestamp", 0.0)),
+            "event_direction": restore_direction,
+        })
     if not LIVE_CONFIG.get("RAPID_MOVE_GUARD_ENABLED", True):
         st.update({"active": False, "until": 0.0, "stable": 0, "reason": ""})
         return dict(st)
@@ -8292,7 +8317,7 @@ def update_rapid_move_guard(mode, source_df=None):
                 log_to_file(f"⚠️ [RAPID MOVE GUARD] 복구 알림 실패: {exc}")
             log_to_file(f"✅ [RAPID MOVE GUARD] {mode} OFF | stable_bars={required}")
 
-        states[mode] = st
+        states[state_key] = st
         return {
             **st,
             "move_1m_pct": move_1m,
