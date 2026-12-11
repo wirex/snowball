@@ -137,6 +137,14 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         normal_flip_at = apply_block.index("transition_action = _market_regime_usa_transition_action(")
         self.assertLess(check_at, normal_flip_at)
 
+        vertex_apply_start = REGIME.index("def _market_regime_apply_usa_vertex_detection(")
+        vertex_apply_end = REGIME.index("def _market_regime_usa_tick(", vertex_apply_start)
+        vertex_adapter = REGIME[vertex_apply_start:vertex_apply_end]
+        grace_at = vertex_adapter.index("_market_regime_auto_on_mismatch_exit(")
+        reversal_at = vertex_adapter.index("direction_reversal = _market_regime_usa_vertex_is_direction_reversal(")
+        self.assertLess(grace_at, reversal_at)
+        self.assertIn('auto_reconcile_pending.get("USA")', vertex_adapter)
+
     def test_regime_adopts_opposite_account_holding_before_same_direction_adoption(self):
         opposite = REGIME.index("_daily_single_trade_adopt_opposite_account_holding(")
         matching = REGIME.index("_daily_single_trade_adopt_matching_account_holding(", opposite)
