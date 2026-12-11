@@ -98,6 +98,20 @@ def handle_telegram_command(text, chat_id):
         parts, LIVE_CONFIG
     )
 
+    # AUTO OFF is a complete broker/account disconnect. Direct Telegram trading
+    # commands cannot bypass it; analysis and non-broker controls remain available.
+    if is_observation_mode() and cmd in {
+        "/b", "/bu", "/buy", "/sell", "/se", "/sw", "/switch", "/swich",
+        "/clearpending",
+    }:
+        send_telegram_message(
+            "🔒 AUTO OFF — KIS 계좌/주문 API가 차단되어 있습니다.\n"
+            "• 잔고조회·주문·체결/미체결 조회·주문취소 모두 실행하지 않았습니다.\n"
+            "• KIS 계좌 기능을 사용하려면 먼저 /auto on 을 실행하세요."
+        )
+        log_to_file(f"⛔ [AUTO OFF COMMAND GATE] KIS 명령 미실행 | {cmd}")
+        return
+
     # 11.12.19: Persist manual trading/control commands even when validation,
     # position checks, or execution gates prevent an actual broker order.
     _trade_audit_commands = {
@@ -202,7 +216,7 @@ def handle_telegram_command(text, chat_id):
             "⚙️ 자동매매 / 엔진 제어\n"
             "• /auto 또는 /at : 자동매매 ON/OFF 상태 조회\n"
             "• /auto on 또는 /at on : 자동매매 ON (실주문 허용)\n"
-            "• /auto off 또는 /at off : AUTO OFF (KIS 자동주문만 차단; 감시·분석·알림·기록 계속)\n"
+            "• /auto off 또는 /at off : AUTO OFF (잔고·주문·체결조회·취소 등 KIS 계좌/거래 API 차단)\n"
             "• /fast : 빠른 반대 방향 자동 스위칭 설정 조회\n"
             "• /fast on : FAST SWITCH 경고 시 자동 /sw 전환\n"
             "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
@@ -228,8 +242,9 @@ def handle_telegram_command(text, chat_id):
             "• KOR/USA 고정 모드: /bu inv, /bu lev, /se (국가를 생략하고 현재 시장 사용)\n"
             "• AUTO 모드: /bu usa inv, /bu kor lev, /se usa, /se kor (국가 필수)\n"
             "• /b, /buy : 고정 모드에서는 현재 방향으로 종목 선택; AUTO에서는 /b usa 또는 /b kor로 지정\n"
-            "• 직접 주문은 /auto ON/OFF 및 구형 /manual 설정과 무관하게 처리\n"
-            "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 그대로 적용\n"
+            "• 모든 직접 주문도 /auto on이 필요합니다. AUTO OFF에서는 KIS 계좌/주문 API가 차단됩니다.\n"
+            "• /manual 설정은 AUTO의 KIS 접근 권한을 변경하지 않습니다.\n"
+            "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 AUTO ON에서 그대로 적용\n"
             "• /b 등록 포지션은 설정된 손절/익절 기준으로 별도 감시\n"
             "• /manual 또는 /man은 구버전 호환 상태 조회/설정이며 직접 주문 권한에 영향 없음\n\n"
             "💰 기존 수동 매도\n"
@@ -575,8 +590,15 @@ def handle_telegram_command(text, chat_id):
                     "• 실수로 재시작 후 ON/OFF가 달라지지 않도록 이번 ON 요청은 적용하지 않았습니다."
                 )
                 return
-            OBSERVATION_MODE = False
-            LIVE_CONFIG["OBSERVATION_MODE"] = False
+            # Serialize the switch with any in-flight broker order, balance read,
+            # or KIS request. Invalidate old snapshots so AUTO ON starts from a
+            # new account read rather than an AUTO OFF cache.
+            with ORDER_TRANSACTION_LOCK:
+                with BALANCE_QUERY_LOCK:
+                    with KIS_API_LOCK:
+                        reset_account_balance_cache()
+                        OBSERVATION_MODE = False
+                        LIVE_CONFIG["OBSERVATION_MODE"] = False
 
             # Determine the actual worksheet/Telegram-selected markets once.
             # The same selection drives position reconciliation and the AUTO ON notice.
@@ -592,6 +614,19 @@ def handle_telegram_command(text, chat_id):
                 _auto_reconcile_modes = list(_auto_selected_modes)
                 if not _auto_reconcile_modes and str(CURRENT_MODE or "").upper() in ("KOR", "USA"):
                     _auto_reconcile_modes = [str(CURRENT_MODE).upper()]
+
+                # AUTO ON immediately opens the account reader and takes one fresh
+                # balance snapshot per selected market before strategy reconciliation.
+                for _candidate in _auto_reconcile_modes:
+                    try:
+                        account_balance(mode=_candidate, force=True)
+                    except Exception as _balance_error:
+                        log_to_file(
+                            f"⚠️ [/auto on] {_candidate} 최초 잔고조회 실패: "
+                            f"{type(_balance_error).__name__}: {_balance_error} "
+                            "| 잔고 검증 전 신규 주문은 기존 PRE-FLIGHT가 차단"
+                        )
+
                 _auto_reconcile_pending = LIVE_CONFIG.get(
                     "_AUTO_ON_POSITION_RECONCILE_PENDING"
                 )
@@ -735,10 +770,16 @@ def handle_telegram_command(text, chat_id):
                 apply_direction_light=False,
             )
         elif arg in ("off", "false", "0", "관망"):
-            _auto_off_saved = save_auto_mode_state(AUTO_MODE_STATE_PATH, False)
-            OBSERVATION_MODE = True
-            LIVE_CONFIG["OBSERVATION_MODE"] = True
-            LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
+            # Wait for any in-flight order, balance query, and KIS request to
+            # finish. Once this block completes, no /trading/ API can be sent.
+            with ORDER_TRANSACTION_LOCK:
+                with BALANCE_QUERY_LOCK:
+                    with KIS_API_LOCK:
+                        _auto_off_saved = save_auto_mode_state(AUTO_MODE_STATE_PATH, False)
+                        OBSERVATION_MODE = True
+                        LIVE_CONFIG["OBSERVATION_MODE"] = True
+                        LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
+                        reset_account_balance_cache()
             _auto_off_warning = (
                 ""
                 if _auto_off_saved
@@ -750,11 +791,11 @@ def handle_telegram_command(text, chat_id):
                     "⚠️ [/auto off] KIS 자동주문 차단은 적용됐지만 AUTO OFF 영구저장 실패"
                 )
             send_telegram_message(
-                f"{_auto_on_direction_light()} 자동매매 OFF — KIS 자동주문만 차단"
+                f"{_auto_on_direction_light()} 자동매매 OFF — KIS 계좌/거래 API 완전 차단"
                 + _auto_off_warning + "\n"
-                "시장 감시·방향 분석·HH/HL·LH/LL·BOS 판정은 계속 수행합니다.\n"
-                "Telegram 알림·워크시트 기록·KIS 잔고/체결 대조도 계속 수행합니다.\n"
-                "직접 신규매수: /b lev 또는 /buy lev (AUTO/MANUAL 스위치와 무관)",
+                "잔고조회·주문·체결/미체결 조회·주문취소를 모두 중단합니다.\n"
+                "시장 시세/분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속됩니다.\n"
+                "모든 KIS 계좌/주문 기능은 /auto on 이후에만 사용할 수 있습니다.",
                 apply_direction_light=False,
             )
         else:
@@ -770,19 +811,36 @@ def handle_telegram_command(text, chat_id):
                 apply_direction_light=False,
             )
     elif cmd in ["/st","/status"]:
-        k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = account_balance(mode="ALL", force=True)
+        if is_observation_mode():
+            _account_status_lines = (
+                "🇰🇷 국내 (KOR)\n• KIS 계좌: AUTO OFF — 조회하지 않음\n\n"
+                "🇺🇸 해외 (USA)\n• KIS 계좌: AUTO OFF — 조회하지 않음\n\n"
+            )
+        else:
+            k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = account_balance(mode="ALL", force=True)
 
-        def _fmt_holdings(holdings, currency_prefix=""):
-            lines = []
-            for tk, data in holdings.items():
-                lines.append(f"   └ {tk}: {data['qty']}주 (평단: {currency_prefix}{data['avg_price']:,.2f})")
-            return "\n".join(lines) if lines else "   └ 보유 종목 없음"
+            def _fmt_holdings(holdings, currency_prefix=""):
+                lines = []
+                for tk, data in holdings.items():
+                    lines.append(f"   └ {tk}: {data['qty']}주 (평단: {currency_prefix}{data['avg_price']:,.2f})")
+                return "\n".join(lines) if lines else "   └ 보유 종목 없음"
+
+            _account_status_lines = (
+                f"🇰🇷 국내 (KOR)\n"
+                f"• 총 평가금: ₩{k_tot:,.0f}\n"
+                f"• 예수금: ₩{k_cash:,.0f} (예비금 ₩{float(LIVE_CONFIG.get('RESERVE_CASH', 0) or 0):,.0f} 제외하고 매수)\n"
+                f"• 보유:\n{_fmt_holdings(k_hold, '₩')}\n\n"
+                f"🇺🇸 해외 (USA)\n"
+                f"• 총 평가금: USD {u_tot:,.2f}\n"
+                f"• 외화 예수금: USD {u_cash:,.2f}\n"
+                f"• 보유:\n{_fmt_holdings(u_hold, 'USD ')}\n\n"
+            )
 
         if not IS_ENGINE_RUNNING:
             buy_status_str = "🔴 전체 정지 (/stop)"
         elif bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
             buy_status_str = (
-                "🟠 휩소 보호: 신규매수 잠금 / AUTO OFF — KIS 자동주문 차단, 손절 감시 계속"
+                "🟠 휩소 보호: 신규매수 및 KIS 계좌/주문 API 차단 (AUTO OFF)"
                 if is_observation_mode()
                 else "🟠 휩소 보호: 신규매수 차단 / 자동 매도·손절 허용"
             )
@@ -794,19 +852,12 @@ def handle_telegram_command(text, chat_id):
         msg = (
             f"📊 SnowBall 시스템 상태 보고\n\n"
             f"• 시장 모드: {CURRENT_MODE}\n"
-            f"• 자동매매: {'🟢 ON' if not is_observation_mode() else '🔴 OFF (KIS 자동주문 차단)'}\n"
+            f"• 자동매매: {'🟢 ON (KIS 계좌/주문 허용)' if not is_observation_mode() else '🔴 OFF (KIS 계좌/주문 차단)'}\n"
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 적용 엔진: {LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE', 'UNKNOWN')}\n"
             f"• 당일 셧다운: {'🔴 발동됨 (매매불가, /reset 으로 해제)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n"
-            f"🇰🇷 국내 (KOR)\n"
-            f"• 총 평가금: ₩{k_tot:,.0f}\n"
-            f"• 예수금: ₩{k_cash:,.0f} (예비금 ₩{float(LIVE_CONFIG.get('RESERVE_CASH', 0) or 0):,.0f} 제외하고 매수)\n"
-            f"• 보유:\n{_fmt_holdings(k_hold, '₩')}\n\n"
-            f"🇺🇸 해외 (USA)\n"
-            f"• 총 평가금: ${u_tot:,.2f}\n"
-            f"• 외화 예수금: ${u_cash:,.2f}\n"
-            f"• 보유:\n{_fmt_holdings(u_hold, '$')}\n\n"
+            f"{_account_status_lines}"
             f"💰 매매\n"
             f"• 당일 매매 횟수: {TODAY_TRADE_COUNT} 회\n"
             f"• 당일 손절 횟수: {TODAY_LOSS_COUNT} 회\n"
@@ -917,16 +968,16 @@ def handle_telegram_command(text, chat_id):
         if manual_arg == "on":
             send_telegram_message(
                 "ℹ️ [MANUAL LEGACY SETTING] ON 기록 완료\n"
-                "• /b, /bu, /buy는 /manual 및 /auto 상태와 무관하게 직접 주문으로 처리됩니다.\n"
-                "• 거래시간·세션·잔고·중복진입·위험 검사는 계속 적용됩니다.\n"
+                "• /manual 설정은 AUTO 권한과 별개이며, 실제 KIS 계좌/주문 기능은 /auto on이 필요합니다.\n"
+                "• AUTO OFF에서는 수동 명령을 포함한 모든 KIS 거래 API가 차단됩니다.\n"
                 "• /auto 상태는 변경하지 않았습니다.",
                 apply_direction_light=False,
             )
         else:
             send_telegram_message(
                 "ℹ️ [MANUAL LEGACY SETTING] OFF 기록 완료\n"
-                "• /b, /bu, /buy 직접 주문은 이 설정과 무관하게 계속 사용할 수 있습니다.\n"
-                f"• 기존 수동 포지션 {tracked_count}개 손절/익절 감시는 계속됩니다.\n"
+                "• /manual 설정과 관계없이 KIS 계좌/주문 기능은 /auto on에서만 허용됩니다.\n"
+                f"• 기존 수동 포지션 {tracked_count}개는 AUTO ON이 될 때까지 KIS 감시를 중단합니다.\n"
                 "• /auto 상태는 변경하지 않았습니다.",
                 apply_direction_light=False,
             )
