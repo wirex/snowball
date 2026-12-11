@@ -23,7 +23,7 @@ USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction uses SOXL Vertex Detection V2 (two confirmed pivot highs and lows).
+# USA official direction uses SOXL VERTEX_DETECTION_V3 (1m inverse pivots only).
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -2165,7 +2165,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         else "CLOSED"
     )
 
-    # USA restores only a full status explicitly produced by SOXL Vertex Detection V2.
+    # USA restores only a full status explicitly produced by SOXL VERTEX_DETECTION_V3.
     # Old SOXX 역피봇 고점 상승 and 역피봇 고점 하락 snapshots/messages are never migrated.
     if mode == "USA":
         try:
@@ -2202,10 +2202,10 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 restore_message = "\n".join([
                     "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
                     f"• 원본 평가 시각: {saved_at or '기록 없음'} KST",
-                    "• 아래 본문은 SOXL Vertex Detection V2의 마지막 공식 방향 상태입니다.",
+                    "• 아래 본문은 SOXL Vertex Detection V3의 마지막 공식 방향 상태입니다.",
                     "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
                     saved_message,
-                    "• 공식 방향은 SOXL 확정 피봇의 HH+HL=BULLISH, LH+LL=BEARISH 구조로 판정합니다.",
+                    "• 공식 방향은 완료 1분봉 7개(좌4·우3) 역피봇과 이전 역피봇 가격의 완료봉 종가 이탈로 판정합니다.",
                 ])
                 if len(restore_message) > 3900:
                     restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
@@ -2335,7 +2335,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
         restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
         guidance = (
-            "• 공식 기준: SOXL Vertex Detection V2 — 확정 피봇 HH+HL=BULLISH, LH+LL=BEARISH\n"
+            "• 공식 기준: SOXL VERTEX_DETECTION_V3 — 좌4·우3 역피봇 고점 상승=BULLISH, 기준선 종가 하향 이탈=BEARISH\n"
             "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
             if mode == "USA"
             else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
@@ -5162,63 +5162,6 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                                 f"| {type(exc).__name__}: {str(exc)[:160]}"
                             )
 
-    # A confirmed early-exit signal is also a trade decision even when there
-    # is no reconciled position object or a broker request is still pending.
-    exit_signals = trade_signal.get("exit_by_direction")
-    if isinstance(exit_signals, dict) and not bool(vertex.get("direction_changed")):
-        for held_signal_direction, exit_signal in exit_signals.items():
-            if not isinstance(exit_signal, dict) or not bool(exit_signal.get("triggered")):
-                continue
-            held_signal_direction = str(held_signal_direction or "").upper().strip()
-            if held_signal_direction not in {"BULLISH", "BEARISH"}:
-                continue
-            exit_reason_code = str(exit_signal.get("reason_code") or "STRUCTURE_EXIT")
-            if exit_reason_code != "PIVOT_EARLY_EXIT":
-                continue
-            exit_event_key = str(exit_signal.get("signal_key") or source_key)
-            exit_decision_direction = str(
-                exit_signal.get("signal_direction") or held_signal_direction
-            ).upper().strip()
-            if exit_decision_direction not in {"BULLISH", "BEARISH"}:
-                exit_decision_direction = held_signal_direction
-            exit_sheet_key = (
-                f"{exit_event_key}:SELL:{held_signal_direction}:"
-                f"{exit_decision_direction}:{exit_reason_code}"
-            )
-            if str(market_state.get("last_vertex_exit_sheet_key") or "") == exit_sheet_key:
-                continue
-            try:
-                early_exit_event = make_trade_event(
-                    trade_signal,
-                    action="SELL",
-                    ticker=_market_regime_direction_ticker("USA", held_signal_direction),
-                    direction=exit_decision_direction,
-                    held_direction=held_signal_direction,
-                    reason_code=exit_reason_code,
-                    reason=str(exit_signal.get("reason") or "일반 피봇 ATR 완충폭 이탈 조기 청산 신호"),
-                    signal_key=exit_event_key,
-                    confirmation="일반 피봇 ATR 완충폭 이탈 — 매도 판단 시점 기록, 실제 주문과 별도",
-                    reference_quote=_market_regime_usa_soxl_reference_quote(),
-                )
-                early_exit_delivery = dispatch_trade_event(
-                    early_exit_event,
-                    telegram_sender=None,
-                    sheet_writer=globals().get("log_to_sheet_col"),
-                    sheet_column=globals().get("COL_DECI"),
-                )
-                if early_exit_delivery.get("sheet_written"):
-                    market_state["last_vertex_exit_sheet_key"] = exit_sheet_key
-                    _market_regime_state_save()
-                for delivery_error in early_exit_delivery.get("errors") or []:
-                    if callable(file_logger):
-                        file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
-            except Exception as exc:
-                if callable(file_logger):
-                    file_logger(
-                        f"⚠️ [TRADE SIGNAL SHEET AUDIT] early-exit SELL 기록 예외 "
-                        f"| {type(exc).__name__}: {str(exc)[:160]}"
-                    )
-
     is_new_vertex = bool(vertex.get("new_vertex"))
     is_bootstrap_vertex = bool(vertex.get("bootstrap"))
     file_logger = globals().get("log_to_file")
@@ -5482,7 +5425,6 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
         exit_spec = exit_by_direction.get(held_direction)
         exit_spec = dict(exit_spec) if isinstance(exit_spec, dict) else {}
-        early_exit_active = False
         market_state.pop("vertex_pivot_exit_latch", None)
         # A restored direction or a same-direction first-entry candidate is
         # not a reversal. Never liquidate an existing position unless a NEW
@@ -5491,13 +5433,13 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         should_exit = bool(
             direction_reversal
             and (
-                    exit_spec.get("triggered")
-                    or (
-                        entry_direction
-                        and held_direction in {"BULLISH", "BEARISH"}
-                        and entry_direction != held_direction
-                    )
+                exit_spec.get("triggered")
+                or (
+                    entry_direction
+                    and held_direction in {"BULLISH", "BEARISH"}
+                    and entry_direction != held_direction
                 )
+            )
         )
         if not should_exit:
             # Cancel only an obsolete Vertex reversal request when the real held
@@ -5608,13 +5550,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "일반 피봇 저점 + ATR 완충폭 하향 이탈 — SOXL 조기 청산, 공식 방향 유지"
-                    if exit_code == "PIVOT_EARLY_EXIT" and held_direction == "BULLISH"
-                    else "일반 피봇 고점 + ATR 완충폭 상향 돌파 — SOXS 조기 청산, 공식 방향 유지"
-                    if exit_code == "PIVOT_EARLY_EXIT" and held_direction == "BEARISH"
-                    else "새 역피봇 고점 하락 — SOXL 매도 후 SOXS 순방향 전환"
+                    "이전 역피봇 기준선 아래 완료 1분봉 종가 확인 — SOXL 매도 후 SOXS 순방향 전환"
                     if event_direction == "BEARISH"
-                    else "새 역피봇 고점 상승 — SOXS 매도 후 SOXL 순방향 전환"
+                    else "새 역피봇 고점 상승 확인 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
