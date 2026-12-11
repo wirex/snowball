@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.19
+# Version: 12.11.20
+# 12.11.20: Route SOXL 1m/2m/3m rapid moves into official Vertex reversal and trade events; clear old pivot history at the shock bar and apply the 180s /auto on opposite-holding grace.
 # 12.11.15: Throttle shared KIS balance refreshes and reduce stale pending-order wait noise without auto-clearing broker state.
 # 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
 # 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify V2 and KIS route clocks.
@@ -187,7 +188,7 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.19"
+VERSION = "12.11.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
