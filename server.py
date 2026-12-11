@@ -5205,8 +5205,8 @@ def kis_request(method, url, **kwargs):
         return safe_detail
 
     with KIS_API_LOCK:
-        # AUTO OFF is a hard broker boundary. Keep market-data quotation
-        # endpoints available, but never send account/order/fill/cancel requests.
+        # AUTO OFF blocks background account/trading requests. The only exception
+        # is a thread-local scope opened by an explicit Telegram manual-order command.
         if (
             "/trading/" in request_target.lower()
             and is_observation_mode()
