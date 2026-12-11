@@ -385,9 +385,37 @@ def _account_balance_impl(mode=None, force=False):
         return _get_cached()
 
 
-def account_balance(mode=None, force=False):
-    """Serialized public wrapper for the rate-limited account-ledger query."""
+def reset_account_balance_cache():
+    """Invalidate both KIS account snapshots so AUTO ON must fetch fresh balances."""
     with BALANCE_QUERY_LOCK:
+        for market in ("KOR", "USA"):
+            BALANCE_CACHE[market] = {
+                "timestamp": 0.0,
+                "total_eval": 0.0,
+                "cash": 0.0,
+                "holdings": {},
+            }
+    return True
+
+
+def account_balance(mode=None, force=False):
+    """Read a KIS account balance only while the explicit AUTO switch is ON."""
+    requested_mode = str(
+        mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
+    ).upper().strip()
+
+    if is_observation_mode():
+        if requested_mode in ("ALL", "INTEGRATED"):
+            return 0.0, 0.0, {}, 0.0, 0.0, {}
+        return 0.0, 0.0, {}
+
+    with BALANCE_QUERY_LOCK:
+        # Recheck after taking the lock so an AUTO OFF transition cannot race
+        # a caller that passed the first check while waiting for serialization.
+        if is_observation_mode():
+            if requested_mode in ("ALL", "INTEGRATED"):
+                return 0.0, 0.0, {}, 0.0, 0.0, {}
+            return 0.0, 0.0, {}
         return _account_balance_impl(mode=mode, force=force)
 
 
@@ -675,6 +703,7 @@ def install_account_runtime(namespace):
         "_account_usa_empty_snapshot_is_suspicious",
         "_account_balance_impl",
         "account_balance",
+        "reset_account_balance_cache",
         "_get_position_snapshot",
         "_decision_engine_market_holdings",
         "_decision_engine_holding_qty",
