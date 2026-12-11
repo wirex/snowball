@@ -4086,6 +4086,7 @@ def _market_regime_update_usa_vertex_rapid_move(bars_1m, market_state, cycle_key
         and (
             not previous_active
             or previous_guard_direction != direction
+            or prior_event is None
         )
     )
     event = prior_event
@@ -4482,6 +4483,15 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     rapid_context_available = bool(
         isinstance(rapid_context, dict) and rapid_context.get("available")
     )
+    if not rapid_context_available:
+        return _wait(
+            "USA 급락·급등 우선 필터 계산 실패 — 일반 V2 피봇 판정도 보류",
+            diagnostics={
+                "one_minute_count": len(bars_1m),
+                "latest_1m_timestamp": stamp_1m,
+                "rapid_move_filter_available": False,
+            },
+        )
     if rapid_context_available:
         if bool(rapid_context.get("new_event")) and rapid_event:
             # A new shock is a hard structure boundary: discard all pre-shock
