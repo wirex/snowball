@@ -162,7 +162,7 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertEqual(signal["market_direction"], "BULLISH")
         self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "")
         self.assertEqual(signal["trade_signal"]["entry"]["direction"], "")
-        self.assertFalse(signal["exit_by_direction"]["BULLISH"]["triggered"])
+        self.assertFalse(signal["trade_signal"]["exit_by_direction"]["BULLISH"]["triggered"])
 
     def test_usa_adapter_maps_five_decline_reversal_to_soxs_without_trigger_type_error(self):
         highs = [10, 11, 12, 13, 12, 11, 10, 9, 8]
@@ -184,7 +184,7 @@ class VertexDetectionV3Tests(unittest.TestCase):
         )
         self.assertTrue(signal["exit_by_direction"]["BULLISH"]["triggered"])
         self.assertEqual(
-            signal["exit_by_direction"]["BULLISH"]["reason_code"],
+            signal["trade_signal"]["exit_by_direction"]["BULLISH"]["reason_code"],
             "VERTEX_V3_STANDARD_PIVOT_5_BAR_DECLINE",
         )
 
