@@ -189,7 +189,7 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.19"
+VERSION = "12.11.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8040,19 +8040,52 @@ def update_rapid_move_guard(mode, source_df=None):
         if min(current, previous) <= 0:
             return dict(st)
 
-        move_1m = (current / previous - 1.0) * 100.0
-        move_2m = (
-            (current / float(values.iloc[-3]) - 1.0) * 100.0
-            if len(values) >= 3 and float(values.iloc[-3]) > 0 else None
-        )
-        move_3m = (
-            (current / float(values.iloc[-4]) - 1.0) * 100.0
-            if len(values) >= 4 and float(values.iloc[-4]) > 0 else None
-        )
         candle_range = max(
             0.0,
             (float(frame["h"].iloc[-1]) - float(frame["l"].iloc[-1])) / previous * 100.0,
         )
+        move_1m = None
+        move_2m = None
+        move_3m = None
+        thresholds_for_detector = {}
+        if mode == "USA":
+            thresholds_for_detector = {
+                "1분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_1M_PCT_USA", 1.00) or 1.00)),
+                "2분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_2M_PCT_USA", 1.25) or 1.25)),
+                "3분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_3M_PCT_USA", 1.50) or 1.50)),
+            }
+            rapid_rows = []
+            for stamp_value, close_value in zip(frame["ts"], values):
+                stamp = pd.Timestamp(stamp_value)
+                if stamp.tzinfo is None:
+                    stamp = stamp.tz_localize(ZoneInfo("Asia/Seoul"))
+                else:
+                    stamp = stamp.tz_convert(ZoneInfo("Asia/Seoul"))
+                rapid_rows.append({
+                    "timestamp": float(stamp.timestamp()),
+                    "close": float(close_value),
+                })
+            from vertex_detection import detect_rapid_move
+            rapid_detection = detect_rapid_move(
+                rapid_rows,
+                threshold_1m_pct=thresholds_for_detector["1분 변화"],
+                threshold_2m_pct=thresholds_for_detector["2분 변화"],
+                threshold_3m_pct=thresholds_for_detector["3분 변화"],
+            )
+            detected_moves = rapid_detection.get("moves") or {}
+            move_1m = detected_moves.get(1)
+            move_2m = detected_moves.get(2)
+            move_3m = detected_moves.get(3)
+        else:
+            move_1m = (current / previous - 1.0) * 100.0
+            move_2m = (
+                (current / float(values.iloc[-3]) - 1.0) * 100.0
+                if len(values) >= 3 and float(values.iloc[-3]) > 0 else None
+            )
+            move_3m = (
+                (current / float(values.iloc[-4]) - 1.0) * 100.0
+                if len(values) >= 4 and float(values.iloc[-4]) > 0 else None
+            )
 
         trigger_name = ""
         trigger_move = None
@@ -8062,11 +8095,7 @@ def update_rapid_move_guard(mode, source_df=None):
         direction_info = None
 
         if mode == "USA":
-            thresholds = {
-                "1분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_1M_PCT_USA", 1.00) or 1.00)),
-                "2분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_2M_PCT_USA", 1.25) or 1.25)),
-                "3분 변화": max(0.01, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_3M_PCT_USA", 1.50) or 1.50)),
-            }
+            thresholds = thresholds_for_detector
             window_moves = (
                 ("1분 변화", move_1m),
                 ("2분 변화", move_2m),
@@ -8203,17 +8232,19 @@ def update_rapid_move_guard(mode, source_df=None):
                     )
                     try:
                         if mode == "USA":
-                            send_telegram_message(
+                            move_1m_text = f"{move_1m:+.2f}%" if move_1m is not None else "N/A"
+                            move_2m_text = f"{move_2m:+.2f}%" if move_2m is not None else "N/A"
+                            move_3m_text = f"{move_3m:+.2f}%" if move_3m is not None else "N/A"
+                            rapid_message = (
                                 f"{direction_info['icon']} [RAPID MOVE GUARD] USA\n"
                                 f"• 급변동 방향: {direction_info['icon']} {direction_info['label']} ({direction_detail})\n"
-                                f"• 1분 {move_1m:+.2f}% / "
-                                f"2분 {move_2m:+.2f}% / "
-                                f"3분 {move_3m:+.2f}%\n"
+                                f"• 1분 {move_1m_text} / 2분 {move_2m_text} / 3분 {move_3m_text}\n"
                                 f"• 감지 기준: {reason}\n"
                                 f"• 신규 자동매수 최소 {pause:.0f}초 차단, 이후 안정 완료봉 확인\n"
                                 "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다.\n"
                                 "• 급변동 해제 후에는 충격 이전 피봇을 버리고 이후 데이터로 V2를 다시 계산합니다."
                             )
+                            send_telegram_message(rapid_message)
                         else:
                             send_telegram_message(
                                 f"{direction_info['icon']} [RAPID MOVE GUARD] {mode}\n"
