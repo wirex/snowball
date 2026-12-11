@@ -1,7 +1,7 @@
 # 12.11.18 — AUTO OFF account-check isolation
 
 ## Policy
-- AUTO OFF no longer runs KOR/USA equity-baseline capture or retries missing account equity.
+- AUTO OFF no longer runs KOR/USA equity-baseline capture, equity-risk sampling, or retries missing account equity.
 - AUTO OFF skips automatic startup-position adoption and legacy position migration.
 - The background Decision Engine position poller skips pending-order reconciliation while AUTO OFF.
 - AUTO ON retains the existing fresh KIS balance initialization, equity baseline, and position-adoption flow.
