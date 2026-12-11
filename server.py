@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.11.18
+# Version: 12.11.19
+# 12.11.19: Prioritize USA rapid-move direction and rebuild Vertex V2 pivots only from post-shock candles.
 # 12.11.15: Throttle shared KIS balance refreshes and reduce stale pending-order wait noise without auto-clearing broker state.
 # 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
 # 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify V2 and KIS route clocks.
@@ -187,7 +188,7 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.18"
+VERSION = "12.11.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -965,9 +966,9 @@ LIVE_CONFIG = {
     "RAPID_MOVE_GUARD_5M_PCT_USA": 3.50,
     "RAPID_MOVE_GUARD_RANGE_PCT_USA": 2.00,
     "_RAPID_MOVE_GUARD_STATE": {
-        "KOR": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+        "KOR": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0, "started_at": 0.0,
                 "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
-        "USA": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+        "USA": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0, "started_at": 0.0,
                 "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
     },
     "PRICE_PATTERN_EXTREME_LOOKBACK_BARS": 10,
@@ -7932,12 +7933,12 @@ def update_rapid_move_guard(mode, source_df=None):
         return {"active": False}
     states = LIVE_CONFIG.setdefault("_RAPID_MOVE_GUARD_STATE", {})
     st = states.setdefault(mode, {
-        "active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+        "active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0, "started_at": 0.0,
         "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": "",
     })
     now = time.time()
     if not LIVE_CONFIG.get("RAPID_MOVE_GUARD_ENABLED", True):
-        st.update({"active": False, "until": 0.0, "stable": 0, "reason": ""})
+        st.update({"active": False, "until": 0.0, "stable": 0, "reason": "", "started_at": 0.0})
         return dict(st)
     if source_df is None or getattr(source_df, "empty", True):
         return dict(st)
@@ -8025,8 +8026,12 @@ def update_rapid_move_guard(mode, source_df=None):
                 pause = max(30.0, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_PAUSE_SEC", 180.0) or 180.0))
                 prior_direction = str(st.get("direction") or "NEUTRAL").upper()
                 direction_changed = prior_direction != direction_info["direction"]
+                episode_started_at = float(st.get("started_at", 0.0) or 0.0)
+                if not prior_active or direction_changed or episode_started_at <= 0.0:
+                    episode_started_at = now
                 st.update({
                     "active": True,
+                    "started_at": episode_started_at,
                     "until": max(float(st.get("until", 0) or 0), now + pause),
                     "stable": 0,
                     "reason": reason,
