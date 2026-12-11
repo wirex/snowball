@@ -58,6 +58,21 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("execute_order(", close_runner)
         self.assertIn("AUTO_OFF", close_runner)
 
+    def test_auto_off_close_supervisor_monitors_strategy_holding_without_ordering(self):
+        close_runner = _function(SERVER, "_market_close_liquidation_tick")
+        guard = close_runner.index("if not is_manual and is_observation_mode():")
+        order = close_runner.index('execute_order(\n                ticker, "SELL", order_qty')
+        self.assertLess(guard, order)
+        self.assertIn("AUTO OFF — 전략 자동청산 주문 미실행", close_runner)
+        self.assertIn("continue", close_runner[guard:order])
+        self.assertIn("pending_orders.get(ticker)", close_runner[:guard])
+
+    def test_market_close_balance_refresh_is_throttled(self):
+        close_runner = _function(SERVER, "_market_close_liquidation_tick")
+        self.assertIn('"_MARKET_CLOSE_BALANCE_REFRESH_TS"', close_runner)
+        self.assertIn("cached_balance_age >= 10.0", close_runner)
+        self.assertIn("time.time() - last_close_refresh >= 10.0", close_runner)
+
     def test_account_adoption_and_daily_buy_validation_continue_when_auto_is_off(self):
         adoption = _function(SERVER, "_daily_single_trade_adopt_opposite_account_holding")
         daily_buy_start = SERVER.index("def _daily_single_trade_submit_buy(")
