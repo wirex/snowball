@@ -3967,6 +3967,107 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 
+def _market_regime_usa_rapid_move_guard_state(bars_1m):
+    """Run the existing USA rapid-move guard on SOXL's completed SQLite bars.
+
+    Thresholds, cooldown and recovery confirmation are intentionally read from
+    the shared RAPID_MOVE_GUARD settings; this is not a second set of limits.
+    """
+    config = globals().get("LIVE_CONFIG")
+    config = config if isinstance(config, dict) else {}
+    thresholds = {
+        "1m": _safe_float(config.get("RAPID_MOVE_GUARD_1M_PCT_USA", 1.50), 1.50),
+        "3m": _safe_float(config.get("RAPID_MOVE_GUARD_3M_PCT_USA", 2.50), 2.50),
+        "5m": _safe_float(config.get("RAPID_MOVE_GUARD_5M_PCT_USA", 3.50), 3.50),
+        "range": _safe_float(config.get("RAPID_MOVE_GUARD_RANGE_PCT_USA", 2.00), 2.00),
+    }
+    if not bool(config.get("RAPID_MOVE_GUARD_ENABLED", True)):
+        return {
+            "available": True, "enabled": False, "active": False,
+            "direction": "", "thresholds": thresholds,
+        }
+
+    updater = globals().get("update_rapid_move_guard")
+    pandas = globals().get("pd")
+    if not callable(updater) or pandas is None or not callable(getattr(pandas, "DataFrame", None)):
+        return {
+            "available": False, "enabled": True, "active": False,
+            "reason": "공통 RAPID_MOVE_GUARD 실행기 또는 pandas 미설치",
+            "thresholds": thresholds,
+        }
+
+    rows = []
+    for item in list(bars_1m or []):
+        if not isinstance(item, dict):
+            continue
+        timestamp = _safe_float(item.get("timestamp"), None)
+        close = _safe_float(item.get("close"), None)
+        high = _safe_float(item.get("high"), close)
+        low = _safe_float(item.get("low"), close)
+        if timestamp is None or close is None or close <= 0:
+            continue
+        if high is None or low is None or high <= 0 or low <= 0:
+            continue
+        rows.append({
+            "timestamp": timestamp,
+            "close": close,
+            "high": high,
+            "low": low,
+        })
+    if len(rows) < 6:
+        return {
+            "available": True, "enabled": True, "active": False,
+            "reason": f"급변동 계산용 완료 1분봉 부족({len(rows)}/6)",
+            "thresholds": thresholds,
+        }
+
+    try:
+        frame = pandas.DataFrame({
+            "datetime": pandas.to_datetime(
+                [item["timestamp"] for item in rows], unit="s", utc=True
+            ),
+            "close": [item["close"] for item in rows],
+            "high": [item["high"] for item in rows],
+            "low": [item["low"] for item in rows],
+        })
+        state = updater("USA", frame)
+    except Exception as exc:
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_VERTEX_RAPID_MOVE_EVALUATION_ERROR",
+                "⚠️ [USA VERTEX RAPID MOVE] 공통 급변동 필터 계산 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:140]}",
+                interval_sec=120,
+            )
+        return {
+            "available": False, "enabled": True, "active": False,
+            "reason": f"급변동 필터 계산 실패({type(exc).__name__})",
+            "thresholds": thresholds,
+        }
+
+    state = dict(state) if isinstance(state, dict) else {}
+    active = bool(state.get("active"))
+    direction = str(state.get("direction") or "").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = ""
+    started_at = _safe_float(state.get("started_at"), 0.0) or 0.0
+    if active and started_at <= 0:
+        started_at = _safe_float(state.get("alert"), 0.0) or rows[-1]["timestamp"]
+    event_id = f"{direction}:{int(started_at)}" if active and direction else ""
+    return {
+        **state,
+        "available": True,
+        "enabled": True,
+        "active": active and direction in {"BULLISH", "BEARISH"},
+        "direction": direction,
+        "started_at": started_at,
+        "event_id": event_id,
+        "event_timestamp": rows[-1]["timestamp"] if active else 0.0,
+        "thresholds": thresholds,
+    }
+
+
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Use completed 15m SOXL structure for direction and 1m structure for entry timing."""
     now_kst = _as_kst_datetime(now_kst)
@@ -4037,6 +4138,18 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     ).upper().strip() if saved_snapshot else ""
     if last_entry_direction not in {"BULLISH", "BEARISH"}:
         last_entry_direction = ""
+    rapid_priority = {
+        "active": False,
+        "direction": str(saved_snapshot.get("rapid_move_direction") or "").upper().strip(),
+        "previous_direction": str(saved_snapshot.get("rapid_move_previous_direction") or "").upper().strip(),
+        "event_id": str(saved_snapshot.get("rapid_move_event_id") or ""),
+        "reset_timestamp": _safe_float(saved_snapshot.get("rapid_move_reset_timestamp"), 0.0) or 0.0,
+        "reason": str(saved_snapshot.get("rapid_move_reason") or ""),
+        "thresholds": dict(saved_snapshot.get("rapid_move_thresholds") or {}),
+        "rebuild_pending": bool(saved_snapshot.get("rapid_move_rebuild_pending")),
+    }
+    if rapid_priority["direction"] not in {"BULLISH", "BEARISH"}:
+        rapid_priority["direction"] = previous_direction if rapid_priority["rebuild_pending"] else ""
 
     def _wait(reason, source_key="", diagnostics=None):
         reason = str(reason or "역피봇 데이터 대기")
@@ -4050,61 +4163,149 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
                 + " ".join(f"{key}={value}" for key, value in wait_diag.items()),
                 interval_sec=60,
             )
-        # A retained direction is historical context, not a fresh live verdict.
-        # Stale/missing candles must publish DATA_WAIT and never authorize a trade.
-        ready = False
+
+        rapid_active = bool(rapid_priority.get("active"))
+        rapid_pending = bool(rapid_priority.get("rebuild_pending"))
+        rapid_direction = str(rapid_priority.get("direction") or "").upper().strip()
+        rapid_direction = rapid_direction if rapid_direction in {"BULLISH", "BEARISH"} else ""
+        retained_direction = (
+            rapid_direction if rapid_pending or rapid_active
+            else previous_direction or "WAIT"
+        )
+        wait_direction = rapid_direction if rapid_pending or rapid_active else "WAIT"
+        transition_from = str(
+            rapid_priority.get("previous_direction") if rapid_active
+            else previous_direction or ""
+        ).upper().strip()
+        direction_changed = bool(
+            rapid_active
+            and transition_from in {"BULLISH", "BEARISH"}
+            and rapid_direction in {"BULLISH", "BEARISH"}
+            and transition_from != rapid_direction
+        )
+        event_id = str(rapid_priority.get("event_id") or "")
+        wait_source_key = str(source_key or "").strip()
+        if not wait_source_key and event_id:
+            latest_stamp = _safe_float(
+                diagnostics.get("latest_1m_timestamp"),
+                rapid_priority.get("reset_timestamp", 0.0),
+            ) or 0.0
+            wait_source_key = f"SOXL:RAPID_WAIT:{event_id}:{int(latest_stamp)}"
+        rapid_reason = str(rapid_priority.get("reason") or "")
+        rapid_thresholds = dict(rapid_priority.get("thresholds") or {})
+        status_reason = reason
+        if rapid_pending or rapid_active:
+            status_reason = (
+                f"급변동 이후 V2 재계산 대기 — 우선 방향={rapid_direction or 'N/A'} "
+                f"| {rapid_reason or '급등/급락 감지'} | {reason}"
+            )
+
         vertex = {
-            "ready": False,
-            "direction": "WAIT",
-            "previous_direction": previous_direction or "WAIT",
-            "last_confirmed_direction": previous_direction or "WAIT",
+            "ready": rapid_active,
+            "direction": wait_direction,
+            "previous_direction": transition_from if rapid_active else previous_direction or "WAIT",
+            "last_confirmed_direction": retained_direction,
             "data_status": "DATA_WAIT",
             "previous_pivot_high": dict(previous_pivot) if previous_pivot else None,
             "latest_pivot_high": dict(previous_pivot) if previous_pivot else None,
             "previous_pivot_low": dict(previous_pivot_low) if previous_pivot_low else None,
             "latest_pivot_low": dict(previous_pivot_low) if previous_pivot_low else None,
-            "new_vertex": False,
-            "direction_changed": False,
-            "bootstrap": False,
+            "new_vertex": direction_changed,
+            "direction_changed": direction_changed,
+            "bootstrap": bool(rapid_active and not transition_from),
             "entry_direction": "",
-            "reason": reason,
+            "rapid_move_override": rapid_active,
+            "rapid_move_guard_active": rapid_active,
+            "rapid_move_direction": rapid_direction,
+            "rapid_move_event_id": event_id,
+            "rapid_move_reason": rapid_reason,
+            "rapid_move_thresholds": rapid_thresholds,
+            "rapid_move_reset_timestamp": rapid_priority.get("reset_timestamp"),
+            "rapid_move_rebuild_pending": rapid_pending or rapid_active,
+            "reason": status_reason,
             "diagnostic": (
                 f"VERTEX_DETECTION_V2 | 현재 데이터=DATA_WAIT "
-                f"| 마지막 확정 방향={previous_direction or 'WAIT'} "
+                f"| 최우선 급변동 방향={rapid_direction or 'N/A'} "
+                f"| 급변동 이후 피봇 초기화·재계산 대기 "
+                f"| 마지막 확정 방향={retained_direction} | {reason}"
+                if rapid_pending or rapid_active else
+                f"VERTEX_DETECTION_V2 | 현재 데이터=DATA_WAIT "
+                f"| 마지막 확정 방향={retained_direction} "
                 f"| 신규 15분봉 판정 미실행 | {reason}"
             ),
+        }
+        rapid_exit = {
+            held_direction: {
+                "triggered": bool(
+                    rapid_active
+                    and direction_changed
+                    and transition_from == held_direction
+                ),
+                "signal_direction": rapid_direction if (
+                    rapid_active and direction_changed and transition_from == held_direction
+                ) else "",
+                "signal_key": f"RAPID_MOVE_PRIORITY:{event_id}" if event_id else wait_source_key,
+                "reason_code": "RAPID_MOVE_DIRECTION_OVERRIDE" if (
+                    rapid_active and direction_changed and transition_from == held_direction
+                ) else "",
+                "reason": (
+                    f"급락·급등 최우선 필터가 {transition_from}에서 {rapid_direction}로 방향 전환 "
+                    "— 기존 반대 방향 보유분 우선 청산"
+                ) if (
+                    rapid_active and direction_changed and transition_from == held_direction
+                ) else "",
+            }
+            for held_direction in ("BULLISH", "BEARISH")
         }
         trade_signal = make_strategy_signal(
             market="USA",
             strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
-            source_key=source_key,
-            status="WAIT",
-            reason=reason,
+            source_key=wait_source_key,
+            status="READY" if rapid_active else "WAIT",
+            entry={
+                "direction": "",
+                "ticker": "",
+                "signal_key": "",
+                "reason_code": "",
+                "reason": "",
+            },
+            exit_by_direction=rapid_exit,
+            reason=status_reason,
             evidence={
-                "summary": reason,
-                "observations": [{"symbol": "SOXL", "structure": "VERTEX_WAIT"}],
+                "summary": status_reason,
+                "observations": [{
+                    "symbol": "SOXL",
+                    "structure": "RAPID_MOVE_PRIORITY" if rapid_active else "VERTEX_WAIT",
+                    "rapid_move_direction": rapid_direction,
+                }],
                 "confirmation": vertex["diagnostic"],
             },
         )
         return {
-            "ready": False,
-            "market_direction": "WAIT",
-            "last_confirmed_direction": previous_direction or "WAIT",
+            "ready": rapid_active,
+            "market_direction": wait_direction,
+            "last_confirmed_direction": retained_direction,
             "data_status": "DATA_WAIT",
-            "market_direction_reason": reason,
+            "market_direction_reason": status_reason,
             "entry_direction": "",
-            "exit_bullish_position": False,
-            "exit_bearish_position": False,
-            "setup_key": "",
-            "source_key": source_key,
+            "exit_bullish_position": bool(
+                rapid_active and direction_changed and transition_from == "BULLISH"
+            ),
+            "exit_bearish_position": bool(
+                rapid_active and direction_changed and transition_from == "BEARISH"
+            ),
+            "setup_key": f"RAPID_MOVE_PRIORITY:{event_id}" if event_id else "",
+            "source_key": wait_source_key,
             "vertex": vertex,
-            "soxl": {"reason": reason, "diagnostic": vertex["diagnostic"]},
-            "reason": reason,
+            "soxl": {"reason": status_reason, "diagnostic": vertex["diagnostic"]},
+            "reason": status_reason,
             "session": session,
             "soxl_completed_1m_count": diagnostics.get("one_minute_count"),
             "soxl_completed_1m_timestamp": diagnostics.get("latest_1m_timestamp"),
             "soxl_completed_15m_count": diagnostics.get("fifteen_minute_count"),
             "soxl_completed_1m_age_sec": diagnostics.get("latest_1m_age_sec"),
+            "soxl_completed_bar_timestamp": diagnostics.get("latest_1m_timestamp"),
+            "rapid_move_guard": dict(rapid_priority),
             "data_status": "DATA_WAIT",
             "trade_signal": trade_signal,
         }
