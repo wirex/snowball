@@ -125,7 +125,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
     def test_code_versions_are_aligned(self):
         for source in (SERVER, (ROOT / "decision_engine.py").read_text(encoding="utf-8"),
                        (ROOT / "forecast_engine.py").read_text(encoding="utf-8")):
-            self.assertIn('VERSION = "12.11.27"', source)
+            self.assertIn('VERSION = "12.11.28"', source)
 
 
 if __name__ == "__main__":
