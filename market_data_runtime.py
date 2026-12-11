@@ -2204,6 +2204,33 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             )
                         selected_snapshot["usa_latest_history_fallback"] = fallback_metadata
 
+    if not isinstance(selected_snapshot, dict):
+        # Keep route/fetch-state diagnostics even when every KIS request fails
+        # or returns rows that cannot be parsed into completed candles.
+        selected_snapshot = {
+            "symbol": ticker,
+            "source_symbol": ticker,
+            "source": "KIS OpenAPI per-symbol SQLite",
+            "session": session,
+            "request_pinc": pinc,
+            "exchange_diagnostics": route_diagnostics,
+            "exchange_errors": list(exchange_errors),
+            "symbol_db": {
+                "path": os.path.join(str(SYMBOL_MARKET_DB_DIR), f"{ticker}.sqlite3"),
+                "cycle_key": effective_cycle_key,
+                "one_minute_rows": len(minute_bars),
+                "five_minute_rows": len(history_5m),
+                "latest_completed_1m_timestamp": (
+                    float(minute_bars[-1].get("timestamp") or 0.0) if minute_bars else None
+                ),
+                "latest_completed_1m_age_sec": (
+                    max(0.0, float(now_ts) - (
+                        float(minute_bars[-1].get("timestamp") or 0.0) + 60.0
+                    )) if minute_bars else None
+                ),
+            },
+        }
+
     if isinstance(selected_snapshot, dict):
         trend = (
             selected_snapshot.get("trend")
@@ -3128,7 +3155,8 @@ def _refresh_usa_symbol_market_db(now_ts=None):
                 route_parts.append(
                     f"{exchange}/{interval}m raw={fetch.get('raw_rows', 0)} "
                     f"parsed={fetch.get('parsed_rows', 0)} stored={stored_rows} "
-                    f"code={fetch.get('message_code') or '-'}"
+                    f"code={fetch.get('message_code') or '-'} "
+                    f"msg={message[:100] or '-'}"
                 )
     soxl_diag = (
         f"📡 [SOXL KIS FEED] session={soxl_snapshot.get('session') if isinstance(soxl_snapshot, dict) else 'N/A'} "
