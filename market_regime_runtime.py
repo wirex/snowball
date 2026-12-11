@@ -5305,7 +5305,6 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         return False
 
     position = (fast_state.get("positions") or {}).get("USA")
-    if not isinstance(position, dict):
     entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
     entry_direction = str(entry.get("direction") or "").upper().strip()
     entry_ticker = str(entry.get("ticker") or "").upper().strip()
