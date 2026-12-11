@@ -845,6 +845,34 @@ V3_LEFT_COMPARISON_BARS = V3_LEFT_SIDE_BARS - 1
 V3_CONFIRMATION_WINDOW = V3_LEFT_SIDE_BARS + V3_RIGHT_SIDE_BARS
 
 
+V3_BEARISH_CONFIRMATION_BARS = 5
+
+
+def _consecutive_declining_close_streak(rows, *, after_index=None):
+    """Count consecutive completed close-to-close declines at the end of rows.
+
+    When after_index is supplied, only bars strictly after that confirmed
+    standard-pivot high may contribute to the count.
+    """
+    rows = list(rows or [])
+    start = 1 if after_index is None else max(1, int(after_index) + 1)
+    count = 0
+    first_index = None
+    for index in range(start, len(rows)):
+        if rows[index]["close"] < rows[index - 1]["close"]:
+            if count == 0:
+                first_index = index - 1
+            count += 1
+        else:
+            count = 0
+            first_index = None
+    return {
+        "count": count,
+        "first_index": first_index,
+        "last_index": len(rows) - 1 if rows else None,
+    }
+
+
 def analyze_vertex_detection_v3(
     candles,
     current_price,
@@ -857,8 +885,10 @@ def analyze_vertex_detection_v3(
     """Confirm 1m pivots with 4-left-including-candidate + 3-right completed bars.
 
     A higher newly confirmed inverse-pivot high establishes/retakes BULLISH.
-    While BULLISH, one completed 1m close below the previously confirmed
-    inverse-pivot-high price establishes BEARISH. Wick-only breaks are ignored.
+    BEARISH requires five consecutive completed close-to-close declines after
+    the latest confirmed standard pivot high. If a restart has no recoverable
+    standard pivot, five consecutive declines in the latest completed bars
+    establish the initial BEARISH baseline. Wick-only moves never count.
     """
     rows = _clean_bars(candles)
     price = _finite(current_price)
@@ -893,6 +923,10 @@ def analyze_vertex_detection_v3(
         "pivot_key": "",
         "high_change": None,
         "high_change_pct": None,
+        "standard_pivot_high": None,
+        "standard_pivot_high_count": 0,
+        "bearish_declining_bar_count": 0,
+        "bearish_decline_start_timestamp": None,
         "reason": "",
         "diagnostic": "",
     }
@@ -951,7 +985,115 @@ def analyze_vertex_detection_v3(
     high_change = None
     high_change_pct = None
 
+    # Standard (regular) pivot highs provide the local top from which a
+    # five-bar downside sequence is measured. The V3 inverse-pivot high
+    # remains the bullish structure source; standard pivot lows are not used.
+    standard_highs = confirmed_pivot_highs(
+        rows,
+        left_bars=V3_LEFT_COMPARISON_BARS,
+        right_bars=V3_RIGHT_SIDE_BARS,
+    )
+    latest_standard_high = dict(standard_highs[-1]) if standard_highs else None
+    decline_streak = _consecutive_declining_close_streak(
+        rows,
+        after_index=(
+            int(latest_standard_high["index"])
+            if latest_standard_high is not None else None
+        ),
+    )
+    decline_count = int(decline_streak["count"])
+    decline_start_index = decline_streak["first_index"]
+    decline_start_timestamp = (
+        float(rows[decline_start_index]["timestamp"])
+        if decline_start_index is not None else None
+    )
+    result.update({
+        "standard_pivot_high": latest_standard_high,
+        "standard_pivot_high_count": len(standard_highs),
+        "bearish_declining_bar_count": decline_count,
+        "bearish_decline_start_timestamp": decline_start_timestamp,
+    })
+
     latest_close = float(rows[-1]["close"])
+
+    # This reversal check intentionally precedes inverse-pivot bootstrap and
+    # comparison. It handles both an established BULLISH run turning down at
+    # a standard pivot, and a restart where direction state is unavailable.
+    if (
+        saved_direction in {"BULLISH", ""}
+        and decline_count >= V3_BEARISH_CONFIRMATION_BARS
+    ):
+        direction = "BEARISH"
+        direction_changed = True
+        breakdown = True
+        breakdown_level = (
+            float(latest_standard_high["price"])
+            if latest_standard_high is not None else None
+        )
+        trigger_type = (
+            "STANDARD_PIVOT_5_BAR_DECLINE"
+            if latest_standard_high is not None
+            else "RESTART_5_BAR_DECLINE"
+        )
+        result["structure_pattern"] = trigger_type
+        result["bootstrap"] = not bool(saved_direction)
+        result["new_vertex"] = True
+        result["breakout_confirmed"] = True
+        result["breakout_level"] = (
+            round(breakdown_level, 8) if breakdown_level is not None else None
+        )
+        result["entry_direction"] = (
+            "BEARISH" if saved_entry != "BEARISH" else ""
+        )
+        pivot_anchor = (
+            _pivot_identity(latest_standard_high)
+            if latest_standard_high is not None else "NO_CONFIRMED_STANDARD_PIVOT"
+        )
+        decline_start_index = (
+            decline_start_index if decline_start_index is not None else max(0, len(rows) - 1)
+        )
+        result["pivot_key"] = (
+            f"VERTEX_V3_5BAR_DECLINE:{pivot_anchor}:"
+            f"{int(rows[decline_start_index]['timestamp'])}"
+        )
+        result.update({
+            "ready": True,
+            "direction": direction,
+            "previous_direction": saved_direction or "WAIT",
+            "direction_changed": True,
+            "new_vertex": True,
+            "trigger_type": trigger_type,
+            "high_change": None,
+            "high_change_pct": None,
+        })
+        if latest_standard_high is not None:
+            result["reason"] = (
+                f"정피봇 고점 {float(latest_standard_high['price']):.4f} 이후 "
+                f"완료 1분봉 종가가 {V3_BEARISH_CONFIRMATION_BARS}회 연속 하락 "
+                "— BEARISH"
+            )
+        else:
+            result["reason"] = (
+                f"재시작 후 정피봇 기준점 복원 전 최근 완료 1분봉 종가가 "
+                f"{V3_BEARISH_CONFIRMATION_BARS}회 연속 하락 — BEARISH 초기 판정"
+            )
+        result["diagnostic"] = (
+            f"VERTEX_DETECTION_V3 | {trigger_type} "
+            f"| standard_pivot={float(latest_standard_high['price']):.4f}"
+            if latest_standard_high is not None
+            else f"VERTEX_DETECTION_V3 | {trigger_type} | standard_pivot=N/A"
+        ) + (
+            f" | consecutive_declines={decline_count} "
+            f"| start={int(rows[decline_start_index]['timestamp'])} "
+            f"| close={latest_close:.4f} | direction=BEARISH"
+        )
+        if latest_standard_high is not None:
+            result["previous_pivot_high"] = dict(saved_high) if saved_high else None
+            result["latest_pivot_high"] = dict(saved_high) if saved_high else (
+                dict(highs[-1]) if highs else None
+            )
+        return result
+
     if not saved_direction and len(highs) >= 2:
         prior_high = dict(highs[-2])
         latest_high = dict(highs[-1])
@@ -1130,7 +1272,14 @@ def analyze_usa_vertex_detection_v3(
             "triggered": bool(direction_changed and previous_direction == "BULLISH" and direction == "BEARISH"),
             "signal_direction": direction if direction_changed else "",
             "signal_key": signal_key,
-            "reason_code": "VERTEX_V3_INVERSE_PIVOT_BREAKDOWN" if direction_changed and direction == "BEARISH" else "",
+            "reason_code": (
+                "VERTEX_V3_STANDARD_PIVOT_5_BAR_DECLINE"
+                if direction_changed and direction == "BEARISH" and trigger_type == "STANDARD_PIVOT_5_BAR_DECLINE"
+                else "VERTEX_V3_RESTART_5_BAR_DECLINE"
+                if direction_changed and direction == "BEARISH" and trigger_type == "RESTART_5_BAR_DECLINE"
+                else "VERTEX_V3_INVERSE_PIVOT_BREAKDOWN"
+                if direction_changed and direction == "BEARISH" else ""
+            ),
             "reason": str(vertex.get("reason") or "") if direction_changed and direction == "BEARISH" else "",
         },
         "BEARISH": {
@@ -1142,9 +1291,15 @@ def analyze_usa_vertex_detection_v3(
         },
     }
     ticker = "SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else ""
+    trigger_type = str(vertex.get("trigger_type") or "")
+    bearish_five_bar_trigger = trigger_type in {
+        "STANDARD_PIVOT_5_BAR_DECLINE", "RESTART_5_BAR_DECLINE"
+    }
     entry_reason = (
         f"새 역피봇 고점 상승 확인 — SOXL 매수"
         if entry_direction == "BULLISH" else
+        str(vertex.get("reason") or "완료 1분봉 5회 연속 종가 하락") + " — SOXS 매수"
+        if entry_direction == "BEARISH" and bearish_five_bar_trigger else
         f"완료 1분봉 종가가 이전 역피봇 기준선 {_finite(vertex.get('breakout_level'), 0.0):.4f} 하향 통과 — SOXS 매수"
         if entry_direction == "BEARISH" else ""
     )
@@ -1160,6 +1315,10 @@ def analyze_usa_vertex_detection_v3(
             "signal_key": signal_key if entry_direction else "",
             "reason_code": (
                 "VERTEX_V3_HIGHER_INVERSE_PIVOT" if entry_direction == "BULLISH"
+                else "VERTEX_V3_STANDARD_PIVOT_5_BAR_DECLINE"
+                if entry_direction == "BEARISH" and trigger_type == "STANDARD_PIVOT_5_BAR_DECLINE"
+                else "VERTEX_V3_RESTART_5_BAR_DECLINE"
+                if entry_direction == "BEARISH" and trigger_type == "RESTART_5_BAR_DECLINE"
                 else "VERTEX_V3_INVERSE_PIVOT_CLOSE_BREAKDOWN" if entry_direction == "BEARISH"
                 else ""
             ),
