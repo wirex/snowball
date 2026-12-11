@@ -4159,6 +4159,7 @@ def _market_regime_usa_rapid_move_strategy_signal(
         and rapid_move.get("confirmed")
         and target_direction in {"BULLISH", "BEARISH"}
     )
+    new_rapid_event = False
     if confirmed_rapid:
         current_direction = str(previous_direction or "").upper().strip()
         if current_direction not in {"BULLISH", "BEARISH"}:
@@ -4172,6 +4173,7 @@ def _market_regime_usa_rapid_move_strategy_signal(
                 or (int(bar_timestamp) if bar_timestamp > 0 else int(now_ts // 60))
             )
             episode_key = f"SOXL:RAPID:{episode_source}:{target_direction}"
+            new_rapid_event = True
             market_state["usa_rapid_move_pending_direction"] = target_direction
             market_state["usa_rapid_move_pending_source_key"] = episode_key
             market_state["usa_rapid_move_previous_direction"] = current_direction
@@ -4277,7 +4279,7 @@ def _market_regime_usa_rapid_move_strategy_signal(
     # AUTO OFF records the completed rapid signal once, then lets new post-shock
     # Vertex pivots accumulate. AUTO ON keeps retrying the same persisted target
     # through SELL -> verified flat -> BUY reconciliation.
-    if not confirmed_rapid and not auto_enabled:
+    if not auto_enabled and not new_rapid_event:
         return None
 
     details = market_state.get("usa_rapid_move_pending_details")
