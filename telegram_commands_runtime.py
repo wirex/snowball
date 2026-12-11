@@ -779,7 +779,6 @@ def handle_telegram_command(text, chat_id):
                         OBSERVATION_MODE = True
                         LIVE_CONFIG["OBSERVATION_MODE"] = True
                         LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
-                        reset_account_balance_cache()
             _auto_off_warning = (
                 ""
                 if _auto_off_saved
