@@ -178,6 +178,20 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertFalse(result["direction_changed"])
         self.assertEqual(result["bearish_declining_bar_count"], 4)
 
+    def test_restart_with_exactly_five_declines_bootstraps_bearish_after_six_bars(self):
+        closes = [20, 19, 18, 17, 16, 15]
+        result = analyze_vertex_detection_v3(
+            make_bars(closes, [value - 0.5 for value in closes], closes),
+            15,
+            previous_direction="",
+            previous_pivot_high=None,
+            pivot_high_history=[],
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["trigger_type"], "RESTART_5_BAR_DECLINE")
+        self.assertEqual(result["bearish_declining_bar_count"], 5)
+        self.assertEqual(result["entry_direction"], "BEARISH")
+
     def test_restart_with_five_consecutive_declines_bootstraps_bearish(self):
         closes = [20, 19, 18, 17, 16, 15, 14]
         result = analyze_vertex_detection_v3(
