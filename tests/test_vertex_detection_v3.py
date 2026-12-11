@@ -115,6 +115,24 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertFalse(result["direction_changed"])
         self.assertFalse(result["breakout_confirmed"])
 
+    def test_lower_inverse_pivot_and_one_close_below_baseline_do_not_bootstrap_bearish(self):
+        rows = make_bars([101.0] * 7, closes=[99.0] * 7)
+        history = [
+            pivot(BASE_TS - 600, 10, 100.0),
+            pivot(BASE_TS - 300, 15, 99.0),
+        ]
+        result = analyze_vertex_detection_v3(
+            rows,
+            99.0,
+            previous_direction="",
+            previous_pivot_high=None,
+            pivot_high_history=history,
+        )
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["trigger_type"], "PIVOT_BASELINE_WAIT")
+        self.assertEqual(result["entry_direction"], "")
+
     def test_higher_inverse_pivot_reverses_bearish_to_bullish(self):
         rows = make_bars([99.0] * 7, closes=[98.9] * 7)
         previous = pivot(BASE_TS - 600, 10, 100.0)
@@ -284,6 +302,7 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertNotIn("confirmed_pivot_lows(", v3)
         self.assertNotIn("pivot_low_history", v3)
         self.assertNotIn("ATR", v3)
+        self.assertNotIn("latest_close < float(prior_high[\"price\"])", v3)
 
     def test_v3_has_no_pivot_low_or_atr_exit_dependency(self):
         result = analyze_vertex_detection_v3(
