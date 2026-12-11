@@ -55,16 +55,13 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
             create=True,
         )
 
-    def test_confirmed_rapid_direction_resets_both_pivot_histories(self):
+    def test_confirmed_rapid_direction_resets_v3_inverse_pivot_history(self):
         state = {
             "last_vertex_pivot_snapshot": {
-                "algorithm": "VERTEX_DETECTION_V2",
+                "algorithm": "VERTEX_DETECTION_V3",
                 "symbol": "SOXL",
                 "direction": "BULLISH",
                 "pivot_highs": [{"price": 60.0}],
-                "pivot_lows": [{"price": 55.0}],
-                "pivot_highs_1m": [{"price": 59.0}],
-                "pivot_lows_1m": [{"price": 56.0}],
             }
         }
         bar_ts = 1_800_000_240
@@ -84,9 +81,11 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         snapshot = state["last_vertex_pivot_snapshot"]
         self.assertEqual(snapshot["direction"], "BEARISH")
         self.assertEqual(snapshot["pivot_highs"], [])
-        self.assertEqual(snapshot["pivot_lows"], [])
-        self.assertEqual(snapshot["pivot_highs_1m"], [])
-        self.assertEqual(snapshot["pivot_lows_1m"], [])
+        self.assertEqual(snapshot["version"], 3)
+        self.assertEqual(snapshot["timeframe"], "1M_4L_3R")
+        self.assertNotIn("pivot_lows", snapshot)
+        self.assertNotIn("pivot_highs_1m", snapshot)
+        self.assertNotIn("pivot_lows_1m", snapshot)
         self.assertTrue(signal["vertex"]["rapid_move_confirmed"])
         self.assertEqual(signal["trade_signal"]["entry"]["direction"], "BEARISH")
         self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "SOXS")

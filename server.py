@@ -185,11 +185,11 @@ are installed from focused runtime modules.
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
 # 12.10.44: Scan the latest 15 completed SOXL 1m bars; accept confirmed V2 pivot pairs before 15 bars are available.
-# 12.11.01: Allow VERTEX_DETECTION_V2 confirmed pivot notices through Telegram.
+# 12.11.01: Allow VERTEX_DETECTION_V3 confirmed pivot notices through Telegram.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.11.21"
+VERSION = "12.11.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4392,7 +4392,7 @@ def _is_telegram_usa_vertex_notice(message):
     )
     has_strategy_id = bool(
         re.search(
-            r"(?m)^\s*•\s*알고리즘\s*:\s*VERTEX_DETECTION_V2\s*$",
+            r"(?m)^\s*•\s*알고리즘\s*:\s*VERTEX_DETECTION_V3\s*$",
             text,
             flags=re.IGNORECASE,
         )

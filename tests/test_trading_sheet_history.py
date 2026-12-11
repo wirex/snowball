@@ -57,9 +57,9 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         accepted = (
             "🟢 [USA] [매매] BUY SOXL",
             "🔴 [USA] [매매] SELL SOXS",
-            "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V2\n• 이벤트: 신규 진입 신호 (BUY)",
-            "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: VERTEX_DETECTION_V2\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
-            "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V2\n• 이벤트: 신규 매수 신호 (BUY)",
+            "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 신규 진입 신호 (BUY)",
+            "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
+            "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 신규 매수 신호 (BUY)",
             "🟢 [KOR] [매매] BUY 069500",
             "🔴 [KOR] [매매] SELL 114800",
         )
@@ -78,8 +78,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🟡 [USA] [매매] WAIT SOXL",
             "🟢 [USA] [매매] BUY",
             "🟢 [USA] [SOXL SIGNAL] BULLISH",
-            "🟢 [USA] [VERTEX DETECTION] BULLISH\n• 알고리즘: VERTEX_DETECTION_V2\n• 구조 확정: SOXL 역피봇 고점 상승",
-            "🟢 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: VERTEX_DETECTION_V2",
+            "🟢 [USA] [VERTEX DETECTION] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 구조 확정: SOXL 역피봇 고점 상승",
+            "🟢 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: VERTEX_DETECTION_V3",
         )
         for message in accepted:
             with self.subTest(message=message):
@@ -91,24 +91,24 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_only_confirmed_usa_vertex_strategy_events_pass_telegram_filter(self):
         accepted = (
             "🟢 [USA] [SOXL SIGNAL] BULLISH\n"
-            "• 알고리즘: VERTEX_DETECTION_V2\n"
+            "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• SOXL 순방향: 🟢 매수 방향 (BULLISH)\n"
             "• 이벤트: 보유 BEARISH 포지션 청산 (SELL)\n"
             "• 전환 방향: BULLISH",
             "🔴 [USA] [SOXL SIGNAL] BEARISH\n"
-            "• 알고리즘: VERTEX_DETECTION_V2\n"
+            "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• 이벤트: 신규 진입 신호 (BUY)",
             "🔴 [USA] [VERTEX DETECTION SIGNAL] BEARISH\n"
-            "• 알고리즘: VERTEX_DETECTION_V2\n"
+            "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• 이벤트: 신규 매수 신호 (BUY)",
             "🟢 [USA] [매매] BUY SOXL\n"
-            "• 알고리즘: VERTEX_DETECTION_V2",
+            "• 알고리즘: VERTEX_DETECTION_V3",
         )
         rejected = (
-            "🟡 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: VERTEX_DETECTION_V2",
+            "🟡 [USA] [SOXL SIGNAL] WAIT\n• 알고리즘: VERTEX_DETECTION_V3",
             "🟢 [USA] [SOXL SIGNAL] BULLISH",
-            "🟢 [USA] [SOXL SIGNAL] NEUTRAL\n• 알고리즘: VERTEX_DETECTION_V2",
-            "🟢 [USA] [DIRECTION] BULLISH\n• 알고리즘: VERTEX_DETECTION_V2",
+            "🟢 [USA] [SOXL SIGNAL] NEUTRAL\n• 알고리즘: VERTEX_DETECTION_V3",
+            "🟢 [USA] [DIRECTION] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3",
         )
         for message in accepted:
             with self.subTest(message=message):
@@ -120,7 +120,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_confirmed_structure_notice_is_telegram_only_not_a_trade_sheet_row(self):
         message = (
             "🔴 [USA] [VERTEX DETECTION] BEARISH\n"
-            "• 알고리즘: VERTEX_DETECTION_V2\n"
+            "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• 구조 확정: SOXL 역피봇 고점 하락"
         )
         self.assertTrue(self.is_telegram_structure_notice(message))
@@ -130,7 +130,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_usa_vertex_signal_is_a_sheet_trade_row_and_keeps_soxl_reference_price(self):
         message = (
             "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH\n"
-            "• 알고리즘: VERTEX_DETECTION_V2\n"
+            "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• SOXL Vertex Detection 방향: 🟢 매수 방향 (BULLISH)\n"
             "• SOXL 현재가: $45.67 | 전일 대비 +1.23%\n"
             "• 주문 종목: SOXL — 매수 (BUY)\n"
@@ -276,7 +276,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.11.05")
+        self.assertEqual(version, "12.11.22")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
