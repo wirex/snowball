@@ -1290,7 +1290,6 @@ def analyze_usa_vertex_detection_v3(
                 if entry_direction == "BEARISH" and trigger_type == "STANDARD_PIVOT_5_BAR_DECLINE"
                 else "VERTEX_V3_RESTART_5_BAR_DECLINE"
                 if entry_direction == "BEARISH" and trigger_type == "RESTART_5_BAR_DECLINE"
-                else "VERTEX_V3_INVERSE_PIVOT_CLOSE_BREAKDOWN" if entry_direction == "BEARISH"
                 else ""
             ),
             "reason": entry_reason,
