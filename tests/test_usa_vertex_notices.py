@@ -108,6 +108,8 @@ class UsaVertexNoticeTests(unittest.TestCase):
         import market_regime_runtime as runtime
         installed = runtime.install_market_regime_runtime({})
         self.assertEqual(installed["USA_VERTEX_SOXL_MAX_BAR_AGE_SEC"], runtime.USA_VERTEX_SOXL_MAX_BAR_AGE_SEC)
+        self.assertEqual(installed["USA_VERTEX_COORDINATOR_ID"], "VERTEX_DIRECTION_COORDINATOR_V1")
+        self.assertTrue(callable(installed["default_usa_vertex_coordinator_state"]))
         self.assertNotIn("USA_VERTEX_SOXX_MAX_BAR_AGE_SEC", installed)
 
 
