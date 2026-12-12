@@ -123,6 +123,8 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         installed = install_market_regime_runtime(namespace)
         self.assertIn("_market_regime_kor_tick", installed)
         self.assertIn("_market_regime_usa_tick", installed)
+        self.assertIn("analyze_steady_trend_reversal_v1", installed)
+        self.assertEqual(installed["USA_STEADY_TREND_REVERSAL_V1_ID"], "STEADY_TREND_REVERSAL_V1")
         self.assertIn("_market_regime_engine_window_active", installed)
         self.assertIn("_market_regime_engine_window_wait_result", installed)
         self.assertIn("_market_regime_usa_transition_action", installed)
