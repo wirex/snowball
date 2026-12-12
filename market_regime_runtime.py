@@ -762,6 +762,11 @@ def _market_regime_market_state(mode, session_date):
                     market.get("last_confirmed_sample_bucket"), None
                 ),
             }
+            if mode == "USA" and previous_direction_source == USA_STEADY_TREND_REVERSAL_V1_ID:
+                # The old two-completed-5m-sample counters belong only to USA VERTEX;
+                # do not resurrect them when rolling the official STR state forward.
+                previous_direction_snapshot.pop("last_confirmed_sample_count", None)
+                previous_direction_snapshot.pop("last_confirmed_sample_bucket", None)
 
         previous_kor_vertex_state = {}
         saved_kor_coordinator = market.get("kor_vertex_coordinator_state")
