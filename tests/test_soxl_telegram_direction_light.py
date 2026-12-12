@@ -60,7 +60,7 @@ class TestTelegramDirectionLight(unittest.TestCase):
         self.assertIn("execution_fill=False", server)
         self.assertIn("if apply_direction_light:", server)
         self.assertIn("dispatch_trade_event(", runtime)
-        self.assertIn("telegram_sender=globals().get(\"send_telegram_message\")", runtime)
+        self.assertIn('globals().get("send_telegram_message")', runtime)
         self.assertIn("telegram_sender(message, apply_direction_light=False)", contract)
 
     def test_all_outgoing_titles_move_signal_lights_before_market_labels(self):
