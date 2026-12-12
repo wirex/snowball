@@ -177,8 +177,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertNotIn("is_observation_mode", dispatch)
         self.assertIn('globals().get("log_to_sheet_col")', self.runtime)
 
-        apply_start = self.runtime.index("def _market_regime_apply_usa_vertex_detection(")
-        apply_end = self.runtime.find("\ndef _market_regime_usa_tick(", apply_start + 1)
+        apply_start = self.runtime.index("def _market_regime_apply_usa_strategy_signal(")
+        apply_end = self.runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", apply_start + 1)
         apply_source = self.runtime[apply_start:apply_end]
         self.assertIn("pending_initial_direction", apply_source)
         self.assertIn("dispatch_trade_event(", apply_source)
