@@ -200,7 +200,9 @@ class DecisionEngineConfirmationProgressTests(unittest.TestCase):
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("def _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
-        self.assertIn("_market_regime_confirmation_progress", startup)
+        self.assertNotIn("_market_regime_confirmation_progress", startup)
+        self.assertIn("STARTUP DIRECTION", startup)
+        self.assertIn("현재 방향: WAIT", startup)
 
     def test_runtime_versions_are_synchronized(self):
         from pathlib import Path
