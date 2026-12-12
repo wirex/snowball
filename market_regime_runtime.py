@@ -443,7 +443,7 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist KOR READY directions and only fully-confirmed USA SOXX directions."""
+    """Persist KOR VERTEX and only completed-confirmed USA STR directions."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return False
@@ -6244,7 +6244,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         if callable(globals().get("log_to_file")):
             log_to_file(f"⚠️ [USA TRADE ADAPTER] unsupported strategy_id={strategy_marker} — fail closed")
         return False
-    if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker
+    if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
         market_state["usa_trade_signal_strategy"] = strategy_marker
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
@@ -7276,7 +7276,7 @@ def usa_market_regime_thread():
                     allow_fetch=True,
                 )
                 if isinstance(tick_result, dict):
-                    candidate_signal = tick_result.get("vertex_detection")
+                    candidate_signal = tick_result.get("usa_strategy_signal")
                     if isinstance(candidate_signal, dict):
                         last_vertex_signal = candidate_signal
                 last_minute_key = minute_key
