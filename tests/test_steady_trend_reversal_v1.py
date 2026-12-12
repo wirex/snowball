@@ -1,0 +1,285 @@
+"""Regression tests for the shadow-only Steady Trend Reversal V1 engine."""
+import unittest
+from pathlib import Path
+
+from steady_trend_reversal_v1 import (
+    ENGINE_ID,
+    _aggregate_completed_5m,
+    _completed_5m_trend_context,
+    _efficiency_ratio,
+    _last_green_candle,
+    analyze_steady_trend_reversal_v1,
+)
+
+BASE_TS = 1_800_000_000
+
+
+def make_bar(index, open_price, high, low, close):
+    return {
+        "timestamp": BASE_TS + index * 60,
+        "open": float(open_price),
+        "high": float(high),
+        "low": float(low),
+        "close": float(close),
+    }
+
+
+def make_steady_rise(prefix_minutes=100):
+    bars = []
+    price = 100.0
+    for index in range(prefix_minutes):
+        open_price = price
+        close = price + 0.10
+        bars.append(make_bar(index, open_price, close + 0.04, open_price - 0.03, close))
+        price = close
+    return bars
+
+
+class SteadyTrendReversalV1Tests(unittest.TestCase):
+    def test_5m_aggregation_ignores_partial_or_gapped_groups(self):
+        bars = [
+            make_bar(i, 100 + i, 101 + i, 99 + i, 100.5 + i)
+            for i in range(7)
+        ]
+        aggregated = _aggregate_completed_5m(bars)
+        self.assertEqual(len(aggregated), 1)
+        self.assertEqual(aggregated[0]["timestamp"], BASE_TS + 4 * 60)
+        self.assertEqual(aggregated[0]["open"], 100.0)
+        self.assertEqual(aggregated[0]["close"], 104.5)
+
+        gapped = [bar for index, bar in enumerate(bars) if index != 2]
+        self.assertEqual(_aggregate_completed_5m(gapped), [])
+
+    def test_efficiency_ratio_rejects_chop_and_accepts_directional_move(self):
+        up = [100, 101, 102, 103, 104, 105, 106, 107, 108]
+        chop = [100, 102, 100, 102, 100, 102, 100, 102, 100]
+        self.assertGreater(_efficiency_ratio(up, 8, 8), 0.99)
+        self.assertLess(_efficiency_ratio(chop, 8, 8), 0.10)
+
+    def test_1m_spike_does_not_trigger_entry_when_completed_5m_context_is_choppy(self):
+        bars = []
+        for index in range(100):
+            open_price, close = (
+                (100.0, 100.8) if index % 2 == 0 else (100.8, 100.0)
+            )
+            bars.append(make_bar(index, open_price, 101.0, 99.8, close))
+        state = {
+            "initialized": True,
+            "last_processed_timestamp": bars[-1]["timestamp"],
+            "direction": "WAIT",
+        }
+        # A one-minute breakout candle is not enough to override the completed
+        # 5-minute choppy regime; its current 5-minute bucket is still partial.
+        bars.append(make_bar(100, 100.0, 103.2, 99.95, 103.0))
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:chop-spike"
+        )
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["events"], [])
+        self.assertNotEqual(result["direction"], "BULLISH")
+
+    def test_completed_5m_context_qualifies_steady_uptrend(self):
+        bars = make_steady_rise(100)
+        five, context = _completed_5m_trend_context(bars)
+        self.assertEqual(len(five), 20)
+        self.assertEqual(len(context), 20)
+        self.assertTrue(context[-1]["qualified"])
+        self.assertGreater(context[-1]["efficiency_ratio"], 0.95)
+
+    def test_completed_5m_context_rejects_alternating_chop(self):
+        bars = []
+        for index in range(100):
+            close = 100.8 if index % 2 == 0 else 100.0
+            open_price = 100.0 if index % 2 == 0 else 100.8
+            bars.append(make_bar(index, open_price, 101.0, 99.8, close))
+        _five, context = _completed_5m_trend_context(bars)
+        self.assertFalse(context[-1]["qualified"])
+        self.assertLess(context[-1]["efficiency_ratio"], 0.45)
+
+    def test_bootstrap_does_not_replay_historical_signals(self):
+        bars = make_steady_rise(100)
+        result = analyze_steady_trend_reversal_v1(bars, source_key="SOXL:100")
+        self.assertEqual(result["engine_id"], ENGINE_ID)
+        self.assertEqual(result["status"], "INITIALIZING")
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["state"]["last_processed_timestamp"], bars[-1]["timestamp"])
+
+    def test_entry_requires_steady_5m_trend_pullback_and_1m_breakout(self):
+        bars = make_steady_rise(100)
+        # Three-bar pullback under the 1m EMA, followed by a green breakout.
+        start = len(bars)
+        prices = [
+            (109.90, 110.00, 109.45, 109.55),
+            (109.55, 109.68, 109.15, 109.28),
+            (109.28, 109.45, 109.02, 109.18),
+            (109.18, 109.52, 109.10, 109.42),
+            (109.42, 110.65, 109.38, 110.55),
+        ]
+        for offset, (op, hi, lo, cl) in enumerate(prices):
+            bars.append(make_bar(start + offset, op, hi, lo, cl))
+
+        state = {
+            "initialized": True,
+            "last_processed_timestamp": bars[start - 1]["timestamp"],
+            "direction": "WAIT",
+            "last_green_candle": _last_green_candle(bars, start),
+        }
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:entry"
+        )
+        self.assertEqual(result["status"], "SIGNAL")
+        self.assertIsNotNone(result["event"])
+        self.assertEqual(len(result["events"]), 1)
+        self.assertEqual(result["events"][0]["direction"], "BULLISH")
+        self.assertEqual(result["event"]["direction"], "BULLISH")
+        self.assertEqual(result["event"]["event_type"], "STEADY_UPTREND_PULLBACK_BREAKOUT")
+        self.assertEqual(result["event"]["entry_ticker"], "SOXL")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["trend_context"]["qualified"])
+
+    def test_bearish_flip_cannot_reuse_pullback_from_before_flip(self):
+        bars = make_steady_rise(100)
+        start = len(bars)
+        prices = [
+            (109.90, 110.00, 109.45, 109.55),
+            (109.55, 109.68, 109.15, 109.28),
+            (109.28, 109.45, 109.02, 109.18),
+            (109.18, 109.52, 109.10, 109.42),
+            (109.42, 110.65, 109.38, 110.55),
+        ]
+        for offset, (op, hi, lo, cl) in enumerate(prices):
+            bars.append(make_bar(start + offset, op, hi, lo, cl))
+
+        # The old pullback is before the previous BEARISH direction signal.
+        # The final candle alone must not reuse it as a new SOXL entry setup.
+        flip_timestamp = bars[-2]["timestamp"]
+        state = {
+            "initialized": True,
+            "last_processed_timestamp": flip_timestamp,
+            "last_signal_timestamp": flip_timestamp,
+            "direction": "BEARISH",
+            "last_green_candle": _last_green_candle(bars, len(bars) - 1),
+        }
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:no-stale-pullback"
+        )
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["events"], [])
+        self.assertEqual(result["direction"], "BEARISH")
+
+    def _bearish_fixture(self, rebound_high):
+        bars = make_steady_rise(100)
+        # Peak is the last green candle. Its nearest preceding green candle
+        # is the comparison reference, whose high is 102.
+        peak_index = len(bars) - 1
+        peak = make_bar(peak_index, 109.7, 110.0, 109.6, 109.95)
+        bars[-1] = peak
+        later = [
+            (110.0, 101.0, 98.8, 99.2),  # pullback below EMA9
+            (99.2, 99.8, 98.9, 99.5),
+            (99.5, 100.4, 99.3, 100.2),
+            (100.2, rebound_high, 99.9, rebound_high - 0.1),
+            (100.2, max(100.5, rebound_high - 0.5), 99.8, 100.0),
+        ]
+        start = len(bars)
+        for offset, (op, hi, lo, cl) in enumerate(later):
+            bars.append(make_bar(start + offset, op, hi, lo, cl))
+        return bars, peak_index
+
+    def _active_bullish_state(self, bars, peak_index):
+        # The threshold candle is the nearest green candle to the left of peak.
+        reference = {
+            "timestamp": bars[peak_index - 1]["timestamp"],
+            "high": 102.0,
+            "open": 101.0,
+            "close": 101.8,
+        }
+        return {
+            "initialized": True,
+            "last_processed_timestamp": bars[peak_index]["timestamp"],
+            "direction": "BULLISH",
+            "peak_candle": {
+                "timestamp": bars[peak_index]["timestamp"],
+                "high": bars[peak_index]["high"],
+                "open": bars[peak_index]["open"],
+                "close": bars[peak_index]["close"],
+            },
+            "reference_candle": reference,
+            "last_green_candle": {
+                "timestamp": bars[peak_index]["timestamp"],
+                "high": bars[peak_index]["high"],
+                "open": bars[peak_index]["open"],
+                "close": bars[peak_index]["close"],
+            },
+        }
+
+    def test_rebound_that_fails_to_exceed_reference_green_candle_high_is_bearish(self):
+        bars, peak_index = self._bearish_fixture(101.0)
+        state = self._active_bullish_state(bars, peak_index)
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:failed-rebound"
+        )
+        self.assertEqual(result["status"], "SIGNAL")
+        self.assertEqual(len(result["events"]), 1)
+        self.assertEqual(result["events"][0]["direction"], "BEARISH")
+        self.assertEqual(result["event"]["direction"], "BEARISH")
+        self.assertEqual(result["event"]["event_type"], "FAILED_REBOUND_LOWER_HIGH")
+        self.assertEqual(result["event"]["entry_ticker"], "SOXS")
+        self.assertEqual(result["event"]["exit_ticker"], "SOXL")
+        self.assertEqual(result["event"]["reference_candle"]["high"], 102.0)
+        self.assertEqual(result["event"]["rebound_candle"]["high"], 101.0)
+
+    def test_rebound_above_reference_high_does_not_trigger_bearish(self):
+        bars, peak_index = self._bearish_fixture(102.5)
+        state = self._active_bullish_state(bars, peak_index)
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:successful-rebound"
+        )
+        self.assertNotEqual(result["direction"], "BEARISH")
+        self.assertIsNone(result["event"])
+
+    def test_new_high_green_candle_moves_reference_to_previous_green_candle(self):
+        bars = make_steady_rise(100)
+        peak_index = len(bars) - 1
+        bars[peak_index] = make_bar(peak_index, 109.7, 110.0, 109.6, 109.95)
+        new_index = len(bars)
+        bars.append(make_bar(new_index, 110.0, 111.2, 109.9, 111.0))
+        state = self._active_bullish_state(bars, peak_index)
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:new-peak"
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["peak_candle"]["high"], 111.2)
+        self.assertEqual(result["reference_candle"]["high"], 110.0)
+
+    def test_duplicate_completed_bar_does_not_repeat_signal(self):
+        bars = make_steady_rise(100)
+        state = {
+            "initialized": True,
+            "last_processed_timestamp": bars[-1]["timestamp"],
+            "direction": "WAIT",
+        }
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:duplicate"
+        )
+        self.assertEqual(result["status"], "DUPLICATE_BAR")
+        self.assertIsNone(result["event"])
+
+    def test_runtime_integrates_str_as_shadow_and_not_into_trade_contract(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("analyze_steady_trend_reversal_v1(", source)
+        self.assertIn('"steady_trend_reversal_v1"', source)
+        self.assertIn('"shadow_only"] = True', source)
+        self.assertIn('str_observation.get("events")', source)
+        self.assertIn("[STEADY TREND REVERSAL V1.1] [SHADOW ONLY]", source)
+        self.assertIn("process_restarted", source)
+        # The observer is not connected to the active trade adapter.
+        self.assertNotIn(
+            'trade_signal = str_observation.get("trade_signal")', source
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
