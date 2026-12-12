@@ -360,7 +360,7 @@ def format_trade_event(event):
     if confirmation:
         lines.append(f"• 확인: {confirmation}")
     lines.append(
-        "• 실제 주문은 /auto1(RAPID) 또는 /auto2(STR), 거래시간, 위험관리, 잔고 및 주문 검증 조건을 별도로 통과해야 합니다."
+        "• 실제 자동주문은 해당 전략 스위치와 공통 AUTO 게이트, 거래시간, 위험관리, 잔고 및 주문 검증 조건을 모두 통과해야 합니다."
     )
     return "\n".join(lines)
 
