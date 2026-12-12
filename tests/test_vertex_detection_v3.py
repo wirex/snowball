@@ -5,6 +5,7 @@ from vertex_detection import (
     STRATEGY_ID_V3,
     analyze_vertex_detection_v3,
     analyze_usa_vertex_detection_v3,
+    V3_MIN_DIRECTION_CHANGE_PCT,
     confirmed_inverse_pivot_highs,
     confirmed_pivot_lows,
 )
@@ -179,6 +180,62 @@ class VertexDetectionV3Tests(unittest.TestCase):
             signal["trade_signal"]["exit_by_direction"]["BULLISH"]["reason_code"],
             "VERTEX_V3_LOWER_STANDARD_PIVOT_LOW",
         )
+
+    def test_small_lower_standard_pivot_change_does_not_reverse_bullish(self):
+        bars = make_bars([100.0] * 7, lows=[40.0] * 7, closes=[99.5] * 7)
+        previous = pivot(BASE_TS - 600, 10, 32.5100)
+        latest = pivot(BASE_TS - 300, 15, 32.4930)
+        result = analyze_vertex_detection_v3(
+            bars,
+            32.8050,
+            previous_direction="BULLISH",
+            previous_pivot_low=previous,
+            pivot_low_history=[previous, latest],
+        )
+        self.assertAlmostEqual(V3_MIN_DIRECTION_CHANGE_PCT, 0.30)
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+        self.assertEqual(
+            result["trigger_type"],
+            "LOWER_STANDARD_PIVOT_LOW_BELOW_MIN_CHANGE",
+        )
+        self.assertAlmostEqual(result["low_change_pct"], -0.052292, places=5)
+
+    def test_small_higher_inverse_pivot_change_does_not_reverse_bearish(self):
+        bars = make_bars([90.0] * 7, lows=[80.0] * 7, closes=[85.0] * 7)
+        previous = pivot(BASE_TS - 600, 10, 33.1000)
+        latest = pivot(BASE_TS - 300, 15, 33.1400)
+        result = analyze_vertex_detection_v3(
+            bars,
+            32.9986,
+            previous_direction="BEARISH",
+            previous_pivot_high=previous,
+            pivot_high_history=[previous, latest],
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "")
+        self.assertEqual(
+            result["trigger_type"],
+            "HIGHER_INVERSE_PIVOT_BELOW_MIN_CHANGE",
+        )
+        self.assertAlmostEqual(result["high_change_pct"], 0.120846, places=5)
+
+    def test_pivot_change_at_minimum_threshold_is_accepted(self):
+        bars = make_bars([90.0] * 7, lows=[80.0] * 7, closes=[85.0] * 7)
+        previous = pivot(BASE_TS - 600, 10, 100.0)
+        latest = pivot(BASE_TS - 300, 15, 100.3)
+        result = analyze_vertex_detection_v3(
+            bars,
+            100.4,
+            previous_direction="BEARISH",
+            previous_pivot_high=previous,
+            pivot_high_history=[previous, latest],
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["direction_changed"])
+        self.assertEqual(result["entry_direction"], "BULLISH")
 
     def test_v3_source_has_no_five_close_bearish_fallback(self):
         from pathlib import Path

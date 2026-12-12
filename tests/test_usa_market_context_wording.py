@@ -28,8 +28,9 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime[start:end]
         self.assertIn('"SOXL", 1, max_bars=1600', snapshot)
-        self.assertIn("minimum_bars = 6 if not previous_direction else 7", snapshot)
+        self.assertIn("minimum_bars = 7", snapshot)
         self.assertIn("pivot_high_history=pivot_high_history", snapshot)
+        self.assertIn("pivot_low_history=pivot_low_history", snapshot)
         self.assertIn('"1M_4L_3R"', snapshot)
         self.assertIn('f"SOXL:1m:{int(stamp_1m)}"', snapshot)
         self.assertIn("_market_regime_usa_vertex_seven_bar_state_log(bars_1m)", snapshot)
@@ -37,27 +38,28 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         self.assertNotIn("bars_15m", snapshot)
         self.assertNotIn("aggregate_completed_15m_bars", snapshot)
         self.assertNotIn("resolve_vertex_timeframe_alignment", snapshot)
-        self.assertNotIn("pivot_low_history", snapshot)
 
-    def test_v3_uses_standard_pivot_high_for_five_bar_bearish_confirmation(self):
+    def test_v3_uses_inverse_high_and_standard_low_with_minimum_change(self):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
         start = source.index("def analyze_vertex_detection_v3(")
         end = source.index("\ndef analyze_usa_vertex_detection_v3(", start)
         v3 = source[start:end]
         self.assertIn("V3_LEFT_SIDE_BARS = 4", source)
         self.assertIn("V3_RIGHT_SIDE_BARS = 3", source)
+        self.assertIn("V3_MIN_DIRECTION_CHANGE_PCT = 0.30", source)
         self.assertIn("confirmed_inverse_pivot_highs(", v3)
-        self.assertIn("confirmed_pivot_highs(", v3)
-        self.assertIn("V3_BEARISH_CONFIRMATION_BARS = 5", source)
-        self.assertNotIn("confirmed_pivot_lows(", v3)
-        self.assertNotIn("pivot_low_history", v3)
+        self.assertIn("confirmed_pivot_lows(", v3)
+        self.assertIn("minimum_direction_change_pct", v3)
+        self.assertNotIn("V3_BEARISH_CONFIRMATION_BARS", source)
+        self.assertNotIn("_consecutive_declining_close_streak", source)
         self.assertNotIn("ATR", v3)
 
-    def test_bearish_runtime_status_explains_five_declines_and_restart_fallback(self):
+    def test_v3_runtime_status_explains_both_pivot_rules_and_threshold(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn("좌측 4개(후보 포함) + 우측 3개", runtime)
-        self.assertIn("정피봇 고점 이후 완료 1분봉 종가 5회 연속 하락=BEARISH", runtime)
-        self.assertIn("재시작 시 최근 5회 연속 하락도 BEARISH 초기 판정", runtime)
+        self.assertIn("역피봇 고점 상승 ≥0.30%=BULLISH", runtime)
+        self.assertIn("정피봇 저점 하락 ≥0.30%=BEARISH", runtime)
+        self.assertNotIn("정피봇 고점 이후 완료 1분봉 종가 5회 연속 하락", runtime)
         self.assertNotIn("완료 15분봉", runtime)
         self.assertNotIn("HH+HL=BULLISH", runtime)
         self.assertNotIn("LH+LL=BEARISH", runtime)
@@ -78,16 +80,23 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         self.assertIn("pending_orders", adapter)
         self.assertIn("persist_vertex_baseline()", adapter)
 
+    def test_reversal_audit_records_sell_before_new_direction_buy(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = runtime.index("# Audit confirmed strategy actions before any KIS balance")
+        end = runtime.index("is_new_vertex = bool(vertex.get(\"new_vertex\"))", start)
+        audit = runtime[start:end]
+        self.assertLess(audit.index('action="SELL"'), audit.index('action="BUY"'))
+
     def test_v3_snapshot_persists_single_timeframe_pivots_only(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")
         end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime[start:end]
         self.assertIn('"pivot_highs": accumulated_highs', snapshot)
+        self.assertIn('"pivot_lows": accumulated_lows', snapshot)
         self.assertIn('"timeframe": "1M_4L_3R"', snapshot)
         self.assertNotIn("pivot_highs_1m", snapshot)
         self.assertNotIn("pivot_lows_1m", snapshot)
-        self.assertNotIn("accumulated_lows", snapshot)
 
 
 if __name__ == "__main__":
