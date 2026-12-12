@@ -731,7 +731,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertIn("latest_completed_1m_timestamp", runtime)
         self.assertIn("SOXL VERTEX DATA WAIT", regime)
         self.assertIn("soxl_completed_1m_count", regime)
-        self.assertIn("soxl_completed_15m_count", regime)
+        self.assertNotIn("soxl_completed_15m_count", regime)
         self.assertIn("SOXL 데이터: 완료 1분봉", regime)
 
     def test_kis_day_parser_prefers_korean_time_fields_and_preserves_both_clocks(self):
