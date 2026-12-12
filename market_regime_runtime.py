@@ -19,6 +19,10 @@ from trade_signal_contract import (
     make_strategy_signal,
     make_trade_event,
 )
+from steady_trend_reversal_v1 import (
+    ENGINE_ID as USA_STEADY_TREND_REVERSAL_V1_ID,
+    analyze_steady_trend_reversal_v1,
+)
 
 def _safe_float(value, default=0.0):
     """Convert optional numeric input safely for an isolated runtime namespace."""
@@ -1436,6 +1440,84 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         bearish_enabled=bearish_enabled,
     )
 
+    # STR V1 runs as an independent shadow observer on the same completed SOXL
+    # 1m candles. Its state and signals are never passed to the trade adapter.
+    previous_str_state = market_state.get("usa_steady_trend_reversal_v1_state")
+    current_process_timestamp = _safe_float(process_start_ts, 0.0)
+    saved_str_process_timestamp = (
+        _safe_float(previous_str_state.get("process_start_timestamp"), 0.0)
+        if isinstance(previous_str_state, dict) else 0.0
+    )
+    process_restarted = bool(
+        current_process_timestamp > 0.0
+        and (
+            saved_str_process_timestamp <= 0.0
+            or abs(saved_str_process_timestamp - current_process_timestamp) >= 0.5
+        )
+    )
+    if (
+        not isinstance(previous_str_state, dict)
+        or str(previous_str_state.get("cycle_key") or "") != str(cycle_key or "")
+        or process_restarted
+    ):
+        previous_str_state = {}
+    previous_str_watermark = _safe_float(
+        previous_str_state.get("last_processed_timestamp"), 0.0
+    )
+    str_observation = analyze_steady_trend_reversal_v1(
+        bars_1m,
+        state=previous_str_state,
+        source_key=source_key,
+        bootstrap=not bool(previous_str_state.get("initialized")),
+    )
+    next_str_state = str_observation.get("state")
+    str_state_changed = False
+    if isinstance(next_str_state, dict):
+        next_str_state = dict(next_str_state)
+        next_str_state["cycle_key"] = str(cycle_key)
+        next_str_state["process_start_timestamp"] = _safe_float(
+            process_start_ts, 0.0
+        )
+        str_state_changed = (
+            str(previous_str_state.get("cycle_key") or "") != str(cycle_key or "")
+            or _safe_float(next_str_state.get("last_processed_timestamp"), 0.0)
+                > previous_str_watermark
+        )
+        market_state["usa_steady_trend_reversal_v1_state"] = next_str_state
+    str_events = [
+        item for item in (str_observation.get("events") or [])
+        if isinstance(item, dict)
+    ]
+    if not str_events and isinstance(str_observation.get("event"), dict):
+        str_events = [str_observation["event"]]
+    if str_events:
+        file_logger = globals().get("log_to_file")
+        last_logged_key = str(
+            market_state.get("last_usa_steady_trend_reversal_v1_log_key") or ""
+        )
+        for str_event in str_events:
+            str_key = str(str_event.get("signal_key") or "")
+            if not str_key or str_key == last_logged_key:
+                continue
+            if callable(file_logger):
+                file_logger(
+                    "🧭 [USA] [STEADY TREND REVERSAL V1] [SHADOW ONLY] "
+                    f"{str_event.get('direction')} | "
+                    f"type={str_event.get('event_type')} | "
+                    f"action={str_event.get('entry_ticker')} BUY / "
+                    f"{str_event.get('exit_ticker')} SELL | "
+                    f"reference={str_event.get('reference_candle')} | "
+                    f"rebound={str_event.get('rebound_candle')} | "
+                    f"{str_event.get('reason')}"
+                )
+            market_state["last_usa_steady_trend_reversal_v1_log_key"] = str_key
+            last_logged_key = str_key
+            str_state_changed = True
+    direction_signal["steady_trend_reversal_v1"] = {
+        key: value for key, value in str_observation.items() if key != "state"
+    }
+    direction_signal["steady_trend_reversal_v1"]["shadow_only"] = True
+
     # Each engine's state is persisted independently. The coordinator state is
     # persisted separately and is the only owner of the alternation sequence.
     bullish_result = direction_signal.get("bullish_engine") or {}
@@ -1542,6 +1624,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         or str(history_snapshot.get("source_key") or "") != source_key
         or history_snapshot.get("direction_architecture")
             != "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR"
+        or str_state_changed
     )
     market_state["last_vertex_pivot_snapshot"] = history_snapshot
     if history_changed:
@@ -3361,6 +3444,8 @@ def install_market_regime_runtime(namespace):
         "default_usa_vertex_coordinator_state": default_usa_vertex_coordinator_state,
         "analyze_usa_vertex_detection": analyze_usa_vertex_detection,
         "analyze_kor_vertex_detection": analyze_kor_vertex_detection,
+        "analyze_steady_trend_reversal_v1": analyze_steady_trend_reversal_v1,
+        "USA_STEADY_TREND_REVERSAL_V1_ID": USA_STEADY_TREND_REVERSAL_V1_ID,
         "dispatch_trade_event": dispatch_trade_event,
         "format_strategy_snapshot": format_strategy_snapshot,
         "is_strategy_signal": is_strategy_signal,
