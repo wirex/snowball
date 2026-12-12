@@ -6251,6 +6251,8 @@ def install_market_regime_runtime(namespace):
         "USA_VERTEX_SOXL_MAX_BAR_AGE_SEC": USA_VERTEX_SOXL_MAX_BAR_AGE_SEC,
         "USA_VERTEX_PROCESS_START_TS": USA_VERTEX_PROCESS_START_TS,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
+        "USA_VERTEX_COORDINATOR_ID": USA_VERTEX_COORDINATOR_ID,
+        "default_usa_vertex_coordinator_state": default_usa_vertex_coordinator_state,
         "analyze_usa_vertex_detection": analyze_usa_vertex_detection,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         "evaluate_usa_rapid_move": evaluate_usa_rapid_move,
