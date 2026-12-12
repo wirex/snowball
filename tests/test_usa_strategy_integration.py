@@ -34,7 +34,9 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         usa_tick = self.regime[tick_start:tick_end]
         self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", usa_tick)
         self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
-        self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", self.regime)
+        self.assertIn("strategy_marker not in {USA_STEADY_TREND_REVERSAL_V1_ID, USA_RAPID_MOVE_V1_ID}", self.regime)
+        self.assertIn("is_rapid_move_signal = strategy_marker == USA_RAPID_MOVE_V1_ID", self.regime)
+        self.assertIn("_market_regime_usa_rapid_move_priority(", self.regime)
         self.assertIn("is_strategy_signal(trade_signal)", self.regime)
         coordinator = (ROOT / "vertex_direction_coordinator.py").read_text(encoding="utf-8")
         self.assertIn("next_allowed_direction", coordinator)

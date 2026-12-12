@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.14
-# 12.12.14: Make STR V1.1 the only official USA SOXL/SOXS direction and trade-signal source; keep KOR VERTEX V3.
+# Version: 12.13.01
+# 12.13.01: Prioritize USA SOXL rapid-move signals before STR; run STR only on NORMAL bars and ignore USA FLASH CRASH.
 # 12.12.09: Apply the shared V3 split-pivot engines and direction coordinator to KOR KODEX 200 as well as USA SOXL.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
@@ -192,7 +192,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.12.14"
+VERSION = "12.13.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4476,7 +4476,7 @@ def _is_telegram_strategy_trade_signal(message):
     title_is_usa_vertex = bool(
         re.search(
             r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[(?:VERTEX DETECTION|STR V1\.1|RAPID MOVE V1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
@@ -4513,7 +4513,7 @@ def _is_trade_signal_sheet_row(message):
     )
     is_usa_vertex_trade_event = bool(
         re.search(
-            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1|RAPID MOVE V1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -13155,9 +13155,10 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: USA STR V1.1 on SOXL completed 1m + completed 5m context; KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
-        "USA STR: 5m EMA5/EMA13, EMA5 slope and 8-bar efficiency filter; 1m EMA9 pullback + prior-3-bar breakout for BULLISH, failed rebound pivot for BEARISH. "
-        "USA BULLISH=SOXL BUY / BEARISH=SOXS BUY. Six-ETF score and rapid-move checks are diagnostic only, not direction/order authorities. "
+        "AUTO DIRECTION/ENTRY: USA RAPID MOVE V1 first on completed SOXL 1m bars (1/2/3m ±1.00/1.25/1.50%); STR V1.1 only when rapid classification is NORMAL. KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars remains active. "
+        "USA rapid BULLISH=SOXL BUY / BEARISH=SOXS BUY; RAPID_UP/RAPID_DOWN suppresses same-bar STR, MIXED/DATA_WAIT blocks STR. "
+        "STR V1.1: completed 5m EMA5/EMA13, EMA5 slope and 8-bar efficiency; completed 1m EMA9 pullback + prior-3-bar breakout for BULLISH, failed rebound pivot for BEARISH. "
+        "Six-ETF composite and USA FLASH CRASH are not official direction/order authorities. "
         "KOR retains independent VERTEX V3 split engines and alternation coordinator. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both markets retain AUTO, session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "

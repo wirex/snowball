@@ -323,5 +323,52 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertNotIn("VERTEX DETECTION", message)
 
 
+    def test_rapid_move_trade_event_has_its_own_priority_label(self):
+        signal = make_strategy_signal(
+            market="USA",
+            strategy_id="USA_RAPID_MOVE_V1",
+            source_key="SOXL:1m:1800000060",
+            status="READY",
+            entry={
+                "direction": "BEARISH",
+                "ticker": "SOXS",
+                "signal_key": "USA_RAPID_MOVE_V1:BEARISH:1800000060:1m",
+                "reason_code": "USA_RAPID_MOVE_1M",
+                "reason": "SOXL 1분 급락 -1.05% (기준 -1.00%)",
+            },
+            exit_by_direction={
+                "BULLISH": {
+                    "triggered": True,
+                    "signal_direction": "BEARISH",
+                    "reason_code": "USA_RAPID_MOVE_REVERSAL",
+                    "reason": "급락 우선 신호로 BEARISH 전환",
+                },
+                "BEARISH": {"triggered": False},
+            },
+            evidence={
+                "summary": "USA RAPID MOVE V1 WAIT → BEARISH",
+                "observations": [
+                    {"symbol": "SOXL", "structure": "RAPID_MOVE", "price": 31.25, "currency": "$"}
+                ],
+                "confirmation": "1분 급락 감지 — STR보다 먼저 방향 채택",
+            },
+        )
+        event = make_trade_event(
+            signal,
+            action="BUY",
+            ticker="SOXS",
+            direction="BEARISH",
+            reason_code="USA_RAPID_MOVE_1M",
+            reason=signal["entry"]["reason"],
+            signal_key=signal["entry"]["signal_key"],
+            confirmation="1분 급락 우선 매수 신호",
+        )
+        message = format_trade_event(event)
+        self.assertIn("[USA] [RAPID MOVE V1 SIGNAL] BEARISH", message)
+        self.assertIn("• 알고리즘: USA_RAPID_MOVE_V1", message)
+        self.assertIn("SOXL 급등락 우선 방향:", message)
+        self.assertIn("주문 종목: SOXS — 매수 (BUY)", message)
+        self.assertNotIn("VERTEX DETECTION", message)
+
 if __name__ == "__main__":
     unittest.main()

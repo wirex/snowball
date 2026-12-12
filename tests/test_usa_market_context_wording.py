@@ -24,6 +24,11 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         ):
             self.assertTrue(callable(installed.get(name)), name)
         self.assertEqual(installed["USA_STEADY_TREND_REVERSAL_V1_ID"], STR_ID)
+        self.assertEqual(installed["USA_RAPID_MOVE_V1_ID"], "USA_RAPID_MOVE_V1")
+        self.assertEqual(installed["USA_RAPID_MOVE_PENDING_MAX_AGE_SEC"], 180.0)
+        self.assertTrue(callable(installed["_market_regime_usa_rapid_move_priority"]))
+        self.assertTrue(callable(installed["_market_regime_usa_rapid_move_clear_pending_if_accepted"]))
+        self.assertTrue(callable(installed["_market_regime_usa_rapid_move_pending_in_flight"]))
 
     def test_usa_tick_uses_str_and_never_calls_usa_vertex_snapshot(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -34,6 +39,9 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('_market_regime_usa_steady_trend_reversal_direction_result(', tick)
         self.assertIn('result.get("usa_strategy_signal")', tick)
         self.assertIn('_market_regime_usa_str_clear_pending_if_accepted(', tick)
+        self.assertIn('_market_regime_usa_rapid_move_clear_pending_if_accepted(', tick)
+        self.assertNotIn('_market_regime_usa_flash_crash_snapshot(', tick)
+        self.assertNotIn('_market_regime_apply_usa_flash_crash(', tick)
         self.assertNotIn('_market_regime_usa_vertex_detection_snapshot(', tick)
         self.assertNotIn('_market_regime_usa_vertex_direction_result(', tick)
 
@@ -66,7 +74,9 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         start = runtime.index("def _market_regime_apply_usa_strategy_signal(")
         end = runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", start)
         adapter = runtime[start:end]
-        self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", adapter)
+        self.assertIn("strategy_marker not in {USA_STEADY_TREND_REVERSAL_V1_ID, USA_RAPID_MOVE_V1_ID}", adapter)
+        self.assertIn("is_rapid_move_signal = strategy_marker == USA_RAPID_MOVE_V1_ID", adapter)
+        self.assertIn("is_rapid_move_signal", adapter)
         self.assertIn("unsupported strategy_id=", adapter)
         self.assertIn("_decision_engine_reconcile_pending(\"USA\", fast_state)", adapter)
         self.assertIn("pending_orders", adapter)
@@ -75,10 +85,36 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         buy_end = runtime.index("\ndef _market_regime_usa_transition_action(", buy_start)
         buy_gate = runtime[buy_start:buy_end]
         self.assertIn('is_regular_auto_trade_session(mode, "BUY", now_kst)', buy_gate)
+        self.assertIn("if mode == \"KOR\" and", buy_gate)
         self.assertIn("BUY_DISABLED", buy_gate)
         self.assertIn("TRADING_SHUTDOWN_TODAY", buy_gate)
         self.assertIn("SELL", adapter)
         self.assertIn("BUY", adapter)
+
+
+    def test_rapid_move_is_evaluated_before_str_and_suppresses_same_bar_str(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = runtime.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
+        end = runtime.index("\ndef _market_regime_usa_steady_trend_reversal_direction_result(", start)
+        snapshot = runtime[start:end]
+        rapid_index = snapshot.index("rapid_move = evaluate_usa_rapid_move(")
+        str_index = snapshot.index("observation = analyze_steady_trend_reversal_v1(")
+        self.assertLess(rapid_index, str_index)
+        self.assertIn('if category in {"RAPID_UP", "RAPID_DOWN"}:', snapshot)
+        rapid_contract_start = runtime.index("def _market_regime_usa_rapid_move_contract_snapshot(")
+        rapid_contract_end = runtime.index("\ndef _market_regime_usa_steady_trend_reversal_snapshot(", rapid_contract_start)
+        rapid_contract = runtime[rapid_contract_start:rapid_contract_end]
+        self.assertIn('"SUPPRESSED_BY_RAPID_MOVE"', rapid_contract)
+        self.assertIn("_market_regime_usa_rapid_move_contract_snapshot(", snapshot)
+        self.assertIn('market_state["usa_str_pending_events"] = []', snapshot)
+        self.assertIn('"usa_rapid_move_pending_event"', snapshot)
+        self.assertIn("USA_RAPID_MOVE_PENDING_MAX_AGE_SEC", snapshot)
+        self.assertLess(
+            snapshot.index("pending_age ="),
+            snapshot.index('if category in {"RAPID_UP", "RAPID_DOWN"}:'),
+        )
+        self.assertIn("반대 급변 신호 보류", snapshot)
+        self.assertIn("_market_regime_usa_rapid_move_pending_in_flight(", snapshot)
 
     def test_kor_keeps_vertex_v3_as_its_separate_authority(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
