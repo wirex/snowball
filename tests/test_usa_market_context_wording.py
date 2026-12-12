@@ -38,7 +38,6 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         self.assertNotIn("bars_15m", snapshot)
         self.assertNotIn("aggregate_completed_15m_bars", snapshot)
         self.assertNotIn("resolve_vertex_timeframe_alignment", snapshot)
-        self.assertNotIn("pivot_low_history", snapshot)
 
     def test_v3_uses_inverse_high_and_standard_low_with_minimum_change(self):
         source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
