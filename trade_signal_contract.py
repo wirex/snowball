@@ -246,7 +246,7 @@ def make_trade_event(
 
 
 def format_trade_event(event):
-    """Render USA leveraged trade events with SOXX structure and explicit order ticker."""
+    """Render USA leveraged trade events with SOXL Vertex direction and explicit order ticker."""
     if not isinstance(event, dict) or event.get("schema_version") != TRADE_SIGNAL_SCHEMA_VERSION:
         raise ValueError("invalid trade event")
     market = _text(event.get("market"), limit=8).upper()
@@ -261,10 +261,10 @@ def format_trade_event(event):
     is_usa_leveraged_event = market == "USA" and ticker in {"SOXL", "SOXS"}
     if is_usa_leveraged_event:
         if direction not in {"BULLISH", "BEARISH"}:
-            raise ValueError("USA Vertex Detection signal event requires BULLISH or BEARISH direction")
+            raise ValueError("USA SOXL Vertex event requires BULLISH or BEARISH direction")
         action = _text(event.get("action"), limit=8).upper()
         if action not in {"BUY", "SELL"}:
-            raise ValueError("USA SOXX signal event requires BUY or SELL action")
+            raise ValueError("USA SOXL Vertex event requires BUY or SELL action")
         held = _text(event.get("held_direction"), limit=16).upper()
         next_direction = _text(event.get("next_direction"), limit=16).upper()
         signal_word = "매수 방향" if direction == "BULLISH" else "매도 방향"
@@ -295,7 +295,7 @@ def format_trade_event(event):
         lines = [
             f"{direction_lights[direction]} [USA] [VERTEX DETECTION SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
-            f"• SOXX Vertex Detection 방향: {direction_lights[direction]} {signal_word} ({direction})",
+            f"• SOXL Vertex Detection 방향: {direction_lights[direction]} {signal_word} ({direction})",
             reference_text,
             f"• 주문 종목: {ticker} — {action_korean} ({action})",
             f"• 이벤트: {event_label}",
@@ -329,7 +329,7 @@ def format_trade_event(event):
         if not isinstance(item, dict):
             continue
         symbol = _text(item.get("symbol"), limit=16).upper()
-        if is_usa_leveraged_event and symbol != "SOXX":
+        if is_usa_leveraged_event and symbol != "SOXL":
             continue
         structure = _text(item.get("structure"), limit=32) or "N/A"
         price = _number(item.get("price"))
@@ -341,10 +341,10 @@ def format_trade_event(event):
             if level_number is not None:
                 level_parts.append(f"{_text(level_name, limit=8)} {currency}{level_number:,.4f}")
         level_text = " | " + ", ".join(level_parts) if level_parts else ""
-        if is_usa_leveraged_event and symbol == "SOXX":
-            # SOXX contributes only structure classification and pivot levels.
-            # The separately displayed live reference price is always SOXL.
-            lines.append(f"• SOXX 구조: {structure}{level_text}")
+        if is_usa_leveraged_event and symbol == "SOXL":
+            # SOXL contributes the structure classification and pivot levels.
+            # The displayed live reference price is the same SOXL instrument.
+            lines.append(f"• SOXL 구조: {structure}{level_text}")
         else:
             price_text = f"{currency}{price:,.4f}" if price is not None else "가격 N/A"
             lines.append(f"• {symbol}: {structure} | 현재가 {price_text}{level_text}")
