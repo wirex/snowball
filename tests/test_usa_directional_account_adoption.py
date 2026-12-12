@@ -143,7 +143,10 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         strategy_apply_end = REGIME.index("def _market_regime_apply_usa_vertex_detection(", strategy_apply_start)
         strategy_adapter = REGIME[strategy_apply_start:strategy_apply_end]
         grace_at = strategy_adapter.index("_market_regime_auto_on_mismatch_exit(")
-        reversal_at = strategy_adapter.index("direction_reversal = _market_regime_usa_vertex_is_direction_reversal(")
+        reversal_at = strategy_adapter.index("direction_reversal = bool(")
+        reversal_gate = strategy_adapter[reversal_at:strategy_adapter.index("should_exit =", reversal_at)]
+        self.assertIn("is_rapid_move_signal", reversal_gate)
+        self.assertIn("_market_regime_usa_vertex_is_direction_reversal(vertex)", reversal_gate)
         self.assertLess(grace_at, reversal_at)
         self.assertIn('auto_reconcile_pending.get("USA")', strategy_adapter)
         no_entry_start = strategy_adapter.index("if not entry_direction:")
