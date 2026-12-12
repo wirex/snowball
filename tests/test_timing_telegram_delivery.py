@@ -854,9 +854,6 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(rolled["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
         self.assertNotIn("last_confirmed_sample_count", rolled)
         self.assertNotIn("last_confirmed_sample_bucket", rolled)
-        self.assertEqual(rolled["last_confirmed_direction_source"], "VERTEX_DETECTION_V3")
-        self.assertEqual(rolled["last_confirmed_sample_count"], 2)
-        self.assertEqual(rolled["last_confirmed_sample_bucket"], 401)
 
     def test_startup_direction_is_attempted_before_duplicate_usa_status_return(self):
         fixed_now = datetime(
