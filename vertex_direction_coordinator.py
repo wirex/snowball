@@ -17,6 +17,7 @@ from vertex_bearish_engine import (
     ENGINE_ID as BEARISH_ENGINE_ID,
     analyze_bearish_engine,
 )
+from vertex_detection import MIN_VERTEX_INTERVAL_SEC
 
 STRATEGY_ID = "VERTEX_DETECTION_V3"  # Keep the existing platform event contract.
 COORDINATOR_ID = "VERTEX_DIRECTION_COORDINATOR_V1"
@@ -37,13 +38,14 @@ def default_coordinator_state(last_emitted_direction=""):
         last = ""
     return {
         "coordinator_id": COORDINATOR_ID,
-        "version": 1,
+        "version": 2,
         "last_emitted_direction": last,
         "next_allowed_direction": (
             "BEARISH" if last == "BULLISH" else
             "BULLISH" if last == "BEARISH" else "ANY"
         ),
         "last_signal_key": "",
+        "last_confirmed_vertex_timestamp": None,
         "sequence": 0,
     }
 
@@ -102,12 +104,31 @@ def coordinate_direction_signals(
         else:
             chosen = accepted[-1]
 
+    interval_suppressed = False
+    interval_reason = ""
+    if chosen is not None and str(chosen.get("event_type") or "").upper() == "CONFIRMED_PIVOT":
+        event_timestamp = _number(chosen.get("timestamp"))
+        previous_vertex_timestamp = _number(
+            current.get("last_confirmed_vertex_timestamp")
+        )
+        if event_timestamp is not None and previous_vertex_timestamp is not None:
+            elapsed = event_timestamp - previous_vertex_timestamp
+            if elapsed < MIN_VERTEX_INTERVAL_SEC:
+                interval_suppressed = True
+                interval_reason = (
+                    "주요 버텍스 최소 간격 미충족 — "
+                    f"이전 꼭지점 이후 {max(0.0, elapsed) / 60.0:.1f}분 경과, "
+                    f"최소 {MIN_VERTEX_INTERVAL_SEC / 60.0:.0f}분 필요; "
+                    "이번 후보는 매매 신호에서 제외"
+                )
+                chosen = None
+
     previous_direction = last or "WAIT"
     if chosen is not None:
         direction = chosen["direction"]
         current.update({
             "coordinator_id": COORDINATOR_ID,
-            "version": 1,
+            "version": 2,
             "last_emitted_direction": direction,
             "next_allowed_direction": (
                 "BEARISH" if direction == "BULLISH" else "BULLISH"
@@ -115,6 +136,11 @@ def coordinate_direction_signals(
             "last_signal_key": str(chosen.get("signal_key") or ""),
             "sequence": int(_number(current.get("sequence"), 0) or 0) + 1,
         })
+        if (
+            str(chosen.get("event_type") or "").upper() == "CONFIRMED_PIVOT"
+            and event_timestamp is not None
+        ):
+            current["last_confirmed_vertex_timestamp"] = event_timestamp
         reason = chosen["reason"]
         status = "SIGNAL_ACCEPTED"
     else:
@@ -122,6 +148,9 @@ def coordinate_direction_signals(
         if conflict:
             reason = "BULLISH·BEARISH 동시 확정 — 중간 제어 장치가 충돌 신호 보류"
             status = "CONFLICT_WAIT"
+        elif interval_suppressed:
+            reason = interval_reason
+            status = "VERTEX_INTERVAL_WAIT"
         elif candidates:
             received = ",".join(sorted({item["direction"] for item in candidates}))
             reason = (
@@ -143,7 +172,7 @@ def coordinate_direction_signals(
             status = "WAIT"
 
     current["coordinator_id"] = COORDINATOR_ID
-    current["version"] = 1
+    current["version"] = 2
     current["last_emitted_direction"] = direction if direction in {"BULLISH", "BEARISH"} else last
     current["next_allowed_direction"] = (
         "BEARISH" if current["last_emitted_direction"] == "BULLISH" else
@@ -163,6 +192,8 @@ def coordinate_direction_signals(
         "expected_direction": expected,
         "reason": reason,
         "conflict": conflict,
+        "interval_suppressed": interval_suppressed,
+        "minimum_vertex_interval_sec": MIN_VERTEX_INTERVAL_SEC,
         "suppressed_directions": sorted({
             item["direction"] for item in candidates
             if expected != "ANY" and item["direction"] != expected
@@ -180,6 +211,36 @@ def analyze_usa_vertex_detection_split(
     saved_coordinator = (
         deepcopy(coordinator_state) if isinstance(coordinator_state, dict)
         else default_coordinator_state()
+    )
+    # Migrate legacy coordinator snapshots from the newest persisted high/low
+    # pivot. This preserves the global five-minute spacing clock across restarts.
+    if _number(saved_coordinator.get("last_confirmed_vertex_timestamp")) is None:
+        persisted_pivot_timestamps = []
+        for side_state, pivot_key in (
+            (bullish_state, "last_inverse_pivot_high"),
+            (bearish_state, "last_standard_pivot_low"),
+        ):
+            pivot_value = (
+                side_state.get(pivot_key)
+                if isinstance(side_state, dict) else None
+            )
+            pivot_timestamp = (
+                _number(pivot_value.get("timestamp"))
+                if isinstance(pivot_value, dict) else None
+            )
+            if pivot_timestamp is not None:
+                persisted_pivot_timestamps.append(pivot_timestamp)
+        if persisted_pivot_timestamps:
+            saved_coordinator["last_confirmed_vertex_timestamp"] = max(
+                persisted_pivot_timestamps
+            )
+
+    last_confirmed_vertex_timestamp = _number(
+        saved_coordinator.get("last_confirmed_vertex_timestamp")
+    )
+    minimum_pivot_timestamp = (
+        last_confirmed_vertex_timestamp + MIN_VERTEX_INTERVAL_SEC
+        if last_confirmed_vertex_timestamp is not None else None
     )
     last_emitted = str(
         saved_coordinator.get("last_emitted_direction") or ""
@@ -199,10 +260,13 @@ def analyze_usa_vertex_detection_split(
         candles, state=bullish_state,
         enabled=bullish_active, rapid_move=rapid_move,
         min_pivot_reversal_pct=min_pivot_reversal_pct,
+        minimum_pivot_timestamp=minimum_pivot_timestamp,
     )
     bearish = analyze_bearish_engine(
         candles, state=bearish_state,
         enabled=bearish_active, rapid_move=rapid_move,
+        min_pivot_reversal_pct=min_pivot_reversal_pct,
+        minimum_pivot_timestamp=minimum_pivot_timestamp,
     )
     bullish["configured_enabled"] = bool(bullish_enabled)
     bullish["active"] = bullish_active
@@ -215,6 +279,27 @@ def analyze_usa_vertex_detection_split(
         bullish_enabled=bullish_active,
         bearish_enabled=bearish_active,
     )
+    coordinated_state = coordinated.get("state")
+    if isinstance(coordinated_state, dict):
+        eligible_vertex_timestamps = [
+            _number(bullish.get("last_eligible_pivot_timestamp")),
+            _number(bearish.get("last_eligible_pivot_timestamp")),
+        ]
+        eligible_vertex_timestamps = [
+            stamp for stamp in eligible_vertex_timestamps if stamp is not None
+        ]
+        if eligible_vertex_timestamps:
+            latest_eligible_vertex = max(eligible_vertex_timestamps)
+            existing_vertex_timestamp = _number(
+                coordinated_state.get("last_confirmed_vertex_timestamp")
+            )
+            if (
+                existing_vertex_timestamp is None
+                or latest_eligible_vertex > existing_vertex_timestamp
+            ):
+                coordinated_state["last_confirmed_vertex_timestamp"] = (
+                    latest_eligible_vertex
+                )
 
     direction = coordinated["direction"]
     previous_direction = coordinated["previous_direction"]
@@ -304,6 +389,7 @@ def analyze_usa_vertex_detection_split(
         "high_change_pct": high_change_pct,
         "low_change_pct": low_change_pct,
         "minimum_direction_change_pct": MIN_DIRECTION_CHANGE_PCT,
+        "minimum_vertex_interval_sec": MIN_VERTEX_INTERVAL_SEC,
         "coordinator_status": coordinated["status"],
         "next_allowed_direction": coordinated["state"]["next_allowed_direction"],
         "source_engine": chosen.get("engine_id") if chosen else "",
@@ -318,7 +404,8 @@ def analyze_usa_vertex_detection_split(
             f"| {BEARISH_ENGINE_ID}="
             f"{'CONFIG_ON' if bearish_enabled else 'CONFIG_OFF'}/"
             f"{'ACTIVE' if bearish_active else 'PAUSED'} "
-            f"| pivot=4L/3R | min_change={MIN_DIRECTION_CHANGE_PCT:.2f}% "
+            f"| pivot=4L/3R | min_reversal={MIN_DIRECTION_CHANGE_PCT:.2f}% "
+            f"| min_vertex_gap={MIN_VERTEX_INTERVAL_SEC / 60.0:.0f}m "
             f"| rapid=1/2/3m"
         ),
     }

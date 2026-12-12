@@ -8,9 +8,11 @@ from __future__ import annotations
 from copy import deepcopy
 
 from vertex_detection import confirmed_pivot_lows
+from vertex_detection import MIN_VERTEX_INTERVAL_SEC
 
 ENGINE_ID = "VERTEX_BEARISH_ENGINE_V1"
 MIN_DIRECTION_CHANGE_PCT = 0.30
+MIN_PIVOT_REVERSAL_PCT = 0.30
 MAX_PIVOT_HISTORY = 2000
 
 
@@ -132,6 +134,8 @@ def _bearish_rapid_event(rapid_move, state, enabled):
 
 def analyze_bearish_engine(
     candles, *, state=None, enabled=True, rapid_move=None,
+    min_pivot_reversal_pct=MIN_PIVOT_REVERSAL_PCT,
+    minimum_pivot_timestamp=None,
 ):
     """Only lower confirmed standard-pivot lows can produce BEARISH."""
     enabled = bool(enabled)
@@ -152,8 +156,14 @@ def analyze_bearish_engine(
             "observed_pivot_count": 0,
             "reason": "BEARISH 엔진 비활성/대기 — BULLISH 차례에는 계산과 기준점 갱신을 중지",
         }
+    configured_reversal = _number(
+        min_pivot_reversal_pct, MIN_PIVOT_REVERSAL_PCT
+    )
+    if configured_reversal is None or not 0.05 <= configured_reversal <= 5.0:
+        configured_reversal = MIN_PIVOT_REVERSAL_PCT
     detected = confirmed_pivot_lows(
         candles, left_bars=3, right_bars=3,
+        min_reversal_pct=configured_reversal,
     )
     history = _merge_pivots(
         next_state["standard_pivot_low_history"], detected
@@ -163,12 +173,27 @@ def analyze_bearish_engine(
         next_state.get("previous_standard_pivot_low")
     )
     candidates = []
-    if baseline is None and len(history) >= 2:
-        baseline = dict(history[-2])
-        candidates = [dict(history[-1])]
-    elif baseline is None and history:
-        baseline = dict(history[-1])
-        previous_baseline = None
+    initial_eligible_pivot_timestamp = None
+    if baseline is None and history:
+        initial_gap_timestamp = _number(minimum_pivot_timestamp)
+        eligible_history = [
+            dict(item) for item in history
+            if initial_gap_timestamp is None
+            or float(item["timestamp"]) >= initial_gap_timestamp
+        ]
+        if eligible_history:
+            latest_pivot = eligible_history[-1]
+            prior_pivots = [
+                item for item in eligible_history[:-1]
+                if latest_pivot["timestamp"] - item["timestamp"] >= 300.0
+            ]
+            if prior_pivots:
+                baseline = dict(prior_pivots[-1])
+                candidates = [dict(latest_pivot)]
+            else:
+                baseline = dict(latest_pivot)
+                previous_baseline = None
+            initial_eligible_pivot_timestamp = float(baseline["timestamp"])
     elif baseline is not None:
         baseline_key = _pivot_identity(baseline)
         baseline_seen = False
@@ -184,18 +209,32 @@ def analyze_bearish_engine(
                 if pivot["timestamp"] > baseline["timestamp"]
             ]
 
+    minimum_timestamp = _number(minimum_pivot_timestamp)
+    if minimum_timestamp is None and baseline is not None:
+        minimum_timestamp = baseline["timestamp"] + MIN_VERTEX_INTERVAL_SEC
+    interval_filtered_count = 0
+    last_eligible_pivot_timestamp = initial_eligible_pivot_timestamp
     event = None
     for latest in candidates:
         previous = dict(baseline) if baseline else None
+        interval_eligible = (
+            minimum_timestamp is None
+            or latest["timestamp"] >= minimum_timestamp
+        )
+        if not interval_eligible:
+            interval_filtered_count += 1
+            continue
         baseline = dict(latest)
         previous_baseline = dict(previous) if previous else None
+        last_eligible_pivot_timestamp = float(latest["timestamp"])
         if previous is None:
             continue
         change_pct = (latest["price"] / previous["price"] - 1.0) * 100.0
-        if (
-            enabled and latest["price"] < previous["price"]
+        direction_qualifies = (
+            latest["price"] < previous["price"]
             and abs(change_pct) >= MIN_DIRECTION_CHANGE_PCT - 1e-9
-        ):
+        )
+        if enabled and direction_qualifies:
             event = _bearish_pivot_event(previous, latest, change_pct)
 
     next_state["standard_pivot_low_history"] = history
@@ -215,9 +254,16 @@ def analyze_bearish_engine(
         "previous_pivot": dict(previous_baseline) if previous_baseline else None,
         "latest_pivot": dict(baseline) if baseline else None,
         "observed_pivot_count": len(detected),
+        "minimum_interval_filtered_count": interval_filtered_count,
+        "last_eligible_pivot_timestamp": (
+            last_eligible_pivot_timestamp
+            if last_eligible_pivot_timestamp is not None else None
+        ),
         "reason": (
             event["reason"] if event else
             "BEARISH 엔진 비활성 — 기준점만 갱신" if not enabled else
+            f"주요 버텍스 최소 5분 간격 미충족 — {interval_filtered_count}개 후보 제외"
+            if interval_filtered_count else
             "정피봇 저점 하락 조건 대기"
         ),
     }

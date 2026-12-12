@@ -8,6 +8,7 @@ from vertex_detection import (
     V3_MIN_DIRECTION_CHANGE_PCT,
     confirmed_inverse_pivot_highs,
     confirmed_pivot_lows,
+    confirmed_zigzag_pivot_lows,
 )
 
 BASE_TS = 1_800_000_000
@@ -51,6 +52,74 @@ class VertexDetectionV3Tests(unittest.TestCase):
             confirmed_inverse_pivot_highs(bars[:6], left_bars=3, right_bars=3),
             [],
         )
+
+    def test_inverse_high_pivot_requires_three_right_bars_and_03_percent_reversal(self):
+        highs = [95.0, 96.0, 97.0, 100.0, 99.8, 99.7, 99.6]
+        lows = [94.0, 95.0, 96.0, 98.0, 98.0, 98.0, 98.0]
+        closes = [95.0, 96.0, 97.0, 99.5, 99.3, 99.2, 99.6]
+        bars = make_bars(highs, lows, closes)
+        self.assertEqual(
+            confirmed_inverse_pivot_highs(
+                bars[:6], left_bars=3, right_bars=3, min_reversal_pct=0.30
+            ),
+            [],
+        )
+        pivots = confirmed_inverse_pivot_highs(
+            bars, left_bars=3, right_bars=3, min_reversal_pct=0.30
+        )
+        self.assertEqual(len(pivots), 1)
+        self.assertEqual(pivots[0]["index"], 3)
+        self.assertEqual(pivots[0]["price"], 100.0)
+
+    def test_mirrored_low_pivot_requires_three_right_bars_and_03_percent_rebound(self):
+        lows = [95.0, 94.0, 93.0, 92.0, 92.10, 92.15, 92.20]
+        highs = [96.0, 95.0, 94.0, 93.0, 93.0, 93.0, 93.0]
+        closes = [95.0, 94.0, 93.0, 92.50, 92.15, 92.22, 92.30]
+        bars = make_bars(highs, lows, closes)
+        self.assertEqual(
+            confirmed_zigzag_pivot_lows(
+                bars[:6], left_bars=3, right_bars=3, min_reversal_pct=0.30
+            ),
+            [],
+        )
+        pivots = confirmed_zigzag_pivot_lows(
+            bars, left_bars=3, right_bars=3, min_reversal_pct=0.30
+        )
+        self.assertEqual(len(pivots), 1)
+        self.assertEqual(pivots[0]["index"], 3)
+        self.assertEqual(pivots[0]["price"], 92.0)
+
+        insufficient_rebound = make_bars(
+            highs, lows, closes[:-1] + [92.25]
+        )
+        self.assertEqual(
+            confirmed_zigzag_pivot_lows(
+                insufficient_rebound,
+                left_bars=3,
+                right_bars=3,
+                min_reversal_pct=0.30,
+            ),
+            [],
+        )
+
+    def test_mirrored_low_detector_rearms_only_after_a_three_tenths_percent_decline(self):
+        lows = [
+            95.0, 94.0, 93.0, 92.0, 92.1, 92.2, 92.3,
+            92.8, 92.9, 93.0, 92.6, 92.65, 92.7, 92.9,
+        ]
+        highs = [value + 0.5 for value in lows]
+        closes = [
+            95.0, 94.0, 93.0, 92.0, 92.1, 92.2, 92.3,
+            93.0, 93.1, 93.2, 92.6, 92.65, 92.7, 92.9,
+        ]
+        pivots = confirmed_zigzag_pivot_lows(
+            make_bars(highs, lows, closes),
+            left_bars=3,
+            right_bars=3,
+            min_reversal_pct=0.30,
+        )
+        self.assertEqual([item["index"] for item in pivots], [3, 10])
+        self.assertEqual([item["price"] for item in pivots], [92.0, 92.6])
 
     def test_v3_waits_when_only_six_completed_bars_are_available(self):
         bars = make_bars([99.8, 100.2, 101.0, 102.0, 101.8, 101.5])
