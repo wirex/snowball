@@ -67,7 +67,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(result["engine_id"], "VERTEX_BEARISH_ENGINE_V1")
         self.assertNotIn("BULLISH", result["event"]["direction"])
 
-    def test_disabling_bearish_engine_suppresses_only_its_own_event(self):
+    def test_disabling_bearish_engine_freezes_its_state_and_suppresses_its_event(self):
         previous = pivot(100, 100.0)
         latest = pivot(200, 99.5, 1)
         state = {
@@ -77,7 +77,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         with patch.object(
             bearish_engine, "confirmed_pivot_lows",
             return_value=[latest],
-        ):
+        ) as detector:
             result = bearish_engine.analyze_bearish_engine(
                 [{"timestamp": 200, "high": 101, "low": 99, "close": 100}],
                 state=state,
@@ -85,9 +85,86 @@ class IndependentVertexEngineTests(unittest.TestCase):
             )
         self.assertIsNone(result["event"])
         self.assertFalse(result["enabled"])
-        # The disabled side still advances its own baseline; it cannot replay
-        # the old lower-low event after the switch is turned back on.
-        self.assertEqual(result["state"]["last_standard_pivot_low"]["price"], 99.5)
+        self.assertFalse(result["active"])
+        detector.assert_not_called()
+        self.assertEqual(
+            result["state"]["last_standard_pivot_low"]["price"], 100.0
+        )
+
+    def test_disabling_bullish_engine_freezes_its_state_and_suppresses_its_event(self):
+        previous = pivot(100, 100.0)
+        latest = pivot(200, 100.5, 1)
+        state = {
+            "last_inverse_pivot_high": previous,
+            "inverse_pivot_history": [previous],
+        }
+        with patch.object(
+            bullish_engine, "confirmed_inverse_pivot_highs",
+            return_value=[latest],
+        ) as detector:
+            result = bullish_engine.analyze_bullish_engine(
+                [{"timestamp": 200, "high": 101, "low": 99, "close": 100}],
+                state=state,
+                enabled=False,
+            )
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["enabled"])
+        self.assertFalse(result["active"])
+        detector.assert_not_called()
+        self.assertEqual(
+            result["state"]["last_inverse_pivot_high"]["price"], 100.0
+        )
+
+    def test_coordinator_turn_activates_only_the_expected_side_engine(self):
+        import vertex_direction_coordinator as coordinator_module
+
+        def result(engine_id, direction, enabled, event_value=None):
+            history = []
+            return {
+                "engine_id": engine_id,
+                "direction": direction,
+                "enabled": enabled,
+                "active": enabled,
+                "event": event_value,
+                "state": {},
+                "pivot_history": history,
+                "previous_pivot": None,
+                "latest_pivot": None,
+                "observed_pivot_count": 0,
+                "reason": "test",
+            }
+
+        bullish_event = event("BULLISH", "bull-start", 100)
+        with patch.object(
+            coordinator_module, "analyze_bullish_engine",
+            side_effect=lambda *args, **kwargs: result(
+                "VERTEX_BULLISH_ENGINE_V1", "BULLISH",
+                kwargs["enabled"], bullish_event if kwargs["enabled"] else None,
+            ),
+        ) as bullish, patch.object(
+            coordinator_module, "analyze_bearish_engine",
+            side_effect=lambda *args, **kwargs: result(
+                "VERTEX_BEARISH_ENGINE_V1", "BEARISH",
+                kwargs["enabled"], None,
+            ),
+        ) as bearish:
+            first = coordinator_module.analyze_usa_vertex_detection_split(
+                [], soxl_price=100.0, source_key="100",
+                coordinator_state=default_coordinator_state(),
+            )
+            second = coordinator_module.analyze_usa_vertex_detection_split(
+                [], soxl_price=100.0, source_key="160",
+                coordinator_state=first["coordinator"]["state"],
+            )
+
+        self.assertEqual(first["entry_direction"], "BULLISH")
+        self.assertEqual(first["coordinator"]["state"]["next_allowed_direction"], "BEARISH")
+        self.assertEqual(bullish.call_args_list[0].kwargs["enabled"], True)
+        self.assertEqual(bearish.call_args_list[0].kwargs["enabled"], True)
+        self.assertEqual(bullish.call_args_list[1].kwargs["enabled"], False)
+        self.assertEqual(bearish.call_args_list[1].kwargs["enabled"], True)
+        self.assertFalse(second["bullish_engine"]["active"])
+        self.assertTrue(second["bearish_engine"]["active"])
 
     def test_coordinator_starts_with_first_confirmed_side_then_strictly_alternates(self):
         state = default_coordinator_state()
