@@ -11,8 +11,8 @@ from vertex_detection import confirmed_inverse_pivot_highs
 from vertex_detection import MIN_VERTEX_INTERVAL_SEC
 
 ENGINE_ID = "VERTEX_BULLISH_ENGINE_V3"
-MIN_PIVOT_REVERSAL_PCT = 0.30
-MIN_DIRECTION_CHANGE_PCT = 0.30
+MIN_PIVOT_REVERSAL_PCT = 0.25
+MIN_DIRECTION_CHANGE_PCT = 0.20
 MAX_PIVOT_HISTORY = 2000
 
 
@@ -74,7 +74,7 @@ def _engine_state(raw):
     return state
 
 
-def _bullish_pivot_event(previous, latest, change_pct):
+def _bullish_pivot_event(previous, latest, change_pct, min_direction_change_pct=MIN_DIRECTION_CHANGE_PCT):
     return {
         "engine_id": ENGINE_ID,
         "direction": "BULLISH",
@@ -91,7 +91,7 @@ def _bullish_pivot_event(previous, latest, change_pct):
         "reason": (
             f"새 역피봇 고점 {latest['price']:.4f}이 이전 "
             f"{previous['price']:.4f}보다 {change_pct:+.4f}% 상승 "
-            f"(최소 {MIN_DIRECTION_CHANGE_PCT:.2f}% 충족) — BULLISH"
+            f"(최소 {min_direction_change_pct:.2f}% 충족) — BULLISH"
         ),
     }
 
@@ -135,6 +135,7 @@ def _bullish_rapid_event(rapid_move, state, enabled):
 def analyze_bullish_engine(
     candles, *, state=None, enabled=True, rapid_move=None,
     min_pivot_reversal_pct=MIN_PIVOT_REVERSAL_PCT,
+    min_direction_change_pct=MIN_DIRECTION_CHANGE_PCT,
     minimum_pivot_timestamp=None,
 ):
     """Only higher confirmed inverse-pivot highs can produce BULLISH."""
@@ -154,15 +155,20 @@ def analyze_bullish_engine(
             "previous_pivot": previous,
             "latest_pivot": latest,
             "observed_pivot_count": 0,
-            "reason": "BULLISH 엔진 비활성/대기 — BEARISH 차례에는 계산과 기준점 갱신을 중지",
+            "reason": "BULLISH 엔진 설정 비활성 — 피봇 관측 및 신호 생성 중지",
         }
     configured_reversal = _number(
         min_pivot_reversal_pct, MIN_PIVOT_REVERSAL_PCT
     )
     if configured_reversal is None or not 0.05 <= configured_reversal <= 5.0:
         configured_reversal = MIN_PIVOT_REVERSAL_PCT
+    configured_direction_change = _number(
+        min_direction_change_pct, MIN_DIRECTION_CHANGE_PCT
+    )
+    if configured_direction_change is None or not 0.05 <= configured_direction_change <= 5.0:
+        configured_direction_change = MIN_DIRECTION_CHANGE_PCT
     detected = confirmed_inverse_pivot_highs(
-        candles, left_bars=3, right_bars=3,
+        candles, left_bars=3, right_bars=2,
         min_reversal_pct=configured_reversal,
     )
     history = _merge_pivots(
@@ -185,7 +191,7 @@ def analyze_bullish_engine(
             latest_pivot = eligible_history[-1]
             prior_pivots = [
                 item for item in eligible_history[:-1]
-                if latest_pivot["timestamp"] - item["timestamp"] >= 300.0
+                if latest_pivot["timestamp"] - item["timestamp"] >= MIN_VERTEX_INTERVAL_SEC
             ]
             if prior_pivots:
                 baseline = dict(prior_pivots[-1])
@@ -232,10 +238,10 @@ def analyze_bullish_engine(
         change_pct = (latest["price"] / previous["price"] - 1.0) * 100.0
         direction_qualifies = (
             latest["price"] > previous["price"]
-            and change_pct >= MIN_DIRECTION_CHANGE_PCT - 1e-9
+            and change_pct >= configured_direction_change - 1e-9
         )
         if enabled and direction_qualifies:
-            event = _bullish_pivot_event(previous, latest, change_pct)
+            event = _bullish_pivot_event(previous, latest, change_pct, configured_direction_change)
 
     next_state["inverse_pivot_history"] = history
     next_state["previous_inverse_pivot_high"] = previous_baseline
@@ -260,10 +266,11 @@ def analyze_bullish_engine(
             if last_eligible_pivot_timestamp is not None else None
         ),
         "min_pivot_reversal_pct": configured_reversal,
+        "min_direction_change_pct": configured_direction_change,
         "reason": (
             event["reason"] if event else
             "BULLISH 엔진 비활성 — 기준점만 갱신" if not enabled else
-            f"주요 버텍스 최소 5분 간격 미충족 — {interval_filtered_count}개 후보 제외"
+            f"주요 버텍스 최소 3분 간격 미충족 — {interval_filtered_count}개 후보 제외"
             if interval_filtered_count else
             "역피봇 고점 상승 조건 대기"
         ),

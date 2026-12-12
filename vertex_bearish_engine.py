@@ -11,8 +11,8 @@ from vertex_detection import confirmed_pivot_lows
 from vertex_detection import MIN_VERTEX_INTERVAL_SEC
 
 ENGINE_ID = "VERTEX_BEARISH_ENGINE_V3"
-MIN_DIRECTION_CHANGE_PCT = 0.30
-MIN_PIVOT_REVERSAL_PCT = 0.30
+MIN_DIRECTION_CHANGE_PCT = 0.20
+MIN_PIVOT_REVERSAL_PCT = 0.25
 MAX_PIVOT_HISTORY = 2000
 
 
@@ -74,7 +74,7 @@ def _engine_state(raw):
     return state
 
 
-def _bearish_pivot_event(previous, latest, change_pct):
+def _bearish_pivot_event(previous, latest, change_pct, min_direction_change_pct=MIN_DIRECTION_CHANGE_PCT):
     return {
         "engine_id": ENGINE_ID,
         "direction": "BEARISH",
@@ -91,7 +91,7 @@ def _bearish_pivot_event(previous, latest, change_pct):
         "reason": (
             f"새 정피봇 저점 {latest['price']:.4f}이 이전 "
             f"{previous['price']:.4f}보다 {abs(change_pct):.4f}% 하락 "
-            f"(최소 {MIN_DIRECTION_CHANGE_PCT:.2f}% 충족) — BEARISH"
+            f"(최소 {min_direction_change_pct:.2f}% 충족) — BEARISH"
         ),
     }
 
@@ -135,6 +135,7 @@ def _bearish_rapid_event(rapid_move, state, enabled):
 def analyze_bearish_engine(
     candles, *, state=None, enabled=True, rapid_move=None,
     min_pivot_reversal_pct=MIN_PIVOT_REVERSAL_PCT,
+    min_direction_change_pct=MIN_DIRECTION_CHANGE_PCT,
     minimum_pivot_timestamp=None,
 ):
     """Only lower confirmed standard-pivot lows can produce BEARISH."""
@@ -154,15 +155,20 @@ def analyze_bearish_engine(
             "previous_pivot": previous,
             "latest_pivot": latest,
             "observed_pivot_count": 0,
-            "reason": "BEARISH 엔진 비활성/대기 — BULLISH 차례에는 계산과 기준점 갱신을 중지",
+            "reason": "BEARISH 엔진 설정 비활성 — 피봇 관측 및 신호 생성 중지",
         }
     configured_reversal = _number(
         min_pivot_reversal_pct, MIN_PIVOT_REVERSAL_PCT
     )
     if configured_reversal is None or not 0.05 <= configured_reversal <= 5.0:
         configured_reversal = MIN_PIVOT_REVERSAL_PCT
+    configured_direction_change = _number(
+        min_direction_change_pct, MIN_DIRECTION_CHANGE_PCT
+    )
+    if configured_direction_change is None or not 0.05 <= configured_direction_change <= 5.0:
+        configured_direction_change = MIN_DIRECTION_CHANGE_PCT
     detected = confirmed_pivot_lows(
-        candles, left_bars=3, right_bars=3,
+        candles, left_bars=3, right_bars=2,
         min_reversal_pct=configured_reversal,
     )
     history = _merge_pivots(
@@ -185,7 +191,7 @@ def analyze_bearish_engine(
             latest_pivot = eligible_history[-1]
             prior_pivots = [
                 item for item in eligible_history[:-1]
-                if latest_pivot["timestamp"] - item["timestamp"] >= 300.0
+                if latest_pivot["timestamp"] - item["timestamp"] >= MIN_VERTEX_INTERVAL_SEC
             ]
             if prior_pivots:
                 baseline = dict(prior_pivots[-1])
@@ -232,10 +238,10 @@ def analyze_bearish_engine(
         change_pct = (latest["price"] / previous["price"] - 1.0) * 100.0
         direction_qualifies = (
             latest["price"] < previous["price"]
-            and abs(change_pct) >= MIN_DIRECTION_CHANGE_PCT - 1e-9
+            and abs(change_pct) >= configured_direction_change - 1e-9
         )
         if enabled and direction_qualifies:
-            event = _bearish_pivot_event(previous, latest, change_pct)
+            event = _bearish_pivot_event(previous, latest, change_pct, configured_direction_change)
 
     next_state["standard_pivot_low_history"] = history
     next_state["previous_standard_pivot_low"] = previous_baseline
@@ -259,10 +265,12 @@ def analyze_bearish_engine(
             last_eligible_pivot_timestamp
             if last_eligible_pivot_timestamp is not None else None
         ),
+        "min_pivot_reversal_pct": configured_reversal,
+        "min_direction_change_pct": configured_direction_change,
         "reason": (
             event["reason"] if event else
             "BEARISH 엔진 비활성 — 기준점만 갱신" if not enabled else
-            f"주요 버텍스 최소 5분 간격 미충족 — {interval_filtered_count}개 후보 제외"
+            f"주요 버텍스 최소 3분 간격 미충족 — {interval_filtered_count}개 후보 제외"
             if interval_filtered_count else
             "정피봇 저점 하락 조건 대기"
         ),

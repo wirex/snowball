@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.09
+# Version: 12.12.10
 # 12.12.09: Apply the shared V3 split-pivot engines and direction coordinator to KOR KODEX 200 as well as USA SOXL.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
@@ -191,7 +191,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.12.09"
+VERSION = "12.12.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -629,7 +629,13 @@ LIVE_CONFIG = {
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
-    "VERTEX_REVERSAL_PERCENT": 0.3,   # USA SOXL 역피봇 ZigZag 반전 기준 (%)
+    "VERTEX_REVERSAL_PERCENT": 0.25,  # Legacy SETTING alias for USA_VERTEX_REVERSAL_PERCENT
+    "KOR_VERTEX_REVERSAL_PERCENT": 0.18,
+    "KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15,
+    "USA_VERTEX_REVERSAL_PERCENT": 0.25,
+    "USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.20,
+    "KOR_VERTEX_BULLISH_ENABLED": True,
+    "KOR_VERTEX_BEARISH_ENABLED": True,
     "USA_VERTEX_BULLISH_ENABLED": True,
     "USA_VERTEX_BEARISH_ENABLED": True,
     "HARD_STOP_PERCENT": 1.50,          # 국장 하드스탑 (%)
@@ -4230,26 +4236,62 @@ def sync_sheet_settings():
                     interval_sec=300,
                 )
 
-        # 12.10.36: USA SOXL inverse-pivot ZigZag reversal threshold from SETTING.
-        # Accept 0.05~5.0%; blank/missing/invalid values preserve the last valid value.
-        if "VERTEX_REVERSAL_PERCENT" in row:
-            _raw_vertex_reversal_pct = row.get("VERTEX_REVERSAL_PERCENT")
-            if _raw_vertex_reversal_pct is not None and str(_raw_vertex_reversal_pct).strip():
-                _vertex_reversal_pct = parse_num(_raw_vertex_reversal_pct, float("nan"))
-                if math.isfinite(_vertex_reversal_pct) and 0.05 <= _vertex_reversal_pct <= 5.0:
-                    if float(LIVE_CONFIG.get("VERTEX_REVERSAL_PERCENT", 0.3) or 0.0) != _vertex_reversal_pct:
-                        LIVE_CONFIG["VERTEX_REVERSAL_PERCENT"] = float(_vertex_reversal_pct)
-                        updated_keys.append(f"VertexReversal={_vertex_reversal_pct:g}%")
+        # 12.12.10: VERTEX_DETECTION_V3.1 per-market pivot/reversal thresholds.
+        # Legacy VERTEX_REVERSAL_PERCENT remains an alias for the USA reversal setting.
+        _vertex_numeric_settings = (
+            ("KOR_VERTEX_REVERSAL_PERCENT", 0.18),
+            ("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.15),
+            ("USA_VERTEX_REVERSAL_PERCENT", 0.25),
+            ("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.20),
+        )
+        for _vertex_key, _vertex_default in _vertex_numeric_settings:
+            _raw_vertex_value = row.get(_vertex_key)
+            if _raw_vertex_value is None or not str(_raw_vertex_value).strip():
+                continue
+            _vertex_value = parse_num(_raw_vertex_value, float("nan"))
+            if math.isfinite(_vertex_value) and 0.05 <= _vertex_value <= 5.0:
+                if float(LIVE_CONFIG.get(_vertex_key, _vertex_default)) != float(_vertex_value):
+                    LIVE_CONFIG[_vertex_key] = float(_vertex_value)
+                    updated_keys.append(f"{_vertex_key}={_vertex_value:g}%")
+                if _vertex_key == "USA_VERTEX_REVERSAL_PERCENT":
+                    LIVE_CONFIG["VERTEX_REVERSAL_PERCENT"] = float(_vertex_value)
+            else:
+                log_event_keepalive(
+                    f"SETTING_INVALID_{_vertex_key}",
+                    f"⚠️ [SETTING] {_vertex_key} 값 오류({_raw_vertex_value!r}) — 0.05~5.0 범위 필요, 마지막 정상값 유지",
+                    interval_sec=300,
+                )
+
+        if (
+            "USA_VERTEX_REVERSAL_PERCENT" not in row
+            and "VERTEX_REVERSAL_PERCENT" in row
+        ):
+            _raw_legacy_vertex_reversal = row.get("VERTEX_REVERSAL_PERCENT")
+            if _raw_legacy_vertex_reversal is not None and str(_raw_legacy_vertex_reversal).strip():
+                _legacy_vertex_reversal = parse_num(
+                    _raw_legacy_vertex_reversal, float("nan")
+                )
+                if math.isfinite(_legacy_vertex_reversal) and 0.05 <= _legacy_vertex_reversal <= 5.0:
+                    # 0.30% was the prior release default, not an explicit V3.1
+                    # tuning override. Migrate that default to the agreed 0.25%.
+                    _migrated_usa_reversal = (
+                        0.25 if abs(_legacy_vertex_reversal - 0.30) < 1e-9
+                        else float(_legacy_vertex_reversal)
+                    )
+                    LIVE_CONFIG["VERTEX_REVERSAL_PERCENT"] = _migrated_usa_reversal
+                    LIVE_CONFIG["USA_VERTEX_REVERSAL_PERCENT"] = _migrated_usa_reversal
+                    updated_keys.append(f"USA_VERTEX_REVERSAL_PERCENT={_migrated_usa_reversal:g}% (legacy alias)")
                 else:
                     log_event_keepalive(
                         "SETTING_INVALID_VERTEX_REVERSAL_PERCENT",
-                        f"⚠️ [SETTING] VERTEX_REVERSAL_PERCENT 값 오류({_raw_vertex_reversal_pct!r}) "
-                        "— 0.05~5.0 범위 필요, 마지막 정상값 유지",
+                        f"⚠️ [SETTING] VERTEX_REVERSAL_PERCENT 값 오류({_raw_legacy_vertex_reversal!r}) — 0.05~5.0 범위 필요, 마지막 정상값 유지",
                         interval_sec=300,
                     )
 
-        # 12.12.04: Independently enable/disable the USA BULLISH and BEARISH engines.
+        # Each market's two VERTEX V3.1 side engines can be independently disabled.
         for _vertex_engine_key in (
+            "KOR_VERTEX_BULLISH_ENABLED",
+            "KOR_VERTEX_BEARISH_ENABLED",
             "USA_VERTEX_BULLISH_ENABLED",
             "USA_VERTEX_BEARISH_ENABLED",
         ):
@@ -13112,11 +13154,12 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
-        "USA SOXL: independent BULLISH inverse-high engine + independent BEARISH standard-low engine + alternation coordinator; 0.30% minimum pivot change; " 
+        "AUTO DIRECTION/ENTRY: KOR KODEX 200 completed 1m bars / USA SOXL completed 1m bars / "
+        "KOR/USA VERTEX_DETECTION_V3.1: market-specific 0.18/0.15% KOR and 0.25/0.20% USA thresholds; 4L/2R pivots, 3m spacing, both engines observe; "
+        "USA SOXL: independent BULLISH inverse-high engine + independent BEARISH standard-low engine + alternation coordinator; "
         "the coordinator accepts the first confirmed side, then alternates BULLISH → BEARISH → BULLISH; six ETF score is reference-only. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
-        "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
+        "Both markets use VERTEX_DETECTION_V3.1 with continuous two-side observation and strict alternating signal admission. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
     )
     _auto_startup_label = "OFF (재시작 시 항상 안전 기본값)"

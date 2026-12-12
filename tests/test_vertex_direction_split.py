@@ -38,7 +38,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             return_value=[latest],
         ):
             result = bullish_engine.analyze_bullish_engine(
-                [{"timestamp": 400, "high": 101, "low": 99, "close": 100}],
+                [{"timestamp": 280, "high": 101, "low": 99, "close": 100}],
                 state=state,
             )
         self.assertEqual(result["event"]["direction"], "BULLISH")
@@ -66,6 +66,34 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(result["event"]["trigger_type"], "LOWER_STANDARD_PIVOT_LOW")
         self.assertEqual(result["engine_id"], "VERTEX_BEARISH_ENGINE_V3")
         self.assertNotIn("BULLISH", result["event"]["direction"])
+
+    def test_market_specific_direction_thresholds_accept_kor_move_but_reject_usa_move(self):
+        previous = pivot(100, 100.0)
+        latest = pivot(280, 100.18, 1)
+        state = {
+            "last_inverse_pivot_high": previous,
+            "previous_inverse_pivot_high": pivot(50, 99.0),
+            "inverse_pivot_history": [pivot(50, 99.0), previous],
+        }
+        candles = [{"timestamp": 280, "high": 101, "low": 99, "close": 100}]
+        with patch.object(
+            bullish_engine, "confirmed_inverse_pivot_highs", return_value=[latest]
+        ):
+            kor = bullish_engine.analyze_bullish_engine(
+                candles, state=state, min_pivot_reversal_pct=0.18,
+                min_direction_change_pct=0.15,
+            )
+        with patch.object(
+            bullish_engine, "confirmed_inverse_pivot_highs", return_value=[latest]
+        ):
+            usa = bullish_engine.analyze_bullish_engine(
+                candles, state=state, min_pivot_reversal_pct=0.25,
+                min_direction_change_pct=0.20,
+            )
+        self.assertEqual(kor["event"]["direction"], "BULLISH")
+        self.assertIsNone(usa["event"])
+        self.assertEqual(kor["min_direction_change_pct"], 0.15)
+        self.assertEqual(usa["min_direction_change_pct"], 0.20)
 
     def test_disabling_bearish_engine_freezes_its_state_and_suppresses_its_event(self):
         previous = pivot(100, 100.0)
@@ -115,7 +143,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             result["state"]["last_inverse_pivot_high"]["price"], 100.0
         )
 
-    def test_coordinator_turn_activates_only_the_expected_side_engine(self):
+    def test_coordinator_observes_both_engines_but_admits_only_the_alternating_side(self):
         import vertex_direction_coordinator as coordinator_module
 
         def result(engine_id, direction, enabled, event_value=None):
@@ -162,37 +190,37 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(first["coordinator"]["state"]["next_allowed_direction"], "BEARISH")
         self.assertEqual(bullish.call_args_list[0].kwargs["enabled"], True)
         self.assertEqual(bearish.call_args_list[0].kwargs["enabled"], True)
-        self.assertEqual(bullish.call_args_list[1].kwargs["enabled"], False)
+        self.assertEqual(bullish.call_args_list[1].kwargs["enabled"], True)
         self.assertEqual(bearish.call_args_list[1].kwargs["enabled"], True)
         self.assertEqual(bullish.call_args_list[0].kwargs["min_pivot_reversal_pct"], 0.65)
-        self.assertFalse(second["bullish_engine"]["active"])
+        self.assertTrue(second["bullish_engine"]["active"])
         self.assertTrue(second["bearish_engine"]["active"])
 
-    def test_first_bullish_vertex_pair_requires_a_full_five_minute_gap(self):
+    def test_first_bullish_vertex_pair_requires_a_full_three_minute_gap(self):
         close_but_too_soon = [
             pivot(100, 100.0),
-            pivot(399, 100.5, 1),
+            pivot(279, 100.5, 1),
         ]
         with patch.object(
             bullish_engine, "confirmed_inverse_pivot_highs",
             return_value=close_but_too_soon,
         ):
             too_soon = bullish_engine.analyze_bullish_engine(
-                [{"timestamp": 399, "high": 101, "low": 99, "close": 100}],
+                [{"timestamp": 279, "high": 101, "low": 99, "close": 100}],
                 state=None,
             )
         self.assertIsNone(too_soon["event"])
         self.assertEqual(
-            too_soon["state"]["last_inverse_pivot_high"]["timestamp"], 399.0
+            too_soon["state"]["last_inverse_pivot_high"]["timestamp"], 279.0
         )
 
-        exactly_five_minutes = [
+        exactly_three_minutes = [
             pivot(100, 100.0),
-            pivot(400, 100.5, 1),
+            pivot(280, 100.5, 1),
         ]
         with patch.object(
             bullish_engine, "confirmed_inverse_pivot_highs",
-            return_value=exactly_five_minutes,
+            return_value=exactly_three_minutes,
         ):
             at_boundary = bullish_engine.analyze_bullish_engine(
                 [{"timestamp": 400, "high": 101, "low": 99, "close": 100}],
@@ -200,7 +228,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             )
         self.assertEqual(at_boundary["event"]["direction"], "BULLISH")
         self.assertEqual(at_boundary["event"]["previous_pivot"]["timestamp"], 100.0)
-        self.assertEqual(at_boundary["event"]["latest_pivot"]["timestamp"], 400.0)
+        self.assertEqual(at_boundary["event"]["latest_pivot"]["timestamp"], 280.0)
 
     def test_bearish_engine_suppresses_a_pivot_before_the_minimum_vertex_timestamp(self):
         previous = pivot(100, 100.0)
@@ -265,7 +293,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(result["state"]["last_inverse_pivot_high"]["timestamp"], 100.0)
         self.assertEqual(result["minimum_interval_filtered_count"], 1)
 
-    def test_coordinator_enforces_five_minute_spacing_for_pivots_only(self):
+    def test_coordinator_enforces_three_minute_spacing_for_pivots_only(self):
         first = coordinate_direction_signals(
             event("BULLISH", "bull-first", 100),
             None,
@@ -273,7 +301,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         )
         too_close = coordinate_direction_signals(
             None,
-            event("BEARISH", "bear-too-close", 399),
+            event("BEARISH", "bear-too-close", 279),
             state=first["state"],
         )
         self.assertIsNone(too_close["event"])
@@ -284,12 +312,12 @@ class IndependentVertexEngineTests(unittest.TestCase):
 
         at_boundary = coordinate_direction_signals(
             None,
-            event("BEARISH", "bear-five-minutes", 400),
+            event("BEARISH", "bear-three-minutes", 280),
             state=too_close["state"],
         )
         self.assertEqual(at_boundary["event"]["direction"], "BEARISH")
         self.assertEqual(
-            at_boundary["state"]["last_confirmed_vertex_timestamp"], 400.0
+            at_boundary["state"]["last_confirmed_vertex_timestamp"], 280.0
         )
 
         rapid = event("BEARISH", "bear-rapid", 200)
@@ -352,7 +380,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         )
         self.assertEqual(
             bearish.call_args.kwargs["minimum_pivot_timestamp"],
-            1300.0,
+            1180.0,
         )
 
     def test_split_adapter_advances_global_gap_clock_for_a_non_directional_pivot(self):
@@ -481,6 +509,29 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(waiting["state"]["next_allowed_direction"], "BEARISH")
         self.assertEqual(waiting["status"], "EXPECTED_ENGINE_DISABLED")
 
+
+    def test_v31_market_threshold_defaults_and_runtime_wiring_are_separate(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        server = (root / "server.py").read_text(encoding="utf-8")
+        runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
+        self.assertIn('"KOR_VERTEX_REVERSAL_PERCENT": 0.18', server)
+        self.assertIn('"KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15', server)
+        self.assertIn('"USA_VERTEX_REVERSAL_PERCENT": 0.25', server)
+        self.assertIn('"USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.20', server)
+        kor_start = runtime.index("def _market_regime_kor_vertex_detection_snapshot(")
+        kor_end = runtime.index("\ndef _market_regime_kor_result(", kor_start)
+        kor = runtime[kor_start:kor_end]
+        usa_start = runtime.index("def _market_regime_usa_vertex_detection_snapshot(")
+        usa_end = runtime.index("\ndef _market_regime_usa_soxl_reference_quote(", usa_start)
+        usa = runtime[usa_start:usa_end]
+        self.assertIn('live_config.get("KOR_VERTEX_REVERSAL_PERCENT"), 0.18', kor)
+        self.assertIn('live_config.get("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.15', kor)
+        self.assertIn('live_config.get("USA_VERTEX_REVERSAL_PERCENT"', usa)
+        self.assertIn('live_config.get("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.20', usa)
+        self.assertIn("minimum_bars = 6", usa)
+        self.assertIn("if count < 6:", kor)
 
     def test_kor_official_direction_uses_kodeX_vertex_v3_not_composite_score(self):
         from pathlib import Path

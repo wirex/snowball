@@ -36,67 +36,68 @@ def pivot(timestamp, index, price):
 
 
 class VertexDetectionV3Tests(unittest.TestCase):
-    def test_inverse_high_and_standard_low_wait_for_three_completed_right_bars(self):
+    def test_inverse_high_and_standard_low_wait_for_two_completed_right_bars(self):
         lows = [95, 94, 93, 92, 94, 96, 95]
         highs = [100, 101, 102, 103, 102, 101, 100]
         bars = make_bars(highs, lows, [99.5] * len(lows))
         self.assertEqual(
-            confirmed_pivot_lows(bars[:6], left_bars=3, right_bars=3),
+            confirmed_pivot_lows(bars[:5], left_bars=3, right_bars=2),
             [],
         )
-        pivots = confirmed_pivot_lows(bars, left_bars=3, right_bars=3)
+        pivots = confirmed_pivot_lows(bars, left_bars=3, right_bars=2)
         self.assertEqual(len(pivots), 1)
         self.assertEqual(pivots[0]["index"], 3)
         self.assertEqual(pivots[0]["price"], 92.0)
         self.assertEqual(
-            confirmed_inverse_pivot_highs(bars[:6], left_bars=3, right_bars=3),
+            confirmed_inverse_pivot_highs(bars[:5], left_bars=3, right_bars=2),
             [],
         )
 
-    def test_inverse_high_pivot_requires_three_right_bars_and_03_percent_reversal(self):
+    def test_inverse_high_pivot_requires_two_right_bars_and_03_percent_reversal(self):
         highs = [95.0, 96.0, 97.0, 100.0, 99.8, 99.7, 99.6]
         lows = [94.0, 95.0, 96.0, 98.0, 98.0, 98.0, 98.0]
         closes = [95.0, 96.0, 97.0, 99.5, 99.3, 99.2, 99.6]
         bars = make_bars(highs, lows, closes)
         self.assertEqual(
             confirmed_inverse_pivot_highs(
-                bars[:6], left_bars=3, right_bars=3, min_reversal_pct=0.30
+                bars[:5], left_bars=3, right_bars=2, min_reversal_pct=0.30
             ),
             [],
         )
         pivots = confirmed_inverse_pivot_highs(
-            bars, left_bars=3, right_bars=3, min_reversal_pct=0.30
+            bars[:6], left_bars=3, right_bars=2, min_reversal_pct=0.30
         )
         self.assertEqual(len(pivots), 1)
         self.assertEqual(pivots[0]["index"], 3)
         self.assertEqual(pivots[0]["price"], 100.0)
 
-    def test_mirrored_low_pivot_requires_three_right_bars_and_03_percent_rebound(self):
+    def test_mirrored_low_pivot_requires_two_right_bars_and_03_percent_rebound(self):
         lows = [95.0, 94.0, 93.0, 92.0, 92.10, 92.15, 92.20]
         highs = [96.0, 95.0, 94.0, 93.0, 93.0, 93.0, 93.0]
-        closes = [95.0, 94.0, 93.0, 92.50, 92.15, 92.22, 92.30]
+        closes = [95.0, 94.0, 93.0, 92.50, 92.15, 92.30, 92.30]
         bars = make_bars(highs, lows, closes)
         self.assertEqual(
             confirmed_zigzag_pivot_lows(
-                bars[:6], left_bars=3, right_bars=3, min_reversal_pct=0.30
+                bars[:5], left_bars=3, right_bars=2, min_reversal_pct=0.30
             ),
             [],
         )
         pivots = confirmed_zigzag_pivot_lows(
-            bars, left_bars=3, right_bars=3, min_reversal_pct=0.30
+            bars[:6], left_bars=3, right_bars=2, min_reversal_pct=0.30
         )
         self.assertEqual(len(pivots), 1)
         self.assertEqual(pivots[0]["index"], 3)
         self.assertEqual(pivots[0]["price"], 92.0)
 
-        insufficient_rebound = make_bars(
-            highs, lows, closes[:-1] + [92.25]
-        )
+        insufficient_closes = list(closes)
+        insufficient_closes[5] = 92.25
+        insufficient_closes[6] = 92.25
+        insufficient_rebound = make_bars(highs, lows, insufficient_closes)
         self.assertEqual(
             confirmed_zigzag_pivot_lows(
                 insufficient_rebound,
                 left_bars=3,
-                right_bars=3,
+                right_bars=2,
                 min_reversal_pct=0.30,
             ),
             [],
@@ -121,12 +122,35 @@ class VertexDetectionV3Tests(unittest.TestCase):
         self.assertEqual([item["index"] for item in pivots], [3, 10])
         self.assertEqual([item["price"] for item in pivots], [92.0, 92.6])
 
-    def test_v3_waits_when_only_six_completed_bars_are_available(self):
-        bars = make_bars([99.8, 100.2, 101.0, 102.0, 101.8, 101.5])
+    def test_legacy_v3_helper_applies_market_reversal_threshold_to_inverse_highs(self):
+        from unittest.mock import patch
+
+        bars = make_bars(
+            [99.0, 100.0, 101.0, 102.0, 101.0, 100.0],
+            lows=[98.0, 97.0, 96.0, 95.0, 96.0, 97.0],
+            closes=[98.5, 99.5, 100.5, 101.5, 100.5, 99.5],
+        )
+        with patch(
+            "vertex_detection.confirmed_inverse_pivot_highs", return_value=[]
+        ) as high_detector:
+            result = analyze_vertex_detection_v3(
+                bars, 99.5, previous_direction="BULLISH",
+                min_reversal_pct=0.18, min_direction_change_pct=0.15,
+            )
+        self.assertEqual(result["timeframe"], "1M_4L_2R")
+        self.assertAlmostEqual(result["minimum_direction_change_pct"], 0.15)
+        self.assertEqual(
+            high_detector.call_args.kwargs["min_reversal_pct"], 0.18
+        )
+        self.assertIn("6-bar pivots", result["diagnostic"])
+        self.assertIn("right=2", result["diagnostic"])
+
+    def test_v3_waits_when_only_five_completed_bars_are_available(self):
+        bars = make_bars([99.8, 100.2, 101.0, 102.0, 101.8])
         result = analyze_vertex_detection_v3(bars, 101.5, previous_direction="BULLISH")
         self.assertEqual(result["direction"], "BULLISH")
-        self.assertIn("6/7", result["reason"])
-        self.assertEqual(result["timeframe"], "1M_4L_3R")
+        self.assertIn("5/6", result["reason"])
+        self.assertEqual(result["timeframe"], "1M_4L_2R")
 
     def test_higher_confirmed_inverse_pivot_establishes_bullish(self):
         bars = make_bars([99.5] * 7, lows=[98.0] * 7, closes=[99.4] * 7)
@@ -261,7 +285,7 @@ class VertexDetectionV3Tests(unittest.TestCase):
             previous_pivot_low=previous,
             pivot_low_history=[previous, latest],
         )
-        self.assertAlmostEqual(V3_MIN_DIRECTION_CHANGE_PCT, 0.30)
+        self.assertAlmostEqual(V3_MIN_DIRECTION_CHANGE_PCT, 0.20)
         self.assertEqual(result["direction"], "BULLISH")
         self.assertFalse(result["direction_changed"])
         self.assertEqual(result["entry_direction"], "")

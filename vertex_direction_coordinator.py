@@ -21,7 +21,7 @@ from vertex_detection import MIN_VERTEX_INTERVAL_SEC
 
 STRATEGY_ID = "VERTEX_DETECTION_V3"  # Keep the existing platform event contract.
 COORDINATOR_ID = "VERTEX_DIRECTION_COORDINATOR_V1"
-MIN_DIRECTION_CHANGE_PCT = 0.30
+MIN_DIRECTION_CHANGE_PCT = 0.20
 
 
 def _number(value, default=None):
@@ -205,15 +205,15 @@ def analyze_usa_vertex_detection_split(
     candles, *, soxl_price, source_key="",
     bullish_state=None, bearish_state=None, coordinator_state=None,
     bullish_enabled=True, bearish_enabled=True, rapid_move=None,
-    min_pivot_reversal_pct=0.30,
+    min_pivot_reversal_pct=0.25, min_direction_change_pct=MIN_DIRECTION_CHANGE_PCT,
 ):
-    """Run only the side whose turn the coordinator expects; the other engine is paused."""
+    """Observe both configured engines continuously; the coordinator admits only the alternating side."""
     saved_coordinator = (
         deepcopy(coordinator_state) if isinstance(coordinator_state, dict)
         else default_coordinator_state()
     )
     # Migrate legacy coordinator snapshots from the newest persisted high/low
-    # pivot. This preserves the global five-minute spacing clock across restarts.
+    # pivot. This preserves the global three-minute spacing clock across restarts.
     if _number(saved_coordinator.get("last_confirmed_vertex_timestamp")) is None:
         persisted_pivot_timestamps = []
         for side_state, pivot_key in (
@@ -250,22 +250,28 @@ def analyze_usa_vertex_detection_split(
         "BULLISH" if last_emitted == "BEARISH" else "ANY"
     )
 
-    # First signal: either configured side may establish the starting direction.
-    # Thereafter, only the next side runs; the previous side is fully paused,
-    # including its pivot calculations and state/baseline updates.
-    bullish_active = bool(bullish_enabled) and expected in {"ANY", "BULLISH"}
-    bearish_active = bool(bearish_enabled) and expected in {"ANY", "BEARISH"}
+    # Both configured sides keep detecting and advancing their independent pivot baselines.
+    # The coordinator below—not the engines—enforces the next alternating signal side.
+    bullish_active = bool(bullish_enabled)
+    bearish_active = bool(bearish_enabled)
+    configured_direction_change = _number(
+        min_direction_change_pct, MIN_DIRECTION_CHANGE_PCT
+    )
+    if configured_direction_change is None or not 0.05 <= configured_direction_change <= 5.0:
+        configured_direction_change = MIN_DIRECTION_CHANGE_PCT
 
     bullish = analyze_bullish_engine(
         candles, state=bullish_state,
         enabled=bullish_active, rapid_move=rapid_move,
         min_pivot_reversal_pct=min_pivot_reversal_pct,
+        min_direction_change_pct=configured_direction_change,
         minimum_pivot_timestamp=minimum_pivot_timestamp,
     )
     bearish = analyze_bearish_engine(
         candles, state=bearish_state,
         enabled=bearish_active, rapid_move=rapid_move,
         min_pivot_reversal_pct=min_pivot_reversal_pct,
+        min_direction_change_pct=configured_direction_change,
         minimum_pivot_timestamp=minimum_pivot_timestamp,
     )
     bullish["configured_enabled"] = bool(bullish_enabled)
@@ -276,8 +282,8 @@ def analyze_usa_vertex_detection_split(
     coordinated = coordinate_direction_signals(
         bullish.get("event"), bearish.get("event"),
         state=saved_coordinator,
-        bullish_enabled=bullish_active,
-        bearish_enabled=bearish_active,
+        bullish_enabled=bool(bullish_enabled),
+        bearish_enabled=bool(bearish_enabled),
     )
     coordinated_state = coordinated.get("state")
     if isinstance(coordinated_state, dict):
@@ -367,7 +373,7 @@ def analyze_usa_vertex_detection_split(
     )
     vertex = {
         "algorithm": "VERTEX_DIRECTION_SPLIT_V1",
-        "timeframe": "1M_4L_3R",
+        "timeframe": "1M_4L_2R",
         "ready": direction in {"BULLISH", "BEARISH"},
         "direction": direction,
         "previous_direction": previous_direction,
@@ -388,7 +394,8 @@ def analyze_usa_vertex_detection_split(
         "pivot_low_count": len(bearish.get("pivot_history", [])),
         "high_change_pct": high_change_pct,
         "low_change_pct": low_change_pct,
-        "minimum_direction_change_pct": MIN_DIRECTION_CHANGE_PCT,
+        "minimum_direction_change_pct": configured_direction_change,
+        "min_pivot_reversal_pct": _number(min_pivot_reversal_pct, 0.0),
         "minimum_vertex_interval_sec": MIN_VERTEX_INTERVAL_SEC,
         "coordinator_status": coordinated["status"],
         "next_allowed_direction": coordinated["state"]["next_allowed_direction"],
@@ -404,7 +411,8 @@ def analyze_usa_vertex_detection_split(
             f"| {BEARISH_ENGINE_ID}="
             f"{'CONFIG_ON' if bearish_enabled else 'CONFIG_OFF'}/"
             f"{'ACTIVE' if bearish_active else 'PAUSED'} "
-            f"| pivot=4L/3R | min_reversal={MIN_DIRECTION_CHANGE_PCT:.2f}% "
+            f"| pivot=4L/2R | min_reversal={_number(min_pivot_reversal_pct, 0.0):.2f}% "
+            f"| min_direction_change={configured_direction_change:.2f}% "
             f"| min_vertex_gap={MIN_VERTEX_INTERVAL_SEC / 60.0:.0f}m "
             f"| rapid=1/2/3m"
         ),
