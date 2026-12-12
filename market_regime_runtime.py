@@ -3467,10 +3467,15 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
     structure_immediate = bool(
-        mode in {"KOR", "USA"}
-        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
-        and result.get("structure_confirmed")
-    )
+        (
+            mode == "USA"
+            and str(result.get("direction_source") or "") == USA_STEADY_TREND_REVERSAL_V1_ID
+        )
+        or (
+            mode == "KOR"
+            and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
+        )
+    ) and bool(result.get("structure_confirmed"))
 
     # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
@@ -6201,7 +6206,7 @@ def _market_regime_usa_vertex_is_direction_reversal(vertex):
 
 
 def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
-    """Route confirmed Vertex pivots and rapid-move overrides through the order adapter."""
+    """Compatibility-named protected adapter; only STR V1.1 is accepted for USA."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -6229,7 +6234,14 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     # A strategy-ID change resets only candidate/dedup state. Platform holdings,
     # pending orders, and risk state remain owned by the execution layer.
     strategy_marker = str(trade_signal.get("strategy_id") or "").upper().strip()
-    if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
+    if strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID:
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        _market_regime_state_save()
+        if callable(globals().get("log_to_file")):
+            log_to_file(f"⚠️ [USA TRADE ADAPTER] unsupported strategy_id={strategy_marker} — fail closed")
+        return False
+    if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker
         market_state["usa_trade_signal_strategy"] = strategy_marker
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
@@ -6367,7 +6379,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                         action="BUY",
                         ticker=signal_entry_ticker,
                         direction=signal_entry_direction,
-                        reason_code=str(signal_entry.get("reason_code") or "VERTEX_DETECTION_ENTRY"),
+                        reason_code=str(signal_entry.get("reason_code") or "STR_V1_1_ENTRY"),
                         reason=str(signal_entry.get("reason") or trade_signal.get("reason") or ""),
                         signal_key=signal_setup_key,
                         confirmation="확정된 순방향 진입 신호 — AUTO·주문 가능 여부와 무관하게 판단 시점 기록",
@@ -6403,8 +6415,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     if callable(file_logger) and (is_new_vertex or is_bootstrap_vertex):
         file_logger(format_strategy_snapshot(trade_signal))
 
-    # Observer alert is independent of the trade event and order authorization.
-    structure_notifier = globals().get("_market_regime_notify_usa_vertex_detection")
+    # STR V1.1 owns official trade notifications; retired Vertex notices are disabled.
+    structure_notifier = None
     notice_delivered = not callable(structure_notifier)
     if callable(structure_notifier):
         notice_result = structure_notifier(signal, market_state)
@@ -6704,7 +6716,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 and held_ticker
                 and held_ticker == expected_held_ticker
                 and bool(position.get("exit_requested"))
-                and stale_exit_reason.startswith("USA_VERTEX_DETECTION:")
+                and stale_exit_reason.startswith(("USA_VERTEX_DETECTION:", "USA_STRATEGY:"))
             ):
                 position["exit_requested"] = False
                 position["exit_reason"] = ""
@@ -6750,7 +6762,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             or entry.get("signal_key")
             or source_key
         )
-        reason = f"USA_VERTEX_DETECTION:{exit_code}:{exit_event_key}"
+        reason = f"USA_STRATEGY:{exit_code}:{exit_event_key}"
         previous_reason = str(market_state.get("vertex_exit_requested_reason") or "")
         exit_sheet_key = (
             f"{exit_event_key}:SELL:{held_direction}:{event_direction}:{exit_code}"
@@ -6800,9 +6812,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "새 정피봇 저점 하락 확정 — SOXL 매도 후 SOXS 순방향 전환"
+                    "STR 상승 실패 반전 확정 — SOXL 매도 후 SOXS 순방향 전환"
                     if event_direction == "BEARISH"
-                    else "새 역피봇 고점 상승 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                    else "STR 상승 추세 눌림·돌파 확정 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
@@ -6939,7 +6951,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": str(entry.get("reason") or trade_signal.get("reason") or "Vertex Detection 방향 전환 신호"),
+        "reason": str(entry.get("reason") or trade_signal.get("reason") or "STR V1.1 방향 전환 신호"),
+        "direction_source": USA_STEADY_TREND_REVERSAL_V1_ID,
         "structure_confirmed": True,
     }
     before_direction = str(market_state.get("candidate_direction") or "")
@@ -6985,11 +6998,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         if not signal_already_sent or not sheet_already_written:
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
             pattern = (
-                "새 역피봇 고점 상승"
+                "완료 5분봉 상승 추세의 1분 눌림·돌파"
                 if entry_direction == "BULLISH"
-                else "새 정피봇 저점 하락"
-                if vertex.get("trigger_type") == "LOWER_STANDARD_PIVOT_LOW"
-                else "초기 방향 기준점 설정"
+                else "상승 고점 이후 반등 고점 실패"
             )
             event = make_trade_event(
                 trade_signal,
