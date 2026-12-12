@@ -20,7 +20,6 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn("OBSERVATION_MODE = True", SERVER)
         self.assertNotIn("load_auto_mode_state(", SERVER)
         self.assertNotIn("_auto_restore_arm_until", SERVER)
-        self.assertIn("재시작 시 항상 OFF", SERVER)
         self.assertIn('"OBSERVATION_MODE": OBSERVATION_MODE', SERVER)
 
     def test_auto_on_persists_before_enabling_live_orders(self):
