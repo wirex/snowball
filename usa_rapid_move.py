@@ -1,8 +1,8 @@
-"""Independent 1m/2m/3m rapid-move classifier for completed USA SOXL bars.
+"""First-priority 1m/2m/3m rapid-move classifier for completed USA SOXL bars.
 
-This module classifies completed-bar price movement only. The runtime consumes
-its result as an official Vertex override and routes any trade through the
-existing AUTO, account, session, order, and risk safeguards.
+This module classifies completed-bar price movement only. USA runtime evaluates
+it before STR V1.1; confirmed rapid moves use the shared protected trade adapter
+and retain AUTO, account, session, order, and risk safeguards.
 """
 from __future__ import annotations
 
