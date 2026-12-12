@@ -13155,7 +13155,7 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: USA RAPID MOVE V1 first on completed SOXL 1m bars (1/2/3m ±1.00/1.25/1.50%); STR V1.1 only when rapid classification is NORMAL. KOR VERTEX_DETECTION_V3 remains on KODEX 200 completed 1m bars. "
+        "AUTO DIRECTION/ENTRY: USA RAPID MOVE V1 first on completed SOXL 1m bars (1/2/3m ±1.00/1.25/1.50%); STR V1.1 only when rapid classification is NORMAL. KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars remains active. "
         "USA rapid BULLISH=SOXL BUY / BEARISH=SOXS BUY; RAPID_UP/RAPID_DOWN suppresses same-bar STR, MIXED/DATA_WAIT blocks STR. "
         "STR V1.1: completed 5m EMA5/EMA13, EMA5 slope and 8-bar efficiency; completed 1m EMA9 pullback + prior-3-bar breakout for BULLISH, failed rebound pivot for BEARISH. "
         "Six-ETF composite and USA FLASH CRASH are not official direction/order authorities. "
