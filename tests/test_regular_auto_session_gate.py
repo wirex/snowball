@@ -115,7 +115,8 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 11, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 10, 0)))
-        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 8, 59)))
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 7, 15, 8, 59)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 7, 15, 8, 59)))
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 7, 15, 9, 0)))
 
     def test_usa_weekends_and_exchange_holidays_remain_blocked(self):
