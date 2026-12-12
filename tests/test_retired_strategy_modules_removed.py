@@ -52,7 +52,7 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         strategy = (ROOT / "steady_trend_reversal_v1.py").read_text(encoding="utf-8")
         tick_start = runtime.index("def _market_regime_usa_tick(")
-        tick_end = runtime.index("\\ndef usa_market_regime_thread(", tick_start)
+        tick_end = runtime.index("\ndef usa_market_regime_thread(", tick_start)
         usa_tick = runtime[tick_start:tick_end]
         self.assertIn('ENGINE_ID = "STEADY_TREND_REVERSAL_V1"', strategy)
         self.assertIn("analyze_steady_trend_reversal_v1(", runtime)
@@ -61,7 +61,7 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", runtime)
 
         kor_start = runtime.index("def _market_regime_kor_tick(")
-        kor_end = runtime.index("\\ndef _market_regime_usa_flash_crash_snapshot(", kor_start)
+        kor_end = runtime.index("\ndef _market_regime_usa_flash_crash_snapshot(", kor_start)
         kor_tick = runtime[kor_start:kor_end]
         self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_tick)
         self.assertIn('STRATEGY_ID_V3 = "VERTEX_DETECTION_V3"', (ROOT / "vertex_detection.py").read_text(encoding="utf-8"))
