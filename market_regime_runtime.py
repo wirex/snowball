@@ -730,8 +730,7 @@ def _market_regime_market_state(mode, session_date):
                     market.get("last_confirmed_at") or ""
                 ),
                 "last_confirmed_direction_source": str(
-                    market.get("last_confirmed_direction_source")
-                    or ("VERTEX_DETECTION_V3" if mode == "USA" else "KOR_DECISION_ENGINE")
+                    market.get("last_confirmed_direction_source") or "VERTEX_DETECTION_V3"
                 ),
                 "last_confirmed_source_key": str(
                     market.get("last_confirmed_source_key") or ""
@@ -3657,7 +3656,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-        # KOR continues to use the original two-sample opposite-direction rule.
+        # KOR V3-confirmed pivot/rapid events bypass the retired score-based two-sample delay.
         if direction not in ("BULLISH", "BEARISH"):
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
@@ -6792,6 +6791,9 @@ def install_market_regime_runtime(namespace):
         "_market_regime_record_confirmed_direction", "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_usa_vertex_reset_for_process_start",
         "_market_regime_usa_vertex_filter_process_bars",
+        "_market_regime_kor_vertex_reset_for_process_start",
+        "_market_regime_kor_vertex_filter_process_bars",
+        "_market_regime_kor_vertex_detection_snapshot",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
         "_market_regime_usa_vertex_direction_result",
@@ -6841,6 +6843,8 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
         "USA_VERTEX_SOXL_MAX_BAR_AGE_SEC": USA_VERTEX_SOXL_MAX_BAR_AGE_SEC,
         "USA_VERTEX_PROCESS_START_TS": USA_VERTEX_PROCESS_START_TS,
+        "KOR_VERTEX_PROCESS_START_TS": KOR_VERTEX_PROCESS_START_TS,
+        "KOR_VERTEX_MAX_BAR_AGE_SEC": KOR_VERTEX_MAX_BAR_AGE_SEC,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
         "USA_VERTEX_COORDINATOR_ID": USA_VERTEX_COORDINATOR_ID,
         "default_usa_vertex_coordinator_state": default_usa_vertex_coordinator_state,
