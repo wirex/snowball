@@ -108,20 +108,25 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
         self.assertEqual(blocked["direction"], "BEARISH")
         self.assertEqual(blocked["status"], "ALTERNATION_WAIT")
 
-    def test_disabled_bearish_engine_suppresses_rapid_down_and_does_not_replay(self):
+    def test_disabled_bearish_engine_is_paused_then_handles_a_still_fresh_rapid_down_when_activated(self):
         bars = [{"timestamp": 1_800_000_240, "open": 50, "high": 51, "low": 49, "close": 50}]
         rapid = _rapid_down()
-        with patch.object(bearish_engine, "confirmed_pivot_lows", return_value=[]):
+        with patch.object(
+            bearish_engine, "confirmed_pivot_lows", return_value=[]
+        ) as detector:
             disabled = bearish_engine.analyze_bearish_engine(
                 bars, rapid_move=rapid, enabled=False,
             )
-            reenabled = bearish_engine.analyze_bearish_engine(
+            detector.assert_not_called()
+            activated = bearish_engine.analyze_bearish_engine(
                 bars, rapid_move=rapid, enabled=True, state=disabled["state"],
             )
         self.assertIsNone(disabled["event"])
-        self.assertIsNone(reenabled["event"])
+        self.assertEqual(disabled["state"]["last_rapid_source_key"], "")
+        self.assertEqual(activated["event"]["direction"], "BEARISH")
+        self.assertEqual(activated["event"]["event_type"], "RAPID_MOVE")
         self.assertEqual(
-            reenabled["state"]["last_rapid_source_key"], rapid["source_key"]
+            activated["state"]["last_rapid_source_key"], rapid["source_key"]
         )
 
     def test_runtime_routes_rapid_move_to_split_engines_not_legacy_bypass(self):
