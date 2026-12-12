@@ -9,9 +9,13 @@ trade_journal.json.tmp
 *.log
 server.log
 
-# Runtime logs and market-data research files must remain local
+# Runtime logs and generated market/research data must remain local
 logs/
-kis_csv_data/
+nohup.out
+*.csv
+*.zip
+!tests/**/*.csv
+!tests/**/*.zip
 
 # 가상환경 및 캐시 파일
 .venv*/
