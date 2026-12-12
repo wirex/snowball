@@ -599,6 +599,7 @@ def handle_telegram_command(text, chat_id):
                 "[공통] AUTO1 또는 AUTO2 중 하나라도 ON이면 자동 KIS 잔고조회·자동주문·자동 체결대조 허용",
                 "[공통] 두 스위치가 모두 OFF일 때만 공통 자동 KIS 게이트 차단",
                 "[공통] AUTO1/OFF 또는 AUTO2/OFF는 해당 전략만 끄며 다른 ON 전략과 공통 게이트는 유지",
+                "[공통] 기존 보유분은 AUTO ON 직후 최신 잔고와 대조하며, 방향이 일치하면 유지하고 반대면 3분간 유지 후 방향이 계속 반대일 때만 전환",
                 "[공통] 모든 주문은 시장별 SETTING 허용 시간과 잔고·주문·위험관리 검증을 거쳐 실행",
             ])
             return "\n".join(lines)
@@ -800,7 +801,12 @@ def handle_telegram_command(text, chat_id):
                 if _whipsaw_block_remaining else ""
             )
             send_telegram_message(
-                f"🤖{_auto_on_direction_light()} 자동매매 ON\n"
+            auto_header = (
+                f"🤖{_auto_on_direction_light()} 자동매매: ON"
+                if auto_on else f"🤖{_auto_on_direction_light()} 자동매매: OFF"
+            )
+            send_telegram_message(
+                auto_header + "\n"
                 + _auto_on_lock_notice
                 + _auto_on_market_notice(_auto_selected_modes),
                 apply_direction_light=False,
