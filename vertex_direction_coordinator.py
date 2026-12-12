@@ -173,11 +173,13 @@ def analyze_usa_vertex_detection_split(
     candles, *, soxl_price, source_key="",
     bullish_state=None, bearish_state=None, coordinator_state=None,
     bullish_enabled=True, bearish_enabled=True, rapid_move=None,
+    min_pivot_reversal_pct=0.30,
 ):
     """Run two isolated engines, then let the coordinator publish at most one signal."""
     bullish = analyze_bullish_engine(
         candles, state=bullish_state,
         enabled=bool(bullish_enabled), rapid_move=rapid_move,
+        min_pivot_reversal_pct=min_pivot_reversal_pct,
     )
     bearish = analyze_bearish_engine(
         candles, state=bearish_state,
