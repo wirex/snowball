@@ -6,7 +6,7 @@ USA direction is driven by three independent components: a BULLISH-only engine t
 
 The engines analyze completed SOXL 1-minute candles using the 4-left-including-candidate + 3-right confirmation window and the configured 0.30% minimum reversal. Confirmed 1m/2m/3m rapid moves use the same side-engine and coordinator path; they cannot bypass alternation. USA six-ETF composite scores remain diagnostic reference context and do not authorize the official Vertex direction. Confirmed trade events are still routed through the separate trade adapter, which preserves /auto, session, balance, pending-order, and risk gates. Process restart resets side-engine working state while preserving the coordinator's last accepted direction to prevent same-side repeats.
 
-Active source VERSION declarations are aligned to 12.12.04.
+Active source VERSION declarations are aligned to 12.12.05.
 
 **USA startup direction guidance — 12.12.02:** Align both the USA restart WAIT notice and restored-direction notice with the active Vertex Detection V3 rules: a newly confirmed higher inverse-pivot high establishes BULLISH, and a newly confirmed lower standard-pivot low establishes BEARISH; both use completed SOXL 1-minute bars with 4-left-including-candidate + 3-right confirmation. Strip obsolete bearish close-breakdown explanations from saved historical status text before restoring it. No pivot calculation, signal timing, trade mapping, AUTO, session, broker, or risk behavior changes. At that release, the source VERSION declarations were `12.12.02`.
 
