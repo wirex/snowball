@@ -10,6 +10,17 @@ The KOR composite score, KOSPI200 futures, blue-chip, U.S. ETF, foreign-flow and
 
 Active source VERSION declarations are aligned to 12.12.13.
 
+**12.12.14:** STEADY_TREND_REVERSAL_V1 (STR V1.1) is now the only official USA SOXL/SOXS direction and trade-signal engine. It uses completed SOXL 1-minute candles with a completed 5-minute trend filter. BULLISH requires a fresh 1-minute EMA9 pullback followed by a close above the prior three-bar high; BEARISH requires the confirmed rebound pivot to fail the prior reference green-candle high. The six-ETF composite remains diagnostic only. Confirmed STR events create standard trade contracts and use the existing protected order adapter. Pending events are retained for retry until the target side is accepted/adopted. AUTO, KIS account reconciliation, SELL-to-verified-flat-before-BUY, market sessions, pending-order, manual-position and risk gates remain in force. VERTEX V3 remains active for KOR only and is no longer called by the USA decision tick.
+
+## Current production architecture — 12.12.14
+
+USA reads completed SOXL 1-minute candles from the KIS/SQLite feed and selects direction only from STR V1.1. The strategy qualifies a steady uptrend using completed 5-minute EMA5/EMA13, EMA5 slope and an eight-bar efficiency ratio. A bullish continuation requires a new 1-minute EMA9 pullback followed by a completed green close above the previous three-bar high. A bearish reversal requires a post-peak rebound pivot whose high does not exceed the stored reference green-candle high. BULLISH maps to SOXL BUY; BEARISH maps to SOXS BUY. The official signal is the confirmed STR event, not the six-ETF composite score or the separate rapid-move diagnostic.
+
+KOR continues to use the VERTEX V3 split-engine and coordinator architecture on completed KODEX 200 (069500) 1-minute candles. KOR and USA keep separate market state. USA STR state is rebuilt without replaying historical events after process restart; completed same-cycle bars may still warm up the 5-minute trend context. A pending STR signal remains queued through AUTO OFF, session restrictions, incomplete balance reconciliation or unresolved broker orders, and is removed only when the target direction is accepted or the target position is adopted.
+
+Both markets retain the existing KIS holdings reconciliation, SELL-to-verified-flat-before-BUY flow, AUTO, session, pending-order, broker and risk protections. Live order submission is still disabled unless the existing /auto authorization and all execution gates permit it.
+
+Active source `VERSION` declarations are aligned to 12.12.14.
 **USA startup direction guidance — 12.12.02:** Align both the USA restart WAIT notice and restored-direction notice with the active Vertex Detection V3 rules: a newly confirmed higher inverse-pivot high establishes BULLISH, and a newly confirmed lower standard-pivot low establishes BEARISH; both use completed SOXL 1-minute bars with 4-left-including-candidate + 3-right confirmation. Strip obsolete bearish close-breakdown explanations from saved historical status text before restoring it. No pivot calculation, signal timing, trade mapping, AUTO, session, broker, or risk behavior changes. At that release, the source VERSION declarations were `12.12.02`.
 
 **USA Vertex V3 standard-pivot-low BEARISH — 12.12.01:** Retire the five-consecutive-close bearish trigger and its restart fallback. Keep BULLISH based on higher confirmed inverse-pivot highs. Add an independent standard-pivot-low history using completed 1-minute bars and the same 4-left-including-candidate + 3-right confirmation window; a newly confirmed lower low than the previous confirmed standard pivot low establishes BEARISH. Persist both high and low pivot baselines and histories by USA trading cycle. A confirmed BULLISH→BEARISH reversal routes through the existing SOXL close / SOXS entry flow while preserving AUTO, account, session, pending-order, and risk gates. A post-restart direction is established only from new-process confirmed pivots, without replaying historical orders. All source VERSION declarations are `12.12.01`.
@@ -606,7 +617,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.11.28 — verified in server.py as VERSION = "12.11.28".
+12.12.14 — verified in server.py as VERSION = "12.12.14".
 
 **SOXL seven-bar traffic lights — 12.11.28:** Each completed 1-minute bar now shows 🟢 when its close is above the preceding close, 🔴 when below, ⚪ when unchanged, and ⚫ when no previous close is available. The summary counts these close-to-close signals separately from candle-body bullish/bearish/flat counts.
 
