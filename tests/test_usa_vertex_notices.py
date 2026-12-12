@@ -81,17 +81,15 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef ", startup_start + 1)
         startup = source[startup_start:startup_end]
-        self.assertIn("[USA] [STARTUP DIRECTION — FILE LOG ONLY]", startup)
+        self.assertIn("send_telegram_message(", startup)
         self.assertIn('pending.discard("USA")', startup)
 
         timing_start = source.index("def _market_regime_notify_direction_change(")
         timing_end = source.index("\ndef ", timing_start + 1)
         timing = source[timing_start:timing_end]
-        self.assertIn("[USA] [DIRECTION TIMING — FILE LOG ONLY]", timing)
-        file_only_start = timing.index("if is_usa_vertex_direction:\n        # The official direction/timing update")
-        sender_start = timing.index("sent = bool(send_telegram_message", file_only_start)
-        self.assertLess(file_only_start, sender_start)
-        self.assertIn("return True", timing[file_only_start:sender_start])
+        self.assertIn("send_telegram_message(message", timing)
+        self.assertIn("usa_consecutive_5m_sample", timing)
+        self.assertIn("USA_TIMING_CONFIRM_BARS", source)
 
     def test_startup_direction_notices_match_v3_pivot_rules(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
