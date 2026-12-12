@@ -183,7 +183,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("현재 방향: BULLISH", self.messages[0])
         self.assertIn("BULLISH는 SOXL, BEARISH는 SOXS 방향", self.messages[0])
         self.assertIn("완료 5분봉", self.messages[0])
-        self.assertIn("실제 KIS 주문", self.messages[0])
+        self.assertIn("실제 주문은 별도 AUTO·잔고·위험 게이트", self.messages[0])
         self.assertNotIn("역피봇", self.messages[0])
 
 
