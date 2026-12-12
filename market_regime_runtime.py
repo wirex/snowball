@@ -5681,82 +5681,6 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         rapid_move=rapid_move,
     )
 
-    # STR V1.1 is an independent shadow observer over the same completed SOXL
-    # bars. Its output is diagnostic only and is never passed to trade routing.
-    previous_str_state = market_state.get("usa_steady_trend_reversal_v1_state")
-    current_process_timestamp = _safe_float(process_start_ts, 0.0)
-    saved_str_process_timestamp = (
-        _safe_float(previous_str_state.get("process_start_timestamp"), 0.0)
-        if isinstance(previous_str_state, dict) else 0.0
-    )
-    process_restarted = bool(
-        current_process_timestamp > 0.0
-        and (
-            saved_str_process_timestamp <= 0.0
-            or abs(saved_str_process_timestamp - current_process_timestamp) >= 0.5
-        )
-    )
-    if (
-        not isinstance(previous_str_state, dict)
-        or str(previous_str_state.get("cycle_key") or "") != str(cycle_key or "")
-        or process_restarted
-    ):
-        previous_str_state = {}
-    previous_str_watermark = _safe_float(
-        previous_str_state.get("last_processed_timestamp"), 0.0
-    )
-    str_observation = analyze_steady_trend_reversal_v1(
-        bars_1m,
-        state=previous_str_state,
-        source_key=source_key,
-        bootstrap=not bool(previous_str_state.get("initialized")),
-    )
-    next_str_state = str_observation.get("state")
-    str_state_changed = False
-    if isinstance(next_str_state, dict):
-        next_str_state = dict(next_str_state)
-        next_str_state["cycle_key"] = str(cycle_key)
-        next_str_state["process_start_timestamp"] = current_process_timestamp
-        str_state_changed = (
-            str(previous_str_state.get("cycle_key") or "") != str(cycle_key or "")
-            or _safe_float(next_str_state.get("last_processed_timestamp"), 0.0)
-                > previous_str_watermark
-        )
-        market_state["usa_steady_trend_reversal_v1_state"] = next_str_state
-
-    str_events = [
-        item for item in (str_observation.get("events") or [])
-        if isinstance(item, dict)
-    ]
-    if not str_events and isinstance(str_observation.get("event"), dict):
-        str_events = [str_observation["event"]]
-    if str_events:
-        file_logger = globals().get("log_to_file")
-        last_logged_key = str(
-            market_state.get("last_usa_steady_trend_reversal_v1_log_key") or ""
-        )
-        for str_event in str_events:
-            str_key = str(str_event.get("signal_key") or "")
-            if not str_key or str_key == last_logged_key:
-                continue
-            if callable(file_logger):
-                file_logger(
-                    "[USA] [STEADY TREND REVERSAL V1.1] [SHADOW ONLY] "
-                    f"{str_event.get('direction')} | "
-                    f"type={str_event.get('event_type')} | "
-                    f"candidate={str_event.get('entry_ticker')} BUY / "
-                    f"{str_event.get('exit_ticker')} SELL | "
-                    f"{str_event.get('reason')}"
-                )
-            market_state["last_usa_steady_trend_reversal_v1_log_key"] = str_key
-            last_logged_key = str_key
-            str_state_changed = True
-
-    direction_signal["steady_trend_reversal_v1"] = {
-        key: value for key, value in str_observation.items() if key != "state"
-    }
-    direction_signal["steady_trend_reversal_v1"]["shadow_only"] = True
-
     # Each engine's state is persisted independently. The coordinator state is
     # persisted separately and is the only owner of the alternation sequence.
     bullish_result = direction_signal.get("bullish_engine") or {}
@@ -6210,7 +6134,7 @@ def _market_regime_usa_vertex_is_direction_reversal(vertex):
 
 
 def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
-    """Compatibility-named protected adapter; only STR V1.1 is accepted for USA."""
+    """Protected execution adapter for official USA STR V1.1 contracts; retains broker and risk gates."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -6343,7 +6267,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                             direction=signal_entry_direction,
                             held_direction=previous_signal_direction,
                             next_direction=signal_entry_direction,
-                            reason_code="VERTEX_DIRECTION_SWITCH_SELL",
+                            reason_code="STR_DIRECTION_SWITCH_SELL",
                             reason=(
                                 f"공식 방향 전환 {previous_signal_direction} → {signal_entry_direction}; "
                                 "실제 보유·주문 여부와 별개로 매도 판단 시점 기록"
@@ -6662,7 +6586,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                 direction=entry_direction,
                 held_direction=previous_direction,
                 next_direction=entry_direction,
-                reason_code="VERTEX_DIRECTION_SWITCH_SELL",
+                reason_code="STR_DIRECTION_SWITCH_SELL",
                 reason=(
                     f"공식 방향 전환 {previous_direction} → {entry_direction}; "
                     "AUTO OFF 또는 보유수량 없음과 무관한 매도 동작 기록"
@@ -6732,7 +6656,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                 market_state["pending_flip_reason"] = ""
                 if callable(file_logger):
                     file_logger(
-                        "🛡️ [USA VERTEX EXIT CANCELLED] 실제 보유 종목과 공식 방향 일치 "
+                        "🛡️ [USA STR EXIT CANCELLED] 실제 보유 종목과 공식 방향 일치 "
                         f"| ticker={held_ticker} | direction={official_direction} "
                         f"| stale_reason={stale_exit_reason}"
                     )
@@ -6978,7 +6902,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
     if confirmed and last_cycle_entry_direction == entry_direction:
         if callable(file_logger):
             file_logger(
-                f"⏭️ [USA VERTEX CYCLE GUARD] 동일 방향 사이클의 최초 매수/진입은 이미 처리됨 "
+                f"⏭️ [USA STR CYCLE GUARD] 동일 방향 사이클의 최초 매수/진입은 이미 처리됨 "
                 f"| direction={entry_direction} | setup={setup_key} "
                 "| 추가 진입 신호 차단"
             )
@@ -7011,7 +6935,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                 action="BUY",
                 ticker=ticker,
                 direction=entry_direction,
-                reason_code=str(entry.get("reason_code") or "VERTEX_DETECTION_ENTRY"),
+                reason_code=str(entry.get("reason_code") or "STR_V1_1_ENTRY"),
                 reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
                 signal_key=setup_key,
                 confirmation=f"새 {pattern} 확정 — 순방향 매매 신호",
