@@ -63,7 +63,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertEqual(signal["entry"]["ticker"], "SOXL")
         self.assertTrue(signal["exit_by_direction"]["BEARISH"]["triggered"])
         self.assertEqual(signal["exit_by_direction"]["BEARISH"]["signal_direction"], "BULLISH")
-        self.assertTrue(signal["exit_by_direction"]["BEARISH"]["signal_key"].startswith("BULLISH:HIGHER_INVERSE_PIVOT:"))
+        self.assertTrue(signal["exit_by_direction"]["BEARISH"]["signal_key"].startswith("BULLISH:INVERSE_HIGH:"))
 
     def test_invalid_market_strategy_or_direction_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -109,7 +109,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertIn("SOXL 구조: HIGHER_INVERSE_PIVOT", message)
         self.assertIn("SOXL Vertex Detection 방향:", message)
         self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +1.23%", message)
-        self.assertNotIn("SOXL 현재가:", message)
+        self.assertNotIn("SOXX 현재가:", message)
         self.assertIn("주문 종목:", message)
         self.assertIn(f"• 알고리즘: {STRATEGY_ID}", message)
         self.assertIn("🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH", message)
@@ -174,7 +174,7 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertIn("SOXL 구조: HIGHER_INVERSE_PIVOT", result["message"])
         self.assertIn("SOXL 현재가: $45.67 | 전일 대비 +1.23%", result["message"])
         self.assertIn("• SOXL Vertex Detection 방향: 🟢 매수 방향 (BULLISH)", result["message"])
-        self.assertNotIn("SOXL 현재가:", result["message"])
+        self.assertNotIn("SOXX 현재가:", result["message"])
         self.assertNotIn("기초시장 방향", result["message"])
         self.assertNotIn("종목 방향", result["message"])
         self.assertNotIn("다음 진입 후보", result["message"])
