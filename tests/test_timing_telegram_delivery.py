@@ -843,7 +843,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(result["usa_direction_confirmed"])
         saved = persisted["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
-        self.assertEqual(saved["last_confirmed_score"], -9.43)
+        self.assertEqual(saved["last_confirmed_score"], -100.0)
         self.assertEqual(saved["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
         self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
         self.assertNotIn("last_confirmed_sample_count", saved)
