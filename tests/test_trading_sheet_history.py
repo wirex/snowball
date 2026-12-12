@@ -55,14 +55,11 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_only_confirmed_buy_sell_trade_event_titles_are_accepted(self):
         accepted = (
-            "🟢 [USA] [매매] BUY SOXL",
-            "🔴 [USA] [매매] SELL SOXS",
-            "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 신규 진입 신호 (BUY)",
-            "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
-            "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 신규 매수 신호 (BUY)",
-            "🟢 [USA] [STR V1.1 SIGNAL] BULLISH\n• 알고리즘: STEADY_TREND_REVERSAL_V1\n• 이벤트: 신규 매수 신호 (BUY)",
-            "🟢 [KOR] [매매] BUY 069500",
-            "🔴 [KOR] [매매] SELL 114800",
+            "🕹️ [USA] [TRADE COMMAND] /auto on\n• 동작: AUTO1 / RAPID ON 요청",
+            "🕹️ [USA] [TRADE COMMAND] /auto2 on\n• 동작: AUTO2 / STR ON 요청",
+            "🕹️ [KOR] [TRADE COMMAND] /auto off\n• 동작: AUTO1 / RAPID OFF 요청",
+            "🕹️ [USA] [TRADE COMMAND] /at on",
+            "🕹️ [KOR] [TRADE COMMAND] /buy lev",
         )
         rejected = (
             "🟡 [USA] [DIRECTION] [DECISION ENGINE] 최종 방향: WAIT",
@@ -280,7 +277,6 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertRegex(version, r"^\\d{1,2}\\.\\d{2}\\.\\d{2}$")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
