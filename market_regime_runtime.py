@@ -5463,33 +5463,38 @@ def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None):
     elif category in {"RAPID_UP", "RAPID_DOWN"} and bool(rapid.get("confirmed")):
         direction = str(rapid.get("direction") or "").upper()
         if direction in {"BULLISH", "BEARISH"} and direction != active:
-            previous = str(state.get("last_trade_direction") or state.get("last_confirmed_direction") or "WAIT").upper()
-            if previous not in {"BULLISH", "BEARISH"}:
-                previous = "WAIT"
             stamp = _safe_float(rapid.get("timestamp") or rapid.get("latest_completed_1m_timestamp"), 0.0)
             key = f"{USA_RAPID_MOVE_V1_ID}:{int(stamp)}:{direction}"
-            ticker = "SOXL" if direction == "BULLISH" else "SOXS"
-            new_event = {
-                "direction": direction, "previous_direction": previous,
-                "signal_key": key, "timestamp": stamp, "entry_ticker": ticker,
-                "event_type": "RAPID_MOVE",
-                "reason": str(rapid.get("reason") or "SOXL 급등락 신호 확정"),
-                "horizon_minutes": int(_safe_float(rapid.get("horizon_minutes"), 0.0)),
-                "threshold_pct": _safe_float(rapid.get("threshold_pct"), 0.0),
-                "move_pct": _safe_float(rapid.get("move_pct"), 0.0),
-            }
-            if key not in keys:
-                pending.append(new_event)
-            state["usa_rapid_move_active_direction"] = direction
-            state["usa_rapid_move_active_source_key"] = str(rapid.get("source_key") or "")
-            state["last_usa_rapid_signal_key"] = key
-            logger = globals().get("log_to_file")
-            if callable(logger):
-                logger(
-                    f"🚨 [USA] [RAPID MOVE] [CONFIRMED SIGNAL] {direction} | "
-                    f"{new_event['horizon_minutes']}m {new_event['move_pct']:+.2f}% "
-                    f"| threshold=±{new_event['threshold_pct']:.2f}% | {new_event['reason']}"
-                )
+            # An accepted signal must not be replayed after AUTO1 is toggled OFF/ON.
+            if key == str(state.get("last_usa_rapid_accepted_signal_key") or ""):
+                state["usa_rapid_move_active_direction"] = direction
+                state["usa_rapid_move_active_source_key"] = str(rapid.get("source_key") or "")
+            else:
+                previous = str(state.get("last_trade_direction") or state.get("last_confirmed_direction") or "WAIT").upper()
+                if previous not in {"BULLISH", "BEARISH"}:
+                    previous = "WAIT"
+                ticker = "SOXL" if direction == "BULLISH" else "SOXS"
+                new_event = {
+                    "direction": direction, "previous_direction": previous,
+                    "signal_key": key, "timestamp": stamp, "entry_ticker": ticker,
+                    "event_type": "RAPID_MOVE",
+                    "reason": str(rapid.get("reason") or "SOXL 급등락 신호 확정"),
+                    "horizon_minutes": int(_safe_float(rapid.get("horizon_minutes"), 0.0)),
+                    "threshold_pct": _safe_float(rapid.get("threshold_pct"), 0.0),
+                    "move_pct": _safe_float(rapid.get("move_pct"), 0.0),
+                }
+                if key not in keys:
+                    pending.append(new_event)
+                state["usa_rapid_move_active_direction"] = direction
+                state["usa_rapid_move_active_source_key"] = str(rapid.get("source_key") or "")
+                state["last_usa_rapid_signal_key"] = key
+                logger = globals().get("log_to_file")
+                if callable(logger):
+                    logger(
+                        f"🚨 [USA] [RAPID MOVE] [CONFIRMED SIGNAL] {direction} | "
+                        f"{new_event['horizon_minutes']}m {new_event['move_pct']:+.2f}% "
+                        f"| threshold=±{new_event['threshold_pct']:.2f}% | {new_event['reason']}"
+                    )
     pending = pending[-50:]
     state["usa_rapid_pending_events"] = pending
     if new_event or category == "NORMAL" or cycle_key != saved_cycle:
