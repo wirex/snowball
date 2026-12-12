@@ -474,6 +474,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
             or confidence < 60.0
         ):
             return False
+        result["usa_direction_confirmed"] = True
         sample_bucket = None
     else:
         direction_source = str(result.get("direction_source") or "").upper().strip()
