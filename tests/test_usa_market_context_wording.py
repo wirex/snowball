@@ -18,6 +18,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
             "_market_regime_usa_str_make_trade_signal",
             "_market_regime_usa_str_clear_pending_if_accepted",
             "_market_regime_usa_str_status_message",
+            "_market_regime_apply_usa_strategy_signal",
             "_market_regime_apply_usa_vertex_detection",
             "_market_regime_usa_tick",
         ):
@@ -62,8 +63,8 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
 
     def test_usa_order_adapter_fails_closed_for_retired_vertex_contracts(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = runtime.index("def _market_regime_apply_usa_vertex_detection(")
-        end = runtime.index("\ndef _market_regime_usa_tick(", start)
+        start = runtime.index("def _market_regime_apply_usa_strategy_signal(")
+        end = runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", start)
         adapter = runtime[start:end]
         self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", adapter)
         self.assertIn("unsupported strategy_id=", adapter)
