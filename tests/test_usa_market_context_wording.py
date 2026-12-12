@@ -29,8 +29,8 @@ class UsaVertexDetectionV3RuntimeTests(unittest.TestCase):
         snapshot = runtime[start:end]
         self.assertIn('"SOXL", 1, max_bars=1600', snapshot)
         self.assertIn("minimum_bars = 7", snapshot)
-        self.assertIn("pivot_high_history=pivot_high_history", snapshot)
-        self.assertIn("pivot_low_history=pivot_low_history", snapshot)
+        self.assertIn("bullish_state=bullish_engine_state", snapshot)
+        self.assertIn("bearish_state=bearish_engine_state", snapshot)
         self.assertIn('"1M_4L_3R"', snapshot)
         self.assertIn('f"SOXL:1m:{int(stamp_1m)}"', snapshot)
         self.assertIn("_market_regime_usa_vertex_seven_bar_state_log(bars_1m)", snapshot)
