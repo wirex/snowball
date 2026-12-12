@@ -584,6 +584,16 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         }
         installed = runtime.install_market_regime_runtime(namespace)
         namespace.update(installed)
+        # This test isolates flow/FX argument forwarding from the new KOR
+        # Vertex V3 structure reader, which has its own dedicated tests.
+        namespace["_market_regime_kor_vertex_detection_snapshot"] = (
+            lambda _domestic, now_kst=None: {
+                "market_direction": "WAIT",
+                "last_confirmed_direction": "WAIT",
+                "source_key": "",
+                "reason": "test snapshot stub",
+            }
+        )
         installed["_market_regime_kor_result"](now, {
             "flow_context": flow, "fx_context": fx,
         })
