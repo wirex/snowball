@@ -212,15 +212,25 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
             "composite_reference": {"score": 16.13, "confidence": 62.0},
+            "usa_strategy_signal": {
+                "observed_direction": "BEARISH",
+                "entry_direction": "",
+                "reason": "STR V1.1 confirmed bearish direction",
+                "session": "REGULAR",
+                "soxl_completed_1m_count": 120,
+                "soxl_completed_1m_age_sec": 6.0,
+                "source_key": "SOXL:1m:1800000000",
+            },
         }
 
         self.assertTrue(notice("USA", result, now_kst=now_kst))
         self.assertEqual(pending, set())
         self.assertEqual(len(sent_messages), 1)
         self.assertIn("[STARTUP DIRECTION] 현재 방향 확인", sent_messages[0])
-        self.assertIn("현재 방향: BEARISH", sent_messages[0])
+        self.assertIn("BEARISH", sent_messages[0])
+        self.assertIn("[STR V1.1]", sent_messages[0])
         # A status-only restart notice is never a trade event, even when READY.
         self.assertEqual(sheet_rows, [])
 
@@ -364,7 +374,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("if not window_active:", worker)
         self.assertIn("분석시간=24시간", worker)
         self.assertIn("24시간 (00:00~24:00 KST", REGIME)
-        self.assertIn('if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:', tick)
+        self.assertIn('session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}', tick)
+        self.assertIn('_market_regime_apply_usa_strategy_signal(', tick)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
         self.assertIn('if not _market_regime_mode_selected("USA"):', tick)
         self.assertIn("_market_regime_fetch_usa_snapshot(", tick)
@@ -1008,7 +1019,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertTrue(publish(
             "USA",
             {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL",
-             "vertex_detection": {"source_key": "bar-1", "session": "REGULAR"}},
+             "direction_source": "STEADY_TREND_REVERSAL_V1",
+             "usa_strategy_signal": {"source_key": "bar-1", "session": "REGULAR"}},
             start,
         ))
         # Distinct evaluated bars are written to the runtime file.
@@ -1017,7 +1029,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertTrue(publish(
             "USA",
             {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL",
-             "vertex_detection": {"source_key": "bar-2", "session": "REGULAR"}},
+             "direction_source": "STEADY_TREND_REVERSAL_V1",
+             "usa_strategy_signal": {"source_key": "bar-2", "session": "REGULAR"}},
             start + timedelta(seconds=10),
         ))
         self.assertFalse(publish(
