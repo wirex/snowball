@@ -111,7 +111,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 59)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 6, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 6, 30)))
-        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 9, 59)))
+        # NY 19:50-20:00 KST 09:50-10:00 is the AFTER final sell-only window.
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 9, 59)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 9, 59)))
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 11, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 10, 0)))
