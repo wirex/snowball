@@ -139,9 +139,11 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertNotIn("is_observation_mode()", MARKET_DATA)
 
     def test_code_versions_are_aligned(self):
+        version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
         for source in (SERVER, (ROOT / "decision_engine.py").read_text(encoding="utf-8"),
                        (ROOT / "forecast_engine.py").read_text(encoding="utf-8")):
-            self.assertIn('VERSION = "12.12.14"', source)
+            self.assertIn(f'VERSION = "{version}"', source)
 
 
 if __name__ == "__main__":
