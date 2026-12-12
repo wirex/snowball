@@ -54,6 +54,23 @@ USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
 USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0  # Legacy USA VERTEX snapshot compatibility only.
 USA_STR_SOXL_MAX_BAR_AGE_SEC = 180.0
+USA_RAPID_MOVE_V1_ID = "USA_RAPID_MOVE_V1"
+USA_RAPID_MOVE_PENDING_MAX_AGE_SEC = 180.0
+
+def _market_regime_usa_rapid_move_priority(rapid_move, pending_event=None):
+    """Select the USA strategy by priority: rapid move first, STR only on NORMAL."""
+    rapid_move = rapid_move if isinstance(rapid_move, dict) else {}
+    if not bool(rapid_move.get("ready")):
+        return "DATA_WAIT"
+    category = str(rapid_move.get("category") or "").upper().strip()
+    if category in {"RAPID_UP", "RAPID_DOWN"}:
+        return "RAPID_MOVE"
+    if category == "MIXED":
+        return "MIXED_WAIT"
+    if category == "NORMAL":
+        return "RAPID_MOVE_PENDING" if isinstance(pending_event, dict) else "STR"
+    return "DATA_WAIT"
+
 
 # Set once when this runtime module is imported by a new server process.
 # Legacy USA VERTEX compatibility only; active USA STR state has its own process watermark.
@@ -3006,7 +3023,7 @@ def _market_regime_try_buy(
     _flash_cooldown_active = time.time() < _safe_float(
         market_state.get(f"{_flash_guard_prefix}_flash_crash_cooldown_until"), 0.0
     )
-    if mode in ("KOR", "USA") and (
+    if mode == "KOR" and (
         (_flash_active or _flash_cooldown_active) and not _risk_flip_allowed
     ):
         _flash_market_label = "국장" if mode == "KOR" else "미국장"
@@ -5074,13 +5091,16 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
 
 
 
-def _market_regime_usa_str_make_trade_signal(event, source_key, latest_price=None, wait_reason=""):
+def _market_regime_usa_str_make_trade_signal(
+    event, source_key, latest_price=None, wait_reason="",
+    strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+):
     """Translate one confirmed STR event into SnowBall's platform-neutral trade contract."""
     if not isinstance(event, dict):
         reason = str(wait_reason or "STR V1.1 신규 방향 신호 대기")
         return make_strategy_signal(
             market="USA",
-            strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+            strategy_id=strategy_id,
             source_key=source_key,
             status="WAIT",
             reason=reason,
@@ -5098,29 +5118,34 @@ def _market_regime_usa_str_make_trade_signal(event, source_key, latest_price=Non
         reason = "STR V1.1 방향·주문 종목 불일치 — fail-closed"
         return make_strategy_signal(
             market="USA",
-            strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+            strategy_id=strategy_id,
             source_key=source_key,
             status="WAIT",
             reason=reason,
             evidence={"summary": reason, "observations": [], "confirmation": "ticker validation failed"},
         )
 
+    event_type = str(event.get("event_type") or "STR_SIGNAL").upper().strip()
+    is_rapid_move = strategy_id == USA_RAPID_MOVE_V1_ID or event_type == "RAPID_MOVE"
     signal_key = str(event.get("signal_key") or "").strip()
-    reason = str(event.get("reason") or "STR V1.1 방향 전환 확인")
+    reason = str(event.get("reason") or ("SOXL 급등락 우선 신호" if is_rapid_move else "STR V1.1 방향 전환 확인"))
     previous_direction = str(event.get("previous_direction") or "WAIT").upper().strip()
+    exit_reason_code = "USA_RAPID_MOVE_REVERSAL" if is_rapid_move else (
+        "STR_FAILED_REBOUND" if direction == "BEARISH" else "STR_PULLBACK_BREAKOUT"
+    )
     exit_by_direction = {
         "BULLISH": {
             "triggered": direction == "BEARISH",
             "signal_direction": direction if direction == "BEARISH" else "",
             "signal_key": signal_key,
-            "reason_code": "STR_FAILED_REBOUND" if direction == "BEARISH" else "",
+            "reason_code": exit_reason_code if direction == "BEARISH" else "",
             "reason": reason if direction == "BEARISH" else "",
         },
         "BEARISH": {
             "triggered": direction == "BULLISH",
             "signal_direction": direction if direction == "BULLISH" else "",
             "signal_key": signal_key,
-            "reason_code": "STR_PULLBACK_BREAKOUT" if direction == "BULLISH" else "",
+            "reason_code": exit_reason_code if direction == "BULLISH" else "",
             "reason": reason if direction == "BULLISH" else "",
         },
     }
@@ -5139,24 +5164,96 @@ def _market_regime_usa_str_make_trade_signal(event, source_key, latest_price=Non
 
     return make_strategy_signal(
         market="USA",
-        strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+        strategy_id=strategy_id,
         source_key=source_key,
         status="READY",
         entry={
             "direction": direction,
             "ticker": ticker,
             "signal_key": signal_key,
-            "reason_code": str(event.get("event_type") or "STR_DIRECTION_CHANGE"),
+            "reason_code": str(event.get("reason_code") or event_type),
             "reason": reason,
         },
         exit_by_direction=exit_by_direction,
         reason=reason,
         evidence={
-            "summary": f"STR V1.1 {previous_direction} → {direction} | {event.get('event_type') or 'CONFIRMED'}",
+            "summary": (
+                f"USA RAPID MOVE V1 {previous_direction} → {direction} | {event_type}"
+                if is_rapid_move else
+                f"STR V1.1 {previous_direction} → {direction} | {event_type}"
+            ),
             "observations": [observation],
-            "confirmation": "완료 5분봉 추세 필터 + 완료 1분봉 눌림/돌파 또는 실패 반등 확인",
+            "confirmation": str(event.get("confirmation") or (
+                "SOXL 완료 1분봉 급등락 우선 감지 — STR보다 먼저 방향 신호 채택"
+                if is_rapid_move else
+                "완료 5분봉 추세 필터 + 완료 1분봉 눌림/돌파 또는 실패 반등 확인"
+            )),
         },
     )
+
+
+def _market_regime_usa_rapid_move_contract_snapshot(
+    event, rapid_move, source_key, session, cycle_key, latest,
+    price, age, bars_count,
+):
+    """Create a priority rapid-move event; orders still use the shared protected adapter."""
+    event = dict(event) if isinstance(event, dict) else None
+    rapid_move = dict(rapid_move) if isinstance(rapid_move, dict) else {}
+    direction = str((event or {}).get("direction") or rapid_move.get("direction") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = "WAIT"
+    previous_direction = str((event or {}).get("previous_direction") or "WAIT").upper().strip()
+    trade_signal = _market_regime_usa_str_make_trade_signal(
+        event, source_key,
+        latest_price=_safe_float((latest or {}).get("close"), price),
+        wait_reason=str(rapid_move.get("reason") or "SOXL 급등락 정상 구간 — STR 대기"),
+        strategy_id=USA_RAPID_MOVE_V1_ID,
+    )
+    entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
+    entry_direction = str(entry.get("direction") or "").upper().strip()
+    signal_key = str(entry.get("signal_key") or "")
+    reason = str((event or {}).get("reason") or rapid_move.get("reason") or "급변 신호 동일 구간 중복 억제")
+    adapter_meta = {
+        "new_vertex": bool(event),
+        "bootstrap": False,
+        "direction_changed": bool(event and previous_direction in {"BULLISH", "BEARISH"} and previous_direction != entry_direction),
+        "previous_direction": previous_direction,
+        "entry_direction": entry_direction,
+        "direction": entry_direction or direction,
+        "pivot_key": signal_key,
+        "event_type": "RAPID_MOVE" if event else "",
+        "trigger_type": "RAPID_MOVE" if event else "",
+        "diagnostic": reason,
+    }
+    return {
+        "ready": direction in {"BULLISH", "BEARISH"},
+        "market_direction": direction,
+        "observed_direction": direction,
+        "last_confirmed_direction": direction,
+        "entry_direction": entry_direction,
+        "data_status": "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT",
+        "status": "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT",
+        "reason": reason,
+        "source_key": source_key,
+        "session": session,
+        "cycle_key": str(cycle_key or ""),
+        "soxl_age_sec": round(_safe_float(age, 0.0), 1),
+        "soxl_source_timestamp": _safe_float((latest or {}).get("timestamp"), 0.0),
+        "soxl_completed_bar_timestamp": _safe_float((latest or {}).get("timestamp"), 0.0),
+        "soxl_completed_bar_close": _safe_float((latest or {}).get("close"), 0.0),
+        "soxl_completed_1m_count": int(bars_count or 0),
+        "soxl_completed_1m_age_sec": round(_safe_float(age, 0.0), 1),
+        "trade_signal": trade_signal,
+        "vertex": adapter_meta,
+        "steady_trend_reversal_v1": {
+            "status": "SUPPRESSED_BY_RAPID_MOVE",
+            "reason": "급등락 우선 판정으로 같은 분봉의 STR 분석·신호 생성을 건너뜀",
+        },
+        "rapid_move": rapid_move,
+        "rapid_move_override": bool(event),
+        "evaluated": True,
+        "duplicate_bar": False,
+    }
 
 
 def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
@@ -5185,6 +5282,8 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
         # Never replay an old STR event after a process restart.
         market_state.pop("usa_steady_trend_reversal_v1_state", None)
         market_state.pop("usa_str_pending_events", None)
+        market_state.pop("usa_rapid_move_pending_event", None)
+        market_state.pop("usa_rapid_move_active_direction", None)
         market_state["usa_str_process_start_timestamp"] = process_start_ts
         market_state["usa_str_fresh_bar_start_timestamp"] = fresh_bar_start
         market_state["last_usa_str_snapshot_log_key"] = ""
@@ -5200,9 +5299,12 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
     except Exception:
         cycle_key = None
 
-    def _wait(reason, *, source_key="", count=0, age=None, state_direction="WAIT"):
+    def _wait(
+        reason, *, source_key="", count=0, age=None, state_direction="WAIT",
+        rapid_move=None, strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+    ):
         trade_signal = _market_regime_usa_str_make_trade_signal(
-            None, source_key, wait_reason=reason
+            None, source_key, wait_reason=reason, strategy_id=strategy_id
         )
         return {
             "ready": False,
@@ -5219,6 +5321,8 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
             "soxl_completed_1m_age_sec": age,
             "trade_signal": trade_signal,
             "vertex": {"new_vertex": False, "direction_changed": False, "entry_direction": ""},
+            "rapid_move": dict(rapid_move) if isinstance(rapid_move, dict) else {},
+            "rapid_move_override": False,
             "evaluated": False,
             "duplicate_bar": False,
         }
@@ -5277,6 +5381,170 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
     if price <= 0:
         return _wait("SOXL 현재가 조회 불가", source_key=source_key, count=len(bars_1m), age=round(age, 1), state_direction=previous_direction)
 
+    # PRIORITY 1: classify rapid movement from completed SOXL 1m bars before STR.
+    rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
+    pending_rapid_event = market_state.get("usa_rapid_move_pending_event")
+    priority = _market_regime_usa_rapid_move_priority(rapid_move, pending_rapid_event)
+
+    if priority == "DATA_WAIT":
+        return _wait(
+            str(rapid_move.get("reason") or "SOXL 급등락 우선 판정 데이터 대기"),
+            source_key=source_key, count=len(bars_1m), age=round(age, 1),
+            state_direction=previous_direction, rapid_move=rapid_move,
+            strategy_id=USA_RAPID_MOVE_V1_ID,
+        )
+
+    if priority == "MIXED_WAIT":
+        market_state["usa_str_pending_events"] = []
+        _market_regime_state_save()
+        return _wait(
+            str(rapid_move.get("reason") or "SOXL 상·하방 급변 동시 조건 — 방향 판정 대기"),
+            source_key=source_key, count=len(bars_1m), age=round(age, 1),
+            state_direction="WAIT", rapid_move=rapid_move,
+            strategy_id=USA_RAPID_MOVE_V1_ID,
+        )
+
+    if str(rapid_move.get("category") or "").upper() == "NORMAL":
+        if str(market_state.get("usa_rapid_move_active_direction") or ""):
+            market_state["usa_rapid_move_active_direction"] = ""
+            market_state["usa_rapid_move_active_source_key"] = str(rapid_move.get("source_key") or source_key)
+            _market_regime_state_save()
+        pending_rapid_event = market_state.get("usa_rapid_move_pending_event")
+        if isinstance(pending_rapid_event, dict):
+            created_at = _safe_float(pending_rapid_event.get("created_at_ts"), 0.0)
+            pending_age = max(0.0, now_ts - created_at) if created_at > 0 else 0.0
+            if pending_age > USA_RAPID_MOVE_PENDING_MAX_AGE_SEC:
+                in_flight = False
+                try:
+                    fast_state = _decision_engine_trade_state_load()
+                    if not isinstance(fast_state, dict) or bool(fast_state.get("state_load_error")):
+                        in_flight = True
+                    else:
+                        position = (fast_state.get("positions") or {}).get("USA")
+                        pending_orders = fast_state.get("pending_orders") or {}
+                        target_direction = str(pending_rapid_event.get("direction") or "").upper().strip()
+                        in_flight = bool(
+                            isinstance(pending_orders.get("USA"), dict)
+                            or (isinstance(position, dict) and bool(position.get("exit_requested")))
+                            or str(market_state.get("pending_flip_direction") or "").upper() == target_direction
+                        )
+                except Exception:
+                    in_flight = True
+                if not in_flight:
+                    logger = globals().get("log_to_file")
+                    if callable(logger):
+                        logger(
+                            "⌛ [USA RAPID MOVE] 주문 미시작 급변 신호 만료 "
+                            f"| direction={pending_rapid_event.get('direction') or '-'} "
+                            f"| age={pending_age:.0f}s"
+                        )
+                    market_state.pop("usa_rapid_move_pending_event", None)
+                    pending_rapid_event = None
+                    _market_regime_state_save()
+
+    category = str(rapid_move.get("category") or "").upper().strip()
+    if category in {"RAPID_UP", "RAPID_DOWN"}:
+        rapid_direction = str(rapid_move.get("direction") or "").upper().strip()
+        if rapid_direction not in {"BULLISH", "BEARISH"}:
+            return _wait(
+                "SOXL 급변 방향 데이터 오류 — STR 진입 보류",
+                source_key=source_key, count=len(bars_1m), age=round(age, 1),
+                state_direction="WAIT", rapid_move=rapid_move,
+                strategy_id=USA_RAPID_MOVE_V1_ID,
+            )
+        active_direction = str(market_state.get("usa_rapid_move_active_direction") or "").upper().strip()
+        pending_rapid_event = market_state.get("usa_rapid_move_pending_event")
+        pending_direction = str((pending_rapid_event or {}).get("direction") or "").upper().strip() if isinstance(pending_rapid_event, dict) else ""
+        if active_direction != rapid_direction or pending_direction not in {"", rapid_direction}:
+            prior_direction = previous_direction
+            if prior_direction not in {"BULLISH", "BEARISH"}:
+                prior_direction = str(market_state.get("last_vertex_entry_direction") or market_state.get("last_trade_direction") or "WAIT").upper().strip()
+            if prior_direction not in {"BULLISH", "BEARISH"}:
+                prior_direction = "WAIT"
+            horizon = int(_safe_float(rapid_move.get("horizon_minutes"), 0.0))
+            move_pct = _safe_float(rapid_move.get("move_pct"), 0.0)
+            threshold_pct = _safe_float(rapid_move.get("threshold_pct"), 0.0)
+            movement = "급락" if rapid_direction == "BEARISH" else "급등"
+            target_ticker = "SOXS" if rapid_direction == "BEARISH" else "SOXL"
+            rapid_key = f"{USA_RAPID_MOVE_V1_ID}:{rapid_direction}:{int(latest_timestamp)}:{horizon}m"
+            pending_rapid_event = {
+                "event_type": "RAPID_MOVE",
+                "reason_code": f"USA_RAPID_MOVE_{horizon}M",
+                "direction": rapid_direction,
+                "previous_direction": prior_direction,
+                "timestamp": latest_timestamp,
+                "created_at_ts": now_ts,
+                "signal_key": rapid_key,
+                "entry_ticker": target_ticker,
+                "exit_ticker": "SOXL" if target_ticker == "SOXS" else "SOXS",
+                "horizon_minutes": horizon,
+                "move_pct": move_pct,
+                "threshold_pct": threshold_pct,
+                "reason": (
+                    f"SOXL {horizon}분 {movement} {move_pct:+.2f}% "
+                    f"(기준 ±{threshold_pct:.2f}%) — STR보다 먼저 채택하는 최우선 급변 신호"
+                ),
+                "confirmation": (
+                    f"급등락 우선 알고리즘 확정: {horizon}분 {move_pct:+.2f}% "
+                    f"— {target_ticker} 매수 방향. 이 분봉의 STR 신호는 억제."
+                ),
+            }
+            market_state["usa_rapid_move_pending_event"] = pending_rapid_event
+            market_state["usa_rapid_move_active_direction"] = rapid_direction
+            market_state["usa_rapid_move_active_source_key"] = str(rapid_move.get("source_key") or source_key)
+            rapid_state = dict(previous_state) if isinstance(previous_state, dict) else {}
+            rapid_state.update({
+                "engine_id": USA_STEADY_TREND_REVERSAL_V1_ID,
+                "version": 1,
+                "initialized": True,
+                "last_processed_timestamp": latest_timestamp,
+                "last_signal_timestamp": latest_timestamp,
+                "last_signal_key": rapid_key,
+                "cycle_key": str(cycle_key),
+                "process_start_timestamp": process_start_ts,
+                "direction": rapid_direction,
+                "peak_candle": None,
+                "reference_candle": None,
+                "pullback_seen_after_peak": False,
+            })
+            if _safe_float(latest.get("close"), 0.0) > _safe_float(latest.get("open"), 0.0):
+                rapid_state["last_green_candle"] = {
+                    "timestamp": latest_timestamp,
+                    "high": _safe_float(latest.get("high"), latest.get("close")),
+                    "low": _safe_float(latest.get("low"), latest.get("close")),
+                    "open": _safe_float(latest.get("open"), latest.get("close")),
+                    "close": _safe_float(latest.get("close"), latest.get("close")),
+                }
+            market_state["usa_steady_trend_reversal_v1_state"] = rapid_state
+            market_state["usa_str_pending_events"] = []
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"🚨 [USA] [RAPID MOVE PRIORITY] {rapid_direction} "
+                    f"| horizon={horizon}m | move={move_pct:+.2f}% "
+                    f"| threshold=±{threshold_pct:.2f}% | STR same-bar analysis suppressed"
+                )
+            _market_regime_state_save()
+
+        if isinstance(pending_rapid_event, dict):
+            return _market_regime_usa_rapid_move_contract_snapshot(
+                pending_rapid_event, rapid_move, source_key, session, cycle_key,
+                latest, price, age, len(bars_1m),
+            )
+        return _market_regime_usa_rapid_move_contract_snapshot(
+            None, rapid_move, source_key, session, cycle_key,
+            latest, price, age, len(bars_1m),
+        )
+
+    # A queued rapid event remains higher priority until accepted or expired.
+    pending_rapid_event = market_state.get("usa_rapid_move_pending_event")
+    if priority == "RAPID_MOVE_PENDING" and isinstance(pending_rapid_event, dict):
+        return _market_regime_usa_rapid_move_contract_snapshot(
+            pending_rapid_event, rapid_move, source_key, session, cycle_key,
+            latest, price, age, len(bars_1m),
+        )
+
+    # PRIORITY 2: STR V1.1 runs only after rapid-move classification is NORMAL.
     observation = analyze_steady_trend_reversal_v1(
         bars_1m,
         state=previous_state,
@@ -5343,7 +5611,6 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
         "trigger_type": str(pending_event.get("event_type") or "") if pending_event else "",
         "diagnostic": str(pending_event.get("reason") or observation.get("reason") or ""),
     }
-    rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
     return {
         "ready": observed_direction in {"BULLISH", "BEARISH"},
         "market_direction": signal_direction or observed_direction,
@@ -5366,6 +5633,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
         "vertex": adapter_meta,
         "steady_trend_reversal_v1": {key: value for key, value in observation.items() if key != "state"},
         "rapid_move": rapid_move,
+        "rapid_move_override": False,
         "evaluated": str(observation.get("status") or "").upper() != "DUPLICATE_BAR",
         "duplicate_bar": str(observation.get("status") or "").upper() == "DUPLICATE_BAR",
     }
@@ -5389,7 +5657,12 @@ def _market_regime_usa_steady_trend_reversal_direction_result(result):
     contract = strategy.get("trade_signal") if isinstance(strategy.get("trade_signal"), dict) else {}
     entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
     output["composite_reference"] = reference
-    output["direction_source"] = USA_STEADY_TREND_REVERSAL_V1_ID
+    strategy_id = str(contract.get("strategy_id") or "").upper().strip()
+    output["direction_source"] = (
+        strategy_id
+        if strategy_id in {USA_STEADY_TREND_REVERSAL_V1_ID, USA_RAPID_MOVE_V1_ID}
+        else USA_STEADY_TREND_REVERSAL_V1_ID
+    )
     output["last_confirmed_direction"] = direction
     output["data_status"] = data_status
     output["direction"] = direction
@@ -5442,6 +5715,41 @@ def _market_regime_usa_str_clear_pending_if_accepted(signal, now_kst=None):
         return False
     market_state["usa_str_pending_events"] = pending[1:]
     market_state["last_usa_str_accepted_signal_key"] = signal_key
+    _market_regime_state_save()
+    return True
+
+
+def _market_regime_usa_rapid_move_clear_pending_if_accepted(signal, now_kst=None):
+    """Clear a queued rapid event only after the target direction is accepted/adopted."""
+    signal = signal if isinstance(signal, dict) else {}
+    contract = signal.get("trade_signal") if isinstance(signal.get("trade_signal"), dict) else {}
+    if str(contract.get("strategy_id") or "").upper() != USA_RAPID_MOVE_V1_ID:
+        return False
+    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
+    direction = str(entry.get("direction") or "").upper().strip()
+    signal_key = str(entry.get("signal_key") or "").strip()
+    if direction not in {"BULLISH", "BEARISH"} or not signal_key:
+        return False
+    _local_now, _local_clock, session_date = _market_regime_local_clock("USA", _as_kst_datetime(now_kst))
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return False
+    pending_event = market_state.get("usa_rapid_move_pending_event")
+    if not isinstance(pending_event, dict) or str(pending_event.get("signal_key") or "") != signal_key:
+        return False
+    fast_state = _decision_engine_trade_state_load()
+    if not isinstance(fast_state, dict) or bool(fast_state.get("state_load_error")):
+        return False
+    position = (fast_state.get("positions") or {}).get("USA")
+    accepted = bool(
+        str(market_state.get("last_trade_direction") or "").upper() == direction
+        or str(market_state.get("last_vertex_entry_direction") or "").upper() == direction
+        or _market_regime_position_direction(position) == direction
+    )
+    if not accepted:
+        return False
+    market_state.pop("usa_rapid_move_pending_event", None)
+    market_state["last_usa_rapid_move_accepted_signal_key"] = signal_key
     _market_regime_state_save()
     return True
 
@@ -6181,13 +6489,14 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
     # A strategy-ID change resets only candidate/dedup state. Platform holdings,
     # pending orders, and risk state remain owned by the execution layer.
     strategy_marker = str(trade_signal.get("strategy_id") or "").upper().strip()
-    if strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID:
+    if strategy_marker not in {USA_STEADY_TREND_REVERSAL_V1_ID, USA_RAPID_MOVE_V1_ID}:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         _market_regime_state_save()
         if callable(globals().get("log_to_file")):
             log_to_file(f"⚠️ [USA TRADE ADAPTER] unsupported strategy_id={strategy_marker} — fail closed")
         return False
+    is_rapid_move_signal = strategy_marker == USA_RAPID_MOVE_V1_ID
     if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
         market_state["usa_trade_signal_strategy"] = strategy_marker
         market_state["candidate_direction"] = ""
@@ -6638,7 +6947,10 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         # A restored direction or a same-direction first-entry candidate is
         # not a reversal. Liquidate an existing opposite-side position only
         # after a newly confirmed directional pivot changes the official direction.
-        direction_reversal = _market_regime_usa_vertex_is_direction_reversal(vertex)
+        direction_reversal = bool(
+            is_rapid_move_signal
+            or _market_regime_usa_vertex_is_direction_reversal(vertex)
+        )
         should_exit = bool(
             direction_reversal
             and (
@@ -6663,7 +6975,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                 and held_ticker
                 and held_ticker == expected_held_ticker
                 and bool(position.get("exit_requested"))
-                and stale_exit_reason.startswith(("USA_VERTEX_DETECTION:", "USA_STRATEGY:"))
+                and stale_exit_reason.startswith(("USA_VERTEX_DETECTION:", "USA_STRATEGY:", "USA_RAPID_MOVE:"))
             ):
                 position["exit_requested"] = False
                 position["exit_reason"] = ""
@@ -6709,7 +7021,11 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             or entry.get("signal_key")
             or source_key
         )
-        reason = f"USA_STRATEGY:{exit_code}:{exit_event_key}"
+        reason = (
+            f"USA_RAPID_MOVE:{exit_code}:{exit_event_key}"
+            if is_rapid_move_signal else
+            f"USA_STRATEGY:{exit_code}:{exit_event_key}"
+        )
         previous_reason = str(market_state.get("vertex_exit_requested_reason") or "")
         exit_sheet_key = (
             f"{exit_event_key}:SELL:{held_direction}:{event_direction}:{exit_code}"
@@ -6759,9 +7075,17 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "STR 상승 실패 반전 확정 — SOXL 매도 후 SOXS 순방향 전환"
-                    if event_direction == "BEARISH"
-                    else "STR 상승 추세 눌림·돌파 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                    (
+                        "급락 최우선 신호 — SOXL 매도 후 SOXS 방향 전환"
+                        if event_direction == "BEARISH" else
+                        "급등 최우선 신호 — SOXS 매도 후 SOXL 방향 전환"
+                    )
+                    if is_rapid_move_signal else
+                    (
+                        "STR 상승 실패 반전 확정 — SOXL 매도 후 SOXS 순방향 전환"
+                        if event_direction == "BEARISH"
+                        else "STR 상승 추세 눌림·돌파 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                    )
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
@@ -6898,8 +7222,8 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": str(entry.get("reason") or trade_signal.get("reason") or "STR V1.1 방향 전환 신호"),
-        "direction_source": USA_STEADY_TREND_REVERSAL_V1_ID,
+        "reason": str(entry.get("reason") or trade_signal.get("reason") or "USA 전략 방향 신호"),
+        "direction_source": strategy_marker,
         "structure_confirmed": True,
     }
     before_direction = str(market_state.get("candidate_direction") or "")
@@ -6945,19 +7269,30 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         if not signal_already_sent or not sheet_already_written:
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
             pattern = (
-                "완료 5분봉 상승 추세의 1분 눌림·돌파"
-                if entry_direction == "BULLISH"
-                else "상승 고점 이후 반등 고점 실패"
+                (
+                    "SOXL 급등 우선 감지" if entry_direction == "BULLISH"
+                    else "SOXL 급락 우선 감지"
+                )
+                if is_rapid_move_signal else
+                (
+                    "완료 5분봉 상승 추세의 1분 눌림·돌파"
+                    if entry_direction == "BULLISH"
+                    else "상승 고점 이후 반등 고점 실패"
+                )
             )
             event = make_trade_event(
                 trade_signal,
                 action="BUY",
                 ticker=ticker,
                 direction=entry_direction,
-                reason_code=str(entry.get("reason_code") or "STR_V1_1_ENTRY"),
+                reason_code=str(entry.get("reason_code") or ("USA_RAPID_MOVE" if is_rapid_move_signal else "STR_V1_1_ENTRY")),
                 reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
                 signal_key=setup_key,
-                confirmation=f"새 {pattern} 확정 — 순방향 매매 신호",
+                confirmation=(
+                    f"{pattern} 확정 — 급등락 최우선 매매 신호"
+                    if is_rapid_move_signal else
+                    f"새 {pattern} 확정 — 순방향 매매 신호"
+                ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
             delivery = dispatch_trade_event(
@@ -7063,18 +7398,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
         )
     )
-    result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
     result["usa_strategy_signal"] = _market_regime_usa_steady_trend_reversal_snapshot(
         snapshot, now_kst=now_kst
-    )
-    strategy_observation = result.get("usa_strategy_signal")
-    rapid_observation = (
-        strategy_observation.get("rapid_move")
-        if isinstance(strategy_observation, dict) else None
-    )
-    # Keep rapid-move alerts as diagnostics/risk context only; STR controls direction and entries.
-    _market_regime_notify_usa_rapid_move(
-        rapid_observation, now_kst=now_kst
     )
     score_elapsed = time.perf_counter() - score_started
 
@@ -7143,7 +7468,6 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
     result = _market_regime_usa_steady_trend_reversal_direction_result(result)
     publish_started = time.perf_counter()
-    _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
@@ -7157,7 +7481,14 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     ):
         active_strategy_signal = result["usa_strategy_signal"]
         _market_regime_apply_usa_strategy_signal(active_strategy_signal, now_kst=now_kst)
-        _market_regime_usa_str_clear_pending_if_accepted(active_strategy_signal, now_kst=now_kst)
+        if bool(active_strategy_signal.get("rapid_move_override")):
+            _market_regime_usa_rapid_move_clear_pending_if_accepted(
+                active_strategy_signal, now_kst=now_kst
+            )
+        else:
+            _market_regime_usa_str_clear_pending_if_accepted(
+                active_strategy_signal, now_kst=now_kst
+            )
     apply_elapsed = time.perf_counter() - apply_started
 
     input_ages = []
@@ -7248,6 +7579,7 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("_safe_float", _safe_float)
     namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
     namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
+    namespace.setdefault("USA_RAPID_MOVE_V1_ID", USA_RAPID_MOVE_V1_ID)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
@@ -7285,6 +7617,9 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_steady_trend_reversal_direction_result",
         "_market_regime_usa_str_make_trade_signal",
         "_market_regime_usa_str_clear_pending_if_accepted",
+        "_market_regime_usa_rapid_move_priority",
+        "_market_regime_usa_rapid_move_contract_snapshot",
+        "_market_regime_usa_rapid_move_clear_pending_if_accepted",
         "_market_regime_usa_str_status_message",
         "_market_regime_usa_vertex_detection_basis_line",
         "_market_regime_usa_soxl_reference_quote",
@@ -7323,6 +7658,7 @@ def install_market_regime_runtime(namespace):
         "USA_VERTEX_PROCESS_START_TS": USA_VERTEX_PROCESS_START_TS,
         "USA_STR_PROCESS_START_TS": USA_STR_PROCESS_START_TS,
         "USA_STEADY_TREND_REVERSAL_V1_ID": USA_STEADY_TREND_REVERSAL_V1_ID,
+        "USA_RAPID_MOVE_V1_ID": USA_RAPID_MOVE_V1_ID,
         "KOR_VERTEX_PROCESS_START_TS": KOR_VERTEX_PROCESS_START_TS,
         "KOR_VERTEX_MAX_BAR_AGE_SEC": KOR_VERTEX_MAX_BAR_AGE_SEC,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
