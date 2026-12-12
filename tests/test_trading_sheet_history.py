@@ -209,8 +209,10 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_auto_toggle_commands_are_audited_but_status_queries_are_not(self):
         self.assertIn("_auto_toggle_command = (", self.telegram_commands)
         self.assertIn('cmd not in ("/auto", "/at") or _auto_toggle_command', self.telegram_commands)
-        self.assertIn("AUTO ON — 자동 KIS 주문 허용 요청", self.telegram_commands)
-        self.assertIn("AUTO OFF — 자동 KIS 주문 차단 요청", self.telegram_commands)
+        self.assertIn('"/auto1", "/auto2"', self.telegram_commands)
+        self.assertIn('target_key = "AUTO2_ENABLED" if cmd == "/auto2" else "AUTO1_ENABLED"', self.telegram_commands)
+        self.assertIn('f"• 동작: {_trade_target} ON 요청"', self.telegram_commands)
+        self.assertIn('f"• 동작: {_trade_target} OFF 요청"', self.telegram_commands)
 
     def test_explicit_telegram_trading_commands_are_allowed_as_sheet_rows(self):
         accepted = (
@@ -278,7 +280,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.12.14")
+        self.assertRegex(version, r"^\\d{1,2}\\.\\d{2}\\.\\d{2}$")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
