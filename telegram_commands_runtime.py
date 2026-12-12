@@ -800,7 +800,6 @@ def handle_telegram_command(text, chat_id):
                 + "기존 포지션 자동 SELL/손절은 계속 허용됩니다.\n"
                 if _whipsaw_block_remaining else ""
             )
-            send_telegram_message(
             auto_header = (
                 f"🤖{_auto_on_direction_light()} 자동매매: ON"
                 if auto_on else f"🤖{_auto_on_direction_light()} 자동매매: OFF"
