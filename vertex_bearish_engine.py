@@ -104,11 +104,9 @@ def _bearish_rapid_event(rapid_move, state, enabled):
         and source_key and source_key != state.get("last_rapid_source_key")
     ):
         return None
-    # Mark the rapid episode as observed even when this engine is disabled;
-    # enabling it later must not replay an old price shock.
-    state["last_rapid_source_key"] = source_key
     if not enabled:
         return None
+    state["last_rapid_source_key"] = source_key
     timestamp = _number(rapid.get("timestamp"), 0.0) or 0.0
     horizon = int(_number(rapid.get("horizon_minutes"), 0.0) or 0)
     threshold = _number(rapid.get("threshold_pct"), 0.0) or 0.0
