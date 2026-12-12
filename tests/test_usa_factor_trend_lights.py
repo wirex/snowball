@@ -23,7 +23,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
-        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        builder = installed["_market_regime_status_message"]
         # Raw trend_direction deliberately disagrees with some score signs:
         # traffic lights must follow the displayed component score only.
         rows = {
@@ -128,7 +130,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
-        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        builder = installed["_market_regime_status_message"]
         result = {
             "direction": "NEUTRAL",
             "status": "PARTIAL",
@@ -166,7 +170,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
-        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        builder = installed["_market_regime_status_message"]
         result = {
             "direction": "NEUTRAL",
             "status": "READY",
@@ -207,7 +213,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
-        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        builder = installed["_market_regime_status_message"]
         result = {
             "direction": "NEUTRAL",
             "status": "READY",
@@ -381,7 +389,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "KOR_HOLIDAYS": set(),
             "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
         }
-        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        builder = installed["_market_regime_status_message"]
         result = {
             "direction": "NEUTRAL",
             "status": "PARTIAL",
