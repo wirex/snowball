@@ -101,7 +101,11 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         str_index = snapshot.index("observation = analyze_steady_trend_reversal_v1(")
         self.assertLess(rapid_index, str_index)
         self.assertIn('if category in {"RAPID_UP", "RAPID_DOWN"}:', snapshot)
-        self.assertIn('"SUPPRESSED_BY_RAPID_MOVE"', snapshot)
+        rapid_contract_start = runtime.index("def _market_regime_usa_rapid_move_contract_snapshot(")
+        rapid_contract_end = runtime.index("\ndef _market_regime_usa_steady_trend_reversal_snapshot(", rapid_contract_start)
+        rapid_contract = runtime[rapid_contract_start:rapid_contract_end]
+        self.assertIn('"SUPPRESSED_BY_RAPID_MOVE"', rapid_contract)
+        self.assertIn("_market_regime_usa_rapid_move_contract_snapshot(", snapshot)
         self.assertIn('market_state["usa_str_pending_events"] = []', snapshot)
         self.assertIn('"usa_rapid_move_pending_event"', snapshot)
         self.assertIn("USA_RAPID_MOVE_PENDING_MAX_AGE_SEC", snapshot)
