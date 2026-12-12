@@ -5386,6 +5386,30 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
     pending_rapid_event = market_state.get("usa_rapid_move_pending_event")
     priority = _market_regime_usa_rapid_move_priority(rapid_move, pending_rapid_event)
 
+    # Expire a rapid event after 180 seconds even when the same shock keeps firing.
+    # Keep it only when the KIS SELL/BUY transition has already started.
+    if priority != "DATA_WAIT" and isinstance(pending_rapid_event, dict):
+        created_at = _safe_float(pending_rapid_event.get("created_at_ts"), 0.0)
+        pending_age = max(0.0, now_ts - created_at) if created_at > 0 else 0.0
+        if (
+            created_at > 0.0
+            and pending_age > USA_RAPID_MOVE_PENDING_MAX_AGE_SEC
+            and not _market_regime_usa_rapid_move_pending_in_flight(
+                pending_rapid_event, market_state
+            )
+        ):
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    "⌛ [USA RAPID MOVE] 주문 미시작 급변 신호 만료 "
+                    f"| direction={pending_rapid_event.get('direction') or '-'} "
+                    f"| age={pending_age:.0f}s"
+                )
+            market_state.pop("usa_rapid_move_pending_event", None)
+            pending_rapid_event = None
+            priority = _market_regime_usa_rapid_move_priority(rapid_move, None)
+            _market_regime_state_save()
+
     if priority == "DATA_WAIT":
         return _wait(
             str(rapid_move.get("reason") or "SOXL 급등락 우선 판정 데이터 대기"),
@@ -5409,38 +5433,6 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
             market_state["usa_rapid_move_active_direction"] = ""
             market_state["usa_rapid_move_active_source_key"] = str(rapid_move.get("source_key") or source_key)
             _market_regime_state_save()
-        pending_rapid_event = market_state.get("usa_rapid_move_pending_event")
-        if isinstance(pending_rapid_event, dict):
-            created_at = _safe_float(pending_rapid_event.get("created_at_ts"), 0.0)
-            pending_age = max(0.0, now_ts - created_at) if created_at > 0 else 0.0
-            if pending_age > USA_RAPID_MOVE_PENDING_MAX_AGE_SEC:
-                in_flight = False
-                try:
-                    fast_state = _decision_engine_trade_state_load()
-                    if not isinstance(fast_state, dict) or bool(fast_state.get("state_load_error")):
-                        in_flight = True
-                    else:
-                        position = (fast_state.get("positions") or {}).get("USA")
-                        pending_orders = fast_state.get("pending_orders") or {}
-                        target_direction = str(pending_rapid_event.get("direction") or "").upper().strip()
-                        in_flight = bool(
-                            isinstance(pending_orders.get("USA"), dict)
-                            or (isinstance(position, dict) and bool(position.get("exit_requested")))
-                            or str(market_state.get("pending_flip_direction") or "").upper() == target_direction
-                        )
-                except Exception:
-                    in_flight = True
-                if not in_flight:
-                    logger = globals().get("log_to_file")
-                    if callable(logger):
-                        logger(
-                            "⌛ [USA RAPID MOVE] 주문 미시작 급변 신호 만료 "
-                            f"| direction={pending_rapid_event.get('direction') or '-'} "
-                            f"| age={pending_age:.0f}s"
-                        )
-                    market_state.pop("usa_rapid_move_pending_event", None)
-                    pending_rapid_event = None
-                    _market_regime_state_save()
 
     category = str(rapid_move.get("category") or "").upper().strip()
     if category in {"RAPID_UP", "RAPID_DOWN"}:
@@ -5455,6 +5447,33 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
         active_direction = str(market_state.get("usa_rapid_move_active_direction") or "").upper().strip()
         pending_rapid_event = market_state.get("usa_rapid_move_pending_event")
         pending_direction = str((pending_rapid_event or {}).get("direction") or "").upper().strip() if isinstance(pending_rapid_event, dict) else ""
+        if (
+            isinstance(pending_rapid_event, dict)
+            and pending_direction in {"BULLISH", "BEARISH"}
+            and pending_direction != rapid_direction
+            and _market_regime_usa_rapid_move_pending_in_flight(
+                pending_rapid_event, market_state
+            )
+        ):
+            # Do not replace an opposite-side signal while its broker transition is in flight.
+            logger = globals().get("log_to_file")
+            deferred_source_key = str(rapid_move.get("source_key") or source_key)
+            if (
+                str(market_state.get("last_usa_rapid_move_deferred_source_key") or "")
+                != deferred_source_key
+            ):
+                if callable(logger):
+                    logger(
+                        "🛡️ [USA RAPID MOVE] 반대 급변 신호 보류 "
+                        f"| in_flight={pending_direction} | new={rapid_direction} "
+                        "| 기존 SELL→잔고 확인→BUY 전환 완료 후 재평가"
+                    )
+                market_state["last_usa_rapid_move_deferred_source_key"] = deferred_source_key
+                _market_regime_state_save()
+            return _market_regime_usa_rapid_move_contract_snapshot(
+                pending_rapid_event, rapid_move, source_key, session, cycle_key,
+                latest, price, age, len(bars_1m),
+            )
         if active_direction != rapid_direction or pending_direction not in {"", rapid_direction}:
             prior_direction = previous_direction
             if prior_direction not in {"BULLISH", "BEARISH"}:
@@ -5717,6 +5736,29 @@ def _market_regime_usa_str_clear_pending_if_accepted(signal, now_kst=None):
     market_state["last_usa_str_accepted_signal_key"] = signal_key
     _market_regime_state_save()
     return True
+
+
+def _market_regime_usa_rapid_move_pending_in_flight(pending_event, market_state):
+    """Conservatively preserve a rapid reversal after its broker transition starts."""
+    pending_event = pending_event if isinstance(pending_event, dict) else {}
+    market_state = market_state if isinstance(market_state, dict) else {}
+    target_direction = str(pending_event.get("direction") or "").upper().strip()
+    if target_direction not in {"BULLISH", "BEARISH"}:
+        return False
+    try:
+        fast_state = _decision_engine_trade_state_load()
+        if not isinstance(fast_state, dict) or bool(fast_state.get("state_load_error")):
+            return True
+        position = (fast_state.get("positions") or {}).get("USA")
+        pending_orders = fast_state.get("pending_orders") or {}
+        return bool(
+            isinstance(pending_orders.get("USA"), dict)
+            or (isinstance(position, dict) and bool(position.get("exit_requested")))
+            or str(market_state.get("pending_flip_direction") or "").upper() == target_direction
+        )
+    except Exception:
+        # State uncertainty must never discard a SELL/BUY transition that may be underway.
+        return True
 
 
 def _market_regime_usa_rapid_move_clear_pending_if_accepted(signal, now_kst=None):
@@ -7618,6 +7660,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_str_make_trade_signal",
         "_market_regime_usa_str_clear_pending_if_accepted",
         "_market_regime_usa_rapid_move_priority",
+        "_market_regime_usa_rapid_move_pending_in_flight",
         "_market_regime_usa_rapid_move_contract_snapshot",
         "_market_regime_usa_rapid_move_clear_pending_if_accepted",
         "_market_regime_usa_str_status_message",
