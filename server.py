@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.14
+# Version: 12.13.01
+# 12.13.01: Split USA RAPID/AUTO1 and STR/AUTO2 controls; share the KIS gate when either switch is enabled.
 # 12.12.14: Make STR V1.1 the only official USA SOXL/SOXS direction and trade-signal source; keep KOR VERTEX V3.
 # 12.12.09: Apply the shared V3 split-pivot engines and direction coordinator to KOR KODEX 200 as well as USA SOXL.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
@@ -192,7 +193,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.12.14"
+VERSION = "12.13.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -224,7 +225,7 @@ from telegram_direction_light import (
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
-from auto_mode_state_runtime import save_auto_mode_state
+from auto_mode_state_runtime import save_auto_strategy_state
 
 # 11.30.17: Automatic direction and reversal are owned exclusively by the shared Decision Engine.
 # Trend scoring uses completed source bars; no BOS, Stochastic, or legacy EMA strategy is loaded.
@@ -1058,7 +1059,9 @@ LIVE_CONFIG = {
     "EXCHANGE_RATE": 1450.0,
     # 10.01.12: 이벤트 keepalive 기본 간격.
     "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
-    "OBSERVATION_MODE": OBSERVATION_MODE, # 저장된 명시 AUTO 상태 또는 기본 관망 모드
+    "OBSERVATION_MODE": OBSERVATION_MODE, # Shared KIS gate: enabled by AUTO1 OR AUTO2
+    "AUTO1_ENABLED": False,  # /auto and /auto1: USA RAPID-only strategy
+    "AUTO2_ENABLED": False,  # /auto2: USA STR-only strategy
     "OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW": 1000000.0,  # 관망 모드 가상매매 기준자본(실계좌와 분리)
     "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
     "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
@@ -2469,12 +2472,18 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 
 def is_observation_mode() -> bool:
+    """Return whether the shared KIS gate is OFF.
+
+    AUTO1 (RAPID) and AUTO2 (STR) are independent strategy switches. Either
+    one authorizes the shared background KIS gate; both OFF keeps it closed.
+    Explicit Telegram manual orders continue to use their separate scoped gate.
     """
-    Return whether default/background KIS account and trading access is disabled.
-    AUTO OFF blocks all background /trading/ calls. Only an explicit Telegram
-    manual-order command may temporarily authorize its own balance/order/fill calls.
-    Market-data quotations continue.
-    """
+    config = globals().get("LIVE_CONFIG")
+    if isinstance(config, dict) and (
+        bool(config.get("AUTO1_ENABLED", False))
+        or bool(config.get("AUTO2_ENABLED", False))
+    ):
+        return False
     return bool(OBSERVATION_MODE)
 
 
