@@ -2859,7 +2859,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     return True
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Publish KOR/USA status and persist the latest full USA Vertex status."""
+    """Publish KOR status and persist the latest full USA STR status."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
@@ -2867,6 +2867,12 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     if mode in ("KOR", "USA"):
         _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
+
+    if mode == "USA":
+        if bool(result.get("duplicate_bar")):
+            return False
+    elif mode == "KOR":
+        _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
     if mode == "USA":
         strategy_signal = (
@@ -2903,7 +2909,11 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                             interval_sec=300,
                         )
 
-        status_key = strategy_source_key or f"WAIT:{session}:{wait_reason.split('(')[0]}"
+        status_key = (
+            strategy_source_key
+            or str(result.get("bar_key") or result.get("data_key") or "").strip()
+            or f"WAIT:{session}:{wait_reason.split('(')[0]}"
+        )
         state = _market_regime_state_load()
         if not isinstance(state, dict) or bool(state.get("state_load_error")):
             return False
