@@ -75,7 +75,9 @@ class UsaStrRuntimeTests(unittest.TestCase):
 
     def test_startup_diagnostics_identify_usa_str_and_kor_vertex(self):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("USA STR V1.1 on SOXL completed 1m + completed 5m context", server)
+        self.assertIn("USA RAPID MOVE V1 first on completed SOXL 1m bars", server)
+        self.assertIn("STR V1.1 only when rapid classification is NORMAL", server)
+        self.assertIn("RAPID_UP/RAPID_DOWN suppresses same-bar STR", server)
         self.assertIn("KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars", server)
         self.assertIn("KOR retains independent VERTEX V3 split engines", server)
         market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
