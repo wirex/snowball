@@ -1,4 +1,6 @@
-## Current production architecture — 12.12.04
+**12.12.05:** USA leveraged trade notifications now identify SOXL as the pivot reference instrument, matching the split BULLISH inverse-high / BEARISH standard-low engines. Runtime version declarations are aligned to `12.12.05`.
+
+## Current production architecture — 12.12.05
 
 USA direction is driven by three independent components: a BULLISH-only engine that confirms rising inverse-pivot highs, a BEARISH-only engine that confirms falling standard-pivot lows, and a direction coordinator that enforces strict alternation. The first unambiguous side establishes the initial direction; after BULLISH, only BEARISH may emit next, and after BEARISH, only BULLISH may emit next. Each side keeps its own pivot history and can be independently enabled or paused without altering the opposite engine's state.
 
