@@ -26,7 +26,7 @@ USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction uses SOXL VERTEX_DETECTION_V3 (1m inverse pivots only).
+# USA official direction uses two isolated SOXL side engines plus a strict alternation coordinator.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -960,7 +960,7 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
 
 
 def _market_regime_usa_vertex_detection_basis_line(signal):
-    """Explain V3's independent inverse-high BULLISH and standard-low BEARISH rules."""
+    """Explain the isolated BULLISH/BEARISH engines and coordinator's accepted direction."""
     signal = signal if isinstance(signal, dict) else {}
     direction = str(signal.get("market_direction") or "WAIT").upper().strip()
     vertex = signal.get("vertex") if isinstance(signal.get("vertex"), dict) else {}
@@ -1019,7 +1019,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
 
 
 def _market_regime_usa_vertex_direction_result(result):
-    """Use SOXL Vertex Detection V3 as the sole official USA direction authority."""
+    """Use the independent SOXL side engines and their coordinator as USA direction authority."""
     output = dict(result) if isinstance(result, dict) else {}
     vertex_signal = (
         output.get("vertex_detection")
@@ -2503,7 +2503,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
         restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
         guidance = (
-            "• 공식 기준: SOXL VERTEX_DETECTION_V3 — 좌4·우3 확정 역피봇 고점 상승=BULLISH, 정피봇 저점 하락=BEARISH\n"
+            "• 공식 기준: 독립 BULLISH(역피봇 고점 상승) / BEARISH(정피봇 저점 하락) 엔진 + 중간 제어 장치 교대\n"
+            "• 최초 확정 신호 이후 BULLISH → BEARISH → BULLISH 순서로만 신호를 허용합니다.\n"
             "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
             if mode == "USA"
             else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
@@ -4272,8 +4273,8 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
         f"| 2분 {_safe_float(rapid_move.get('change_2m_pct'), 0.0):+.2f}% "
         f"| 3분 {_safe_float(rapid_move.get('change_3m_pct'), 0.0):+.2f}%",
         "• 판정 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% (3분까지만)",
-        "• 처리: 해당 방향 전용 엔진이 생성하고 중간 제어 장치가 허용한 급변 신호입니다. 반대 엔진의 신호를 대신 만들지 않습니다.",
-        "• 급변 후보는 중간 제어 장치가 다음 허용 방향으로 채택한 경우에만 공식 방향·매매 신호가 됩니다.",
+        "• 처리: 해당 방향 전용 엔진의 급변 신호를 중간 제어 장치가 순서에 맞게 채택했습니다.",
+        "• 반대 방향 엔진은 이 급변으로 신호를 만들지 않으며, 다음 신호는 반대 엔진만 허용됩니다.",
         "• /auto on: 채택된 방향 신호만 기존 SELL→잔고 0 확인→반대 ETF BUY 검증 경로로 전달합니다.",
         "• /auto off: 신호·알림 기록만 수행하며 실제 주문은 하지 않습니다. 기존 세션·잔고·미체결·위험 보호는 유지합니다.",
     ])
@@ -4400,7 +4401,7 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
 
 
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
-    """Run USA Vertex Detection V3 on completed SOXL 1-minute candles only."""
+    """Run isolated BULLISH/BEARISH engines and the coordinator on completed SOXL 1m candles."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     try:
@@ -4639,6 +4640,9 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         bars_1m,
         soxl_price=price,
         source_key=source_key,
+        min_pivot_reversal_pct=_safe_float(
+            live_config.get("VERTEX_REVERSAL_PERCENT"), 0.3
+        ),
         bullish_state=bullish_engine_state,
         bearish_state=bearish_engine_state,
         coordinator_state=coordinator_state,
@@ -6118,7 +6122,7 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXL VERTEX_DETECTION_V3 (완료 1분봉 7개, 좌4·우3 역피봇) "
+        "| 공식 방향=SOXL 독립 BULLISH(역피봇 고점) / BEARISH(정피봇 저점) 엔진 + 중간 제어 장치 교대 "
         "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (해당 방향 엔진에 전달, 중간 제어 장치가 채택한 경우만 공식 신호) "
         "| /auto on 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
         "| 6개 ETF 점수=참고용 진단 "
