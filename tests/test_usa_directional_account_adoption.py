@@ -150,7 +150,9 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         no_entry_end = vertex_adapter.index("    trade_result = {", no_entry_start)
         no_entry_branch = vertex_adapter[no_entry_start:no_entry_end]
         self.assertIn("AUTO_ON_ACCOUNT_DIRECTION_RECONCILE", no_entry_branch)
-        self.assertIn('_market_regime_apply_direction("USA", auto_flip_result', no_entry_branch)
+        self.assertIn("_market_regime_apply_direction(", no_entry_branch)
+        self.assertIn('"USA", auto_flip_result', no_entry_branch)
+        self.assertIn("now_kst=now_kst", no_entry_branch)
         self.assertIn("verified flat", no_entry_branch)
 
     def test_regime_adopts_opposite_account_holding_before_same_direction_adoption(self):
