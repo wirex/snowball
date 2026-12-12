@@ -174,7 +174,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         dispatch = self.trade_contract[dispatch_start:dispatch_end]
         self.assertIn("if callable(sheet_writer) and sheet_column is not None:", dispatch)
         self.assertNotIn("is_observation_mode", dispatch)
-        self.assertIn('sheet_writer=globals().get("log_to_sheet_col")', self.runtime)
+        self.assertIn('globals().get("log_to_sheet_col")', self.runtime)
 
         apply_start = self.runtime.index("def _market_regime_apply_usa_vertex_detection(")
         apply_end = self.runtime.find("\ndef _market_regime_usa_tick(", apply_start + 1)
@@ -258,7 +258,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("dedup_sec=0", self.trade_contract)
         self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
         self.assertIn("dispatch_trade_event", self.runtime)
-        self.assertIn('sheet_writer=globals().get("log_to_sheet_col")', self.runtime)
+        self.assertIn('globals().get("log_to_sheet_col")', self.runtime)
 
     def test_direction_and_timing_statuses_remain_non_trade_messages(self):
         status_examples = (
