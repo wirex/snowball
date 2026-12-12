@@ -16,17 +16,37 @@ class AutoStrategySwitchTests(unittest.TestCase):
         self.assertNotIn("evaluate_usa_rapid_move(", str_snapshot)
         self.assertNotIn('"rapid_move": rapid_move', str_snapshot)
 
-    def test_auto2_only_does_not_call_rapid_detector(self):
+    def test_both_observers_run_even_when_both_auto_switches_are_off(self):
         start = RUNTIME.index("def _market_regime_usa_tick(")
         end = RUNTIME.index("\ndef usa_market_regime_thread(", start)
         tick = RUNTIME[start:end]
-        rapid_gate = tick.index("if auto1_enabled:")
-        rapid_call = tick.index("_market_regime_usa_rapid_move_snapshot(", rapid_gate)
-        str_gate = tick.index("if auto2_enabled:")
-        str_call = tick.index("_market_regime_usa_steady_trend_reversal_snapshot(", str_gate)
-        self.assertLess(rapid_gate, rapid_call)
-        self.assertLess(rapid_call, str_gate)
-        self.assertLess(str_gate, str_call)
+        rapid_call = tick.index("_market_regime_usa_rapid_move_snapshot(")
+        rapid_contract = tick.index("_market_regime_usa_rapid_move_strategy_signal(")
+        str_call = tick.index("_market_regime_usa_steady_trend_reversal_snapshot(")
+        self.assertLess(rapid_call, rapid_contract)
+        self.assertLess(rapid_contract, str_call)
+        self.assertIn("allow_trade_signals=auto1_enabled", tick)
+        self.assertIn("allow_trade_signals=auto2_enabled", tick)
+        self.assertIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
+        rapid_start = RUNTIME.index("def _market_regime_usa_rapid_move_strategy_signal(")
+        rapid_end = RUNTIME.index("\ndef _market_regime_usa_rapid_clear_pending_if_accepted(", rapid_start)
+        rapid_signal = RUNTIME[rapid_start:rapid_end]
+        str_start = RUNTIME.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
+        str_end = RUNTIME.index("\ndef _market_regime_usa_rapid_move_snapshot(", str_start)
+        str_signal = RUNTIME[str_start:str_end]
+        self.assertIn("if not allow_trade_signals:", rapid_signal)
+        self.assertIn("if not allow_trade_signals:", str_signal)
+        self.assertIn('state.pop("usa_rapid_pending_events", None)', rapid_signal)
+        self.assertIn('market_state.pop("usa_str_pending_events", None)', str_signal)
+        self.assertIn("observation_only", rapid_signal)
+        self.assertIn("observation_only", str_signal)
+        self.assertIn("(new_event if not allow_trade_signals else None)", rapid_signal)
+        self.assertIn("(new_events[0] if new_events else None)", str_signal)
+        adapter_start = RUNTIME.index("def _market_regime_apply_usa_strategy_signal(")
+        adapter_end = RUNTIME.index("\ndef _market_regime_apply_usa_vertex_detection(", adapter_start)
+        adapter = RUNTIME[adapter_start:adapter_end]
+        self.assertLess(adapter.index("dispatch_trade_event("), adapter.index("if not strategy_enabled:"))
+        self.assertLess(adapter.index("if not strategy_enabled:"), adapter.index("fast_state = _decision_engine_trade_state_load()"))
 
     def test_rapid_shock_bootstraps_str_and_blocks_same_bar_replay(self):
         start = RUNTIME.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
