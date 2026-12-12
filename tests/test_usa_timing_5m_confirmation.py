@@ -124,7 +124,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertTrue(notify("USA", self._result(101, "minute-3"), now))
         self.assertEqual(len(messages), 1)
         self.assertIn("서로 다른 연속 완료 5분봉 2개", messages[0])
-        self.assertIn("SOXX HH/HL·LH/LL 구조 방향", messages[0])
+        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
 
     def test_partial_sample_breaks_confirmation_and_never_sends(self):
         installed, state, messages, now = self._build_runtime()
