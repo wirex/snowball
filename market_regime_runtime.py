@@ -1164,7 +1164,7 @@ def _market_regime_status_message(
             f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
             f"• 정피봇 저점 비교: 이전 {previous_low_text} → 최신 {latest_low_text}",
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
-            "• 공식 기준: 역피봇 고점 상승=BULLISH | 정피봇 저점 하락=BEARISH (두 피봇 모두 완료 1분봉 좌4·우3 확정)",
+            "• 공식 기준: 역피봇 고점 상승 ≥0.30%=BULLISH | 정피봇 저점 하락 ≥0.30%=BEARISH (두 피봇 모두 완료 1분봉 좌4·우3 확정)",
             (
                 f"• SOXL 데이터: 완료 1분봉 {vertex_signal.get('soxl_completed_1m_count', 'N/A')}개 "
                 f"| 피봇 확인 좌4(후보 포함)·우3 "
@@ -1178,7 +1178,7 @@ def _market_regime_status_message(
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
-                "• 구조 판정: 역피봇 고점 상승=BULLISH | 정피봇 저점 하락=BEARISH | 두 피봇 모두 좌4·우3 완료봉으로 확정"
+                "• 구조 판정: 역피봇 고점 상승 ≥0.30%=BULLISH | 정피봇 저점 하락 ≥0.30%=BEARISH | 두 피봇 모두 좌4·우3 완료봉으로 확정"
             ),
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
@@ -5240,7 +5240,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
         f"• 매매 방향: {action}",
         f"• SOXL 참고 시세: {quote_text}",
-        "• 공식 기준: 역피봇 고점 상승=BULLISH | 정피봇 저점 하락=BEARISH",
+        "• 공식 기준: 역피봇 고점 상승 ≥0.30%=BULLISH | 정피봇 저점 하락 ≥0.30%=BEARISH",
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
     ])
     logger = globals().get("log_to_file")
@@ -5357,43 +5357,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 and str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key
                 and entry_sheet_direction != signal_entry_direction
             )
-            if entry_telegram_needed or entry_sheet_needed:
-                try:
-                    signal_event = make_trade_event(
-                        trade_signal,
-                        action="BUY",
-                        ticker=signal_entry_ticker,
-                        direction=signal_entry_direction,
-                        reason_code=str(signal_entry.get("reason_code") or "VERTEX_DETECTION_ENTRY"),
-                        reason=str(signal_entry.get("reason") or trade_signal.get("reason") or ""),
-                        signal_key=signal_setup_key,
-                        confirmation="확정된 순방향 진입 신호 — AUTO·주문 가능 여부와 무관하게 판단 시점 기록",
-                        reference_quote=_market_regime_usa_soxl_reference_quote(),
-                    )
-                    signal_delivery = dispatch_trade_event(
-                        signal_event,
-                        telegram_sender=(globals().get("send_telegram_message") if entry_telegram_needed else None),
-                        sheet_writer=(globals().get("log_to_sheet_col") if entry_sheet_needed else None),
-                        sheet_column=(globals().get("COL_DECI") if entry_sheet_needed else None),
-                    )
-                    if signal_delivery.get("telegram_sent"):
-                        market_state["last_vertex_entry_alert_key"] = signal_setup_key
-                        market_state["last_vertex_entry_alert_direction"] = signal_entry_direction
-                    if signal_delivery.get("sheet_written"):
-                        market_state["last_vertex_entry_sheet_key"] = signal_setup_key
-                        market_state["last_vertex_entry_sheet_direction"] = signal_entry_direction
-                    if signal_delivery.get("telegram_sent") or signal_delivery.get("sheet_written"):
-                        _market_regime_state_save()
-                    for delivery_error in signal_delivery.get("errors") or []:
-                        if callable(file_logger):
-                            file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
-                except Exception as exc:
-                    if callable(file_logger):
-                        file_logger(
-                            f"⚠️ [TRADE SIGNAL SHEET AUDIT] BUY 기록 예외 "
-                            f"| {type(exc).__name__}: {str(exc)[:160]}"
-                        )
-
+            # Record the old-side liquidation before the new-side entry on reversals.
             previous_signal_direction = str(vertex.get("previous_direction") or "").upper().strip()
             if (
                 bool(vertex.get("direction_changed"))
@@ -5459,6 +5423,43 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                                 f"⚠️ [TRADE SIGNAL SHEET AUDIT] SELL 기록 예외 "
                                 f"| {type(exc).__name__}: {str(exc)[:160]}"
                             )
+
+            if entry_telegram_needed or entry_sheet_needed:
+                try:
+                    signal_event = make_trade_event(
+                        trade_signal,
+                        action="BUY",
+                        ticker=signal_entry_ticker,
+                        direction=signal_entry_direction,
+                        reason_code=str(signal_entry.get("reason_code") or "VERTEX_DETECTION_ENTRY"),
+                        reason=str(signal_entry.get("reason") or trade_signal.get("reason") or ""),
+                        signal_key=signal_setup_key,
+                        confirmation="확정된 순방향 진입 신호 — AUTO·주문 가능 여부와 무관하게 판단 시점 기록",
+                        reference_quote=_market_regime_usa_soxl_reference_quote(),
+                    )
+                    signal_delivery = dispatch_trade_event(
+                        signal_event,
+                        telegram_sender=(globals().get("send_telegram_message") if entry_telegram_needed else None),
+                        sheet_writer=(globals().get("log_to_sheet_col") if entry_sheet_needed else None),
+                        sheet_column=(globals().get("COL_DECI") if entry_sheet_needed else None),
+                    )
+                    if signal_delivery.get("telegram_sent"):
+                        market_state["last_vertex_entry_alert_key"] = signal_setup_key
+                        market_state["last_vertex_entry_alert_direction"] = signal_entry_direction
+                    if signal_delivery.get("sheet_written"):
+                        market_state["last_vertex_entry_sheet_key"] = signal_setup_key
+                        market_state["last_vertex_entry_sheet_direction"] = signal_entry_direction
+                    if signal_delivery.get("telegram_sent") or signal_delivery.get("sheet_written"):
+                        _market_regime_state_save()
+                    for delivery_error in signal_delivery.get("errors") or []:
+                        if callable(file_logger):
+                            file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
+                except Exception as exc:
+                    if callable(file_logger):
+                        file_logger(
+                            f"⚠️ [TRADE SIGNAL SHEET AUDIT] BUY 기록 예외 "
+                            f"| {type(exc).__name__}: {str(exc)[:160]}"
+                        )
 
     is_new_vertex = bool(vertex.get("new_vertex"))
     is_bootstrap_vertex = bool(vertex.get("bootstrap"))
@@ -5863,9 +5864,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "정피봇 고점 이후 완료 1분봉 종가 5회 연속 하락 확인 — SOXL 매도 후 SOXS 순방향 전환"
+                    "새 정피봇 저점 0.30% 이상 하락 확정 — SOXL 매도 후 SOXS 순방향 전환"
                     if event_direction == "BEARISH"
-                    else "새 역피봇 고점 상승 확인 — SOXS 매도 후 SOXL 순방향 전환"
+                    else "새 역피봇 고점 0.30% 이상 상승 확정 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )

@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.02
+# Version: 12.12.03
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
 # 12.11.29: Keep AUTO OFF market-close supervision silent while preserving all KIS API and order guards.
@@ -197,7 +197,8 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-VERSION = "12.12.02"
+# 12.12.03: Gate V3 direction changes on a 0.30% confirmed-pivot move; audit reversal SELL before BUY.
+VERSION = "12.12.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
