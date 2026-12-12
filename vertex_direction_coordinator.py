@@ -175,21 +175,44 @@ def analyze_usa_vertex_detection_split(
     bullish_enabled=True, bearish_enabled=True, rapid_move=None,
     min_pivot_reversal_pct=0.30,
 ):
-    """Run two isolated engines, then let the coordinator publish at most one signal."""
+    """Run only the side whose turn the coordinator expects; the other engine is paused."""
+    saved_coordinator = (
+        deepcopy(coordinator_state) if isinstance(coordinator_state, dict)
+        else default_coordinator_state()
+    )
+    expected = str(saved_coordinator.get("next_allowed_direction") or "").upper().strip()
+    if expected not in {"ANY", "BULLISH", "BEARISH"}:
+        last = str(saved_coordinator.get("last_emitted_direction") or "").upper().strip()
+        expected = (
+            "BEARISH" if last == "BULLISH" else
+            "BULLISH" if last == "BEARISH" else "ANY"
+        )
+
+    # First signal: either configured side may establish the starting direction.
+    # Thereafter, only the next side runs; the previous side is fully paused,
+    # including its pivot calculations and state/baseline updates.
+    bullish_active = bool(bullish_enabled) and expected in {"ANY", "BULLISH"}
+    bearish_active = bool(bearish_enabled) and expected in {"ANY", "BEARISH"}
+
     bullish = analyze_bullish_engine(
         candles, state=bullish_state,
-        enabled=bool(bullish_enabled), rapid_move=rapid_move,
+        enabled=bullish_active, rapid_move=rapid_move,
         min_pivot_reversal_pct=min_pivot_reversal_pct,
     )
     bearish = analyze_bearish_engine(
         candles, state=bearish_state,
-        enabled=bool(bearish_enabled), rapid_move=rapid_move,
+        enabled=bearish_active, rapid_move=rapid_move,
     )
+    bullish["configured_enabled"] = bool(bullish_enabled)
+    bullish["active"] = bullish_active
+    bearish["configured_enabled"] = bool(bearish_enabled)
+    bearish["active"] = bearish_active
+
     coordinated = coordinate_direction_signals(
         bullish.get("event"), bearish.get("event"),
-        state=coordinator_state,
-        bullish_enabled=bool(bullish_enabled),
-        bearish_enabled=bool(bearish_enabled),
+        state=saved_coordinator,
+        bullish_enabled=bullish_active,
+        bearish_enabled=bearish_active,
     )
 
     direction = coordinated["direction"]
@@ -289,8 +312,11 @@ def analyze_usa_vertex_detection_split(
         "diagnostic": (
             f"{COORDINATOR_ID} | next={coordinated['state']['next_allowed_direction']} "
             f"| accepted={entry_direction or '-'} | {BULLISH_ENGINE_ID}="
-            f"{'ON' if bullish_enabled else 'OFF'} "
-            f"| {BEARISH_ENGINE_ID}={'ON' if bearish_enabled else 'OFF'} "
+            f"{'CONFIG_ON' if bullish_enabled else 'CONFIG_OFF'}/"
+            f"{'ACTIVE' if bullish_active else 'PAUSED'} "
+            f"| {BEARISH_ENGINE_ID}="
+            f"{'CONFIG_ON' if bearish_enabled else 'CONFIG_OFF'}/"
+            f"{'ACTIVE' if bearish_active else 'PAUSED'} "
             f"| pivot=4L/3R | min_change={MIN_DIRECTION_CHANGE_PCT:.2f}% "
             f"| rapid=1/2/3m"
         ),
@@ -352,14 +378,16 @@ def analyze_usa_vertex_detection_split(
         "vertex": vertex,
         "bullish_engine": {
             "engine_id": bullish["engine_id"],
-            "enabled": bullish["enabled"],
+            "enabled": bullish["configured_enabled"],
+            "active": bullish["active"],
             "event": bullish["event"],
             "state": bullish["state"],
             "reason": bullish["reason"],
         },
         "bearish_engine": {
             "engine_id": bearish["engine_id"],
-            "enabled": bearish["enabled"],
+            "enabled": bearish["configured_enabled"],
+            "active": bearish["active"],
             "event": bearish["event"],
             "state": bearish["state"],
             "reason": bearish["reason"],
