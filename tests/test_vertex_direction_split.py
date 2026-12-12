@@ -43,7 +43,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             )
         self.assertEqual(result["event"]["direction"], "BULLISH")
         self.assertEqual(result["event"]["trigger_type"], "HIGHER_INVERSE_PIVOT")
-        self.assertEqual(result["engine_id"], "VERTEX_BULLISH_ENGINE_V1")
+        self.assertEqual(result["engine_id"], "VERTEX_BULLISH_ENGINE_V3")
         self.assertNotIn("BEARISH", result["event"]["direction"])
 
     def test_bearish_engine_emits_only_bearish_from_lower_standard_pivot_low(self):
@@ -64,7 +64,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             )
         self.assertEqual(result["event"]["direction"], "BEARISH")
         self.assertEqual(result["event"]["trigger_type"], "LOWER_STANDARD_PIVOT_LOW")
-        self.assertEqual(result["engine_id"], "VERTEX_BEARISH_ENGINE_V1")
+        self.assertEqual(result["engine_id"], "VERTEX_BEARISH_ENGINE_V3")
         self.assertNotIn("BULLISH", result["event"]["direction"])
 
     def test_disabling_bearish_engine_freezes_its_state_and_suppresses_its_event(self):
@@ -138,13 +138,13 @@ class IndependentVertexEngineTests(unittest.TestCase):
         with patch.object(
             coordinator_module, "analyze_bullish_engine",
             side_effect=lambda *args, **kwargs: result(
-                "VERTEX_BULLISH_ENGINE_V1", "BULLISH",
+                "VERTEX_BULLISH_ENGINE_V3", "BULLISH",
                 kwargs["enabled"], bullish_event if kwargs["enabled"] else None,
             ),
         ) as bullish, patch.object(
             coordinator_module, "analyze_bearish_engine",
             side_effect=lambda *args, **kwargs: result(
-                "VERTEX_BEARISH_ENGINE_V1", "BEARISH",
+                "VERTEX_BEARISH_ENGINE_V3", "BEARISH",
                 kwargs["enabled"], None,
             ),
         ) as bearish:
@@ -327,12 +327,12 @@ class IndependentVertexEngineTests(unittest.TestCase):
         with patch.object(
             coordinator_module, "analyze_bullish_engine",
             side_effect=lambda *args, **kwargs: empty_engine(
-                "VERTEX_BULLISH_ENGINE_V1", "BULLISH", kwargs["enabled"]
+                "VERTEX_BULLISH_ENGINE_V3", "BULLISH", kwargs["enabled"]
             ),
         ), patch.object(
             coordinator_module, "analyze_bearish_engine",
             side_effect=lambda *args, **kwargs: empty_engine(
-                "VERTEX_BEARISH_ENGINE_V1", "BEARISH", kwargs["enabled"]
+                "VERTEX_BEARISH_ENGINE_V3", "BEARISH", kwargs["enabled"]
             ),
         ) as bearish:
             result = coordinator_module.analyze_usa_vertex_detection_split(
@@ -377,12 +377,12 @@ class IndependentVertexEngineTests(unittest.TestCase):
         with patch.object(
             coordinator_module, "analyze_bullish_engine",
             side_effect=lambda *args, **kwargs: engine_result(
-                "VERTEX_BULLISH_ENGINE_V1", "BULLISH", kwargs["enabled"]
+                "VERTEX_BULLISH_ENGINE_V3", "BULLISH", kwargs["enabled"]
             ),
         ), patch.object(
             coordinator_module, "analyze_bearish_engine",
             side_effect=lambda *args, **kwargs: engine_result(
-                "VERTEX_BEARISH_ENGINE_V1", "BEARISH", kwargs["enabled"], 400.0
+                "VERTEX_BEARISH_ENGINE_V3", "BEARISH", kwargs["enabled"], 400.0
             ),
         ):
             result = coordinator_module.analyze_usa_vertex_detection_split(

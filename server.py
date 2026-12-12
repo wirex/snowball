@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.07
-# 12.12.07: Require symmetric 7-bar/0.30% pivot confirmation and a 5-minute gap between major SOXL vertices.
+# Version: 12.12.08
+# 12.12.08: Remove retired Vertex V1/V2 analyzers; keep the V3 split-engine route as the only active USA Vertex strategy.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
 # 12.11.29: Keep AUTO OFF market-close supervision silent while preserving all KIS API and order guards.
@@ -19,31 +19,22 @@ are installed from focused runtime modules.
 # 12.11.20: Route SOXL 1m/2m/3m rapid moves into official Vertex reversal and trade events; clear old pivot history at the shock bar and apply the 180s /auto on opposite-holding grace.
 # 12.11.15: Throttle shared KIS balance refreshes and reduce stale pending-order wait noise without auto-clearing broker state.
 # 12.11.14: Keep AUTO OFF close supervision read-only for strategy holdings; throttle close-loop balance refreshes.
-# 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify V2 and KIS route clocks.
+# 12.11.13: Separate stale SOXL feed DATA_WAIT from the last confirmed Vertex direction; clarify KIS route clocks.
 # 12.11.11: Diagnose SOXL KIS raw/parsed/stored candles and Vertex 1m/15m read counts.
-# 12.11.09: Use completed SOXL 15m pivots for direction and aligned 1m pivots for entry timing.
-# 12.11.08: Send one Telegram startup notice restoring the saved SOXL Vertex V2 direction.
 # 12.11.07: Deduplicate Vertex BUY/SELL notifications by direction across new same-direction pivot pairs.
 # 12.11.06: Hide internal signal IDs from trade notifications while retaining internal deduplication keys.
 # 12.11.05: Publish only confirmed Vertex trade events to Telegram and TRADING; keep pivot/status notices in file logs.
 # 12.11.04: Record confirmed Vertex BUY/SELL decisions before broker reconciliation and order gates.
-# 12.11.03: Accumulate confirmed SOXL V2 pivots across the USA trading cycle and restore history after restart.
-# 12.11.02: Align startup diagnostics with active SOXL Vertex Detection V2 and correct source version labels.
 # 12.10.42: Audit reversal SELL actions in TRADING independently of AUTO and retry failed sheet delivery.
-# 12.10.41: Add standard-pivot ATR-buffer early exits without changing Vertex direction authority.
 # 12.10.40: Record explicit Telegram trading commands, including AUTO ON/OFF, in TRADING worksheet.
 # 12.10.39: Fix Vertex reversal Telegram alerts failing on uninitialized entry_direction.
-# 12.10.38: Always show the daily pivot-low sequence status in Vertex Telegram notices.
-# 12.10.37: Append compact daily P1..Pn labels for confirmed SOXL pivot lows to Vertex Telegram notices.
 # 12.10.36: Read the SOXL Vertex ZigZag reversal percentage from the Google SETTING worksheet.
-# 12.10.33: Fix unterminated analyze_vertex_detection docstring; restore startup import.
 # 12.10.31: Prevent restored/same-direction Vertex states from liquidating opposite holdings; require a fresh confirmed direction reversal.
 # 12.10.28: Send Vertex bootstrap/restart notices from the data path and log Telegram false returns.
 # 12.10.26: Notify Telegram once on startup direction restore/bootstrap; preserve per-pivot notices.
 # 12.10.25: Collect SOXL completed 1m candles independently for Vertex Detection; keep six-factor scoring unchanged.
 # 12.10.24: Send Telegram immediately for each newly confirmed SOXL inverse pivot, independent of trade adapter gates.
 # 12.10.23: Log each newly confirmed SOXL inverse pivot independently of Telegram delivery.
-# 12.10.22: Use SOXL Vertex Detection V1 inverse-pivot highs as the USA direction authority.
 # 12.10.22: Restore the last saved Vertex Detection direction on restart.
 # 12.10.15: AUTO ON/OFF gates only automatic KIS order submission; all monitoring, signals, alerts, sheets and reconciliation continue.
 # 12.10.22: Trade only when a new inverse-pivot high changes the Vertex direction.
@@ -193,16 +184,14 @@ are installed from focused runtime modules.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
 # 12.08.05: Show prior-close price changes beside KOR Decision Engine factors.
-# 12.10.44: Scan the latest 15 completed SOXL 1m bars; accept confirmed V2 pivot pairs before 15 bars are available.
 # 12.11.01: Allow VERTEX_DETECTION_V3 confirmed pivot notices through Telegram.
-# 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
 # 12.12.03: Gate confirmed V3 pivot events on a 0.30% minimum same-type pivot change.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.12.07"
+VERSION = "12.12.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4411,7 +4400,7 @@ def sync_sheet_settings():
 
 
 def _is_telegram_usa_vertex_notice(message):
-    """Allow only strict observer-only Vertex Detection V2 notices."""
+    """Allow only strict observer-only Vertex Detection V3 notices."""
     text = str(message or "")
     title_is_vertex_notice = bool(
         re.search(

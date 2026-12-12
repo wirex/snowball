@@ -3119,7 +3119,7 @@ def _refresh_usa_symbol_market_db(now_ts=None):
             last_error=error,
             now_ts=current_ts,
         )
-    # Vertex Detection V1 consumes SOXL completed 1m candles, but SOXL is
+    # Vertex Detection V3 consumes SOXL completed 1m candles, but SOXL is
     # deliberately excluded from the six-factor reference/scoring universe.
     # Collect it through the same per-symbol KIS/SQLite pipeline as a separate
     # observer feed so the vertex reader always has its own completed bars.
