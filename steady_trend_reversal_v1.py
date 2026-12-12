@@ -1,8 +1,9 @@
-"""STEADY TREND REVERSAL V1 — shadow-only USA trend continuation/reversal observer.
+"""STEADY TREND REVERSAL V1 — official USA trend continuation/reversal signal engine.
 
-The engine uses completed 1-minute SOXL candles, a completed 5-minute trend
-filter, and a confirmed rebound pivot. It never places orders and does not
-create a trade-signal contract; the runtime may observe it beside VERTEX V3.
+The pure engine analyzes completed SOXL 1-minute candles and completed
+5-minute trend context. It emits confirmed directional events; the market
+runtime converts those events into the shared trade contract and protected
+order adapter. This module itself never submits broker orders.
 """
 from __future__ import annotations
 
@@ -231,11 +232,12 @@ def _signal_event(direction, previous_direction, candle, reference, rebound=None
 def analyze_steady_trend_reversal_v1(
     candles, *, state=None, source_key="", bootstrap=False
 ):
-    """Analyze completed SOXL 1m candles and emit at most one new shadow event.
+    """Analyze completed SOXL 1m candles and emit at most one official strategy event.
 
     Bootstrap mode stores the current bar watermark without replaying historical
-    entry/reversal signals. Subsequent calls only process candles newer than that
-    watermark. The caller is responsible for passing completed candles only.
+    entry/reversal signals. A fresh post-bootstrap pullback is required before
+    a bullish continuation entry. Subsequent calls process only newer candles.
+    The caller is responsible for passing completed candles only.
     """
     bars = _clean_candles(candles)
     next_state = _state(state)
@@ -256,6 +258,9 @@ def analyze_steady_trend_reversal_v1(
         next_state["initialized"] = True
         next_state["last_processed_timestamp"] = latest_timestamp
         next_state["direction"] = "WAIT"
+        # Treat the latest warm-up candle as the prior signal watermark so
+        # pre-bootstrap pullbacks cannot be reused for a fresh live entry.
+        next_state["last_signal_timestamp"] = latest_timestamp
         next_state["peak_candle"] = None
         next_state["reference_candle"] = None
         next_state["pullback_seen_after_peak"] = False

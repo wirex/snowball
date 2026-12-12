@@ -60,6 +60,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 신규 진입 신호 (BUY)",
             "🔴 [USA] [SOXL SIGNAL] BEARISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 보유 BULLISH 포지션 청산 (SELL)",
             "🟢 [USA] [VERTEX DETECTION SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 이벤트: 신규 매수 신호 (BUY)",
+            "🟢 [USA] [STR V1.1 SIGNAL] BULLISH\n• 알고리즘: STEADY_TREND_REVERSAL_V1\n• 이벤트: 신규 매수 신호 (BUY)",
             "🟢 [KOR] [매매] BUY 069500",
             "🔴 [KOR] [매매] SELL 114800",
         )
@@ -176,8 +177,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertNotIn("is_observation_mode", dispatch)
         self.assertIn('globals().get("log_to_sheet_col")', self.runtime)
 
-        apply_start = self.runtime.index("def _market_regime_apply_usa_vertex_detection(")
-        apply_end = self.runtime.find("\ndef _market_regime_usa_tick(", apply_start + 1)
+        apply_start = self.runtime.index("def _market_regime_apply_usa_strategy_signal(")
+        apply_end = self.runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", apply_start + 1)
         apply_source = self.runtime[apply_start:apply_end]
         self.assertIn("pending_initial_direction", apply_source)
         self.assertIn("dispatch_trade_event(", apply_source)
@@ -277,7 +278,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.12.13")
+        self.assertEqual(version, "12.12.14")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 

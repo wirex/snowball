@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.13
-# 12.12.13: Add STR V1.1 as a shadow-only USA observer; require a fresh post-flip pullback before re-entry.
+# Version: 12.12.14
+# 12.12.14: Make STR V1.1 the only official USA SOXL/SOXS direction and trade-signal source; keep KOR VERTEX V3.
 # 12.12.09: Apply the shared V3 split-pivot engines and direction coordinator to KOR KODEX 200 as well as USA SOXL.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
@@ -192,7 +192,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.12.13"
+VERSION = "12.12.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4476,7 +4476,7 @@ def _is_telegram_strategy_trade_signal(message):
     title_is_usa_vertex = bool(
         re.search(
             r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[VERTEX DETECTION SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
@@ -4513,7 +4513,7 @@ def _is_trade_signal_sheet_row(message):
     )
     is_usa_vertex_trade_event = bool(
         re.search(
-            r"\[USA\]\s+\[VERTEX DETECTION SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -4532,8 +4532,8 @@ def _is_trade_signal_sheet_row(message):
             flags=re.IGNORECASE,
         )
     )
-    # Preserve the established KOR/legacy BUY-SELL rule. The new USA SOXL
-    # title must also carry a strategy ID so generic direction chatter cannot pass.
+    # Preserve the established KOR/legacy BUY-SELL rule. USA strategy titles
+    # must also carry a strategy ID so generic direction chatter cannot pass.
     return is_standard_trade_event or ((is_usa_vertex_trade_event or is_usa_soxl_trade_event) and has_strategy_id)
 
 
@@ -13155,12 +13155,12 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: KOR KODEX 200 completed 1m bars / USA SOXL completed 1m bars / "
-        "KOR/USA VERTEX_DETECTION_V3.1: market-specific 0.18/0.15% KOR and 0.25/0.20% USA thresholds; 4L/2R pivots, 3m spacing, both engines observe; "
-        "USA SOXL: independent BULLISH inverse-high engine + independent BEARISH standard-low engine + alternation coordinator; "
-        "the coordinator accepts the first confirmed side, then alternates BULLISH → BEARISH → BULLISH; six ETF score is reference-only. "
+        "AUTO DIRECTION/ENTRY: USA STR V1.1 on SOXL completed 1m + completed 5m context; KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
+        "USA STR: 5m EMA5/EMA13, EMA5 slope and 8-bar efficiency filter; 1m EMA9 pullback + prior-3-bar breakout for BULLISH, failed rebound pivot for BEARISH. "
+        "USA BULLISH=SOXL BUY / BEARISH=SOXS BUY. Six-ETF score and rapid-move checks are diagnostic only, not direction/order authorities. "
+        "KOR retains independent VERTEX V3 split engines and alternation coordinator. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
-        "Both markets use VERTEX_DETECTION_V3.1 with continuous two-side observation and strict alternating signal admission. "
+        "Both markets retain AUTO, session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
     )
     _auto_startup_label = "OFF (재시작 시 항상 안전 기본값)"

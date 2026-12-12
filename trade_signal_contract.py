@@ -246,7 +246,7 @@ def make_trade_event(
 
 
 def format_trade_event(event):
-    """Render USA leveraged trade events with SOXL Vertex direction and explicit order ticker."""
+    """Render USA leveraged trade events with the active strategy and explicit order ticker."""
     if not isinstance(event, dict) or event.get("schema_version") != TRADE_SIGNAL_SCHEMA_VERSION:
         raise ValueError("invalid trade event")
     market = _text(event.get("market"), limit=8).upper()
@@ -261,10 +261,10 @@ def format_trade_event(event):
     is_usa_leveraged_event = market == "USA" and ticker in {"SOXL", "SOXS"}
     if is_usa_leveraged_event:
         if direction not in {"BULLISH", "BEARISH"}:
-            raise ValueError("USA SOXL Vertex event requires BULLISH or BEARISH direction")
+            raise ValueError("USA leveraged ETF event requires BULLISH or BEARISH direction")
         action = _text(event.get("action"), limit=8).upper()
         if action not in {"BUY", "SELL"}:
-            raise ValueError("USA SOXL Vertex event requires BUY or SELL action")
+            raise ValueError("USA leveraged ETF event requires BUY or SELL action")
         held = _text(event.get("held_direction"), limit=16).upper()
         next_direction = _text(event.get("next_direction"), limit=16).upper()
         signal_word = "매수 방향" if direction == "BULLISH" else "매도 방향"
@@ -292,10 +292,12 @@ def format_trade_event(event):
             event_label = f"보유 {held} 포지션 청산 — {ticker} 매도 (SELL)"
         else:
             event_label = f"보유 포지션 청산 — {ticker} 매도 (SELL)"
+        strategy_label = "STR V1.1" if strategy_id == "STEADY_TREND_REVERSAL_V1" else "VERTEX DETECTION"
+        direction_label = "SOXL STR 방향" if strategy_id == "STEADY_TREND_REVERSAL_V1" else "SOXL Vertex Detection 방향"
         lines = [
-            f"{direction_lights[direction]} [USA] [VERTEX DETECTION SIGNAL] {direction}",
+            f"{direction_lights[direction]} [USA] [{strategy_label} SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
-            f"• SOXL Vertex Detection 방향: {direction_lights[direction]} {signal_word} ({direction})",
+            f"• {direction_label}: {direction_lights[direction]} {signal_word} ({direction})",
             reference_text,
             f"• 주문 종목: {ticker} — {action_korean} ({action})",
             f"• 이벤트: {event_label}",

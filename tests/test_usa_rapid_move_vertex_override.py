@@ -243,7 +243,7 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
         self.assertEqual(state["risk_guard"], {"active": True})
         self.assertEqual(state["usa_vertex_process_start_timestamp"], started_at)
 
-    def test_ny_session_date_rollover_preserves_coordinator_but_resets_side_engine_states(self):
+    def test_ny_session_date_rollover_preserves_str_state_and_drops_usa_vertex_state(self):
         coordinator = {
             "coordinator_id": "VERTEX_DIRECTION_COORDINATOR_V1",
             "last_emitted_direction": "BULLISH",
@@ -266,6 +266,14 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
             "usa_vertex_bearish_state": {
                 "last_standard_pivot_low": {"timestamp": 1_800_000_000, "price": 31.0}
             },
+            "usa_steady_trend_reversal_v1_state": {
+                "initialized": True,
+                "direction": "BULLISH",
+                "last_processed_timestamp": 1_800_000_000.0,
+                "cycle_key": "20261211",
+            },
+            "usa_str_pending_events": [{"signal_key": "STR:BULLISH:1800000000", "direction": "BULLISH"}],
+            "usa_str_process_start_timestamp": 1_799_999_900.0,
         }
         root = {
             "markets": {"KOR": {}, "USA": old_market},
@@ -284,13 +292,18 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
         new_market = installed["_market_regime_market_state"]("USA", "20261212")
 
         self.assertEqual(
-            new_market["usa_vertex_coordinator_state"]["last_emitted_direction"],
+            new_market["usa_steady_trend_reversal_v1_state"]["direction"],
             "BULLISH",
         )
         self.assertEqual(
-            new_market["usa_vertex_coordinator_state"]["next_allowed_direction"],
-            "BEARISH",
+            new_market["usa_steady_trend_reversal_v1_state"]["last_processed_timestamp"],
+            1_800_000_000.0,
         )
+        self.assertEqual(
+            new_market["usa_str_pending_events"][0]["signal_key"],
+            "STR:BULLISH:1800000000",
+        )
+        self.assertNotIn("usa_vertex_coordinator_state", new_market)
         self.assertNotIn("usa_vertex_bullish_state", new_market)
         self.assertNotIn("usa_vertex_bearish_state", new_market)
 

@@ -275,5 +275,53 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertTrue(any(item.startswith("telegram:RuntimeError") for item in result["errors"]))
 
 
+
+    def test_str_v1_1_trade_event_uses_str_title_and_direction_label(self):
+        signal = make_strategy_signal(
+            market="USA",
+            strategy_id="STEADY_TREND_REVERSAL_V1",
+            source_key="SOXL:1m:1800000060",
+            status="READY",
+            entry={
+                "direction": "BULLISH",
+                "ticker": "SOXL",
+                "signal_key": "STR:BULLISH:1800000060",
+                "reason_code": "PULLBACK_BREAKOUT",
+                "reason": "STR V1.1 completed 5m uptrend and 1m pullback breakout",
+            },
+            exit_by_direction={
+                "BULLISH": {"triggered": False},
+                "BEARISH": {
+                    "triggered": True,
+                    "signal_direction": "BEARISH",
+                    "signal_key": "STR:BEARISH:1800000120",
+                    "reason_code": "FAILED_REBOUND",
+                    "reason": "STR V1.1 rebound pivot failed",
+                },
+            },
+            evidence={
+                "summary": "STR V1.1 BULLISH",
+                "observations": [{"symbol": "SOXL", "structure": "PULLBACK_BREAKOUT"}],
+            },
+        )
+        self.assertTrue(is_strategy_signal(signal))
+        event = make_trade_event(
+            signal,
+            action="BUY",
+            ticker="SOXL",
+            direction="BULLISH",
+            reason_code="PULLBACK_BREAKOUT",
+            reason="STR V1.1 completed 5m trend and 1m pullback breakout",
+            signal_key="STR:BULLISH:1800000060",
+            confirmation="완료 5분봉 상승 추세 + 완료 1분봉 눌림·돌파",
+        )
+        message = format_trade_event(event)
+        self.assertIn("[USA] [STR V1.1 SIGNAL] BULLISH", message)
+        self.assertIn("• 알고리즘: STEADY_TREND_REVERSAL_V1", message)
+        self.assertIn("• SOXL STR 방향:", message)
+        self.assertIn("주문 종목: SOXL", message)
+        self.assertNotIn("VERTEX DETECTION", message)
+
+
 if __name__ == "__main__":
     unittest.main()

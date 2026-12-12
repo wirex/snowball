@@ -450,7 +450,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "state_load_error": False,
             "markets": {"USA": {}},
             "notifications": {
-                "USA": {"usa_vertex_status_key": "SOXX:1796783520"}
+                "USA": {"usa_str_status_key": "SOXL:1m:1796783520"}
             },
         }
 
@@ -501,12 +501,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         result = {
             "evaluated": True,
             "direction": "WAIT",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
             "status": "WAIT",
-            "vertex_detection": {
-                "source_key": "SOXX:1796783520",
+            "usa_strategy_signal": {
+                "source_key": "SOXL:1m:1796783520",
                 "session": "AFTER",
-                "reason": "SOXX 구조 불일치·미확정 대기",
+                "reason": "STR V1.1 완료봉 신호 대기",
             },
         }
 
@@ -573,7 +573,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         inverse_end = sender.index("# USA NY 20:00", inverse_start)
         inverse_filter = sender[inverse_start:inverse_end]
         self.assertIn("_telegram_usa_startup_restore = bool(", sender)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원", regime)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 STR V1.1 최종 상태 복원", regime)
         self.assertIn("and not _telegram_usa_startup_restore", inverse_filter)
         self.assertIn("과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.", sender)
 
@@ -776,11 +776,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
             "composite_reference": {"score": -13.95, "confidence": 45.0},
-            "usa_direction_confirmation_count": 1,
-            "usa_direction_confirmed": False,
-            "data_key": "soxl-live-bullish-1",
+            "usa_direction_confirmation_count": 0,
+            "usa_direction_confirmed": True,
+            "data_key": "SOXL:1m:1796846400",
         }
         self.assertFalse(notice("USA", live_bullish, now_kst=fixed_now))
         self.assertEqual(len(messages), 2)
@@ -831,31 +831,31 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "VERTEX_DETECTION_V3",
-            "bar_key": "soxx-20261209-2005",
-            "usa_timing_5m_bucket": 400,
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
+            "score": -100.0,
+            "confidence": 100.0,
+            "bar_key": "SOXL:1m:1796846400",
             "composite_reference": {"score": -9.43, "confidence": 77.0},
         }
 
-        self.assertFalse(record("USA", result, now_kst=fixed_now))
-        self.assertEqual(result["usa_direction_confirmation_count"], 1)
-        result["usa_timing_5m_bucket"] = 401
         self.assertTrue(record("USA", result, now_kst=fixed_now))
+        self.assertEqual(result["usa_direction_confirmation_count"], 0)
+        self.assertTrue(result["usa_direction_confirmed"])
         saved = persisted["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
-        self.assertEqual(saved["last_confirmed_score"], -9.43)
-        self.assertEqual(saved["last_confirmed_direction_source"], "VERTEX_DETECTION_V3")
+        self.assertEqual(saved["last_confirmed_score"], -100.0)
+        self.assertEqual(saved["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
         self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
-        self.assertEqual(saved["last_confirmed_sample_count"], 2)
-        self.assertEqual(saved["last_confirmed_sample_bucket"], 401)
+        self.assertNotIn("last_confirmed_sample_count", saved)
+        self.assertNotIn("last_confirmed_sample_bucket", saved)
 
         rolled = installed["_market_regime_market_state"]("USA", "20261209")
         self.assertEqual(rolled["last_direction"], "WAIT")
         self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
-        self.assertEqual(rolled["last_confirmed_score"], -9.43)
-        self.assertEqual(rolled["last_confirmed_direction_source"], "VERTEX_DETECTION_V3")
-        self.assertEqual(rolled["last_confirmed_sample_count"], 2)
-        self.assertEqual(rolled["last_confirmed_sample_bucket"], 401)
+        self.assertEqual(rolled["last_confirmed_score"], -100.0)
+        self.assertEqual(rolled["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
+        self.assertNotIn("last_confirmed_sample_count", rolled)
+        self.assertNotIn("last_confirmed_sample_bucket", rolled)
 
     def test_startup_direction_is_attempted_before_duplicate_usa_status_return(self):
         fixed_now = datetime(
@@ -865,7 +865,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         persisted = {
             "state_load_error": False,
             "markets": {"USA": {}},
-            "notifications": {"USA": {"usa_vertex_status_key": "same-structure-key"}},
+            "notifications": {"USA": {"usa_str_status_key": "same-structure-key"}},
         }
         namespace = {
             "__builtins__": __builtins__,
@@ -904,11 +904,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
             "composite_reference": {"score": 12.5, "confidence": 82.0},
-            "vertex_detection": {
+            "usa_strategy_signal": {
                 "source_key": "same-structure-key",
                 "session": "DAY",
+                "reason": "STR V1.1 confirmed direction",
             },
         }
 

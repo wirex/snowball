@@ -1,4 +1,4 @@
-"""Regression tests for the split SOXL 1m Vertex runtime architecture."""
+"""USA STR V1.1 runtime authority and KOR VERTEX V3 isolation tests."""
 import unittest
 from pathlib import Path
 
@@ -6,47 +6,58 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class VertexSplitRuntimeTests(unittest.TestCase):
-    def test_three_independent_components_are_the_live_runtime_route(self):
-        runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = runtime_source.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = runtime_source.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
-        snapshot = runtime_source[start:end]
-        self.assertIn("analyze_usa_vertex_detection(", snapshot)
-        self.assertIn("bullish_state=bullish_engine_state", snapshot)
-        self.assertIn("bearish_state=bearish_engine_state", snapshot)
-        self.assertIn("coordinator_state=coordinator_state", snapshot)
-        self.assertIn("rapid_move=rapid_move", snapshot)
-        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", snapshot)
+class UsaStrRuntimeTests(unittest.TestCase):
+    def test_usa_official_tick_uses_str_and_never_usa_vertex(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = runtime.index("def _market_regime_usa_tick(")
+        end = runtime.index("\ndef usa_market_regime_thread(", start)
+        tick = runtime[start:end]
+        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
+        self.assertIn("_market_regime_usa_steady_trend_reversal_direction_result(", tick)
+        self.assertIn('result.get("usa_strategy_signal")', tick)
+        self.assertIn("_market_regime_apply_usa_strategy_signal(", tick)
+        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
+        self.assertNotIn("_market_regime_usa_vertex_direction_result(", tick)
 
-        bullish = (ROOT / "vertex_bullish_engine.py").read_text(encoding="utf-8")
-        bearish = (ROOT / "vertex_bearish_engine.py").read_text(encoding="utf-8")
-        coordinator = (ROOT / "vertex_direction_coordinator.py").read_text(encoding="utf-8")
-        self.assertIn("from vertex_detection import confirmed_inverse_pivot_highs", bullish)
-        self.assertNotIn("confirmed_pivot_lows", bullish)
-        self.assertIn("from vertex_detection import confirmed_pivot_lows", bearish)
-        self.assertNotIn("confirmed_inverse_pivot_highs", bearish)
-        self.assertIn("analyze_bullish_engine", coordinator)
-        self.assertIn("analyze_bearish_engine", coordinator)
-        self.assertIn("next_allowed_direction", coordinator)
-        self.assertIn("default_coordinator_state", coordinator)
+        strategy = (ROOT / "steady_trend_reversal_v1.py").read_text(encoding="utf-8")
+        self.assertIn('ENGINE_ID = "STEADY_TREND_REVERSAL_V1"', strategy)
+        self.assertIn("TREND_FAST_EMA = 5", strategy)
+        self.assertIn("TREND_SLOW_EMA = 13", strategy)
+        self.assertIn("ENTRY_EMA_PERIOD = 9", strategy)
+        self.assertIn("ENTRY_BREAKOUT_LOOKBACK = 3", strategy)
 
-    def test_stale_feed_is_data_wait_and_never_publishes_old_direction_as_current(self):
-        source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = source.index('    def _wait(reason, source_key=""')
-        end = source.index("\n    if state_unavailable:", start)
-        wait = source[start:end]
+    def test_str_stale_feed_fails_closed_and_never_creates_ready_order_contract(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = runtime.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
+        end = runtime.index("\ndef _market_regime_usa_steady_trend_reversal_direction_result(", start)
+        snapshot = runtime[start:end]
+        wait_start = snapshot.index("    def _wait(")
+        wait_end = snapshot.index("\n    previous_state =", wait_start)
+        wait = snapshot[wait_start:wait_end]
         self.assertIn('"market_direction": "WAIT"', wait)
-        self.assertIn('"last_confirmed_direction": previous_direction or "WAIT"', wait)
         self.assertIn('"data_status": "DATA_WAIT"', wait)
-        self.assertIn('status="WAIT"', wait)
-        self.assertIn('"soxl_completed_1m_age_sec"', wait)
+        self.assertIn('"status": "DATA_WAIT"', wait)
+        self.assertIn('"trade_signal": trade_signal', wait)
+        self.assertIn('bar_reader("SOXL", 1, max_bars=1600', snapshot)
+        self.assertIn("stamp + 60.0 > now_ts", snapshot)
+        self.assertIn("age > max_age", snapshot)
+        self.assertIn("USA_STR_SOXL_MAX_BAR_AGE_SEC", snapshot)
+        self.assertIn("return _wait(", snapshot)
 
-    def test_split_engine_architecture_is_reported_and_feed_clock_diagnostics_remain(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("independent BULLISH inverse-high engine", source)
-        self.assertIn("independent BEARISH standard-low engine", source)
-        self.assertIn("alternation coordinator", source)
+    def test_kor_keeps_its_separate_vertex_v3_direction_builder(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = runtime.index("def _market_regime_kor_result(")
+        end = runtime.index("\ndef _market_regime_flash_flip_action(", start)
+        kor_result = runtime[start:end]
+        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
+        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
+        self.assertNotIn("analyze_steady_trend_reversal_v1(", kor_result)
+
+    def test_startup_diagnostics_identify_usa_str_and_kor_vertex(self):
+        server = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("USA STR V1.1 on SOXL completed 1m + completed 5m context", server)
+        self.assertIn("KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars", server)
+        self.assertIn("KOR retains independent VERTEX V3 split engines", server)
         market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         self.assertIn('"latest_source_timezone"', market_data)
         self.assertIn('"latest_raw_local_clock"', market_data)

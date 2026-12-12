@@ -1,4 +1,4 @@
-"""Regression tests for the shadow-only Steady Trend Reversal V1 engine."""
+"""Regression tests for the official USA Steady Trend Reversal V1 engine."""
 import unittest
 from pathlib import Path
 
@@ -266,19 +266,48 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         self.assertEqual(result["status"], "DUPLICATE_BAR")
         self.assertIsNone(result["event"])
 
-    def test_runtime_integrates_str_as_shadow_and_not_into_trade_contract(self):
+    def test_bootstrap_requires_a_fresh_post_start_pullback(self):
+        bars = make_steady_rise(100)
+        start = len(bars)
+        prestart_pullback = [
+            (109.90, 110.00, 109.45, 109.55),
+            (109.55, 109.68, 109.15, 109.28),
+            (109.28, 109.45, 109.02, 109.18),
+        ]
+        for offset, (op, hi, lo, cl) in enumerate(prestart_pullback):
+            bars.append(make_bar(start + offset, op, hi, lo, cl))
+        warmup = analyze_steady_trend_reversal_v1(
+            bars, source_key="SOXL:bootstrap", bootstrap=True
+        )
+        self.assertEqual(warmup["status"], "INITIALIZING")
+        self.assertEqual(
+            warmup["state"]["last_signal_timestamp"], bars[-1]["timestamp"]
+        )
+        # A post-start breakout cannot reuse the pullback that occurred before
+        # the bootstrap watermark.
+        bars.append(make_bar(start + 3, 109.18, 110.65, 109.10, 110.55))
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=warmup["state"], source_key="SOXL:post-bootstrap"
+        )
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["events"], [])
+
+    def test_runtime_routes_official_str_contract_and_keeps_kor_vertex_separate(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = source.index("def _market_regime_usa_tick(")
+        end = source.index("\ndef usa_market_regime_thread(", start)
+        usa_tick = source[start:end]
         self.assertIn("analyze_steady_trend_reversal_v1(", source)
-        self.assertIn('"steady_trend_reversal_v1"', source)
-        self.assertIn('"shadow_only"] = True', source)
-        self.assertIn('str_observation.get("events")', source)
-        self.assertIn("[STEADY TREND REVERSAL V1.1] [SHADOW ONLY]", source)
-        self.assertIn("process_restarted", source)
-        # The observer is not connected to the active trade adapter.
-        self.assertNotIn(
-            'trade_signal = str_observation.get("trade_signal")', source
-        )
+        self.assertIn('"usa_strategy_signal"', usa_tick)
+        self.assertIn("_market_regime_usa_str_make_trade_signal(", source)
+        self.assertIn("_market_regime_apply_usa_strategy_signal(", usa_tick)
+        self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", source)
+        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
+        kor_start = source.index("def _market_regime_kor_result(")
+        kor_end = source.index("\ndef _market_regime_flash_flip_action(", kor_start)
+        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", source[kor_start:kor_end])
+        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', source[kor_start:kor_end])
 
 
 if __name__ == "__main__":

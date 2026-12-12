@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from threading import RLock
 
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
@@ -41,22 +42,23 @@ def _safe_float(value, default=0.0):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# USA direction and KOR's embedded U.S. context share the six-factor model.
+# Six-factor scoring remains a diagnostic/reference context for USA and KOR.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction uses two isolated SOXL side engines plus a strict alternation coordinator.
+# USA official direction is STR V1.1; KOR retains its separate VERTEX V3 engine.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
-USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
+USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0  # Legacy USA VERTEX snapshot compatibility only.
+USA_STR_SOXL_MAX_BAR_AGE_SEC = 180.0
 
 # Set once when this runtime module is imported by a new server process.
-# Only fully completed 1-minute candles that start after the next minute boundary
-# are eligible for a fresh Vertex analysis cycle.
-USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+# Legacy USA VERTEX compatibility only; active USA STR state has its own process watermark.
+USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()  # KOR compatibility/legacy diagnostics only.
+USA_STR_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_MAX_BAR_AGE_SEC = 180.0
 
@@ -442,7 +444,7 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist KOR READY directions and only fully-confirmed USA SOXX directions."""
+    """Persist KOR VERTEX and only completed-confirmed USA STR directions."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return False
@@ -459,21 +461,22 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     )
 
     if mode == "USA":
-        confidence = _safe_float(reference.get("confidence"), 0.0)
-        score = _safe_float(reference.get("score"), None)
+        confidence = _safe_float(result.get("confidence"), 0.0)
+        score = _safe_float(result.get("score"), None)
         direction_source = str(result.get("direction_source") or "").upper().strip()
-        sample_bucket_value = _safe_float(result.get("usa_timing_5m_bucket"), None)
         result["usa_direction_confirmation_count"] = 0
         result["usa_direction_confirmed"] = False
-        if sample_bucket_value is None:
+        # STR itself confirms its entries using completed 5m trend context and
+        # completed 1m structure; do not add the retired two-5m-sample gate.
+        if (
+            direction_source != USA_STEADY_TREND_REVERSAL_V1_ID
+            or status != "READY"
+            or direction not in ("BULLISH", "BEARISH")
+            or confidence < 60.0
+        ):
             return False
-        sample_bucket = int(sample_bucket_value)
-        eligible = bool(
-            status == "READY"
-            and direction in ("BULLISH", "BEARISH")
-            and direction_source == "VERTEX_DETECTION_V3"
-            and confidence >= 60.0
-        )
+        result["usa_direction_confirmed"] = True
+        sample_bucket = None
     else:
         direction_source = str(result.get("direction_source") or "").upper().strip()
         if direction_source != "VERTEX_DETECTION_V3":
@@ -494,7 +497,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         market = {}
         markets[mode] = market
 
-    if mode == "USA":
+    if mode == "USA" and direction_source == "VERTEX_DETECTION_V3":
         previous_bucket_value = _safe_float(
             market.get("direction_candidate_last_5m_bucket"), None
         )
@@ -575,7 +578,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
             result.get("data_key") or result.get("bar_key") or vertex_signal.get("source_key") or ""
         ),
     }
-    if mode == "USA":
+    if mode == "USA" and sample_bucket is not None:
         update.update({
             "last_confirmed_sample_count": int(USA_TIMING_CONFIRM_BARS),
             "last_confirmed_sample_bucket": int(sample_bucket),
@@ -613,7 +616,9 @@ def _market_regime_market_state(mode, session_date):
         # A Vertex direction cycle may span the NY session-date boundary. Keep the
         # last entry direction so a continuing trend cannot trigger a second
         # BUY merely because the daily direction snapshot was rolled over.
-        previous_vertex_entry_direction = ""
+        previous_vertex_entry_direction = str(
+            market.get("last_vertex_entry_direction") or ""
+        ).upper().strip()
         previous_vertex_snapshot = market.get("last_vertex_pivot_snapshot")
         if (
             isinstance(previous_vertex_snapshot, dict)
@@ -706,17 +711,28 @@ def _market_regime_market_state(mode, session_date):
         previous_direction_source = str(
             market.get("last_confirmed_direction_source") or ""
         ).upper().strip()
-        if mode == "USA" and (
-            previous_direction_source != "VERTEX_DETECTION_V3"
-            or not isinstance(previous_vertex_snapshot, dict)
-            or str(previous_vertex_snapshot.get("algorithm") or "") != "VERTEX_DETECTION_V3"
-            or str(previous_vertex_snapshot.get("symbol") or "").upper() != "SOXL"
-        ):
-            # A former SOXX-derived Vertex direction is not valid SOXL state.
+        if mode == "USA" and previous_direction_source != USA_STEADY_TREND_REVERSAL_V1_ID:
+            # Never promote a retired VERTEX direction or its trade-cycle guard into STR state.
             previous_direction = ""
+            previous_vertex_entry_direction = ""
+            previous_vertex_alert_state = {}
+            previous_vertex_state = {}
         if mode == "KOR" and previous_direction_source != "VERTEX_DETECTION_V3":
             # Never promote a legacy KOR composite score into V3 startup state.
             previous_direction = ""
+        previous_usa_str_state = {}
+        for state_key in (
+            "usa_steady_trend_reversal_v1_state",
+            "usa_str_pending_events",
+            "usa_str_process_start_timestamp",
+            "usa_str_fresh_bar_start_timestamp",
+            "last_usa_str_snapshot_log_key",
+            "last_usa_str_accepted_signal_key",
+        ):
+            saved_value = market.get(state_key)
+            if saved_value is not None:
+                previous_usa_str_state[state_key] = saved_value
+
         previous_direction_snapshot = {}
         if previous_direction in ("BULLISH", "BEARISH"):
             previous_direction_snapshot = {
@@ -746,6 +762,11 @@ def _market_regime_market_state(mode, session_date):
                     market.get("last_confirmed_sample_bucket"), None
                 ),
             }
+            if mode == "USA" and previous_direction_source == USA_STEADY_TREND_REVERSAL_V1_ID:
+                # The old two-completed-5m-sample counters belong only to USA VERTEX;
+                # do not resurrect them when rolling the official STR state forward.
+                previous_direction_snapshot.pop("last_confirmed_sample_count", None)
+                previous_direction_snapshot.pop("last_confirmed_sample_bucket", None)
 
         previous_kor_vertex_state = {}
         saved_kor_coordinator = market.get("kor_vertex_coordinator_state")
@@ -789,6 +810,7 @@ def _market_regime_market_state(mode, session_date):
             "last_vertex_entry_direction": previous_vertex_entry_direction,
             **previous_vertex_alert_state,
             **previous_vertex_state,
+            **previous_usa_str_state,
             "last_notified_direction": "",
             "last_notified_status": "",
             "premarket_direction": "WAIT",
@@ -1195,6 +1217,58 @@ def _market_regime_usa_vertex_direction_result(result):
     )
     return output
 
+
+def _market_regime_usa_str_status_message(result, now_kst=None):
+    """Render STR V1.1 as the sole official USA direction and strategy explanation."""
+    result = result if isinstance(result, dict) else {}
+    now_kst = _as_kst_datetime(now_kst)
+    direction = str(result.get("direction") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = "WAIT"
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    strategy = result.get("usa_strategy_signal") if isinstance(result.get("usa_strategy_signal"), dict) else {}
+    entry_direction = str(strategy.get("entry_direction") or "").upper().strip()
+    contract = strategy.get("trade_signal") if isinstance(strategy.get("trade_signal"), dict) else {}
+    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
+    entry_ticker = str(entry.get("ticker") or ("SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else "")).upper()
+    session = str(strategy.get("session") or get_usa_session(now_kst))
+    age = _safe_float(strategy.get("soxl_completed_1m_age_sec"), None)
+    count = int(_safe_float(strategy.get("soxl_completed_1m_count"), 0) or 0)
+    reference = result.get("composite_reference") if isinstance(result.get("composite_reference"), dict) else {}
+    reference_score = _safe_float(reference.get("score"), None)
+    reference_direction = str(reference.get("direction") or "NEUTRAL").upper()
+    score_text = f"{reference_score:+.2f}/100" if reference_score is not None else "산출 대기"
+    label = {"BULLISH": "BULLISH 🟢", "BEARISH": "BEARISH 🔴", "WAIT": "WAIT ⏳"}.get(direction, direction)
+    light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "⚪"
+    if status == "DATA_WAIT":
+        progress = "• 데이터 상태: SOXL KIS 완료 1분봉 대기/지연 — 신규 방향·주문 판정 보류"
+    elif status == "INITIALIZING":
+        progress = "• 데이터 상태: STR 초기화 — 완료 5분봉 추세 이력 확보 대기"
+    elif entry_direction in {"BULLISH", "BEARISH"}:
+        action = "상승 추세의 1분 눌림 후 돌파" if entry_direction == "BULLISH" else "상승 고점 이후 반등 고점 실패"
+        progress = f"• 신규 확정 신호: {action} — {entry_ticker} 매수(BUY)"
+    elif direction == "BULLISH":
+        progress = "• 현재 상태: BULLISH 유지 — 새로운 눌림·돌파 조합 대기 (중복 매수 없음)"
+    elif direction == "BEARISH":
+        progress = "• 현재 상태: BEARISH 유지 — 다음 상승 추세·눌림·돌파 대기"
+    else:
+        progress = "• 현재 상태: 완료 5분봉 추세 필터와 1분봉 확인 조건 대기"
+    reason = str(strategy.get("reason") or result.get("reason") or "STR V1.1 확인 대기")
+    age_text = f"{age:.0f}s" if age is not None else "N/A"
+    return "\n".join([
+        f"{light} [USA] [DIRECTION] [DECISION ENGINE] [STR V1.1] 최종 방향: {label}",
+        f"• 알고리즘: {USA_STEADY_TREND_REVERSAL_V1_ID} | 판정 상태: {status} | 세션: {session}",
+        f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST | SOXL 완료 1분봉: {count}개 | 최신 봉 경과: {age_text}",
+        progress,
+        "• 공식 매매 매핑: BULLISH=SOXL 매수 / BEARISH=SOXS 매수",
+        "• 진입 기준: 완료 5분봉 EMA5>EMA13·상승 기울기·효율비 필터 + 완료 1분봉 EMA9 눌림 후 직전 3봉 고점 돌파",
+        "• 반전 기준: 상승 고점 이후 눌림을 거친 반등 피봇이 직전 기준 상승봉 고가를 넘지 못하면 BEARISH",
+        f"• 6개 ETF 종합 점수는 참고용: {score_text} | 참고 모델 방향: {reference_direction} — 공식 방향 판정에는 미반영",
+        f"• 판단 근거: {reason}",
+        "• 실제 KIS 주문은 /auto, 거래 세션, 계좌 잔고 대조, 미체결 주문 확인, 위험관리 조건을 모두 통과해야 합니다.",
+    ])
+
+
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
 ):
@@ -1204,6 +1278,8 @@ def _market_regime_status_message(
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("direction") or "NEUTRAL").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
+    if mode == "USA" and str(result.get("direction_source") or "").upper() == USA_STEADY_TREND_REVERSAL_V1_ID:
+        return _market_regime_usa_str_status_message(result, now_kst=now_kst)
     is_usa_vertex_direction = (
         mode == "USA"
         and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
@@ -2484,7 +2560,7 @@ def _market_regime_read_last_usa_status_message_from_log():
             pass
 
     timestamp_pattern = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s*(.*)$")
-    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION]"
+    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [STR V1.1]"
     matches = []
     for path in paths:
         try:
@@ -2535,7 +2611,7 @@ def _market_regime_read_last_usa_status_message_from_log():
                 "direction": direction_match.group(1) if direction_match else "WAIT",
                 "status": status_match.group(1) if status_match else "UNKNOWN",
                 "source_key": "",
-                "direction_source": "VERTEX_DETECTION_V3",
+                "direction_source": USA_STEADY_TREND_REVERSAL_V1_ID,
                 "recovered_from_log": True,
             })
 
@@ -2546,7 +2622,7 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Send one startup notice and restore the last saved USA Vertex V3 status when available."""
+    """Send one startup notice and restore the last saved USA STR V1.1 status when available."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending:
@@ -2567,8 +2643,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         else "CLOSED"
     )
 
-    # USA restores only a full status explicitly produced by SOXL VERTEX_DETECTION_V3.
-    # Old SOXX 역피봇 고점 상승 and 역피봇 고점 하락 snapshots/messages are never migrated.
+    # USA restores only the last full status produced by the currently active STR V1.1 engine.
     if mode == "USA":
         try:
             state = _market_regime_state_load()
@@ -2596,10 +2671,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if (
                 saved_message
                 and "[USA] [DIRECTION] [DECISION ENGINE]" in first_line
-                and "[VERTEX DETECTION]" in first_line
-                and (not saved_source or saved_source == "VERTEX_DETECTION_V3")
+                and "[STR V1.1]" in first_line
+                and saved_source == USA_STEADY_TREND_REVERSAL_V1_ID
                 and "SOXL" in saved_message
-                and "SOXX" not in saved_message
             ):
                 # A saved status may predate the V3 standard-pivot-low bearish
                 # rule. Remove obsolete BEARISH explanations before replaying
@@ -2620,12 +2694,12 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                         saved_message_lines.append(saved_line)
                 saved_message = "\n".join(saved_message_lines).strip()
                 restore_message = "\n".join([
-                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
+                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 STR V1.1 최종 상태 복원",
                     f"• 원본 평가 시각: {saved_at or '기록 없음'} KST",
-                    "• 아래 본문은 SOXL Vertex Detection V3의 마지막 공식 방향 상태입니다.",
+                    "• 아래 본문은 SOXL STR V1.1의 마지막 공식 방향 상태입니다.",
                     "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
                     saved_message,
-                    "• 현재 공식 기준: 새 확정 역피봇 고점 상승=BULLISH | 새 확정 정피봇 저점 하락=BEARISH (SOXL 완료 1분봉 좌4·우2)",
+                    "• 현재 공식 기준: 완료 5분봉 상승 추세 + 1분봉 눌림·돌파 / 실패 반등 확인",
                 ])
                 if len(restore_message) > 3900:
                     restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
@@ -2719,7 +2793,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         and not result.get("duplicate_bar")
         and status == "READY"
         and direction in {"BULLISH", "BEARISH"}
-        and (mode != "USA" or source == "VERTEX_DETECTION_V3")
+        and (mode != "USA" or source == USA_STEADY_TREND_REVERSAL_V1_ID)
     )
     if mode == "USA" and not has_current_direction:
         direction = "WAIT"
@@ -2734,9 +2808,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         if mode in wait_sent:
             return False
         guidance = (
-            "• 공식 방향: SOXL 완료 1분봉의 확정 피봇 비교 (좌4·우2)\n"
-            "• BULLISH: 새로 확정된 역피봇 고점이 이전 역피봇 고점보다 높을 때\n"
-            "• BEARISH: 새로 확정된 정피봇 저점이 이전 정피봇 저점보다 낮을 때\n"
+            "• 공식 방향: STR V1.1 완료 5분봉 추세 필터 + SOXL 완료 1분봉 진입·반전 조건\n"
+            "• BULLISH: 상승 추세에서 1분봉 눌림 후 직전 3봉 고점 돌파\n"
+            "• BEARISH: 상승 고점 이후 반등 피봇이 기준 상승봉 고가를 넘지 못함\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
@@ -2755,8 +2829,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
         restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
         guidance = (
-            "• 공식 기준: 독립 BULLISH(역피봇 고점 상승) / BEARISH(정피봇 저점 하락) 엔진 + 중간 제어 장치 교대\n"
-            "• 최초 확정 신호 이후 BULLISH → BEARISH → BULLISH 순서로만 신호를 허용합니다.\n"
+            "• 공식 기준: STR V1.1 — 완료 5분봉 추세 + 완료 1분봉 눌림·돌파 / 실패 반등\n"
+            "• BULLISH는 SOXL, BEARISH는 SOXS 방향이며 실제 주문은 별도 AUTO·잔고·위험 게이트를 통과해야 합니다.\n"
             "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
             if mode == "USA"
             else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
@@ -2794,7 +2868,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     return True
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Publish KOR/USA status and persist the latest full USA Vertex status."""
+    """Publish KOR status and persist the latest full USA STR status."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
@@ -2804,69 +2878,50 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
 
     if mode == "USA":
-        # USA composite-score snapshots are diagnostic only. Confirmed SOXL
-        # Vertex trade events are the sole owner of USA Telegram/sheet signals.
-        # Repeated bars may still support startup restoration above, but must
-        # not create duplicate status rows or notifications.
         if bool(result.get("duplicate_bar")):
             return False
     elif mode == "KOR":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
     if mode == "USA":
-        vertex_signal = (
-            result.get("vertex_detection")
-            if isinstance(result.get("vertex_detection"), dict) else {}
+        strategy_signal = (
+            result.get("usa_strategy_signal")
+            if isinstance(result.get("usa_strategy_signal"), dict) else {}
         )
-        vertex_source_key = str(vertex_signal.get("source_key") or "").strip()
-        session = str(vertex_signal.get("session") or get_usa_session(now_kst))
-        wait_reason = str(vertex_signal.get("reason") or "역피봇 고점 데이터 대기")
+        strategy_source_key = str(strategy_signal.get("source_key") or "").strip()
+        session = str(strategy_signal.get("session") or get_usa_session(now_kst))
+        wait_reason = str(strategy_signal.get("reason") or "STR V1.1 완료봉 데이터 대기")
 
-        # The six-ETF composite and route quality are retained as file-only context.
+        # Six-ETF scores and route quality remain diagnostics only.
         live_config = globals().get("LIVE_CONFIG")
         file_logger = globals().get("log_to_file")
         status_builder = globals().get("_market_regime_status_message")
-        if (
-            isinstance(live_config, dict)
-            and callable(file_logger)
-            and callable(status_builder)
-        ):
+        if isinstance(live_config, dict) and callable(file_logger) and callable(status_builder):
             diagnostic_bucket = now_kst.replace(
-                minute=(now_kst.minute // 5) * 5,
-                second=0,
-                microsecond=0,
+                minute=(now_kst.minute // 5) * 5, second=0, microsecond=0
             ).strftime("%Y%m%d%H%M")
-            previous_bucket = str(
-                live_config.get("_USA_VERTEX_REFERENCE_DIAGNOSTIC_BUCKET") or ""
-            )
+            previous_bucket = str(live_config.get("_USA_STR_REFERENCE_DIAGNOSTIC_BUCKET") or "")
             if diagnostic_bucket != previous_bucket:
                 try:
-                    diagnostic_message = status_builder(
-                        "USA",
-                        result,
-                        now_kst=now_kst,
-                        include_quality_diagnostics=True,
-                    )
+                    diagnostic_message = status_builder("USA", result, now_kst=now_kst, include_quality_diagnostics=True)
                     file_logger(
-                        "📚 [USA] [VERTEX DETECTION] [REFERENCE DIAGNOSTICS] "
-                        "6개 ETF 참고 정보 — 파일 로그 전용\n"
-                        + str(diagnostic_message or "")
+                        "📚 [USA] [STR V1.1] [REFERENCE DIAGNOSTICS] "
+                        "6개 ETF 참고 정보 — 파일 로그 전용\n" + str(diagnostic_message or "")
                     )
-                    live_config["_USA_VERTEX_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
+                    live_config["_USA_STR_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
                 except Exception as exc:
                     event_logger = globals().get("log_event_keepalive")
                     if callable(event_logger):
                         event_logger(
-                            "USA_VERTEX_REFERENCE_LOG_ERROR",
-                            "⚠️ [USA VERTEX] 참고 진단 파일 기록 실패: "
-                            f"{type(exc).__name__}: {str(exc)[:120]}",
+                            "USA_STR_REFERENCE_LOG_ERROR",
+                            f"⚠️ [USA STR] 참고 진단 파일 기록 실패: {type(exc).__name__}: {str(exc)[:120]}",
                             interval_sec=300,
                         )
 
         status_key = (
-            vertex_source_key
-            if vertex_source_key
-            else f"WAIT:{session}:{wait_reason.split('(')[0]}"
+            strategy_source_key
+            or str(result.get("bar_key") or result.get("data_key") or "").strip()
+            or f"WAIT:{session}:{wait_reason.split('(')[0]}"
         )
         state = _market_regime_state_load()
         if not isinstance(state, dict) or bool(state.get("state_load_error")):
@@ -2877,10 +2932,10 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             state["notifications"] = notifications
         previous = notifications.get("USA")
         previous = previous if isinstance(previous, dict) else {}
-        if str(previous.get("usa_vertex_status_key") or "") == status_key:
+        if str(previous.get("usa_str_status_key") or "") == status_key:
             return False
-        previous["usa_vertex_status_key"] = status_key
-        previous.pop("usa_structure_status_key", None)
+        previous["usa_str_status_key"] = status_key
+        previous.pop("usa_vertex_status_key", None)
         notifications["USA"] = previous
         _market_regime_state_save()
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
@@ -2895,28 +2950,28 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 if not isinstance(saved_messages, dict):
                     saved_messages = {}
                     state["last_status_messages"] = saved_messages
-                vertex_signal = (
-                    result.get("vertex_detection")
-                    if isinstance(result.get("vertex_detection"), dict) else {}
+                strategy_signal = (
+                    result.get("usa_strategy_signal")
+                    if isinstance(result.get("usa_strategy_signal"), dict) else {}
                 )
                 saved_messages["USA"] = {
                     "message": str(message or ""),
                     "created_at": now_kst.isoformat(timespec="seconds"),
                     "direction": str(result.get("direction") or "WAIT").upper(),
                     "status": str(result.get("status") or "DATA_WAIT").upper(),
-                    "source_key": str(vertex_signal.get("source_key") or ""),
+                    "source_key": str(strategy_signal.get("source_key") or ""),
                     "direction_source": str(result.get("direction_source") or ""),
                 }
                 if not _market_regime_state_save():
                     log_event_keepalive(
                         "USA_LAST_STATUS_SNAPSHOT_SAVE_FAILED",
-                        "⚠️ [USA] 마지막 Vertex Detection 상태 메시지 저장 실패",
+                        "⚠️ [USA] 마지막 STR V1.1 상태 메시지 저장 실패",
                         interval_sec=300,
                     )
         except Exception as exc:
             log_event_keepalive(
                 "USA_LAST_STATUS_SNAPSHOT_SAVE_ERROR",
-                "⚠️ [USA] 마지막 Vertex Detection 상태 메시지 저장 오류 "
+                "⚠️ [USA] 마지막 STR V1.1 상태 메시지 저장 오류 "
                 f"| {type(exc).__name__}: {str(exc)[:120]}",
                 interval_sec=300,
             )
@@ -3433,10 +3488,15 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
     structure_immediate = bool(
-        mode in {"KOR", "USA"}
-        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
-        and result.get("structure_confirmed")
-    )
+        (
+            mode == "USA"
+            and str(result.get("direction_source") or "") == USA_STEADY_TREND_REVERSAL_V1_ID
+        )
+        or (
+            mode == "KOR"
+            and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
+        )
+    ) and bool(result.get("structure_confirmed"))
 
     # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
@@ -5013,6 +5073,379 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
     return message
 
 
+
+def _market_regime_usa_str_make_trade_signal(event, source_key, latest_price=None, wait_reason=""):
+    """Translate one confirmed STR event into SnowBall's platform-neutral trade contract."""
+    if not isinstance(event, dict):
+        reason = str(wait_reason or "STR V1.1 신규 방향 신호 대기")
+        return make_strategy_signal(
+            market="USA",
+            strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+            source_key=source_key,
+            status="WAIT",
+            reason=reason,
+            evidence={
+                "summary": reason,
+                "observations": [{"symbol": "SOXL", "structure": "STR_V1_1_WAIT", "price": latest_price}],
+                "confirmation": "완료 1분봉·완료 5분봉만 사용",
+            },
+        )
+
+    direction = str(event.get("direction") or "").upper().strip()
+    ticker = str(event.get("entry_ticker") or "").upper().strip()
+    expected_ticker = "SOXL" if direction == "BULLISH" else "SOXS" if direction == "BEARISH" else ""
+    if direction not in {"BULLISH", "BEARISH"} or ticker != expected_ticker:
+        reason = "STR V1.1 방향·주문 종목 불일치 — fail-closed"
+        return make_strategy_signal(
+            market="USA",
+            strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+            source_key=source_key,
+            status="WAIT",
+            reason=reason,
+            evidence={"summary": reason, "observations": [], "confirmation": "ticker validation failed"},
+        )
+
+    signal_key = str(event.get("signal_key") or "").strip()
+    reason = str(event.get("reason") or "STR V1.1 방향 전환 확인")
+    previous_direction = str(event.get("previous_direction") or "WAIT").upper().strip()
+    exit_by_direction = {
+        "BULLISH": {
+            "triggered": direction == "BEARISH",
+            "signal_direction": direction if direction == "BEARISH" else "",
+            "signal_key": signal_key,
+            "reason_code": "STR_FAILED_REBOUND" if direction == "BEARISH" else "",
+            "reason": reason if direction == "BEARISH" else "",
+        },
+        "BEARISH": {
+            "triggered": direction == "BULLISH",
+            "signal_direction": direction if direction == "BULLISH" else "",
+            "signal_key": signal_key,
+            "reason_code": "STR_PULLBACK_BREAKOUT" if direction == "BULLISH" else "",
+            "reason": reason if direction == "BULLISH" else "",
+        },
+    }
+    reference = event.get("reference_candle")
+    rebound = event.get("rebound_candle")
+    observation = {
+        "symbol": "SOXL",
+        "structure": str(event.get("event_type") or "STR_SIGNAL"),
+        "price": latest_price,
+        "currency": "$",
+    }
+    if isinstance(reference, dict):
+        observation["levels"] = {"reference_high": _safe_float(reference.get("high"), None)}
+    if isinstance(rebound, dict):
+        observation.setdefault("levels", {})["rebound_high"] = _safe_float(rebound.get("high"), None)
+
+    return make_strategy_signal(
+        market="USA",
+        strategy_id=USA_STEADY_TREND_REVERSAL_V1_ID,
+        source_key=source_key,
+        status="READY",
+        entry={
+            "direction": direction,
+            "ticker": ticker,
+            "signal_key": signal_key,
+            "reason_code": str(event.get("event_type") or "STR_DIRECTION_CHANGE"),
+            "reason": reason,
+        },
+        exit_by_direction=exit_by_direction,
+        reason=reason,
+        evidence={
+            "summary": f"STR V1.1 {previous_direction} → {direction} | {event.get('event_type') or 'CONFIRMED'}",
+            "observations": [observation],
+            "confirmation": "완료 5분봉 추세 필터 + 완료 1분봉 눌림/돌파 또는 실패 반등 확인",
+        },
+    )
+
+
+def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
+    """Produce official USA direction and a retryable, queued STR V1.1 trade event."""
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+    session = get_usa_session(now_kst)
+    _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return {
+            "ready": False, "market_direction": "WAIT", "observed_direction": "WAIT",
+            "data_status": "DATA_WAIT", "status": "DATA_WAIT",
+            "reason": "STR 상태 파일 확인 불가 — 신규 방향/주문 판정 보류",
+            "source_key": "", "trade_signal": None, "evaluated": False, "duplicate_bar": False,
+        }
+
+    process_start_ts = _safe_float(globals().get("USA_STR_PROCESS_START_TS"), 0.0)
+    fresh_bar_start = float((int(process_start_ts // 60) + 1) * 60) if process_start_ts > 0 else 0.0
+    saved_process_start = _safe_float(market_state.get("usa_str_process_start_timestamp"), 0.0)
+    process_restarted = bool(
+        process_start_ts > 0.0 and
+        (saved_process_start <= 0.0 or abs(saved_process_start - process_start_ts) >= 0.5)
+    )
+    if process_restarted:
+        # Never replay an old STR event after a process restart.
+        market_state.pop("usa_steady_trend_reversal_v1_state", None)
+        market_state.pop("usa_str_pending_events", None)
+        market_state["usa_str_process_start_timestamp"] = process_start_ts
+        market_state["usa_str_fresh_bar_start_timestamp"] = fresh_bar_start
+        market_state["last_usa_str_snapshot_log_key"] = ""
+        _market_regime_state_save()
+    else:
+        fresh_bar_start = _safe_float(
+            market_state.get("usa_str_fresh_bar_start_timestamp"), fresh_bar_start
+        )
+
+    try:
+        from market_regime_strategy import usa_market_cycle_key
+        cycle_key = usa_market_cycle_key(now_ts) or None
+    except Exception:
+        cycle_key = None
+
+    def _wait(reason, *, source_key="", count=0, age=None, state_direction="WAIT"):
+        trade_signal = _market_regime_usa_str_make_trade_signal(
+            None, source_key, wait_reason=reason
+        )
+        return {
+            "ready": False,
+            "market_direction": "WAIT",
+            "observed_direction": state_direction if state_direction in {"BULLISH", "BEARISH"} else "WAIT",
+            "last_confirmed_direction": state_direction if state_direction in {"BULLISH", "BEARISH"} else "WAIT",
+            "data_status": "DATA_WAIT",
+            "status": "DATA_WAIT",
+            "reason": str(reason),
+            "source_key": source_key,
+            "session": session,
+            "cycle_key": str(cycle_key or ""),
+            "soxl_completed_1m_count": count,
+            "soxl_completed_1m_age_sec": age,
+            "trade_signal": trade_signal,
+            "vertex": {"new_vertex": False, "direction_changed": False, "entry_direction": ""},
+            "evaluated": False,
+            "duplicate_bar": False,
+        }
+
+    previous_state = market_state.get("usa_steady_trend_reversal_v1_state")
+    if not isinstance(previous_state, dict) or str(previous_state.get("cycle_key") or "") != str(cycle_key or ""):
+        previous_state = {}
+        market_state.pop("usa_str_pending_events", None)
+    previous_direction = str(previous_state.get("direction") or "WAIT").upper().strip()
+    if previous_direction not in {"BULLISH", "BEARISH"}:
+        previous_direction = "WAIT"
+
+    if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
+        return _wait(f"미국장 STR 감시 가능 세션 아님({session})", state_direction=previous_direction)
+    if not cycle_key:
+        return _wait("미국 거래 사이클 키 확인 불가 — 이전 날짜 분봉 재사용 차단", state_direction=previous_direction)
+
+    bar_reader = globals().get("_symbol_market_db_get_bars")
+    if not callable(bar_reader):
+        return _wait("SOXL KIS SQLite 1분봉 조회기 미설치", state_direction=previous_direction)
+    try:
+        raw_bars = bar_reader("SOXL", 1, max_bars=1600, now_ts=now_ts, cycle_key=cycle_key)
+    except Exception as exc:
+        return _wait(f"SOXL KIS 완료 1분봉 조회 오류({type(exc).__name__})", state_direction=previous_direction)
+
+    fresh_bars = []
+    for row in list(raw_bars or []):
+        if not isinstance(row, dict):
+            continue
+        stamp = _safe_float(row.get("timestamp"), 0.0)
+        close = _safe_float(row.get("close"), 0.0)
+        # Use completed bars from the current market cycle for 5m EMA/efficiency warm-up.
+        # STR bootstrap only advances the watermark and never replays their old signals.
+        if stamp <= 0.0 or stamp + 60.0 > now_ts or close <= 0.0:
+            continue
+        fresh_bars.append(dict(row))
+    fresh_bars.sort(key=lambda item: _safe_float(item.get("timestamp"), 0.0))
+    by_timestamp = {int(_safe_float(item.get("timestamp"), 0.0)): item for item in fresh_bars}
+    bars_1m = [by_timestamp[key] for key in sorted(by_timestamp)][-1600:]
+    latest = bars_1m[-1] if bars_1m else {}
+    latest_timestamp = _safe_float(latest.get("timestamp"), 0.0)
+    age = max(0.0, now_ts - (latest_timestamp + 60.0)) if latest_timestamp > 0 else 999999.0
+    max_age = _safe_float(globals().get("USA_STR_SOXL_MAX_BAR_AGE_SEC"), 180.0)
+    if not bars_1m:
+        return _wait("재시작 이후 SOXL 완료 1분봉 대기", state_direction=previous_direction)
+    if age > max_age:
+        return _wait(
+            f"SOXL 완료 1분봉 지연({age:.0f}s)",
+            count=len(bars_1m), age=round(age, 1), state_direction=previous_direction,
+        )
+
+    source_key = f"SOXL:1m:{int(latest_timestamp)}"
+    quote = snapshot.get("SOXL") if isinstance(snapshot, dict) else {}
+    quote = quote if isinstance(quote, dict) else {}
+    price = _safe_float(quote.get("last"), 0.0) or _safe_float(latest.get("close"), 0.0)
+    if price <= 0:
+        return _wait("SOXL 현재가 조회 불가", source_key=source_key, count=len(bars_1m), age=round(age, 1), state_direction=previous_direction)
+
+    observation = analyze_steady_trend_reversal_v1(
+        bars_1m,
+        state=previous_state,
+        source_key=source_key,
+        bootstrap=not bool(previous_state.get("initialized")),
+    )
+    next_state = observation.get("state")
+    previous_watermark = _safe_float(previous_state.get("last_processed_timestamp"), 0.0)
+    if isinstance(next_state, dict):
+        next_state = dict(next_state)
+        next_state["cycle_key"] = str(cycle_key)
+        next_state["process_start_timestamp"] = process_start_ts
+        market_state["usa_steady_trend_reversal_v1_state"] = next_state
+
+    pending_events = market_state.get("usa_str_pending_events")
+    pending_events = [dict(item) for item in pending_events if isinstance(item, dict)] if isinstance(pending_events, list) else []
+    pending_keys = {str(item.get("signal_key") or "") for item in pending_events}
+    new_events = [item for item in (observation.get("events") or []) if isinstance(item, dict)]
+    if not new_events and isinstance(observation.get("event"), dict):
+        new_events = [observation["event"]]
+    for event in new_events:
+        event_key = str(event.get("signal_key") or "").strip()
+        if event_key and event_key not in pending_keys:
+            pending_events.append(dict(event))
+            pending_keys.add(event_key)
+        if event_key and event_key != str(market_state.get("last_usa_str_snapshot_log_key") or ""):
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    "🧭 [USA] [STR V1.1] [CONFIRMED SIGNAL] "
+                    f"{event.get('direction')} | type={event.get('event_type')} | "
+                    f"candidate={event.get('entry_ticker')} BUY / {event.get('exit_ticker')} SELL | "
+                    f"{event.get('reason')}"
+                )
+            market_state["last_usa_str_snapshot_log_key"] = event_key
+
+    pending_events = pending_events[-50:]
+    market_state["usa_str_pending_events"] = pending_events
+    if _safe_float((next_state or {}).get("last_processed_timestamp"), 0.0) > previous_watermark or new_events:
+        _market_regime_state_save()
+
+    observed_direction = str(observation.get("direction") or "WAIT").upper().strip()
+    if observed_direction not in {"BULLISH", "BEARISH"}:
+        observed_direction = "WAIT"
+    pending_event = pending_events[0] if pending_events else None
+    signal_direction = str(pending_event.get("direction") or "").upper().strip() if pending_event else ""
+    previous_event_direction = str(pending_event.get("previous_direction") or "WAIT").upper().strip() if pending_event else ""
+    trade_signal = _market_regime_usa_str_make_trade_signal(
+        pending_event,
+        source_key,
+        latest_price=_safe_float(latest.get("close"), price),
+        wait_reason=str(observation.get("reason") or "STR V1.1 신규 신호 대기"),
+    )
+    entry_key = str((trade_signal.get("entry") or {}).get("signal_key") or "") if isinstance(trade_signal, dict) else ""
+    adapter_meta = {
+        "new_vertex": bool(pending_event),
+        "bootstrap": False,
+        "direction_changed": bool(pending_event and previous_event_direction != signal_direction),
+        "previous_direction": previous_event_direction,
+        "entry_direction": signal_direction,
+        "direction": signal_direction or observed_direction,
+        "pivot_key": entry_key,
+        "event_type": str(pending_event.get("event_type") or "") if pending_event else "",
+        "trigger_type": str(pending_event.get("event_type") or "") if pending_event else "",
+        "diagnostic": str(pending_event.get("reason") or observation.get("reason") or ""),
+    }
+    rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
+    return {
+        "ready": observed_direction in {"BULLISH", "BEARISH"},
+        "market_direction": signal_direction or observed_direction,
+        "observed_direction": observed_direction,
+        "last_confirmed_direction": observed_direction,
+        "entry_direction": signal_direction,
+        "data_status": str(observation.get("status") or "WAIT").upper(),
+        "status": "READY" if observed_direction in {"BULLISH", "BEARISH"} else str(observation.get("status") or "WAIT").upper(),
+        "reason": str(pending_event.get("reason") if pending_event else observation.get("reason") or "STR V1.1 방향 대기"),
+        "source_key": source_key,
+        "session": session,
+        "cycle_key": str(cycle_key),
+        "soxl_age_sec": round(age, 1),
+        "soxl_source_timestamp": latest_timestamp,
+        "soxl_completed_bar_timestamp": latest_timestamp,
+        "soxl_completed_bar_close": _safe_float(latest.get("close"), 0.0),
+        "soxl_completed_1m_count": len(bars_1m),
+        "soxl_completed_1m_age_sec": round(age, 1),
+        "trade_signal": trade_signal,
+        "vertex": adapter_meta,
+        "steady_trend_reversal_v1": {key: value for key, value in observation.items() if key != "state"},
+        "rapid_move": rapid_move,
+        "evaluated": str(observation.get("status") or "").upper() != "DUPLICATE_BAR",
+        "duplicate_bar": str(observation.get("status") or "").upper() == "DUPLICATE_BAR",
+    }
+
+
+def _market_regime_usa_steady_trend_reversal_direction_result(result):
+    """Set STR V1.1 as the official USA direction; the six-ETF score is diagnostic only."""
+    output = dict(result) if isinstance(result, dict) else {}
+    strategy = output.get("usa_strategy_signal") if isinstance(output.get("usa_strategy_signal"), dict) else {}
+    reference = {
+        "direction": str(output.get("direction") or "NEUTRAL").upper(),
+        "status": str(output.get("status") or "DATA_WAIT").upper(),
+        "score": _safe_float(output.get("score"), None),
+        "confidence": _safe_float(output.get("confidence"), 0.0),
+    }
+    direction = str(strategy.get("observed_direction") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = "WAIT"
+    data_status = str(strategy.get("data_status") or "DATA_WAIT").upper().strip()
+    source_key = str(strategy.get("source_key") or "").strip()
+    contract = strategy.get("trade_signal") if isinstance(strategy.get("trade_signal"), dict) else {}
+    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
+    output["composite_reference"] = reference
+    output["direction_source"] = USA_STEADY_TREND_REVERSAL_V1_ID
+    output["last_confirmed_direction"] = direction
+    output["data_status"] = data_status
+    output["direction"] = direction
+    output["status"] = (
+        "DATA_WAIT" if data_status == "DATA_WAIT"
+        else "READY" if direction in {"BULLISH", "BEARISH"}
+        else "INITIALIZING" if data_status == "INITIALIZING"
+        else "WAIT"
+    )
+    output["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
+    output["score"] = 100.0 if direction == "BULLISH" else -100.0 if direction == "BEARISH" else None
+    output["data_key"] = source_key
+    output["bar_key"] = source_key
+    output["evaluated"] = bool(strategy.get("evaluated"))
+    output["duplicate_bar"] = bool(strategy.get("duplicate_bar"))
+    output["structure_confirmed"] = str(entry.get("direction") or "").upper() in {"BULLISH", "BEARISH"}
+    output["reason"] = str(strategy.get("reason") or "STR V1.1 완료봉 데이터 대기")
+    return output
+
+
+def _market_regime_usa_str_clear_pending_if_accepted(signal, now_kst=None):
+    """Remove the first queued STR event only after the target side is accepted or adopted."""
+    signal = signal if isinstance(signal, dict) else {}
+    contract = signal.get("trade_signal") if isinstance(signal.get("trade_signal"), dict) else {}
+    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
+    direction = str(entry.get("direction") or "").upper().strip()
+    signal_key = str(entry.get("signal_key") or "").strip()
+    if direction not in {"BULLISH", "BEARISH"} or not signal_key:
+        return False
+    _local_now, _local_clock, session_date = _market_regime_local_clock("USA", _as_kst_datetime(now_kst))
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return False
+    fast_state = _decision_engine_trade_state_load()
+    if not isinstance(fast_state, dict) or bool(fast_state.get("state_load_error")):
+        return False
+    position = (fast_state.get("positions") or {}).get("USA")
+    accepted = bool(
+        str(market_state.get("last_vertex_entry_direction") or "").upper() == direction
+        or str(market_state.get("last_trade_direction") or "").upper() == direction
+        or _market_regime_position_direction(position) == direction
+    )
+    if not accepted:
+        return False
+    pending = market_state.get("usa_str_pending_events")
+    if not isinstance(pending, list) or not pending:
+        return False
+    first = pending[0] if isinstance(pending[0], dict) else {}
+    if str(first.get("signal_key") or "") != signal_key:
+        return False
+    market_state["usa_str_pending_events"] = pending[1:]
+    market_state["last_usa_str_accepted_signal_key"] = signal_key
+    _market_regime_state_save()
+    return True
+
+
 def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     """Run isolated BULLISH/BEARISH engines and the coordinator on completed SOXL 1m candles."""
     now_kst = _as_kst_datetime(now_kst)
@@ -5266,82 +5699,6 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         bearish_enabled=bearish_enabled,
         rapid_move=rapid_move,
     )
-
-    # STR V1.1 is an independent shadow observer over the same completed SOXL
-    # bars. Its output is diagnostic only and is never passed to trade routing.
-    previous_str_state = market_state.get("usa_steady_trend_reversal_v1_state")
-    current_process_timestamp = _safe_float(process_start_ts, 0.0)
-    saved_str_process_timestamp = (
-        _safe_float(previous_str_state.get("process_start_timestamp"), 0.0)
-        if isinstance(previous_str_state, dict) else 0.0
-    )
-    process_restarted = bool(
-        current_process_timestamp > 0.0
-        and (
-            saved_str_process_timestamp <= 0.0
-            or abs(saved_str_process_timestamp - current_process_timestamp) >= 0.5
-        )
-    )
-    if (
-        not isinstance(previous_str_state, dict)
-        or str(previous_str_state.get("cycle_key") or "") != str(cycle_key or "")
-        or process_restarted
-    ):
-        previous_str_state = {}
-    previous_str_watermark = _safe_float(
-        previous_str_state.get("last_processed_timestamp"), 0.0
-    )
-    str_observation = analyze_steady_trend_reversal_v1(
-        bars_1m,
-        state=previous_str_state,
-        source_key=source_key,
-        bootstrap=not bool(previous_str_state.get("initialized")),
-    )
-    next_str_state = str_observation.get("state")
-    str_state_changed = False
-    if isinstance(next_str_state, dict):
-        next_str_state = dict(next_str_state)
-        next_str_state["cycle_key"] = str(cycle_key)
-        next_str_state["process_start_timestamp"] = current_process_timestamp
-        str_state_changed = (
-            str(previous_str_state.get("cycle_key") or "") != str(cycle_key or "")
-            or _safe_float(next_str_state.get("last_processed_timestamp"), 0.0)
-                > previous_str_watermark
-        )
-        market_state["usa_steady_trend_reversal_v1_state"] = next_str_state
-
-    str_events = [
-        item for item in (str_observation.get("events") or [])
-        if isinstance(item, dict)
-    ]
-    if not str_events and isinstance(str_observation.get("event"), dict):
-        str_events = [str_observation["event"]]
-    if str_events:
-        file_logger = globals().get("log_to_file")
-        last_logged_key = str(
-            market_state.get("last_usa_steady_trend_reversal_v1_log_key") or ""
-        )
-        for str_event in str_events:
-            str_key = str(str_event.get("signal_key") or "")
-            if not str_key or str_key == last_logged_key:
-                continue
-            if callable(file_logger):
-                file_logger(
-                    "[USA] [STEADY TREND REVERSAL V1.1] [SHADOW ONLY] "
-                    f"{str_event.get('direction')} | "
-                    f"type={str_event.get('event_type')} | "
-                    f"candidate={str_event.get('entry_ticker')} BUY / "
-                    f"{str_event.get('exit_ticker')} SELL | "
-                    f"{str_event.get('reason')}"
-                )
-            market_state["last_usa_steady_trend_reversal_v1_log_key"] = str_key
-            last_logged_key = str_key
-            str_state_changed = True
-
-    direction_signal["steady_trend_reversal_v1"] = {
-        key: value for key, value in str_observation.items() if key != "state"
-    }
-    direction_signal["steady_trend_reversal_v1"]["shadow_only"] = True
 
     # Each engine's state is persisted independently. The coordinator state is
     # persisted separately and is the only owner of the alternation sequence.
@@ -5795,8 +6152,8 @@ def _market_regime_usa_vertex_is_direction_reversal(vertex):
     return bool(vertex.get("new_vertex")) and bool(vertex.get("direction_changed"))
 
 
-def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
-    """Route confirmed Vertex pivots and rapid-move overrides through the order adapter."""
+def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
+    """Protected execution adapter for official USA STR V1.1 contracts; retains broker and risk gates."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -5824,6 +6181,13 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     # A strategy-ID change resets only candidate/dedup state. Platform holdings,
     # pending orders, and risk state remain owned by the execution layer.
     strategy_marker = str(trade_signal.get("strategy_id") or "").upper().strip()
+    if strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID:
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        _market_regime_state_save()
+        if callable(globals().get("log_to_file")):
+            log_to_file(f"⚠️ [USA TRADE ADAPTER] unsupported strategy_id={strategy_marker} — fail closed")
+        return False
     if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
         market_state["usa_trade_signal_strategy"] = strategy_marker
         market_state["candidate_direction"] = ""
@@ -5922,7 +6286,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                             direction=signal_entry_direction,
                             held_direction=previous_signal_direction,
                             next_direction=signal_entry_direction,
-                            reason_code="VERTEX_DIRECTION_SWITCH_SELL",
+                            reason_code="STR_DIRECTION_SWITCH_SELL",
                             reason=(
                                 f"공식 방향 전환 {previous_signal_direction} → {signal_entry_direction}; "
                                 "실제 보유·주문 여부와 별개로 매도 판단 시점 기록"
@@ -5962,7 +6326,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                         action="BUY",
                         ticker=signal_entry_ticker,
                         direction=signal_entry_direction,
-                        reason_code=str(signal_entry.get("reason_code") or "VERTEX_DETECTION_ENTRY"),
+                        reason_code=str(signal_entry.get("reason_code") or "STR_V1_1_ENTRY"),
                         reason=str(signal_entry.get("reason") or trade_signal.get("reason") or ""),
                         signal_key=signal_setup_key,
                         confirmation="확정된 순방향 진입 신호 — AUTO·주문 가능 여부와 무관하게 판단 시점 기록",
@@ -5998,8 +6362,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     if callable(file_logger) and (is_new_vertex or is_bootstrap_vertex):
         file_logger(format_strategy_snapshot(trade_signal))
 
-    # Observer alert is independent of the trade event and order authorization.
-    structure_notifier = globals().get("_market_regime_notify_usa_vertex_detection")
+    # STR V1.1 owns official trade notifications; retired Vertex notices are disabled.
+    structure_notifier = None
     notice_delivered = not callable(structure_notifier)
     if callable(structure_notifier):
         notice_result = structure_notifier(signal, market_state)
@@ -6241,7 +6605,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 direction=entry_direction,
                 held_direction=previous_direction,
                 next_direction=entry_direction,
-                reason_code="VERTEX_DIRECTION_SWITCH_SELL",
+                reason_code="STR_DIRECTION_SWITCH_SELL",
                 reason=(
                     f"공식 방향 전환 {previous_direction} → {entry_direction}; "
                     "AUTO OFF 또는 보유수량 없음과 무관한 매도 동작 기록"
@@ -6299,7 +6663,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 and held_ticker
                 and held_ticker == expected_held_ticker
                 and bool(position.get("exit_requested"))
-                and stale_exit_reason.startswith("USA_VERTEX_DETECTION:")
+                and stale_exit_reason.startswith(("USA_VERTEX_DETECTION:", "USA_STRATEGY:"))
             ):
                 position["exit_requested"] = False
                 position["exit_reason"] = ""
@@ -6311,7 +6675,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 market_state["pending_flip_reason"] = ""
                 if callable(file_logger):
                     file_logger(
-                        "🛡️ [USA VERTEX EXIT CANCELLED] 실제 보유 종목과 공식 방향 일치 "
+                        "🛡️ [USA STR EXIT CANCELLED] 실제 보유 종목과 공식 방향 일치 "
                         f"| ticker={held_ticker} | direction={official_direction} "
                         f"| stale_reason={stale_exit_reason}"
                     )
@@ -6345,7 +6709,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             or entry.get("signal_key")
             or source_key
         )
-        reason = f"USA_VERTEX_DETECTION:{exit_code}:{exit_event_key}"
+        reason = f"USA_STRATEGY:{exit_code}:{exit_event_key}"
         previous_reason = str(market_state.get("vertex_exit_requested_reason") or "")
         exit_sheet_key = (
             f"{exit_event_key}:SELL:{held_direction}:{event_direction}:{exit_code}"
@@ -6395,9 +6759,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "새 정피봇 저점 하락 확정 — SOXL 매도 후 SOXS 순방향 전환"
+                    "STR 상승 실패 반전 확정 — SOXL 매도 후 SOXS 순방향 전환"
                     if event_direction == "BEARISH"
-                    else "새 역피봇 고점 상승 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                    else "STR 상승 추세 눌림·돌파 확정 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
@@ -6534,7 +6898,8 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": str(entry.get("reason") or trade_signal.get("reason") or "Vertex Detection 방향 전환 신호"),
+        "reason": str(entry.get("reason") or trade_signal.get("reason") or "STR V1.1 방향 전환 신호"),
+        "direction_source": USA_STEADY_TREND_REVERSAL_V1_ID,
         "structure_confirmed": True,
     }
     before_direction = str(market_state.get("candidate_direction") or "")
@@ -6556,7 +6921,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     if confirmed and last_cycle_entry_direction == entry_direction:
         if callable(file_logger):
             file_logger(
-                f"⏭️ [USA VERTEX CYCLE GUARD] 동일 방향 사이클의 최초 매수/진입은 이미 처리됨 "
+                f"⏭️ [USA STR CYCLE GUARD] 동일 방향 사이클의 최초 매수/진입은 이미 처리됨 "
                 f"| direction={entry_direction} | setup={setup_key} "
                 "| 추가 진입 신호 차단"
             )
@@ -6580,18 +6945,16 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
         if not signal_already_sent or not sheet_already_written:
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
             pattern = (
-                "새 역피봇 고점 상승"
+                "완료 5분봉 상승 추세의 1분 눌림·돌파"
                 if entry_direction == "BULLISH"
-                else "새 정피봇 저점 하락"
-                if vertex.get("trigger_type") == "LOWER_STANDARD_PIVOT_LOW"
-                else "초기 방향 기준점 설정"
+                else "상승 고점 이후 반등 고점 실패"
             )
             event = make_trade_event(
                 trade_signal,
                 action="BUY",
                 ticker=ticker,
                 direction=entry_direction,
-                reason_code=str(entry.get("reason_code") or "VERTEX_DETECTION_ENTRY"),
+                reason_code=str(entry.get("reason_code") or "STR_V1_1_ENTRY"),
                 reason=str(entry.get("reason") or trade_signal.get("reason") or ""),
                 signal_key=setup_key,
                 confirmation=f"새 {pattern} 확정 — 순방향 매매 신호",
@@ -6650,6 +7013,11 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
 
 
+def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
+    """Legacy compatibility alias; delegates to the STR-only USA adapter."""
+    return _market_regime_apply_usa_strategy_signal(signal, now_kst=now_kst)
+
+
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("USA"):
@@ -6696,14 +7064,15 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         )
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
-    result["vertex_detection"] = _market_regime_usa_vertex_detection_snapshot(
+    result["usa_strategy_signal"] = _market_regime_usa_steady_trend_reversal_snapshot(
         snapshot, now_kst=now_kst
     )
-    vertex_observation = result.get("vertex_detection")
+    strategy_observation = result.get("usa_strategy_signal")
     rapid_observation = (
-        vertex_observation.get("rapid_move")
-        if isinstance(vertex_observation, dict) else None
+        strategy_observation.get("rapid_move")
+        if isinstance(strategy_observation, dict) else None
     )
+    # Keep rapid-move alerts as diagnostics/risk context only; STR controls direction and entries.
     _market_regime_notify_usa_rapid_move(
         rapid_observation, now_kst=now_kst
     )
@@ -6772,17 +7141,23 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
-    result = _market_regime_usa_vertex_direction_result(result)
+    result = _market_regime_usa_steady_trend_reversal_direction_result(result)
     publish_started = time.perf_counter()
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
     apply_started = time.perf_counter()
-    if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
-        _market_regime_apply_usa_vertex_detection(
-            result.get("vertex_detection"), now_kst=now_kst
-        )
+    if (
+        session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
+        and isinstance(result.get("usa_strategy_signal"), dict)
+        and is_strategy_signal(result["usa_strategy_signal"].get("trade_signal"))
+        and str(result["usa_strategy_signal"].get("trade_signal", {}).get("status") or "").upper() == "READY"
+        and not bool(result["usa_strategy_signal"].get("duplicate_bar"))
+    ):
+        active_strategy_signal = result["usa_strategy_signal"]
+        _market_regime_apply_usa_strategy_signal(active_strategy_signal, now_kst=now_kst)
+        _market_regime_usa_str_clear_pending_if_accepted(active_strategy_signal, now_kst=now_kst)
     apply_elapsed = time.perf_counter() - apply_started
 
     input_ages = []
@@ -6850,7 +7225,7 @@ def usa_market_regime_thread():
                     allow_fetch=True,
                 )
                 if isinstance(tick_result, dict):
-                    candidate_signal = tick_result.get("vertex_detection")
+                    candidate_signal = tick_result.get("usa_strategy_signal")
                     if isinstance(candidate_signal, dict):
                         last_vertex_signal = candidate_signal
                 last_minute_key = minute_key
@@ -6871,6 +7246,9 @@ def install_market_regime_runtime(namespace):
     # fallback for isolated tests and embedded consumers that do not install
     # the server's shared numeric helper.
     namespace.setdefault("_safe_float", _safe_float)
+    namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
+    namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
+    namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
@@ -6903,10 +7281,16 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_direction_change",
         "_market_regime_usa_vertex_seven_bar_state_log",
         "_market_regime_usa_vertex_detection_snapshot",
+        "_market_regime_usa_steady_trend_reversal_snapshot",
+        "_market_regime_usa_steady_trend_reversal_direction_result",
+        "_market_regime_usa_str_make_trade_signal",
+        "_market_regime_usa_str_clear_pending_if_accepted",
+        "_market_regime_usa_str_status_message",
         "_market_regime_usa_vertex_detection_basis_line",
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
         "_market_regime_notify_usa_vertex_detection",
+        "_market_regime_apply_usa_strategy_signal",
         "_market_regime_apply_usa_vertex_detection",
         "_market_regime_usa_vertex_is_direction_reversal",
         "_market_regime_publish_status",
@@ -6937,6 +7321,8 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
         "USA_VERTEX_SOXL_MAX_BAR_AGE_SEC": USA_VERTEX_SOXL_MAX_BAR_AGE_SEC,
         "USA_VERTEX_PROCESS_START_TS": USA_VERTEX_PROCESS_START_TS,
+        "USA_STR_PROCESS_START_TS": USA_STR_PROCESS_START_TS,
+        "USA_STEADY_TREND_REVERSAL_V1_ID": USA_STEADY_TREND_REVERSAL_V1_ID,
         "KOR_VERTEX_PROCESS_START_TS": KOR_VERTEX_PROCESS_START_TS,
         "KOR_VERTEX_MAX_BAR_AGE_SEC": KOR_VERTEX_MAX_BAR_AGE_SEC,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,

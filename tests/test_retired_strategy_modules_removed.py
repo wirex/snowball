@@ -48,21 +48,25 @@ class RetiredStrategyPruningTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotIn(f"def {name}(", self.server)
 
-    def test_vertex_detection_v3_is_the_active_soxl_strategy(self):
-        source = (ROOT / "vertex_detection.py").read_text(encoding="utf-8")
+    def test_str_is_the_active_usa_soxl_strategy_and_kor_keeps_vertex_v3(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('STRATEGY_ID_V3 = "VERTEX_DETECTION_V3"', source)
-        self.assertNotIn("def analyze_vertex_detection(", source)
-        self.assertNotIn("def analyze_usa_vertex_detection(", source)
-        self.assertNotIn('STRATEGY_ID = "VERTEX_DETECTION_V1"', source)
-        self.assertNotIn("VERTEX_DETECTION_V1", source)
-        self.assertNotIn("VERTEX_DETECTION_V2", source)
-        self.assertIn("analyze_usa_vertex_detection(", runtime)
-        self.assertIn("vertex_direction_coordinator", runtime)
-        self.assertIn("bullish_state=bullish_engine_state", runtime)
-        self.assertIn("bearish_state=bearish_engine_state", runtime)
-        self.assertIn("coordinator_state=coordinator_state", runtime)
-        self.assertNotIn("SOXX_STRUCTURE_EDGE_V1", runtime)
+        strategy = (ROOT / "steady_trend_reversal_v1.py").read_text(encoding="utf-8")
+        tick_start = runtime.index("def _market_regime_usa_tick(")
+        tick_end = runtime.index("\ndef usa_market_regime_thread(", tick_start)
+        usa_tick = runtime[tick_start:tick_end]
+        self.assertIn('ENGINE_ID = "STEADY_TREND_REVERSAL_V1"', strategy)
+        self.assertIn("analyze_steady_trend_reversal_v1(", runtime)
+        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", usa_tick)
+        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
+        self.assertIn("def _market_regime_apply_usa_strategy_signal(", runtime)
+        self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", runtime)
+
+        kor_start = runtime.index("def _market_regime_kor_result(")
+        kor_end = runtime.index("\ndef _market_regime_flash_flip_action(", kor_start)
+        kor_result = runtime[kor_start:kor_end]
+        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
+        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
+        self.assertIn('STRATEGY_ID_V3 = "VERTEX_DETECTION_V3"', (ROOT / "vertex_detection.py").read_text(encoding="utf-8"))
         self.assertNotIn("VERTEX_DETECTION_V1", runtime)
         self.assertNotIn("VERTEX_DETECTION_V2", runtime)
 
