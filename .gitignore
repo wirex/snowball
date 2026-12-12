@@ -1,0 +1,28 @@
+# 설정 및 비밀 키 파일 (절대 업로드 금지)
+config.json
+service_account.json
+
+# 상태 저장 및 로그 파일
+trading_state.json
+trade_journal.json
+trade_journal.json.tmp
+*.log
+server.log
+
+# 가상환경 및 캐시 파일
+.venv*/
+__pycache__/
+*.pyc
+.env*.json
+trading.db
+*.db
+
+ai_trade_review.json
+ai_trade_review.json.tmp
+
+# Local log-uploader state (never commit)
+.snowball_log_upload_state.json
+.snowball_log_upload_state.json.tmp
+
+# Local KIS OAuth access-token cache (contains secrets; never commit)
+.kis_auth/

@@ -1,0 +1,46 @@
+"""Regression tests for the split USA Vertex runtime exports."""
+import unittest
+
+from market_regime_runtime import install_market_regime_runtime
+from vertex_direction_coordinator import (
+    COORDINATOR_ID,
+    analyze_usa_vertex_detection_split,
+    default_coordinator_state,
+)
+
+
+class MarketRegimeRuntimeExportTests(unittest.TestCase):
+    def test_split_vertex_coordinator_helpers_are_exported_to_server_namespace(self):
+        namespace = {}
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+
+        self.assertEqual(namespace["USA_VERTEX_COORDINATOR_ID"], COORDINATOR_ID)
+        self.assertIs(
+            namespace["analyze_usa_vertex_detection"],
+            analyze_usa_vertex_detection_split,
+        )
+        self.assertIs(
+            namespace["default_usa_vertex_coordinator_state"],
+            default_coordinator_state,
+        )
+        self.assertEqual(
+            namespace["default_usa_vertex_coordinator_state"]()["next_allowed_direction"],
+            "ANY",
+        )
+
+    def test_seven_bar_state_logger_is_exported_to_shared_server_namespace(self):
+        namespace = {}
+        namespace.update(install_market_regime_runtime(namespace))
+
+        helper_name = "_market_regime_usa_vertex_seven_bar_state_log"
+        helper = namespace.get(helper_name)
+        self.assertTrue(callable(helper))
+
+        snapshot = namespace["_market_regime_usa_vertex_detection_snapshot"]
+        self.assertIs(snapshot.__globals__, namespace)
+        self.assertIs(snapshot.__globals__[helper_name], helper)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,737 @@
+"""KIS account-balance and live-holdings access for KOR/USA."""
+from __future__ import annotations
+
+from server_runtime_binding import bind_server_function
+
+
+
+def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, holdings):
+    """Reject incomplete USA snapshots that make held assets disappear without proceeds.
+
+    A successful KIS response envelope can still contain an incomplete output1
+    list. Compare missing prior holdings with the post-snapshot cash/equity before
+    allowing the strategy to declare a position flat.
+    """
+    current_holdings = holdings if isinstance(holdings, dict) else {}
+    previous = previous_cache if isinstance(previous_cache, dict) else {}
+    previous_holdings = previous.get("holdings")
+    previous_holdings = previous_holdings if isinstance(previous_holdings, dict) else {}
+
+    def number(value):
+        try:
+            result = float(value or 0.0)
+            return result if result == result and abs(result) != float("inf") else 0.0
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    current_total = number(total_eval)
+    current_cash = number(cash)
+
+    if not previous_holdings:
+        # A complete first snapshot may legitimately contain held positions.
+        # Require at least one positive held quantity before accepting a
+        # large equity/cash gap as a valid position snapshot.
+        has_current_position = any(
+            isinstance(item, dict) and number(item.get("qty")) > 0.0
+            for item in current_holdings.values()
+        )
+        if has_current_position:
+            return False
+        return current_total >= max(current_cash * 1.5, current_cash + 50.0)
+
+    previous_total = number(previous.get("total_eval"))
+    previous_cash = number(previous.get("cash"))
+    previous_market_value = 0.0
+    missing_market_value = 0.0
+    current_ticker_keys = {str(key).upper().strip() for key in current_holdings.keys()}
+    for ticker, item in previous_holdings.items():
+        if not isinstance(item, dict):
+            continue
+        qty = number(item.get("qty"))
+        price = number(item.get("current_price") or item.get("avg_price"))
+        market_value = max(0.0, qty * price)
+        previous_market_value += market_value
+        if str(ticker).upper().strip() not in current_ticker_keys:
+            missing_market_value += market_value
+
+    previous_equity = max(previous_total, previous_cash + previous_market_value)
+    if previous_equity <= 0.0:
+        return False
+
+    # If the position disappeared, a real sale should convert a meaningful
+    # portion of its market value into cash. Do not accept an empty/partial
+    # holdings payload that omits that value from both holdings and cash.
+    missing_threshold = max(25.0, previous_equity * 0.10)
+    expected_cash_floor = previous_cash + missing_market_value * 0.50
+    if (
+        missing_market_value >= missing_threshold
+        and current_cash < expected_cash_floor
+    ):
+        return True
+
+    # Also reject a completely empty payload if both total equity and cash
+    # collapse by >25% versus the last complete account snapshot.
+    if (
+        not current_holdings
+        and current_total < previous_equity * 0.75
+        and current_cash < previous_equity * 0.75
+    ):
+        return True
+
+    return False
+
+
+def _account_balance_impl(mode=None, force=False):
+    """
+    국내/미국 잔고 조회
+    반환: (total_eval, cash, holdings) 또는 ALL일 때 6개 값
+    """
+    global BALANCE_CACHE, BALANCE_LAST_REQUEST_TS
+
+    if not mode:
+        mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
+    mode = str(mode).upper().strip()
+
+    if mode in ("ALL", "INTEGRATED"):
+        k_tot, k_cash, k_hold = account_balance(mode="KOR", force=force)
+        u_tot, u_cash, u_hold = account_balance(mode="USA", force=force)
+        return k_tot, k_cash, k_hold, u_tot, u_cash, u_hold
+
+    if mode not in ("KOR", "USA"):
+        log_to_file(f"⚠️ [BALANCE] 지원하지 않는 mode: {mode}")
+        return 0.0, 0.0, {}
+
+    now = time.time()
+    # 정상 조회 결과는 45초 캐시한다. force=True도 최소 호출 간격과 오류 backoff는 우회하지 않는다.
+    BALANCE_CACHE_TTL = 45.0
+    cache = BALANCE_CACHE.get(mode, {"timestamp": 0, "total_eval": 0.0, "cash": 0.0, "holdings": {}})
+
+    def _get_cached():
+        return cache.get("total_eval", 0.0), cache.get("cash", 0.0), cache.get("holdings", {})
+
+    backoff_until = float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0)
+    empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+    try:
+        empty_backoff_until = float(empty_backoffs.get(mode, 0) or 0)
+    except (TypeError, ValueError):
+        empty_backoff_until = 0.0
+    if now < max(backoff_until, empty_backoff_until):
+        return _get_cached()
+    if not force and (now - cache.get("timestamp", 0) < BALANCE_CACHE_TTL):
+        return _get_cached()
+
+    # Repeated force=True calls from the data, risk, and order-monitor threads
+    # must not flood the KIS account ledger. The RLock serializes the full query;
+    # this per-market interval also limits sequential forced refreshes.
+    last_request_ts = float(BALANCE_LAST_REQUEST_TS.get(mode, 0.0) or 0.0)
+    if last_request_ts > 0 and now - last_request_ts < BALANCE_MIN_REQUEST_INTERVAL_SEC:
+        return _get_cached()
+    BALANCE_LAST_REQUEST_TS[mode] = now
+
+    tok = get_access_token()
+    if not tok:
+        log_to_file(f"⚠️ [{mode}] 접근토큰을 확보하지 못했습니다.")
+        return _get_cached()
+
+    is_mock = "openapivts" in CONFIG.get("URL_BASE", "")
+
+    try:
+        if mode == "USA":
+            url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/inquire-balance"
+            tr_id = "VTTS3012R" if is_mock else "TTTS3012R"
+            headers = build_headers(tr_id)
+            holdings = {}
+            total_eval = 0.0
+            cash = 0.0
+            ok_any = False
+            last_error = None
+
+            for exchange in ("NASD", "AMEX"):
+                params = {
+                    "CANO": CONFIG["CANO"],
+                    "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+                    "OVRS_EXCG_CD": exchange,
+                    "TR_CRCY_CD": "USD",
+                    "CTX_AREA_FK200": "",
+                    "CTX_AREA_NK200": "",
+                }
+
+                res = kis_request("GET", url, headers=headers, params=params, timeout=10).json()
+                if res.get("rt_cd") != "0":
+                    msg_cd = str(res.get("msg_cd") or "")
+                    last_error = f"{msg_cd} / {res.get('msg1')}"
+                    if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
+                        # This is an account-ledger rate limit; even force=True stays blocked.
+                        LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = max(
+                            float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0),
+                            time.time() + 60.0,
+                        )
+                        return _get_cached()
+                    continue
+
+                ok_any = True
+                output2 = res.get("output2", {})
+                out2 = output2[0] if isinstance(output2, list) and output2 else (output2 if isinstance(output2, dict) else {})
+
+                total_eval = max(
+                    total_eval,
+                    _safe_float(out2.get("frcr_evlu_amt_smtl") or out2.get("tot_evlu_amt") or out2.get("evlu_amt_smtl_amt")),
+                )
+                cash = max(cash, _safe_float(out2.get("frcr_dnca_amt_smtl") or out2.get("ovrs_dncl_amt")))
+
+                for item in (res.get("output1") or []):
+                    if not isinstance(item, dict):
+                        continue
+                    qty = _safe_int(item.get("ovrs_cblc_qty") or item.get("ovrs_ccls_qty") or item.get("hldg_qty"))
+                    if qty <= 0:
+                        continue
+                    ticker = str(item.get("ovrs_pdno") or item.get("pdno") or "").strip().upper()
+                    if not ticker:
+                        continue
+                    holdings[ticker] = {
+                        "ticker": ticker,
+                        "exchange": exchange,
+                        "qty": qty,
+                        "avg_price": _safe_float(item.get("pchs_avg_pric") or item.get("pprc")),
+                        "current_price": _safe_float(item.get("now_pric2") or item.get("ovrs_now_pric1")),
+                    }
+                    LIVE_CONFIG.setdefault("_USA_TICKER_EXCHANGE_MAP", {})[ticker] = exchange
+
+            if not ok_any:
+                log_to_file(f"⚠️ [USA] 잔고조회 실패: {last_error}")
+                return _get_cached()
+
+            # ★ 9.21.09: 해외잔고 output2의 평가금액 필드가 0/누락되는 경우가 있다.
+            # 보유종목이 없으면 USD 현금 자체가 계좌 총 평가금액이다.
+            # 보유종목이 있으면 현금 + 보유종목 현재가×수량으로 최소 평가금액을 복원한다.
+            if total_eval <= 0:
+                holdings_market_value = 0.0
+                for _ticker, _item in holdings.items():
+                    try:
+                        _qty = float(_item.get("qty", 0) or 0)
+                        _px = float(_item.get("current_price", 0) or 0)
+                        if _qty > 0 and _px > 0:
+                            holdings_market_value += _qty * _px
+                    except Exception:
+                        continue
+
+                if cash > 0 or holdings_market_value > 0:
+                    total_eval = round(float(cash) + holdings_market_value, 2)
+                    log_to_file(
+                        f"🔧 [EQUITY] USA KIS 평가금액 필드 보정: "
+                        f"cash={cash:,.2f} + holdings={holdings_market_value:,.2f}"
+                        f" → total={total_eval:,.2f}"
+                    )
+
+            # 통합증거금: 달러 예수금 부족 시 원화 환산
+            if cash <= 0 and LIVE_CONFIG.get("INTEGRATED_MARGIN", True):
+                try:
+                    kor_cache = BALANCE_CACHE.get("KOR", {})
+                    kor_cash = kor_cache.get("cash", 0.0)
+                    # KOR 캐시가 유효하면 재조회하지 않음
+                    if kor_cash <= 0 or (now - kor_cache.get("timestamp", 0) >= BALANCE_CACHE_TTL):
+                        _, kor_cash, _ = account_balance(mode="KOR", force=False)
+
+                    exchange_rate = float(LIVE_CONFIG.get("EXCHANGE_RATE", 1350.0) or 1350.0)
+                    if exchange_rate <= 0:
+                        exchange_rate = 1350.0
+
+                    if kor_cash > 0:
+                        reserve_krw = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0))
+                        usable_krw = max(0.0, float(kor_cash) - reserve_krw)
+                        cash = round(usable_krw / exchange_rate, 2)
+                        last_key = f"{kor_cash:.0f}_{reserve_krw:.0f}_{cash:.2f}_{exchange_rate}"
+                        if LIVE_CONFIG.get("_LAST_INTEGRATED_MARGIN_LOG") != last_key:
+                            LIVE_CONFIG["_LAST_INTEGRATED_MARGIN_LOG"] = last_key
+                            log_to_file(
+                                f"💡 [USA] 통합증거금: ₩{kor_cash:,.0f} - 예비 ₩{reserve_krw:,.0f}"
+                                f" → ${cash:,.2f} (환율 {exchange_rate})"
+                            )
+                except Exception as ex:
+                    log_to_file(f"⚠️ [USA] 통합증거금 환산 예외: {ex}")
+
+            hold_keys = list(holdings.keys())
+            log_key = f"USA_{total_eval:.2f}_{cash:.2f}_{hold_keys}"
+            if force or LIVE_CONFIG.get("_LAST_BAL_LOG_USA") != log_key:
+                LIVE_CONFIG["_LAST_BAL_LOG_USA"] = log_key
+                log_to_file(f"📊 [USA] 잔고 조회 완료: total=${total_eval:,.2f}, cash=${cash:,.2f}, holdings={hold_keys}")
+
+        else:  # KOR
+            url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-balance"
+            tr_id = "VTTC8434R" if is_mock else "TTTC8434R"
+            headers = build_headers(tr_id)
+            params = {
+                "CANO": CONFIG["CANO"],
+                "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+                "AFHR_FLPR_YN": "N",
+                "OFL_YN": "",
+                "INQR_DVSN": "02",
+                "UNPR_DVSN": "01",
+                "FUND_STTL_ICLD_YN": "N",
+                "FNCG_AMT_AUTO_RDPT_YN": "N",
+                "PRCS_DVSN": "00",
+                "CTX_AREA_FK100": "",
+                "CTX_AREA_NK100": "",
+            }
+
+            res = kis_request("GET", url, headers=headers, params=params, timeout=10).json()
+            if res.get("rt_cd") != "0":
+                msg_cd = str(res.get("msg_cd") or "")
+                log_to_file(f"⚠️ [KOR] 잔고조회 실패: {msg_cd} / {res.get('msg1')}")
+                if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
+                    # Do not allow force=True to bypass this 60-second server backoff.
+                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = max(
+                        float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0),
+                        time.time() + 60.0,
+                    )
+                return _get_cached()
+
+            output2 = res.get("output2", {})
+            out2 = output2[0] if isinstance(output2, list) and output2 else (output2 if isinstance(output2, dict) else {})
+
+            total_eval = _safe_float(out2.get("tot_evlu_amt"))
+            cash = _safe_float(out2.get("dnca_tot_amt") or out2.get("prvs_rcdl_exn_amt") or out2.get("nxdy_excc_amt"))
+
+            holdings = {}
+            for item in (res.get("output1") or []):
+                if not isinstance(item, dict):
+                    continue
+                qty = _safe_int(item.get("hldg_qty"))
+                if qty <= 0:
+                    continue
+                ticker = str(item.get("pdno") or "").strip()
+                if not ticker:
+                    continue
+                holdings[ticker] = {
+                    "ticker": ticker,
+                    "qty": qty,
+                    "avg_price": _safe_float(item.get("pchs_avg_pric") or item.get("pprc")),
+                    "current_price": _safe_float(item.get("prpr")),
+                }
+
+            # Recover total evaluation when KIS omits tot_evlu_amt but usable cash/holdings exist.
+            if total_eval <= 0:
+                holdings_market_value = 0.0
+                for _item in holdings.values():
+                    try:
+                        _qty = float(_item.get("qty", 0) or 0)
+                        _price = float(_item.get("current_price", 0) or 0)
+                        if _qty > 0 and _price > 0:
+                            holdings_market_value += _qty * _price
+                    except (TypeError, ValueError):
+                        continue
+                if cash > 0 or holdings_market_value > 0:
+                    total_eval = round(float(cash) + holdings_market_value, 2)
+                    log_to_file(
+                        f"🔧 [EQUITY] KOR 평가금액 필드 보정: "
+                        f"cash={cash:,.0f} + holdings={holdings_market_value:,.0f} "
+                        f"→ total={total_eval:,.0f}원"
+                    )
+
+            # An all-zero successful-looking payload is not a usable equity baseline.
+            # Keep the value explicit, but negative-cache it so every loop cannot force another ledger call.
+            if total_eval <= 0 and cash <= 0 and not holdings:
+                empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+                empty_backoffs = dict(empty_backoffs)
+                empty_backoffs[mode] = time.time() + 30.0
+                LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+                key_text = ",".join(sorted(str(key) for key in out2.keys())) if isinstance(out2, dict) else "none"
+                log_to_file(
+                    f"⚠️ [KOR] 잔고 응답이 모두 0이고 보유종목도 없음 "
+                    f"| output2_fields={key_text or 'none'} | 30초 후 재확인 "
+                    "| 기준 평가금액은 유효한 양수 값이 확인될 때까지 설정하지 않음"
+                )
+                return _get_cached()
+
+            empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+            if isinstance(empty_backoffs, dict):
+                empty_backoffs = dict(empty_backoffs)
+                empty_backoffs.pop(mode, None)
+                LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+
+            hold_keys = list(holdings.keys())
+            log_key = f"KOR_{total_eval:.0f}_{cash:.0f}_{hold_keys}"
+            if force or LIVE_CONFIG.get("_LAST_BAL_LOG_KOR") != log_key:
+                LIVE_CONFIG["_LAST_BAL_LOG_KOR"] = log_key
+                log_to_file(f"📊 [KOR] 잔고 조회 완료: total={total_eval:,.0f}원, cash={cash:,.0f}원, holdings={hold_keys}")
+
+        if mode == "USA" and _account_usa_empty_snapshot_is_suspicious(
+            cache, total_eval, cash, holdings
+        ):
+            empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+            empty_backoffs = dict(empty_backoffs) if isinstance(empty_backoffs, dict) else {}
+            empty_backoffs[mode] = time.time() + max(
+                5.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 5.0)
+            )
+            LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+            log_to_file(
+                "⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 "
+                f"(이전={max(_safe_float(cache.get('total_eval')), 0.0):,.2f} USD, "
+                f"현재={max(_safe_float(total_eval), _safe_float(cash)):,.2f} USD) "
+                "| 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음"
+            )
+            return _get_cached()
+
+        BALANCE_CACHE[mode] = {
+            "timestamp": time.time(),
+            "total_eval": total_eval,
+            "cash": cash,
+            "holdings": holdings,
+        }
+        return total_eval, cash, holdings
+
+    except Exception as e:
+        log_to_file(f"❌ [{mode}] 계좌 잔고 조회 예외: {e}")
+        return _get_cached()
+
+
+def reset_account_balance_cache():
+    """Invalidate both KIS account snapshots so AUTO ON must fetch fresh balances."""
+    with BALANCE_QUERY_LOCK:
+        for market in ("KOR", "USA"):
+            BALANCE_CACHE[market] = {
+                "timestamp": 0.0,
+                "total_eval": 0.0,
+                "cash": 0.0,
+                "holdings": {},
+            }
+    return True
+
+
+def account_balance(mode=None, force=False):
+    """Read balances in AUTO ON or inside an explicit manual-order KIS scope."""
+    requested_mode = str(
+        mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
+    ).upper().strip()
+
+    with BALANCE_QUERY_LOCK:
+        # AUTO OFF returns only the last local snapshot. It never refreshes the
+        # account ledger or contacts KIS; callers must treat its timestamp as stale.
+        if is_observation_mode() and not _manual_kis_access_active():
+            if requested_mode in ("ALL", "INTEGRATED"):
+                kor = BALANCE_CACHE.get("KOR", {}) or {}
+                usa = BALANCE_CACHE.get("USA", {}) or {}
+                return (
+                    kor.get("total_eval", 0.0), kor.get("cash", 0.0),
+                    kor.get("holdings", {}) or {},
+                    usa.get("total_eval", 0.0), usa.get("cash", 0.0),
+                    usa.get("holdings", {}) or {},
+                )
+            if requested_mode not in ("KOR", "USA"):
+                requested_mode = (
+                    str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper()
+                )
+                if requested_mode not in ("KOR", "USA"):
+                    requested_mode = "KOR"
+            cached = BALANCE_CACHE.get(requested_mode, {}) or {}
+            return (
+                cached.get("total_eval", 0.0),
+                cached.get("cash", 0.0),
+                cached.get("holdings", {}) or {},
+            )
+        return _account_balance_impl(mode=mode, force=force)
+
+
+def _get_position_snapshot(mode, ticker):
+    """주문 전 캐시된 KIS 잔고에서 보유수량/평단/예수금을 읽는다."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    cache = BALANCE_CACHE.get(mode, {}) or {}
+    holdings = cache.get("holdings", {}) or {}
+    info = holdings.get(ticker) or holdings.get(str(ticker).upper()) or {}
+    return {
+        "qty": float(info.get("qty", 0) or 0),
+        "avg_price": float(info.get("avg_price", 0) or 0),
+        "current_price": float(info.get("current_price", 0) or 0),
+        "cash": float(cache.get("cash", 0) or 0),
+        "total_eval": float(cache.get("total_eval", 0) or 0),
+        "timestamp": float(cache.get("timestamp", 0) or 0),
+    }
+
+
+def _decision_engine_market_holdings(mode):
+    mode = str(mode or "").upper().strip()
+    if mode == "KOR":
+        return _kor_decision_engine_holdings(force=True)
+    if mode == "USA":
+        # The account adapter can return a cached empty dict after a failed
+        # KIS request. Never let that masquerade as a verified flat account.
+        holdings = _usa_soxx_orb_holdings(force=True)
+        if holdings is None:
+            return None
+        cache = (BALANCE_CACHE or {}).get("USA") or {}
+        try:
+            received_at = float(cache.get("timestamp", 0.0) or 0.0)
+            age_sec = time.time() - received_at
+        except (TypeError, ValueError, OverflowError):
+            received_at = 0.0
+            age_sec = float("inf")
+        age_label = (
+            f"{age_sec:.1f}s" if received_at > 0.0 else "UNKNOWN(timestamp=0)"
+        )
+        if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
+            log_event_keepalive(
+                "DECISION_ENGINE_USA_BALANCE_NOT_VERIFIED",
+                "⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 "
+                f"| age={age_label} | 보유분 인수·청산·신규진입 보류",
+                interval_sec=60,
+            )
+            return None
+        return holdings
+    return None
+
+
+def _decision_engine_holding_qty(mode, holdings, ticker):
+    if not isinstance(holdings, dict):
+        return 0
+    if str(mode or "").upper().strip() == "KOR":
+        return int(_kor_decision_engine_holding_qty(holdings, ticker) or 0)
+    return int(_usa_soxx_orb_qty(holdings, ticker) or 0)
+
+
+def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
+    """Import one verified pre-existing strategy ETF into the live position ledger.
+
+    This is reconciliation only: it never submits a BUY or SELL. It preserves the
+    broker's actual quantity and average cost, while failing closed for ambiguous,
+    stale, manual-protected, or conflicting account positions.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA") or not isinstance(state, dict):
+        return False
+    # Startup adoption is automatic account reconciliation, never an AUTO OFF task.
+    if is_observation_mode():
+        return False
+    if bool(state.get("state_load_error")):
+        return False
+
+    positions = state.setdefault("positions", {"KOR": None, "USA": None})
+    pending_orders = state.setdefault("pending_orders", {"KOR": None, "USA": None})
+    positions.setdefault(mode, None)
+    pending_orders.setdefault(mode, None)
+    if positions.get(mode) is not None or pending_orders.get(mode) is not None:
+        return False
+
+    blocks = LIVE_CONFIG.setdefault("_ACCOUNT_ADOPTION_BLOCKS", {})
+    if not isinstance(blocks, dict):
+        blocks = {}
+        LIVE_CONFIG["_ACCOUNT_ADOPTION_BLOCKS"] = blocks
+
+    def _block(reason, tickers):
+        detail = {
+            "reason": str(reason),
+            "tickers": list(tickers),
+            "updated_at": _as_kst_datetime(now_kst).isoformat(timespec="seconds"),
+        }
+        previous = blocks.get(mode)
+        was_same = (
+            isinstance(previous, dict)
+            and previous.get("reason") == detail["reason"]
+            and previous.get("tickers") == detail["tickers"]
+        )
+        blocks[mode] = detail
+        if not was_same:
+            label = ", ".join(str(item) for item in tickers) or "UNKNOWN"
+            log_event_keepalive(
+                f"STARTUP_ACCOUNT_ADOPTION_BLOCK_{mode}",
+                f"🛡️ [STARTUP POSITION] [{mode}] {label} 인수 보류 | 사유={reason} | 신규 자동진입도 잔고 확인까지 차단",
+                interval_sec=300,
+            )
+            if reason == "LONG_AND_INVERSE_BOTH_HELD":
+                send_telegram_message(
+                    f"🛡️ [STARTUP POSITION] [{mode}] 레버리지·인버스 동시 보유 확인 "
+                    f"| {label} | 한 포지션으로 임의 통합하지 않고 신규 자동진입을 보류합니다."
+                )
+
+    cache = (BALANCE_CACHE or {}).get(mode) or {}
+    try:
+        received_at = float(cache.get("timestamp", 0.0) or 0.0)
+        age_sec = time.time() - received_at
+    except (TypeError, ValueError, OverflowError):
+        received_at = 0.0
+        age_sec = float("inf")
+
+    # The position monitor ticks every two seconds. Reuse a recent successful
+    # broker snapshot instead of forcing a KIS account-ledger request each tick.
+    if received_at > 0.0 and 0.0 <= age_sec <= 45.0:
+        holdings = cache.get("holdings")
+    else:
+        try:
+            holdings = _decision_engine_market_holdings(mode)
+        except Exception as exc:
+            _block("KIS_BALANCE_UNVERIFIED", [])
+            log_event_keepalive(
+                f"STARTUP_ACCOUNT_ADOPTION_BALANCE_ERROR_{mode}",
+                f"⚠️ [STARTUP POSITION] [{mode}] KIS 잔고 확인 실패 — 보유분 인수 보류: {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            return False
+        cache = (BALANCE_CACHE or {}).get(mode) or {}
+        try:
+            received_at = float(cache.get("timestamp", 0.0) or 0.0)
+            age_sec = time.time() - received_at
+        except (TypeError, ValueError, OverflowError):
+            received_at = 0.0
+            age_sec = float("inf")
+
+    if not isinstance(holdings, dict):
+        _block("KIS_BALANCE_UNVERIFIED", [])
+        return False
+    age_label = (
+        f"{age_sec:.1f}s" if received_at > 0.0 else "UNKNOWN(timestamp=0)"
+    )
+    if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
+        _block("KIS_BALANCE_UNVERIFIED", [])
+        log_event_keepalive(
+            f"STARTUP_ACCOUNT_ADOPTION_STALE_{mode}",
+            f"⏳ [STARTUP POSITION] [{mode}] KIS 잔고 미확인/오래된 스냅샷 | age={age_label} | 기존 보유분 인수 대기",
+            interval_sec=60,
+        )
+        return False
+
+    pair = (
+        (str(KOR_LEV).upper(), str(KOR_INV).upper())
+        if mode == "KOR"
+        else (str(USA_LEV).upper(), str(USA_INV).upper())
+    )
+    normalized = {
+        str(key).upper().strip(): value
+        for key, value in holdings.items()
+        if isinstance(value, dict)
+    }
+    present = []
+    for ticker in pair:
+        info = normalized.get(ticker) or {}
+        try:
+            qty = max(0, int(_decision_engine_holding_qty(mode, normalized, ticker) or 0))
+        except (TypeError, ValueError, OverflowError):
+            qty = 0
+        if qty > 0:
+            present.append((ticker, qty, info))
+
+    if len(present) > 1:
+        _block("LONG_AND_INVERSE_BOTH_HELD", [item[0] for item in present])
+        return False
+    if not present:
+        blocks.pop(mode, None)
+        return False
+
+    ticker, actual_qty, info = present[0]
+    try:
+        manual_state = _manual_position_get_state() or {}
+        manual_tickers = {
+            str(item).upper().strip()
+            for item in ((manual_state.get("positions") or {}).keys())
+        }
+        protected_tickers = {
+            str(item).upper().strip()
+            for item in (MANUAL_PROTECTED_TICKERS or [])
+        }
+    except Exception as exc:
+        _block("MANUAL_STATE_UNVERIFIED", [ticker])
+        log_event_keepalive(
+            f"STARTUP_ACCOUNT_ADOPTION_MANUAL_STATE_{mode}",
+            f"⚠️ [STARTUP POSITION] [{mode}] 수동 보호 상태 확인 실패 — {ticker} 인수 보류: {exc}",
+            interval_sec=120,
+        )
+        return False
+    if ticker in manual_tickers or ticker in protected_tickers:
+        _block("ALREADY_MANUAL_MANAGED", [ticker])
+        return False
+
+    entry_price = _safe_float(
+        info.get("avg_price") or info.get("pchs_avg_pric") or info.get("avg_buy_price"),
+        0.0,
+    )
+    if entry_price <= 0.0:
+        _block("AVERAGE_COST_UNVERIFIED", [ticker])
+        log_event_keepalive(
+            f"STARTUP_ACCOUNT_ADOPTION_AVG_WAIT_{mode}_{ticker}",
+            f"⏳ [STARTUP POSITION] [{mode}] {ticker} 실제 평균매입단가 미확인 — 인수 대기",
+            interval_sec=120,
+        )
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    local_session_time = (
+        now_kst.astimezone(ZoneInfo("America/New_York"))
+        if mode == "USA"
+        else now_kst.astimezone(ZoneInfo("Asia/Seoul"))
+    )
+    session_date = local_session_time.strftime("%Y%m%d")
+    direction = "BULLISH" if ticker in (str(KOR_LEV).upper(), str(USA_LEV).upper()) else "BEARISH"
+    position = {
+        "mode": mode,
+        "ticker": ticker,
+        "direction": direction,
+        "qty": int(actual_qty),
+        "entry_price": float(entry_price),
+        "signal_key": f"STARTUP_ACCOUNT:{mode}:{ticker}:{session_date}",
+        "entry_at": now_kst.isoformat(timespec="seconds"),
+        "session_date": session_date,
+        "allocation_pct": 100.0,
+        "paper": False,
+        "exit_requested": False,
+        "exit_reason": "",
+        "exit_source": "STARTUP_ACCOUNT_ADOPTION",
+        "account_adopted": True,
+        "account_adopted_startup": True,
+        "last_order_attempt_ts": 0.0,
+    }
+
+    # Serialize reconciliation with the other position/order-state workers.
+    state_lock = globals().get("DECISION_ENGINE_TRADE_STATE_LOCK")
+    if state_lock is not None:
+        with state_lock:
+            if state["positions"].get(mode) is not None:
+                return False
+            if state["pending_orders"].get(mode) is not None:
+                return False
+            state["positions"][mode] = position
+            saved = _decision_engine_trade_state_save()
+            if not saved:
+                state["positions"][mode] = None
+    else:
+        if state["positions"].get(mode) is not None:
+            return False
+        if state["pending_orders"].get(mode) is not None:
+            return False
+        state["positions"][mode] = position
+        saved = _decision_engine_trade_state_save()
+        if not saved:
+            state["positions"][mode] = None
+
+    if not saved:
+        _block("POSITION_STATE_SAVE_FAILED", [ticker])
+        return False
+
+    blocks.pop(mode, None)
+    log_event_keepalive(
+        f"STARTUP_ACCOUNT_ADOPTED_{mode}_{ticker}",
+        f"✅ [STARTUP POSITION] [{mode}] 기존 계좌 보유 인수 완료 | {ticker} {actual_qty:,}주 | 실제 평단={entry_price:,.4f}",
+        interval_sec=86400,
+    )
+    send_telegram_message(
+        f"🔄 [STARTUP POSITION] 기존 보유 종목 인수 [{mode}] {ticker}\n"
+        f"• 수량: {actual_qty:,}주 | KIS 실제 평단: {entry_price:,.4f}\n"
+        "• 기존 보유 그대로 복원했습니다. 신규 매수·매도 주문은 제출하지 않았습니다.\n"
+        "• 이후 방향 전환은 기존 확인봉·AUTO·거래시간·위험 조건을 따릅니다."
+    )
+    return True
+
+def install_account_runtime(namespace):
+    """Install account and holding readers into the shared server namespace."""
+    names = (
+        "_account_usa_empty_snapshot_is_suspicious",
+        "_account_balance_impl",
+        "account_balance",
+        "reset_account_balance_cache",
+        "_get_position_snapshot",
+        "_decision_engine_market_holdings",
+        "_decision_engine_holding_qty",
+        "_account_adopt_startup_strategy_holding",
+    )
+    return {
+        name: bind_server_function(globals()[name], namespace)
+        for name in names
+    }
