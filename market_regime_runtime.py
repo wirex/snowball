@@ -7,9 +7,10 @@ from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 from usa_rapid_move import evaluate_usa_rapid_move
-from vertex_detection import (
-    STRATEGY_ID_V3 as USA_VERTEX_DETECTION_STRATEGY_ID,
-    analyze_usa_vertex_detection_v3 as analyze_usa_vertex_detection,
+from vertex_detection_split import (
+    STRATEGY_ID as USA_VERTEX_DETECTION_STRATEGY_ID,
+    analyze_usa_vertex_detection_split as analyze_usa_vertex_detection,
+    default_coordinator_state as default_usa_vertex_coordinator_state,
 )
 from trade_signal_contract import (
     dispatch_trade_event,
@@ -69,6 +70,19 @@ def _market_regime_usa_vertex_reset_for_process_start(market_state, process_star
             saved_cutoff = 0.0
         return saved_cutoff if saved_cutoff > 0.0 else fresh_bar_start
 
+    # Preserve the alternation controller across restarts, while rebuilding
+    # both independent pivot engines from post-startup completed candles.
+    coordinator = market_state.get("usa_vertex_coordinator_state")
+    if not isinstance(coordinator, dict):
+        legacy_snapshot = market_state.get("last_vertex_pivot_snapshot")
+        legacy_direction = str(
+            (legacy_snapshot.get("direction") or "")
+            if isinstance(legacy_snapshot, dict) else ""
+        ).upper().strip()
+        market_state["usa_vertex_coordinator_state"] = (
+            default_usa_vertex_coordinator_state(legacy_direction)
+        )
+
     # Everything below is derived from prior Vertex bars/signals and must be
     # recalculated from candles collected after this process started.
     reset_keys = (
@@ -79,6 +93,7 @@ def _market_regime_usa_vertex_reset_for_process_start(market_state, process_star
         "last_vertex_entry_sheet_direction",
         "last_vertex_unheld_sell_telegram_direction",
         "last_vertex_unheld_sell_sheet_direction",
+        "usa_vertex_bullish_state", "usa_vertex_bearish_state",
         "vertex_pivot_exit_latch", "usa_vertex_reset_after_timestamp",
         "last_confirmed_direction", "last_confirmed_status",
         "last_confirmed_score", "last_confirmed_confidence",
@@ -4635,37 +4650,47 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         )
         else {}
     )
-    previous_direction = str(saved_snapshot.get("direction") or "").upper().strip()
+    coordinator_state = market_state.get("usa_vertex_coordinator_state")
+    if not isinstance(coordinator_state, dict):
+        coordinator_state = default_usa_vertex_coordinator_state(
+            str(saved_snapshot.get("direction") or "")
+        )
+        market_state["usa_vertex_coordinator_state"] = coordinator_state
+    previous_direction = str(
+        coordinator_state.get("last_emitted_direction") or ""
+    ).upper().strip()
     if previous_direction not in {"BULLISH", "BEARISH"}:
         previous_direction = ""
+
     saved_cycle_key = str(saved_snapshot.get("cycle_key") or "").strip()
     same_cycle_history = bool(
         saved_cycle_key and saved_cycle_key == str(cycle_key or "")
     )
+    bullish_engine_state = market_state.get("usa_vertex_bullish_state")
+    if (
+        not isinstance(bullish_engine_state, dict)
+        or str(bullish_engine_state.get("cycle_key") or "") != str(cycle_key or "")
+    ):
+        bullish_engine_state = {}
+    bearish_engine_state = market_state.get("usa_vertex_bearish_state")
+    if (
+        not isinstance(bearish_engine_state, dict)
+        or str(bearish_engine_state.get("cycle_key") or "") != str(cycle_key or "")
+    ):
+        bearish_engine_state = {}
+
+    # These values are display/migration fallbacks only. The independent engines
+    # own their own pivot histories and never read the opposite engine's state.
     previous_pivot = (
-        saved_snapshot.get("high")
-        if same_cycle_history and isinstance(saved_snapshot.get("high"), dict)
-        else None
+        bullish_engine_state.get("last_pivot")
+        if isinstance(bullish_engine_state, dict) else None
     )
     previous_pivot_low = (
-        saved_snapshot.get("low")
-        if same_cycle_history and isinstance(saved_snapshot.get("low"), dict)
-        else None
-    )
-    pivot_high_history = (
-        saved_snapshot.get("pivot_highs", [])
-        if same_cycle_history and isinstance(saved_snapshot.get("pivot_highs"), list)
-        else []
-    )
-    pivot_low_history = (
-        saved_snapshot.get("pivot_lows", [])
-        if same_cycle_history and isinstance(saved_snapshot.get("pivot_lows"), list)
-        else []
+        bearish_engine_state.get("last_pivot")
+        if isinstance(bearish_engine_state, dict) else None
     )
     last_entry_direction = str(
-        market_state.get("last_vertex_entry_direction")
-        or saved_snapshot.get("last_entry_direction")
-        or ""
+        market_state.get("last_vertex_entry_direction") or ""
     ).upper().strip()
     if last_entry_direction not in {"BULLISH", "BEARISH"}:
         last_entry_direction = ""
@@ -4786,21 +4811,6 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
 
     _market_regime_usa_vertex_seven_bar_state_log(bars_1m)
     rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
-    latest_rapid_bar = (
-        bars_1m[-1] if bars_1m and isinstance(bars_1m[-1], dict) else {}
-    )
-    rapid_signal = _market_regime_usa_rapid_move_strategy_signal(
-        rapid_move,
-        market_state,
-        previous_direction,
-        now_ts,
-        session,
-        cycle_key,
-        latest_bar_timestamp=_safe_float(latest_rapid_bar.get("timestamp"), 0.0),
-    )
-    if isinstance(rapid_signal, dict):
-        return rapid_signal
-
     count = len(bars_1m)
     latest_1m = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
     minimum_bars = 7
@@ -4831,17 +4841,48 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         return _wait("SOXL 현재가 조회 불가")
 
     source_key = f"SOXL:1m:{int(stamp_1m)}"
+    live_config = globals().get("LIVE_CONFIG")
+    if not isinstance(live_config, dict):
+        live_config = {}
+
+    def _vertex_setting_enabled(key):
+        value = live_config.get(key, True)
+        if isinstance(value, str):
+            return value.strip().upper() in {"TRUE", "1", "Y", "YES", "ON"}
+        return bool(value)
+
+    bullish_enabled = _vertex_setting_enabled("USA_VERTEX_BULLISH_ENABLED")
+    bearish_enabled = _vertex_setting_enabled("USA_VERTEX_BEARISH_ENABLED")
     direction_signal = analyze_usa_vertex_detection(
         bars_1m,
         soxl_price=price,
         source_key=source_key,
-        previous_direction=previous_direction,
-        previous_pivot_high=previous_pivot,
-        previous_pivot_low=previous_pivot_low,
-        last_entry_direction=last_entry_direction,
-        pivot_high_history=pivot_high_history,
-        pivot_low_history=pivot_low_history,
+        bullish_state=bullish_engine_state,
+        bearish_state=bearish_engine_state,
+        coordinator_state=coordinator_state,
+        bullish_enabled=bullish_enabled,
+        bearish_enabled=bearish_enabled,
+        rapid_move=rapid_move,
     )
+
+    # Each engine's state is persisted independently. The coordinator state is
+    # persisted separately and is the only owner of the alternation sequence.
+    bullish_result = direction_signal.get("bullish_engine") or {}
+    bearish_result = direction_signal.get("bearish_engine") or {}
+    coordinator_result = direction_signal.get("coordinator") or {}
+    next_bullish_state = bullish_result.get("state")
+    next_bearish_state = bearish_result.get("state")
+    next_coordinator_state = coordinator_result.get("state")
+    if isinstance(next_bullish_state, dict):
+        next_bullish_state = dict(next_bullish_state)
+        next_bullish_state["cycle_key"] = str(cycle_key)
+        market_state["usa_vertex_bullish_state"] = next_bullish_state
+    if isinstance(next_bearish_state, dict):
+        next_bearish_state = dict(next_bearish_state)
+        next_bearish_state["cycle_key"] = str(cycle_key)
+        market_state["usa_vertex_bearish_state"] = next_bearish_state
+    if isinstance(next_coordinator_state, dict):
+        market_state["usa_vertex_coordinator_state"] = dict(next_coordinator_state)
     vertex = (
         direction_signal.get("vertex")
         if isinstance(direction_signal.get("vertex"), dict) else {}
@@ -4851,6 +4892,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         direction = "WAIT"
     vertex.update({
         "algorithm": "VERTEX_DETECTION_V3",
+        "direction_architecture": "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR",
         "timeframe": "1M_4L_3R",
         "direction": direction,
         "last_confirmed_direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "WAIT",
@@ -4907,7 +4949,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     history_snapshot.update({
         "algorithm": "VERTEX_DETECTION_V3",
         "symbol": "SOXL",
-        "version": 4,
+        "version": 5,
+        "direction_architecture": "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR",
         "timeframe": "1M_4L_3R",
         "cycle_key": str(cycle_key),
         "direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "",
@@ -4927,6 +4970,8 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         or history_snapshot.get("low") != (dict(latest_vertex_low) if isinstance(latest_vertex_low, dict) else None)
         or str(history_snapshot.get("direction") or "") != str(direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "")
         or str(history_snapshot.get("source_key") or "") != source_key
+        or history_snapshot.get("direction_architecture")
+            != "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR"
     )
     market_state["last_vertex_pivot_snapshot"] = history_snapshot
     if history_changed:
