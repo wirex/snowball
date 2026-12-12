@@ -138,6 +138,22 @@ def analyze_bearish_engine(
     """Only lower confirmed standard-pivot lows can produce BEARISH."""
     enabled = bool(enabled)
     next_state = _engine_state(state)
+    if not enabled:
+        previous = _pivot_copy(next_state.get("previous_standard_pivot_low"))
+        latest = _pivot_copy(next_state.get("last_standard_pivot_low"))
+        return {
+            "engine_id": ENGINE_ID,
+            "direction": "BEARISH",
+            "enabled": False,
+            "active": False,
+            "event": None,
+            "state": next_state,
+            "pivot_history": list(next_state["standard_pivot_low_history"]),
+            "previous_pivot": previous,
+            "latest_pivot": latest,
+            "observed_pivot_count": 0,
+            "reason": "BEARISH 엔진 비활성/대기 — BULLISH 차례에는 계산과 기준점 갱신을 중지",
+        }
     detected = confirmed_pivot_lows(
         candles, left_bars=3, right_bars=3,
     )
