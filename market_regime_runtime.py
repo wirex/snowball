@@ -1205,12 +1205,16 @@ def _market_regime_status_message(
         mode == "USA"
         and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
     )
+    is_kor_vertex_direction = (
+        mode == "KOR"
+        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
+    )
     reference = (
         result.get("composite_reference")
         if isinstance(result.get("composite_reference"), dict) else {}
     )
     score = _safe_float(
-        reference.get("score") if is_usa_vertex_direction else result.get("score"),
+        reference.get("score") if (is_usa_vertex_direction or is_kor_vertex_direction) else result.get("score"),
         None,
     )
     now_kst = _as_kst_datetime(now_kst)
@@ -1229,7 +1233,7 @@ def _market_regime_status_message(
     }.get(direction, "🟡")
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     confidence = _safe_float(
-        reference.get("confidence") if is_usa_vertex_direction else result.get("confidence"),
+        reference.get("confidence") if (is_usa_vertex_direction or is_kor_vertex_direction) else result.get("confidence"),
         None,
     )
     confidence_text = (
@@ -1326,6 +1330,58 @@ def _market_regime_status_message(
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
         ]
+    elif is_kor_vertex_direction:
+        vertex_signal = (
+            result.get("vertex_detection")
+            if isinstance(result.get("vertex_detection"), dict) else {}
+        )
+        vertex = vertex_signal.get("vertex") if isinstance(vertex_signal.get("vertex"), dict) else {}
+        entry_direction = str(vertex_signal.get("entry_direction") or "").upper()
+        previous_high = vertex.get("previous_pivot_high")
+        latest_high = vertex.get("latest_pivot_high")
+        previous_low = vertex.get("previous_pivot_low")
+        latest_low = vertex.get("latest_pivot_low")
+
+        def _kor_pivot_text(item):
+            if not isinstance(item, dict):
+                return "N/A"
+            value = _safe_float(item.get("price"), None)
+            return f"{value:,.2f}" if value is not None and value > 0 else "N/A"
+
+        if direction == "BULLISH":
+            official_basis = "BULLISH — 새 역피봇 고점이 이전보다 상승"
+            target = f"KODEX 200 ({KOR_LEV})"
+            trade_action = "KODEX 인버스 매도 → 실제 잔고 0주 확인 → KODEX 200 매수(BUY)"
+        elif direction == "BEARISH":
+            official_basis = "BEARISH — 새 정피봇 저점이 이전보다 하락"
+            target = f"KODEX 인버스 ({KOR_INV})"
+            trade_action = "KODEX 200 매도 → 실제 잔고 0주 확인 → KODEX 인버스 매수(BUY)"
+        else:
+            official_basis = "WAIT — 완료 1분봉 피봇 확정 대기"
+            target = "관망"
+            trade_action = "좌4·우3 완료봉 구조 확정 대기"
+
+        if entry_direction in {"BULLISH", "BEARISH"}:
+            progress = f"• 신호: {entry_direction} 신규 확정 — {target} 매수(BUY)"
+        elif direction in {"BULLISH", "BEARISH"}:
+            progress = f"• 진입 단계: {direction} 유지 — 반대 방향의 다음 확정 버텍스 대기"
+        else:
+            progress = f"• 판정 대기: {vertex.get('reason') or 'KODEX 200 완료 1분봉 데이터 확인 중'}"
+
+        lines = [
+            f"{direction_light} [KOR] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION V3] 공식 방향: {labels.get(direction, direction)}",
+            f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            f"• 공식 방향 근거: {official_basis}",
+            progress,
+            f"• 역피봇 고점: {_kor_pivot_text(previous_high)} → {_kor_pivot_text(latest_high)}",
+            f"• 정피봇 저점: {_kor_pivot_text(previous_low)} → {_kor_pivot_text(latest_low)}",
+            "• 판정 기준: KODEX 200 완료 1분봉 7개 구조(좌4·우3), 종가 기준 0.30% 반전/반등, 주요 꼭지점 최소 5분 간격",
+            "• 급변 기준: 완료 1분봉 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% — V3 방향 조정기를 통과한 신호만 인정",
+            f"• KODEX 200 데이터: 완료 1분봉 {vertex_signal.get('completed_1m_bar_count', 'N/A')}개 | 최신 봉 {vertex_signal.get('completed_1m_bar_timestamp') or 'N/A'} | 지연 {_safe_float(vertex_signal.get('completed_1m_bar_age_sec'), 0.0):.0f}초",
+            f"• 점수 엔진은 참고용: {score_text} | 참고 방향={reference.get('direction', 'N/A')} | 합의도={_safe_float(reference.get('confidence'), 0.0):.0f}% — 공식 방향·주문 판정에는 미반영",
+            f"• 방향 전환 주문 순서: {trade_action}",
+            "• 실제 주문은 /auto, 워크시트 시간, 세션, KIS 잔고·미체결 및 위험 검증을 별도로 통과해야 합니다.",
+        ]
     else:
         lines = [
             f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
@@ -1335,6 +1391,9 @@ def _market_regime_status_message(
             "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
             "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
         ]
+
+    if is_kor_vertex_direction:
+        return "\n".join(lines)
 
     factors = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
     weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
@@ -1959,6 +2018,15 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         mode == "USA"
         and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
     )
+    is_kor_vertex_direction = (
+        mode == "KOR"
+        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
+    )
+    kor_vertex_signal = (
+        result.get("vertex_detection")
+        if isinstance(result.get("vertex_detection"), dict) else {}
+    )
+    kor_vertex_entry = str(kor_vertex_signal.get("entry_direction") or "").upper().strip()
     if mode == "USA" and not is_usa_vertex_direction:
         fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
             result, previous, source_key, now_kst
@@ -2059,8 +2127,22 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             return bool(fast_sent)
         directional_ready = True
         neutral_ready = False
+    elif is_kor_vertex_direction:
+        directional_ready = (
+            status == "READY"
+            and direction in {"BULLISH", "BEARISH"}
+            and kor_vertex_entry == direction
+        )
+        neutral_ready = False
+        if not directional_ready:
+            previous["telegram_last_source_key"] = source_key
+            previous["telegram_candidate_direction"] = ""
+            previous["telegram_candidate_count"] = 0
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
     else:
-        # Preserve the existing KOR timing policy and two-distinct-sample behavior.
+        # Legacy KOR timing fallback applies only to non-V3 result contracts.
         directional_ready = status == "READY" or (
             status == "PARTIAL" and confidence >= 60.0
         )
@@ -2115,7 +2197,11 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         except (TypeError, ValueError, OverflowError):
             candidate_count = 0
 
-        if mode == "USA":
+        if is_kor_vertex_direction:
+            candidate_count = 1
+            required_samples = 1
+            confirmation_text = "KODEX 200 완료 1분봉 V3 피봇 구조 확정"
+        elif mode == "USA":
             candidate_count = (
                 candidate_count + 1
                 if candidate == direction and usa_consecutive_5m_sample
@@ -2149,7 +2235,10 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             notifications[mode] = previous
             _market_regime_state_save()
             return bool(fast_sent)
-        action = "BUY" if direction == "BULLISH" else "SELL"
+        action = (
+            "BUY" if is_kor_vertex_direction or direction == "BULLISH"
+            else "SELL"
+        )
     else:
         previous.update({
             "telegram_last_source_key": source_key,
@@ -2218,7 +2307,35 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    if is_usa_vertex_direction:
+    if is_kor_vertex_direction:
+        vertex = kor_vertex_signal.get("vertex") if isinstance(kor_vertex_signal.get("vertex"), dict) else {}
+        structure_label = (
+            "새 역피봇 고점 상승 = BULLISH"
+            if direction == "BULLISH"
+            else "새 정피봇 저점 하락 = BEARISH"
+        )
+        target_ticker = KOR_LEV if direction == "BULLISH" else KOR_INV
+        target_name = "KODEX 200" if direction == "BULLISH" else "KODEX 인버스"
+        previous_direction = str(vertex.get("previous_direction") or "").upper()
+        switch_line = (
+            "• 방향 전환: 기존 반대 ETF 매도 후 실제 잔고 0주 확인 → 새 방향 ETF 매수"
+            if previous_direction in {"BULLISH", "BEARISH"} and previous_direction != direction
+            else "• 최초 방향 확정: 공식 방향 ETF 매수 신호"
+        )
+        trigger = str(vertex.get("trigger_type") or "")
+        event_label = "급변 1~3분 override" if "RAPID" in trigger else "확정 피봇 구조"
+        lines = [
+            f"{action_icon} [KOR] [DIRECTION] [VERTEX DETECTION V3] {direction} 방향 확정",
+            f"• 공식 기준: {structure_label}",
+            f"• 신호: {target_name} ({target_ticker}) 매수(BUY)",
+            f"• 확인 방식: {event_label} | 완료 1분봉 7개 구조(좌4·우3) | 반전/반등 0.30% | 주요 꼭지점 간격 5분",
+            "• 급변 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% — 양방향 엔진과 방향 조정기 통과 필요",
+            switch_line,
+            _market_regime_timing_price_line("KOR", direction, now_kst=now_kst),
+            f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            "• 실제 KIS 주문은 /auto, 설정 시간, 세션, 기존 잔고·미체결 및 위험 검증 후 진행됩니다.",
+        ]
+    elif is_usa_vertex_direction:
         structure_label = (
             "역피봇 고점 상승 = BULLISH"
             if direction == "BULLISH"
