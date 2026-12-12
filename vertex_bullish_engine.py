@@ -135,13 +135,19 @@ def _bullish_rapid_event(rapid_move, state, enabled):
 
 def analyze_bullish_engine(
     candles, *, state=None, enabled=True, rapid_move=None,
+    min_pivot_reversal_pct=MIN_PIVOT_REVERSAL_PCT,
 ):
     """Only higher confirmed inverse-pivot highs can produce BULLISH."""
     enabled = bool(enabled)
     next_state = _engine_state(state)
+    configured_reversal = _number(
+        min_pivot_reversal_pct, MIN_PIVOT_REVERSAL_PCT
+    )
+    if configured_reversal is None or not 0.05 <= configured_reversal <= 5.0:
+        configured_reversal = MIN_PIVOT_REVERSAL_PCT
     detected = confirmed_inverse_pivot_highs(
         candles, left_bars=3, right_bars=3,
-        min_reversal_pct=MIN_PIVOT_REVERSAL_PCT,
+        min_reversal_pct=configured_reversal,
     )
     history = _merge_pivots(
         next_state["inverse_pivot_history"], detected
@@ -203,6 +209,7 @@ def analyze_bullish_engine(
         "previous_pivot": dict(previous_baseline) if previous_baseline else None,
         "latest_pivot": dict(baseline) if baseline else None,
         "observed_pivot_count": len(detected),
+        "min_pivot_reversal_pct": configured_reversal,
         "reason": (
             event["reason"] if event else
             "BULLISH 엔진 비활성 — 기준점만 갱신" if not enabled else
