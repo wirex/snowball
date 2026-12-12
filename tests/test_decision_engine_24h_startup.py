@@ -982,8 +982,16 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_detailed_usa_status_logs_distinct_bars_without_score_telegram(self):
         file_rows = []
         telegram_statuses = []
+        persisted = {
+            "state_load_error": False,
+            "markets": {"KOR": {}, "USA": {}},
+            "notifications": {"USA": {}},
+        }
         namespace = {
             "_as_kst_datetime": lambda value=None: value,
+            "_market_regime_state_load": lambda: persisted,
+            "_market_regime_state_save": lambda: True,
+            "get_usa_session": lambda _now=None: "REGULAR",
             "_market_regime_notify_direction_change": lambda mode, result, **_kwargs: (
                 telegram_statuses.append(f"{mode}:{result.get('bar_key')}:{result.get('status')}") or True
             ),
@@ -999,7 +1007,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         self.assertTrue(publish(
             "USA",
-            {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL"},
+            {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL",
+             "vertex_detection": {"source_key": "bar-1", "session": "REGULAR"}},
             start,
         ))
         # Distinct evaluated bars are written to the runtime file.
@@ -1007,7 +1016,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         # Duplicate snapshots never create duplicate file rows or timing notifications.
         self.assertTrue(publish(
             "USA",
-            {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL"},
+            {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL",
+             "vertex_detection": {"source_key": "bar-2", "session": "REGULAR"}},
             start + timedelta(seconds=10),
         ))
         self.assertFalse(publish(
