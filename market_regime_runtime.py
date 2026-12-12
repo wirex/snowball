@@ -1206,6 +1206,58 @@ def _market_regime_usa_vertex_direction_result(result):
     )
     return output
 
+
+def _market_regime_usa_str_status_message(result, now_kst=None):
+    """Render STR V1.1 as the sole official USA direction and strategy explanation."""
+    result = result if isinstance(result, dict) else {}
+    now_kst = _as_kst_datetime(now_kst)
+    direction = str(result.get("direction") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = "WAIT"
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    strategy = result.get("usa_strategy_signal") if isinstance(result.get("usa_strategy_signal"), dict) else {}
+    entry_direction = str(strategy.get("entry_direction") or "").upper().strip()
+    contract = strategy.get("trade_signal") if isinstance(strategy.get("trade_signal"), dict) else {}
+    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
+    entry_ticker = str(entry.get("ticker") or ("SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else "")).upper()
+    session = str(strategy.get("session") or get_usa_session(now_kst))
+    age = _safe_float(strategy.get("soxl_completed_1m_age_sec"), None)
+    count = int(_safe_float(strategy.get("soxl_completed_1m_count"), 0) or 0)
+    reference = result.get("composite_reference") if isinstance(result.get("composite_reference"), dict) else {}
+    reference_score = _safe_float(reference.get("score"), None)
+    reference_direction = str(reference.get("direction") or "NEUTRAL").upper()
+    score_text = f"{reference_score:+.2f}/100" if reference_score is not None else "산출 대기"
+    label = {"BULLISH": "BULLISH 🟢", "BEARISH": "BEARISH 🔴", "WAIT": "WAIT ⏳"}.get(direction, direction)
+    light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "⚪"
+    if status == "DATA_WAIT":
+        progress = "• 데이터 상태: SOXL KIS 완료 1분봉 대기/지연 — 신규 방향·주문 판정 보류"
+    elif status == "INITIALIZING":
+        progress = "• 데이터 상태: STR 초기화 — 완료 5분봉 추세 이력 확보 대기"
+    elif entry_direction in {"BULLISH", "BEARISH"}:
+        action = "상승 추세의 1분 눌림 후 돌파" if entry_direction == "BULLISH" else "상승 고점 이후 반등 고점 실패"
+        progress = f"• 신규 확정 신호: {action} — {entry_ticker} 매수(BUY)"
+    elif direction == "BULLISH":
+        progress = "• 현재 상태: BULLISH 유지 — 새로운 눌림·돌파 조합 대기 (중복 매수 없음)"
+    elif direction == "BEARISH":
+        progress = "• 현재 상태: BEARISH 유지 — 다음 상승 추세·눌림·돌파 대기"
+    else:
+        progress = "• 현재 상태: 완료 5분봉 추세 필터와 1분봉 확인 조건 대기"
+    reason = str(strategy.get("reason") or result.get("reason") or "STR V1.1 확인 대기")
+    age_text = f"{age:.0f}s" if age is not None else "N/A"
+    return "\n".join([
+        f"{light} [USA] [DIRECTION] [DECISION ENGINE] [STR V1.1] 최종 방향: {label}",
+        f"• 알고리즘: {USA_STEADY_TREND_REVERSAL_V1_ID} | 판정 상태: {status} | 세션: {session}",
+        f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST | SOXL 완료 1분봉: {count}개 | 최신 봉 경과: {age_text}",
+        progress,
+        "• 공식 매매 매핑: BULLISH=SOXL 매수 / BEARISH=SOXS 매수",
+        "• 진입 기준: 완료 5분봉 EMA5>EMA13·상승 기울기·효율비 필터 + 완료 1분봉 EMA9 눌림 후 직전 3봉 고점 돌파",
+        "• 반전 기준: 상승 고점 이후 눌림을 거친 반등 피봇이 직전 기준 상승봉 고가를 넘지 못하면 BEARISH",
+        f"• 6개 ETF 종합 점수는 참고용: {score_text} | 참고 모델 방향: {reference_direction} — 공식 방향 판정에는 미반영",
+        f"• 판단 근거: {reason}",
+        "• 실제 KIS 주문은 /auto, 거래 세션, 계좌 잔고 대조, 미체결 주문 확인, 위험관리 조건을 모두 통과해야 합니다.",
+    ])
+
+
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
 ):
@@ -1215,6 +1267,8 @@ def _market_regime_status_message(
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("direction") or "NEUTRAL").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
+    if mode == "USA" and str(result.get("direction_source") or "").upper() == USA_STEADY_TREND_REVERSAL_V1_ID:
+        return _market_regime_usa_str_status_message(result, now_kst=now_kst)
     is_usa_vertex_direction = (
         mode == "USA"
         and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
@@ -2495,7 +2549,7 @@ def _market_regime_read_last_usa_status_message_from_log():
             pass
 
     timestamp_pattern = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s*(.*)$")
-    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION]"
+    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [STR V1.1]"
     matches = []
     for path in paths:
         try:
@@ -2546,7 +2600,7 @@ def _market_regime_read_last_usa_status_message_from_log():
                 "direction": direction_match.group(1) if direction_match else "WAIT",
                 "status": status_match.group(1) if status_match else "UNKNOWN",
                 "source_key": "",
-                "direction_source": "VERTEX_DETECTION_V3",
+                "direction_source": USA_STEADY_TREND_REVERSAL_V1_ID,
                 "recovered_from_log": True,
             })
 
@@ -2557,7 +2611,7 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Send one startup notice and restore the last saved USA Vertex V3 status when available."""
+    """Send one startup notice and restore the last saved USA STR V1.1 status when available."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending:
@@ -2578,8 +2632,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         else "CLOSED"
     )
 
-    # USA restores only a full status explicitly produced by SOXL VERTEX_DETECTION_V3.
-    # Old SOXX 역피봇 고점 상승 and 역피봇 고점 하락 snapshots/messages are never migrated.
+    # USA restores only the last full status produced by the currently active STR V1.1 engine.
     if mode == "USA":
         try:
             state = _market_regime_state_load()
@@ -2607,10 +2660,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if (
                 saved_message
                 and "[USA] [DIRECTION] [DECISION ENGINE]" in first_line
-                and "[VERTEX DETECTION]" in first_line
-                and (not saved_source or saved_source == "VERTEX_DETECTION_V3")
+                and "[STR V1.1]" in first_line
+                and saved_source == USA_STEADY_TREND_REVERSAL_V1_ID
                 and "SOXL" in saved_message
-                and "SOXX" not in saved_message
             ):
                 # A saved status may predate the V3 standard-pivot-low bearish
                 # rule. Remove obsolete BEARISH explanations before replaying
@@ -2631,12 +2683,12 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                         saved_message_lines.append(saved_line)
                 saved_message = "\n".join(saved_message_lines).strip()
                 restore_message = "\n".join([
-                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원",
+                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 STR V1.1 최종 상태 복원",
                     f"• 원본 평가 시각: {saved_at or '기록 없음'} KST",
-                    "• 아래 본문은 SOXL Vertex Detection V3의 마지막 공식 방향 상태입니다.",
+                    "• 아래 본문은 SOXL STR V1.1의 마지막 공식 방향 상태입니다.",
                     "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
                     saved_message,
-                    "• 현재 공식 기준: 새 확정 역피봇 고점 상승=BULLISH | 새 확정 정피봇 저점 하락=BEARISH (SOXL 완료 1분봉 좌4·우2)",
+                    "• 현재 공식 기준: 완료 5분봉 상승 추세 + 1분봉 눌림·돌파 / 실패 반등 확인",
                 ])
                 if len(restore_message) > 3900:
                     restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
@@ -2730,7 +2782,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         and not result.get("duplicate_bar")
         and status == "READY"
         and direction in {"BULLISH", "BEARISH"}
-        and (mode != "USA" or source == "VERTEX_DETECTION_V3")
+        and (mode != "USA" or source == USA_STEADY_TREND_REVERSAL_V1_ID)
     )
     if mode == "USA" and not has_current_direction:
         direction = "WAIT"
@@ -2745,9 +2797,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         if mode in wait_sent:
             return False
         guidance = (
-            "• 공식 방향: SOXL 완료 1분봉의 확정 피봇 비교 (좌4·우2)\n"
-            "• BULLISH: 새로 확정된 역피봇 고점이 이전 역피봇 고점보다 높을 때\n"
-            "• BEARISH: 새로 확정된 정피봇 저점이 이전 정피봇 저점보다 낮을 때\n"
+            "• 공식 방향: STR V1.1 완료 5분봉 추세 필터 + SOXL 완료 1분봉 진입·반전 조건\n"
+            "• BULLISH: 상승 추세에서 1분봉 눌림 후 직전 3봉 고점 돌파\n"
+            "• BEARISH: 상승 고점 이후 반등 피봇이 기준 상승봉 고가를 넘지 못함\n"
             if mode == "USA"
             else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
         )
@@ -2766,8 +2818,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
         restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
         guidance = (
-            "• 공식 기준: 독립 BULLISH(역피봇 고점 상승) / BEARISH(정피봇 저점 하락) 엔진 + 중간 제어 장치 교대\n"
-            "• 최초 확정 신호 이후 BULLISH → BEARISH → BULLISH 순서로만 신호를 허용합니다.\n"
+            "• 공식 기준: STR V1.1 — 완료 5분봉 추세 + 완료 1분봉 눌림·돌파 / 실패 반등\n"
+            "• BULLISH는 SOXL, BEARISH는 SOXS 방향이며 실제 주문은 별도 AUTO·잔고·위험 게이트를 통과해야 합니다.\n"
             "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
             if mode == "USA"
             else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
@@ -2815,70 +2867,41 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
 
     if mode == "USA":
-        # USA composite-score snapshots are diagnostic only. Confirmed SOXL
-        # Vertex trade events are the sole owner of USA Telegram/sheet signals.
-        # Repeated bars may still support startup restoration above, but must
-        # not create duplicate status rows or notifications.
-        if bool(result.get("duplicate_bar")):
-            return False
-    elif mode == "KOR":
-        _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
-
-    if mode == "USA":
-        vertex_signal = (
-            result.get("vertex_detection")
-            if isinstance(result.get("vertex_detection"), dict) else {}
+        strategy_signal = (
+            result.get("usa_strategy_signal")
+            if isinstance(result.get("usa_strategy_signal"), dict) else {}
         )
-        vertex_source_key = str(vertex_signal.get("source_key") or "").strip()
-        session = str(vertex_signal.get("session") or get_usa_session(now_kst))
-        wait_reason = str(vertex_signal.get("reason") or "역피봇 고점 데이터 대기")
+        strategy_source_key = str(strategy_signal.get("source_key") or "").strip()
+        session = str(strategy_signal.get("session") or get_usa_session(now_kst))
+        wait_reason = str(strategy_signal.get("reason") or "STR V1.1 완료봉 데이터 대기")
 
-        # The six-ETF composite and route quality are retained as file-only context.
+        # Six-ETF scores and route quality remain diagnostics only.
         live_config = globals().get("LIVE_CONFIG")
         file_logger = globals().get("log_to_file")
         status_builder = globals().get("_market_regime_status_message")
-        if (
-            isinstance(live_config, dict)
-            and callable(file_logger)
-            and callable(status_builder)
-        ):
+        if isinstance(live_config, dict) and callable(file_logger) and callable(status_builder):
             diagnostic_bucket = now_kst.replace(
-                minute=(now_kst.minute // 5) * 5,
-                second=0,
-                microsecond=0,
+                minute=(now_kst.minute // 5) * 5, second=0, microsecond=0
             ).strftime("%Y%m%d%H%M")
-            previous_bucket = str(
-                live_config.get("_USA_VERTEX_REFERENCE_DIAGNOSTIC_BUCKET") or ""
-            )
+            previous_bucket = str(live_config.get("_USA_STR_REFERENCE_DIAGNOSTIC_BUCKET") or "")
             if diagnostic_bucket != previous_bucket:
                 try:
-                    diagnostic_message = status_builder(
-                        "USA",
-                        result,
-                        now_kst=now_kst,
-                        include_quality_diagnostics=True,
-                    )
+                    diagnostic_message = status_builder("USA", result, now_kst=now_kst, include_quality_diagnostics=True)
                     file_logger(
-                        "📚 [USA] [VERTEX DETECTION] [REFERENCE DIAGNOSTICS] "
-                        "6개 ETF 참고 정보 — 파일 로그 전용\n"
-                        + str(diagnostic_message or "")
+                        "📚 [USA] [STR V1.1] [REFERENCE DIAGNOSTICS] "
+                        "6개 ETF 참고 정보 — 파일 로그 전용\n" + str(diagnostic_message or "")
                     )
-                    live_config["_USA_VERTEX_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
+                    live_config["_USA_STR_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
                 except Exception as exc:
                     event_logger = globals().get("log_event_keepalive")
                     if callable(event_logger):
                         event_logger(
-                            "USA_VERTEX_REFERENCE_LOG_ERROR",
-                            "⚠️ [USA VERTEX] 참고 진단 파일 기록 실패: "
-                            f"{type(exc).__name__}: {str(exc)[:120]}",
+                            "USA_STR_REFERENCE_LOG_ERROR",
+                            f"⚠️ [USA STR] 참고 진단 파일 기록 실패: {type(exc).__name__}: {str(exc)[:120]}",
                             interval_sec=300,
                         )
 
-        status_key = (
-            vertex_source_key
-            if vertex_source_key
-            else f"WAIT:{session}:{wait_reason.split('(')[0]}"
-        )
+        status_key = strategy_source_key or f"WAIT:{session}:{wait_reason.split('(')[0]}"
         state = _market_regime_state_load()
         if not isinstance(state, dict) or bool(state.get("state_load_error")):
             return False
@@ -2888,10 +2911,10 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             state["notifications"] = notifications
         previous = notifications.get("USA")
         previous = previous if isinstance(previous, dict) else {}
-        if str(previous.get("usa_vertex_status_key") or "") == status_key:
+        if str(previous.get("usa_str_status_key") or "") == status_key:
             return False
-        previous["usa_vertex_status_key"] = status_key
-        previous.pop("usa_structure_status_key", None)
+        previous["usa_str_status_key"] = status_key
+        previous.pop("usa_vertex_status_key", None)
         notifications["USA"] = previous
         _market_regime_state_save()
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
@@ -2906,28 +2929,28 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 if not isinstance(saved_messages, dict):
                     saved_messages = {}
                     state["last_status_messages"] = saved_messages
-                vertex_signal = (
-                    result.get("vertex_detection")
-                    if isinstance(result.get("vertex_detection"), dict) else {}
+                strategy_signal = (
+                    result.get("usa_strategy_signal")
+                    if isinstance(result.get("usa_strategy_signal"), dict) else {}
                 )
                 saved_messages["USA"] = {
                     "message": str(message or ""),
                     "created_at": now_kst.isoformat(timespec="seconds"),
                     "direction": str(result.get("direction") or "WAIT").upper(),
                     "status": str(result.get("status") or "DATA_WAIT").upper(),
-                    "source_key": str(vertex_signal.get("source_key") or ""),
+                    "source_key": str(strategy_signal.get("source_key") or ""),
                     "direction_source": str(result.get("direction_source") or ""),
                 }
                 if not _market_regime_state_save():
                     log_event_keepalive(
                         "USA_LAST_STATUS_SNAPSHOT_SAVE_FAILED",
-                        "⚠️ [USA] 마지막 Vertex Detection 상태 메시지 저장 실패",
+                        "⚠️ [USA] 마지막 STR V1.1 상태 메시지 저장 실패",
                         interval_sec=300,
                     )
         except Exception as exc:
             log_event_keepalive(
                 "USA_LAST_STATUS_SNAPSHOT_SAVE_ERROR",
-                "⚠️ [USA] 마지막 Vertex Detection 상태 메시지 저장 오류 "
+                "⚠️ [USA] 마지막 STR V1.1 상태 메시지 저장 오류 "
                 f"| {type(exc).__name__}: {str(exc)[:120]}",
                 interval_sec=300,
             )
