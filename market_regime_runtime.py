@@ -53,6 +53,105 @@ USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
 # Only fully completed 1-minute candles that start after the next minute boundary
 # are eligible for a fresh Vertex analysis cycle.
 USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+KOR_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+KOR_VERTEX_MAX_BAR_AGE_SEC = 180.0
+
+
+def _market_regime_kor_vertex_reset_for_process_start(market_state, process_start_ts=None):
+    """Reset KOR V3 pivot working sets, preserving alternation and broker state."""
+    if not isinstance(market_state, dict):
+        return 0.0
+    started_at = _safe_float(process_start_ts, 0.0)
+    if not (started_at > 0.0 and started_at < float("inf")):
+        return 0.0
+    fresh_bar_start = float((int(started_at // 60) + 1) * 60)
+    saved_start = _safe_float(
+        market_state.get("kor_vertex_process_start_timestamp"), 0.0
+    )
+    if saved_start > 0.0 and abs(saved_start - started_at) < 0.5:
+        saved_cutoff = _safe_float(
+            market_state.get("kor_vertex_fresh_bar_start_timestamp"), 0.0
+        )
+        return saved_cutoff if saved_cutoff > 0.0 else fresh_bar_start
+
+    coordinator = market_state.get("kor_vertex_coordinator_state")
+    if not isinstance(coordinator, dict):
+        coordinator = default_usa_vertex_coordinator_state()
+        market_state["kor_vertex_coordinator_state"] = coordinator
+
+    # Both pivot histories rebuild only from completed bars collected after restart.
+    market_state.pop("kor_vertex_bullish_state", None)
+    market_state.pop("kor_vertex_bearish_state", None)
+    market_state.pop("kor_vertex_last_source_key", None)
+    market_state["kor_vertex_process_start_timestamp"] = started_at
+    market_state["kor_vertex_fresh_bar_start_timestamp"] = fresh_bar_start
+
+    if not bool(market_state.get("kor_vertex_v3_migration_complete")):
+        # Retire legacy score/flash direction state only. Keep actual broker
+        # positions, pending orders, last executed direction and risk counters.
+        for key, value in {
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "pending_initial_direction": "",
+            "pending_flip_direction": "",
+            "pending_flip_reason": "",
+            "kor_flash_crash_active": False,
+            "kor_flash_crash_direction": "",
+            "kor_flash_crash_started_at": 0.0,
+            "kor_flash_crash_last_source_key": "",
+            "kor_flash_crash_reason": "",
+            "kor_flash_crash_cooldown_until": 0.0,
+        }.items():
+            market_state[key] = value
+        if str(market_state.get("last_confirmed_direction_source") or "").upper() != "VERTEX_DETECTION_V3":
+            for key in (
+                "last_confirmed_direction", "last_confirmed_status",
+                "last_confirmed_score", "last_confirmed_confidence",
+                "last_confirmed_at", "last_confirmed_direction_source",
+                "last_confirmed_source_key", "last_confirmed_sample_count",
+                "last_confirmed_sample_bucket",
+            ):
+                market_state.pop(key, None)
+            market_state["last_direction"] = "WAIT"
+        market_state["kor_vertex_v3_migration_complete"] = True
+
+    market_state["last_direction"] = str(
+        coordinator.get("last_emitted_direction") or "WAIT"
+    ).upper().strip()
+    logger = globals().get("log_to_file")
+    if callable(logger):
+        logger(
+            "🧹 [KOR VERTEX RESTART RESET] KODEX 200 피봇 작업 상태 초기화 "
+            f"| process_start={started_at:.3f} "
+            f"| fresh_1m_bar_from={int(fresh_bar_start)} "
+            "| 실제 계좌 보유·미체결·위험 상태는 보존"
+        )
+    saver = globals().get("_market_regime_state_save")
+    if callable(saver):
+        saver()
+    return fresh_bar_start
+
+
+def _market_regime_kor_vertex_filter_process_bars(bars, fresh_bar_start_ts, now_ts=None):
+    """Return only fresh, completed KODEX 200 1-minute bars."""
+    cutoff = _safe_float(fresh_bar_start_ts, 0.0)
+    now_value = _safe_float(now_ts, 0.0)
+    if not (cutoff > 0.0 and now_value > 0.0):
+        return []
+    fresh = []
+    for row in list(bars or []):
+        if not isinstance(row, dict):
+            continue
+        stamp = _safe_float(row.get("timestamp"), 0.0)
+        close = _safe_float(row.get("close"), 0.0)
+        if stamp < cutoff or close <= 0.0 or stamp + 60.0 > now_value:
+            continue
+        fresh.append(dict(row))
+    fresh.sort(key=lambda item: item["timestamp"])
+    deduplicated = {float(item["timestamp"]): item for item in fresh}
+    return [deduplicated[key] for key in sorted(deduplicated)][-240:]
+
+
 
 
 def _market_regime_usa_vertex_reset_for_process_start(market_state, process_start_ts=None):
@@ -372,15 +471,13 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
             and confidence >= 60.0
         )
     else:
-        if direction not in ("BULLISH", "BEARISH"):
+        direction_source = str(result.get("direction_source") or "").upper().strip()
+        if direction_source != "VERTEX_DETECTION_V3":
             return False
-        if status not in ("READY", "PARTIAL"):
+        if direction not in ("BULLISH", "BEARISH") or status != "READY":
             return False
         score = _safe_float(result.get("score"), None)
         confidence = _safe_float(result.get("confidence"), 0.0)
-        direction_source = "KOR_DECISION_ENGINE"
-        if score is None:
-            return False
 
     state = _market_regime_state_load()
     if not isinstance(state, dict) or bool(state.get("state_load_error")):
@@ -613,6 +710,9 @@ def _market_regime_market_state(mode, session_date):
         ):
             # A former SOXX-derived Vertex direction is not valid SOXL state.
             previous_direction = ""
+        if mode == "KOR" and previous_direction_source != "VERTEX_DETECTION_V3":
+            # Never promote a legacy KOR composite score into V3 startup state.
+            previous_direction = ""
         previous_direction_snapshot = {}
         if previous_direction in ("BULLISH", "BEARISH"):
             previous_direction_snapshot = {
@@ -643,28 +743,33 @@ def _market_regime_market_state(mode, session_date):
                     market.get("last_confirmed_sample_bucket"), None
                 ),
             }
-        elif mode == "KOR":
-            # KOR keeps its legacy saved-direction migration. USA must never
-            # reinterpret an old SOXX HH/HL/LH/LL direction as Vertex V1.
-            legacy_direction = str(
-                market.get("last_direction") or ""
-            ).upper().strip()
-            if legacy_direction in ("BULLISH", "BEARISH"):
-                previous_direction_snapshot = {
-                    "last_confirmed_direction": legacy_direction,
-                    "last_confirmed_status": "LEGACY",
-                    "last_confirmed_score": None,
-                    "last_confirmed_confidence": 0.0,
-                    "last_confirmed_at": "",
-                    "last_confirmed_direction_source": (
-                        "VERTEX_DETECTION_V3" if mode == "USA" else "KOR_DECISION_ENGINE"
-                    ),
-                    "last_confirmed_source_key": "",
-                    "last_confirmed_sample_count": 0,
-                    "last_confirmed_sample_bucket": None,
-                }
+
+        previous_kor_vertex_state = {}
+        saved_kor_coordinator = market.get("kor_vertex_coordinator_state")
+        if isinstance(saved_kor_coordinator, dict):
+            previous_kor_vertex_state["kor_vertex_coordinator_state"] = dict(
+                saved_kor_coordinator
+            )
+        for process_key in (
+            "kor_vertex_process_start_timestamp",
+            "kor_vertex_fresh_bar_start_timestamp",
+            "kor_vertex_v3_migration_complete",
+        ):
+            process_value = market.get(process_key)
+            if process_value is not None:
+                previous_kor_vertex_state[process_key] = process_value
+        saved_kor_snapshot = market.get("last_kor_vertex_pivot_snapshot")
+        if (
+            isinstance(saved_kor_snapshot, dict)
+            and str(saved_kor_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V3"
+            and str(saved_kor_snapshot.get("symbol") or "") == "069500"
+        ):
+            previous_kor_vertex_state["last_kor_vertex_pivot_snapshot"] = dict(
+                saved_kor_snapshot
+            )
 
         market = {
+            **previous_kor_vertex_state,
             "session_date": str(session_date),
             "last_eval_key": "",
             "last_source_key": "",
@@ -3204,7 +3309,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
     structure_immediate = bool(
-        mode == "USA" and result.get("structure_confirmed")
+        mode in {"KOR", "USA"}
+        and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
+        and result.get("structure_confirmed")
     )
 
     # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
@@ -3453,7 +3560,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 1
         _market_regime_state_save()
 
-        if int(market_state.get("candidate_count") or 0) < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES:
+        if (
+            not structure_immediate
+            and int(market_state.get("candidate_count") or 0)
+                < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+        ):
             return False
 
         market_state["pending_flip_direction"] = direction
@@ -3545,6 +3656,306 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
         now_kst, market_state, signal_key
     )
+
+
+def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
+    """Run the shared V3 split engines against completed KODEX 200 1m candles."""
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+    session_date = now_kst.strftime("%Y%m%d")
+    local_clock = now_kst.time().replace(tzinfo=None)
+    trading_day = (
+        now_kst.weekday() < 5
+        and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+    )
+    market_state = _market_regime_market_state("KOR", session_date)
+    if not isinstance(market_state, dict):
+        market_state = {}
+        state_unavailable = True
+    else:
+        state_unavailable = False
+    coordinator_state = market_state.get("kor_vertex_coordinator_state")
+    if not isinstance(coordinator_state, dict):
+        coordinator_state = default_usa_vertex_coordinator_state()
+        market_state["kor_vertex_coordinator_state"] = coordinator_state
+    previous_direction = str(
+        coordinator_state.get("last_emitted_direction") or ""
+    ).upper().strip()
+    if previous_direction not in {"BULLISH", "BEARISH"}:
+        previous_direction = ""
+
+    def _wait(reason, diagnostics=None):
+        diagnostics = diagnostics if isinstance(diagnostics, dict) else {}
+        vertex = {
+            "algorithm": "VERTEX_DETECTION_V3",
+            "symbol": "069500",
+            "timeframe": "1M_4L_3R",
+            "direction": "WAIT",
+            "previous_direction": previous_direction or "WAIT",
+            "last_confirmed_direction": previous_direction or "WAIT",
+            "ready": False,
+            "new_vertex": False,
+            "direction_changed": False,
+            "entry_direction": "",
+            "trigger_type": "DATA_WAIT",
+            "reason": str(reason or "KODEX 200 완료 1분봉 대기"),
+            "diagnostic": (
+                "VERTEX_DETECTION_V3 | KOR | KODEX 200 완료 1분봉 대기 "
+                f"| last_confirmed={previous_direction or 'WAIT'} | {reason}"
+            ),
+        }
+        trade_signal = make_strategy_signal(
+            market="KOR",
+            strategy_id=USA_VERTEX_DETECTION_STRATEGY_ID,
+            source_key="",
+            status="WAIT",
+            reason=str(reason or "KODEX 200 완료 1분봉 대기"),
+            evidence={
+                "summary": str(reason or "KODEX 200 완료 1분봉 대기"),
+                "observations": [{"symbol": "069500", "structure": "VERTEX_V3_DATA_WAIT"}],
+                "confirmation": vertex["diagnostic"],
+            },
+        )
+        return {
+            "ready": False,
+            "market_direction": "WAIT",
+            "last_confirmed_direction": previous_direction or "WAIT",
+            "data_status": "DATA_WAIT",
+            "market_direction_reason": str(reason or "KODEX 200 완료 1분봉 대기"),
+            "entry_direction": "",
+            "source_key": "",
+            "setup_key": "",
+            "structure_confirmed": False,
+            "vertex": vertex,
+            "instrument": {"symbol": "069500", "name": "KODEX 200"},
+            "reason": str(reason or "KODEX 200 완료 1분봉 대기"),
+            "session": "REGULAR" if trading_day and dtime(9, 0) <= local_clock < dtime(15, 30) else "CLOSED",
+            "completed_1m_bar_count": diagnostics.get("one_minute_count", 0),
+            "completed_1m_bar_timestamp": diagnostics.get("latest_1m_timestamp"),
+            "completed_1m_bar_age_sec": diagnostics.get("latest_1m_age_sec"),
+            "trade_signal": trade_signal,
+            "rapid_move": None,
+        }
+
+    if state_unavailable:
+        return _wait("KOR Vertex 상태 파일 확인 불가 — 방향 판정 보류")
+    if not (trading_day and dtime(9, 0) <= local_clock < dtime(15, 30)):
+        return _wait("국장 정규장 외 시간 — KODEX 200 정규장 완료봉으로만 방향 판정")
+
+    index_etf = (
+        domestic.get("index_etf")
+        if isinstance(domestic, dict) and isinstance(domestic.get("index_etf"), dict)
+        else {}
+    )
+    raw_bars = index_etf.get("minute_bars")
+    if not isinstance(raw_bars, list):
+        return _wait("KIS KODEX 200 완료 1분봉 데이터 없음")
+
+    process_start_ts = globals().get("KOR_VERTEX_PROCESS_START_TS")
+    fresh_bar_start_ts = _market_regime_kor_vertex_reset_for_process_start(
+        market_state, process_start_ts
+    )
+    bars_1m = _market_regime_kor_vertex_filter_process_bars(
+        raw_bars, fresh_bar_start_ts, now_ts=now_ts
+    )
+    count = len(bars_1m)
+    latest_1m = bars_1m[-1] if bars_1m else {}
+    latest_ts = _safe_float(latest_1m.get("timestamp"), 0.0)
+    age = max(0.0, now_ts - (latest_ts + 60.0)) if latest_ts > 0 else 999999.0
+    reported_age = _safe_float(index_etf.get("age_sec"), age)
+    if count < 7:
+        return _wait(
+            f"KODEX 200 재시작 이후 완료 1분봉 부족({count}/7) — 좌4·우3 구조 확정 대기",
+            {"one_minute_count": count, "latest_1m_timestamp": latest_ts},
+        )
+    if latest_ts <= 0.0 or age > KOR_VERTEX_MAX_BAR_AGE_SEC or reported_age > KOR_VERTEX_MAX_BAR_AGE_SEC:
+        return _wait(
+            f"KODEX 200 완료 1분봉 지연({max(age, reported_age):.0f}s) — 방향 판정 보류",
+            {
+                "one_minute_count": count,
+                "latest_1m_timestamp": latest_ts,
+                "latest_1m_age_sec": max(age, reported_age),
+            },
+        )
+
+    price = _safe_float(index_etf.get("last"), 0.0)
+    if price <= 0.0:
+        price = _safe_float(latest_1m.get("close"), 0.0)
+    if price <= 0.0:
+        return _wait("KODEX 200 현재가 조회 불가")
+    source_key = f"KODEX200:1m:{int(latest_ts)}"
+    live_config = globals().get("LIVE_CONFIG")
+    live_config = live_config if isinstance(live_config, dict) else {}
+
+    def _enabled(key):
+        value = live_config.get(key, True)
+        if isinstance(value, str):
+            return value.strip().upper() in {"TRUE", "1", "Y", "YES", "ON"}
+        return bool(value)
+
+    rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
+    if isinstance(rapid_move, dict):
+        rapid_move = dict(rapid_move)
+        rapid_move["reason"] = str(rapid_move.get("reason") or "").replace(
+            "SOXL", "KODEX 200"
+        )
+    reversal_pct = _safe_float(live_config.get("VERTEX_REVERSAL_PERCENT"), 0.30)
+    if not 0.05 <= reversal_pct <= 5.0:
+        reversal_pct = 0.30
+
+    direction_signal = analyze_usa_vertex_detection(
+        bars_1m,
+        soxl_price=price,
+        source_key=source_key,
+        bullish_state=(
+            market_state.get("kor_vertex_bullish_state")
+            if isinstance(market_state.get("kor_vertex_bullish_state"), dict) else {}
+        ),
+        bearish_state=(
+            market_state.get("kor_vertex_bearish_state")
+            if isinstance(market_state.get("kor_vertex_bearish_state"), dict) else {}
+        ),
+        coordinator_state=coordinator_state,
+        bullish_enabled=_enabled("KOR_VERTEX_BULLISH_ENABLED"),
+        bearish_enabled=_enabled("KOR_VERTEX_BEARISH_ENABLED"),
+        rapid_move=rapid_move,
+        min_pivot_reversal_pct=reversal_pct,
+    )
+
+    def _translate(value):
+        if isinstance(value, str):
+            return value.replace("SOXL", "KODEX 200").replace("SOXS", "KODEX 인버스")
+        if isinstance(value, list):
+            return [_translate(item) for item in value]
+        if isinstance(value, dict):
+            return {key: _translate(item) for key, item in value.items()}
+        return value
+
+    bullish_result = direction_signal.get("bullish_engine") or {}
+    bearish_result = direction_signal.get("bearish_engine") or {}
+    coordinator_result = direction_signal.get("coordinator") or {}
+    next_bullish = bullish_result.get("state")
+    next_bearish = bearish_result.get("state")
+    next_coordinator = coordinator_result.get("state")
+    if isinstance(next_bullish, dict):
+        next_bullish = dict(next_bullish)
+        next_bullish["cycle_key"] = session_date
+        market_state["kor_vertex_bullish_state"] = next_bullish
+    if isinstance(next_bearish, dict):
+        next_bearish = dict(next_bearish)
+        next_bearish["cycle_key"] = session_date
+        market_state["kor_vertex_bearish_state"] = next_bearish
+    if isinstance(next_coordinator, dict):
+        market_state["kor_vertex_coordinator_state"] = dict(next_coordinator)
+
+    vertex = (
+        dict(direction_signal.get("vertex"))
+        if isinstance(direction_signal.get("vertex"), dict) else {}
+    )
+    direction = str(direction_signal.get("market_direction") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = "WAIT"
+    entry_direction = str(direction_signal.get("entry_direction") or "").upper().strip()
+    vertex.update({
+        "algorithm": "VERTEX_DETECTION_V3",
+        "symbol": "069500",
+        "timeframe": "1M_4L_3R",
+        "direction": direction,
+        "last_confirmed_direction": (
+            direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "WAIT"
+        ),
+        "completed_1m_bar_count": count,
+        "completed_1m_bar_timestamp": latest_ts,
+        "completed_1m_bar_age_sec": round(age, 1),
+    })
+
+    prior_snapshot = market_state.get("last_kor_vertex_pivot_snapshot")
+    prior_snapshot = prior_snapshot if isinstance(prior_snapshot, dict) else {}
+    snapshot = {
+        **prior_snapshot,
+        "algorithm": "VERTEX_DETECTION_V3",
+        "symbol": "069500",
+        "version": 1,
+        "direction_architecture": "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR",
+        "timeframe": "1M_4L_3R",
+        "cycle_key": session_date,
+        "direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction,
+        "high": vertex.get("latest_pivot_high"),
+        "low": vertex.get("latest_pivot_low"),
+        "pivot_highs": list(vertex.get("pivot_highs") or []),
+        "pivot_lows": list(vertex.get("pivot_lows") or []),
+        "source_key": source_key,
+        "entry_direction": entry_direction,
+        "history_updated_at": now_kst.isoformat(timespec="seconds"),
+    }
+    market_state["last_kor_vertex_pivot_snapshot"] = snapshot
+    market_state["kor_vertex_last_source_key"] = source_key
+    _market_regime_state_save()
+
+    trade_signal = _translate(
+        direction_signal.get("trade_signal")
+        if isinstance(direction_signal.get("trade_signal"), dict) else {}
+    )
+    trade_signal["market"] = "KOR"
+    trade_entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
+    trade_entry = dict(trade_entry)
+    trade_entry["ticker"] = (
+        KOR_LEV if entry_direction == "BULLISH"
+        else KOR_INV if entry_direction == "BEARISH"
+        else ""
+    )
+    trade_signal["entry"] = trade_entry
+    evidence = trade_signal.get("evidence") if isinstance(trade_signal.get("evidence"), dict) else {}
+    evidence = dict(evidence)
+    observations = evidence.get("observations")
+    observations = (
+        [dict(item) for item in observations if isinstance(item, dict)]
+        if isinstance(observations, list) else []
+    )
+    if observations:
+        observations[0].update({"symbol": "069500", "price": price, "currency": "₩"})
+    else:
+        observations = [{
+            "symbol": "069500", "structure": vertex.get("structure_pattern"),
+            "price": price, "currency": "₩",
+        }]
+    evidence["observations"] = observations
+    trade_signal["evidence"] = evidence
+
+    reason = str(
+        direction_signal.get("market_direction_reason")
+        or direction_signal.get("reason")
+        or "KODEX 200 V3 피봇 확인 대기"
+    ).replace("SOXL", "KODEX 200").replace("SOXS", "KODEX 인버스")
+    vertex["reason"] = reason
+    vertex["diagnostic"] = str(vertex.get("diagnostic") or "").replace(
+        "SOXL", "KODEX 200"
+    ).replace("SOXS", "KODEX 인버스")
+    return {
+        "ready": direction in {"BULLISH", "BEARISH"},
+        "market_direction": direction,
+        "market_direction_reason": reason,
+        "last_confirmed_direction": vertex["last_confirmed_direction"],
+        "entry_direction": entry_direction,
+        "exit_bullish_position": bool(direction_signal.get("exit_bullish_position")),
+        "exit_bearish_position": bool(direction_signal.get("exit_bearish_position")),
+        "setup_key": str(direction_signal.get("setup_key") or ""),
+        "source_key": source_key,
+        "structure_confirmed": bool(entry_direction in {"BULLISH", "BEARISH"}),
+        "vertex": vertex,
+        "bullish_engine": _translate(bullish_result),
+        "bearish_engine": _translate(bearish_result),
+        "coordinator": _translate(coordinator_result),
+        "instrument": {"symbol": "069500", "name": "KODEX 200", "price": price},
+        "reason": reason,
+        "session": "REGULAR",
+        "cycle_key": session_date,
+        "completed_1m_bar_count": count,
+        "completed_1m_bar_timestamp": latest_ts,
+        "completed_1m_bar_age_sec": round(age, 1),
+        "rapid_move": rapid_move,
+        "trade_signal": trade_signal,
+    }
 
 
 def _market_regime_kor_result(now_kst, market):
@@ -3641,6 +4052,42 @@ def _market_regime_kor_result(now_kst, market):
             "ready": False, "warning": False, "confirmed": False,
             "recovered": False, "reason": "정규장 KODEX 200 완료봉 대기",
         }
+
+    # Keep the former KOR composite score as diagnostic context only.
+    composite_reference = {
+        "direction": str(result.get("direction") or "NEUTRAL").upper(),
+        "status": str(result.get("status") or "DATA_WAIT").upper(),
+        "score": _safe_float(result.get("score"), None),
+        "confidence": _safe_float(result.get("confidence"), 0.0),
+    }
+    vertex_signal = _market_regime_kor_vertex_detection_snapshot(
+        domestic, now_kst=now_kst
+    )
+    direction = str(vertex_signal.get("market_direction") or "WAIT").upper().strip()
+    source_key = str(vertex_signal.get("source_key") or "").strip()
+    result["composite_reference"] = composite_reference
+    result["vertex_detection"] = vertex_signal
+    result["direction_source"] = "VERTEX_DETECTION_V3"
+    result["last_confirmed_direction"] = str(
+        vertex_signal.get("last_confirmed_direction") or "WAIT"
+    ).upper()
+    result["direction"] = direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
+    result["status"] = (
+        "READY" if direction in {"BULLISH", "BEARISH"}
+        else "WAIT" if source_key else "DATA_WAIT"
+    )
+    result["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
+    result["data_status"] = "READY" if source_key else "DATA_WAIT"
+    result["data_key"] = source_key
+    result["bar_key"] = source_key
+    result["evaluated"] = bool(source_key)
+    result["duplicate_bar"] = False
+    result["structure_confirmed"] = bool(vertex_signal.get("structure_confirmed"))
+    result["reason"] = str(
+        vertex_signal.get("market_direction_reason")
+        or vertex_signal.get("reason")
+        or "KODEX 200 Vertex Detection V3 대기"
+    )
     return result
 
 
@@ -3890,7 +4337,8 @@ def _market_regime_kor_tick(now_kst=None, market=None):
                     f"| {type(exc).__name__}: {str(exc)[:120]}",
                     interval_sec=300,
                 )
-    _market_regime_apply_kor_flash_crash(result, now_kst=now_kst)
+    if str(result.get("direction_source") or "") != "VERTEX_DETECTION_V3":
+        _market_regime_apply_kor_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
     return result
