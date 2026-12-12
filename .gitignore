@@ -9,6 +9,10 @@ trade_journal.json.tmp
 *.log
 server.log
 
+# Runtime logs and market-data research files must remain local
+logs/
+kis_csv_data/
+
 # 가상환경 및 캐시 파일
 .venv*/
 __pycache__/
