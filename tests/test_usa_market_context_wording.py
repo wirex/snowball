@@ -93,7 +93,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
     def test_rapid_move_is_evaluated_before_str_and_suppresses_same_bar_str(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
-        end = runtime.index("\\ndef _market_regime_usa_steady_trend_reversal_direction_result(", start)
+        end = runtime.index("\ndef _market_regime_usa_steady_trend_reversal_direction_result(", start)
         snapshot = runtime[start:end]
         rapid_index = snapshot.index("rapid_move = evaluate_usa_rapid_move(")
         str_index = snapshot.index("observation = analyze_steady_trend_reversal_v1(")
