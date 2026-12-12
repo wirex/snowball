@@ -60,12 +60,13 @@ def coordinate_direction_signals(
     last = str(current.get("last_emitted_direction") or "").upper().strip()
     if last not in {"BULLISH", "BEARISH"}:
         last = ""
-    expected = str(current.get("next_allowed_direction") or "").upper().strip()
-    if expected not in {"ANY", "BULLISH", "BEARISH"}:
-        expected = (
-            "BEARISH" if last == "BULLISH" else
-            "BULLISH" if last == "BEARISH" else "ANY"
-        )
+    # Derive the turn from the last accepted direction every time. This
+    # prevents a stale or malformed saved next_allowed_direction from ever
+    # permitting the same side twice in succession.
+    expected = (
+        "BEARISH" if last == "BULLISH" else
+        "BULLISH" if last == "BEARISH" else "ANY"
+    )
 
     candidates = []
     for side, event, enabled in (
@@ -180,13 +181,13 @@ def analyze_usa_vertex_detection_split(
         deepcopy(coordinator_state) if isinstance(coordinator_state, dict)
         else default_coordinator_state()
     )
-    expected = str(saved_coordinator.get("next_allowed_direction") or "").upper().strip()
-    if expected not in {"ANY", "BULLISH", "BEARISH"}:
-        last = str(saved_coordinator.get("last_emitted_direction") or "").upper().strip()
-        expected = (
-            "BEARISH" if last == "BULLISH" else
-            "BULLISH" if last == "BEARISH" else "ANY"
-        )
+    last_emitted = str(
+        saved_coordinator.get("last_emitted_direction") or ""
+    ).upper().strip()
+    expected = (
+        "BEARISH" if last_emitted == "BULLISH" else
+        "BULLISH" if last_emitted == "BEARISH" else "ANY"
+    )
 
     # First signal: either configured side may establish the starting direction.
     # Thereafter, only the next side runs; the previous side is fully paused,
