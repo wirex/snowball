@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from threading import RLock
 
 from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
@@ -7240,6 +7241,9 @@ def install_market_regime_runtime(namespace):
     # fallback for isolated tests and embedded consumers that do not install
     # the server's shared numeric helper.
     namespace.setdefault("_safe_float", _safe_float)
+    namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
+    namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
+    namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
