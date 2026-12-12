@@ -130,17 +130,22 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
             activated["state"]["last_rapid_source_key"], rapid["source_key"]
         )
 
-    def test_runtime_routes_rapid_move_to_split_engines_not_legacy_bypass(self):
+    def test_runtime_routes_rapid_first_and_keeps_rapid_separate_from_str(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
-        start = runtime_source.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = runtime_source.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
-        snapshot = runtime_source[start:end]
-        rapid_eval = snapshot.index("evaluate_usa_rapid_move(bars_1m")
-        split_analysis = snapshot.index("analyze_usa_vertex_detection(")
-        rapid_argument = snapshot.index("rapid_move=rapid_move", split_analysis)
-        self.assertLess(rapid_eval, split_analysis)
-        self.assertLess(split_analysis, rapid_argument)
-        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", runtime_source)
+        start = runtime_source.index("def _market_regime_usa_tick(")
+        end = runtime_source.index("\\ndef usa_market_regime_thread(", start)
+        tick = runtime_source[start:end]
+        rapid_gate = tick.index("if auto1_enabled:")
+        rapid_eval = tick.index("_market_regime_usa_rapid_move_snapshot(", rapid_gate)
+        rapid_contract = tick.index("_market_regime_usa_rapid_move_strategy_signal(", rapid_eval)
+        str_gate = tick.index("if auto2_enabled:")
+        str_eval = tick.index("_market_regime_usa_steady_trend_reversal_snapshot(", str_gate)
+        self.assertLess(rapid_gate, rapid_eval)
+        self.assertLess(rapid_eval, rapid_contract)
+        self.assertLess(rapid_contract, str_gate)
+        self.assertLess(str_gate, str_eval)
+        self.assertIn("suppress_signals=bool(auto1_enabled and rapid_priority)", tick)
+        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
 
     def test_seven_bar_state_log_emits_kst_ohlc_candle_and_close_states(self):
         rows = [
