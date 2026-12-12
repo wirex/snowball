@@ -46,7 +46,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertEqual(messages, [])
         self.assertIn("last_vertex_notice_key", state)
         self.assertTrue(any("VERTEX DETECTION — FILE LOG ONLY" in item for item in logs))
-        self.assertTrue(any("최초 역피봇 기준 방향 설정" in item for item in logs))
+        self.assertTrue(any("최초 피봇 기준 방향 설정" in item for item in logs))
         self.assertFalse(notify(signal, state))
 
     def test_startup_restore_is_file_log_only(self):
