@@ -73,20 +73,22 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn('clearer("AUTO1")', command)
         self.assertIn('clearer("AUTO2")', command)
 
-    def test_usa_tick_runs_only_the_selected_strategy_and_prioritizes_rapid(self):
+    def test_usa_tick_always_runs_both_observers_but_gates_actionable_signals(self):
         start = RUNTIME.index("def _market_regime_usa_tick(")
         end = RUNTIME.index("\ndef usa_market_regime_thread(", start)
         tick = RUNTIME[start:end]
-        rapid_gate = tick.index("if auto1_enabled:")
-        rapid_call = tick.index("_market_regime_usa_rapid_move_snapshot(", rapid_gate)
-        str_gate = tick.index("if auto2_enabled:")
-        str_call = tick.index("_market_regime_usa_steady_trend_reversal_snapshot(", str_gate)
-        self.assertLess(rapid_gate, rapid_call)
-        self.assertLess(rapid_call, str_gate)
-        self.assertLess(str_gate, str_call)
-        self.assertIn("suppress_signals=bool(auto1_enabled and rapid_priority)", tick)
-        self.assertIn('result["_usa_strategy_selector"] = "RAPID"', tick)
-        self.assertIn('result["_usa_strategy_selector"] = "STR"', tick)
+        rapid_call = tick.index("_market_regime_usa_rapid_move_snapshot(")
+        rapid_contract = tick.index("_market_regime_usa_rapid_move_strategy_signal(")
+        str_call = tick.index("_market_regime_usa_steady_trend_reversal_snapshot(")
+        self.assertLess(rapid_call, rapid_contract)
+        self.assertLess(rapid_contract, str_call)
+        self.assertIn("allow_trade_signals=auto1_enabled", tick)
+        self.assertIn("allow_trade_signals=auto2_enabled", tick)
+        self.assertIn("suppress_signals=bool(rapid_priority)", tick)
+        self.assertIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
+        self.assertIn('result["usa_rapid_observation"]', tick)
+        self.assertIn('result["usa_str_observation"]', tick)
+        self.assertIn("[STRATEGY OBSERVERS]", tick)
 
     def test_trade_adapter_requires_the_matching_strategy_switch(self):
         start = RUNTIME.index("def _market_regime_apply_usa_strategy_signal(")
@@ -99,7 +101,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.13.01")
+        self.assertEqual(version, "12.13.02")
         self.assertIn(f'VERSION = "{version}"', (ROOT / "decision_engine.py").read_text(encoding="utf-8"))
         self.assertIn(f'VERSION = "{version}"', (ROOT / "forecast_engine.py").read_text(encoding="utf-8"))
 

@@ -60,6 +60,7 @@ USA_RAPID_MOVE_V1_ID = "USA_RAPID_MOVE_V1"
 # Legacy USA VERTEX compatibility only; active USA STR state has its own process watermark.
 USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()  # KOR compatibility/legacy diagnostics only.
 USA_STR_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+USA_RAPID_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_MAX_BAR_AGE_SEC = 180.0
 
@@ -5167,9 +5168,9 @@ def _market_regime_usa_str_make_trade_signal(event, source_key, latest_price=Non
 
 
 def _market_regime_usa_steady_trend_reversal_snapshot(
-    snapshot, now_kst=None, suppress_signals=False
+    snapshot, now_kst=None, suppress_signals=False, allow_trade_signals=True
 ):
-    """Produce STR V1.1 events, optionally resetting through a higher-priority RAPID bar."""
+    """Always observe STR V1.1; queue actionable events only while AUTO2 is ON."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     session = get_usa_session(now_kst)
@@ -5310,31 +5311,44 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
     new_events = [item for item in (observation.get("events") or []) if isinstance(item, dict)]
     if not new_events and isinstance(observation.get("event"), dict):
         new_events = [observation["event"]]
+    if not allow_trade_signals:
+        # Observer mode advances STR's model state but discards all actionable queues.
+        pending_events = []
+        market_state.pop("usa_str_pending_events", None)
     for event in new_events:
         event_key = str(event.get("signal_key") or "").strip()
-        if event_key and event_key not in pending_keys:
+        if allow_trade_signals and event_key and event_key not in pending_keys:
             pending_events.append(dict(event))
             pending_keys.add(event_key)
         if event_key and event_key != str(market_state.get("last_usa_str_snapshot_log_key") or ""):
             logger = globals().get("log_to_file")
             if callable(logger):
-                logger(
+                prefix = (
                     "🧭 [USA] [STR V1.1] [CONFIRMED SIGNAL] "
-                    f"{event.get('direction')} | type={event.get('event_type')} | "
-                    f"candidate={event.get('entry_ticker')} BUY / {event.get('exit_ticker')} SELL | "
-                    f"{event.get('reason')}"
+                    if allow_trade_signals else
+                    "👁️ [USA] [STR V1.1] [OBSERVATION ONLY — AUTO2 OFF] "
+                )
+                logger(
+                    prefix
+                    + f"{event.get('direction')} | type={event.get('event_type')} | "
+                    + f"candidate={event.get('entry_ticker')} BUY / {event.get('exit_ticker')} SELL | "
+                    + f"{event.get('reason')}"
                 )
             market_state["last_usa_str_snapshot_log_key"] = event_key
 
-    pending_events = pending_events[-50:]
-    market_state["usa_str_pending_events"] = pending_events
-    if _safe_float((next_state or {}).get("last_processed_timestamp"), 0.0) > previous_watermark or new_events:
+    pending_events = pending_events[-50:] if allow_trade_signals else []
+    if allow_trade_signals:
+        market_state["usa_str_pending_events"] = pending_events
+    if (
+        _safe_float((next_state or {}).get("last_processed_timestamp"), 0.0) > previous_watermark
+        or new_events or not allow_trade_signals
+    ):
         _market_regime_state_save()
 
     observed_direction = str(observation.get("direction") or "WAIT").upper().strip()
     if observed_direction not in {"BULLISH", "BEARISH"}:
         observed_direction = "WAIT"
-    pending_event = pending_events[0] if pending_events else None
+    pending_event = pending_events[0] if allow_trade_signals and pending_events else (new_events[0] if new_events else None)
     signal_direction = str(pending_event.get("direction") or "").upper().strip() if pending_event else ""
     previous_event_direction = str(pending_event.get("previous_direction") or "WAIT").upper().strip() if pending_event else ""
     trade_signal = _market_regime_usa_str_make_trade_signal(
@@ -5379,6 +5393,8 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         "steady_trend_reversal_v1": {key: value for key, value in observation.items() if key != "state"},
         "evaluated": str(observation.get("status") or "").upper() != "DUPLICATE_BAR",
         "duplicate_bar": str(observation.get("status") or "").upper() == "DUPLICATE_BAR",
+        "observation_only": not bool(allow_trade_signals),
+        "observed_events": [dict(item) for item in new_events],
     }
 
 
@@ -5437,14 +5453,26 @@ def _market_regime_usa_rapid_move_snapshot(now_kst=None):
     return result
 
 
-def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None):
-    """Create one queued RAPID contract; never invokes VERTEX pivot engines or STR."""
+def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None, allow_trade_signals=True):
+    """Always observe RAPID; queue a trade contract only while AUTO1 is ON."""
     rapid = dict(rapid_move) if isinstance(rapid_move, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
     _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
     state = _market_regime_market_state("USA", session_date)
     if not isinstance(state, dict):
         return None
+    process_start_ts = _safe_float(globals().get("USA_RAPID_PROCESS_START_TS"), 0.0)
+    saved_process_start = _safe_float(state.get("usa_rapid_process_start_timestamp"), 0.0)
+    process_restarted = bool(
+        process_start_ts > 0.0
+        and (saved_process_start <= 0.0 or abs(saved_process_start - process_start_ts) >= 0.5)
+    )
+    if process_restarted:
+        # Never replay a rapid shock first observed before this process started.
+        state.pop("usa_rapid_pending_events", None)
+        state["usa_rapid_move_active_direction"] = ""
+        state["usa_rapid_move_active_source_key"] = ""
+        state["usa_rapid_process_start_timestamp"] = process_start_ts
     category = str(rapid.get("category") or "DATA_WAIT").upper().strip()
     cycle_key = str(rapid.get("cycle_key") or "").strip()
     saved_cycle = str(state.get("usa_rapid_cycle_key") or "").strip()
@@ -5455,6 +5483,10 @@ def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None):
         state["usa_rapid_cycle_key"] = cycle_key
     pending = state.get("usa_rapid_pending_events")
     pending = [dict(x) for x in pending if isinstance(x, dict)] if isinstance(pending, list) else []
+    if not allow_trade_signals:
+        # Keep detector state current, but never retain orders observed while AUTO1 was OFF.
+        pending = []
+        state.pop("usa_rapid_pending_events", None)
     keys = {str(x.get("signal_key") or "") for x in pending}
     active = str(state.get("usa_rapid_move_active_direction") or "").upper()
     new_event = None
@@ -5465,42 +5497,47 @@ def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None):
         if direction in {"BULLISH", "BEARISH"} and direction != active:
             stamp = _safe_float(rapid.get("timestamp") or rapid.get("latest_completed_1m_timestamp"), 0.0)
             key = f"{USA_RAPID_MOVE_V1_ID}:{int(stamp)}:{direction}"
-            # An accepted signal must not be replayed after AUTO1 is toggled OFF/ON.
-            if key == str(state.get("last_usa_rapid_accepted_signal_key") or ""):
-                state["usa_rapid_move_active_direction"] = direction
-                state["usa_rapid_move_active_source_key"] = str(rapid.get("source_key") or "")
-            else:
-                previous = str(state.get("last_trade_direction") or state.get("last_confirmed_direction") or "WAIT").upper()
-                if previous not in {"BULLISH", "BEARISH"}:
-                    previous = "WAIT"
-                ticker = "SOXL" if direction == "BULLISH" else "SOXS"
-                new_event = {
-                    "direction": direction, "previous_direction": previous,
-                    "signal_key": key, "timestamp": stamp, "entry_ticker": ticker,
-                    "event_type": "RAPID_MOVE",
-                    "reason": str(rapid.get("reason") or "SOXL 급등락 신호 확정"),
-                    "horizon_minutes": int(_safe_float(rapid.get("horizon_minutes"), 0.0)),
-                    "threshold_pct": _safe_float(rapid.get("threshold_pct"), 0.0),
-                    "move_pct": _safe_float(rapid.get("move_pct"), 0.0),
-                }
-                if key not in keys:
+            previous = str(state.get("last_trade_direction") or state.get("last_confirmed_direction") or "WAIT").upper()
+            if previous not in {"BULLISH", "BEARISH"}:
+                previous = "WAIT"
+            ticker = "SOXL" if direction == "BULLISH" else "SOXS"
+            new_event = {
+                "direction": direction, "previous_direction": previous,
+                "signal_key": key, "timestamp": stamp, "entry_ticker": ticker,
+                "event_type": "RAPID_MOVE",
+                "reason": str(rapid.get("reason") or "SOXL 급등락 신호 확정"),
+                "horizon_minutes": int(_safe_float(rapid.get("horizon_minutes"), 0.0)),
+                "threshold_pct": _safe_float(rapid.get("threshold_pct"), 0.0),
+                "move_pct": _safe_float(rapid.get("move_pct"), 0.0),
+            }
+            state["usa_rapid_move_active_direction"] = direction
+            state["usa_rapid_move_active_source_key"] = str(rapid.get("source_key") or "")
+            state["last_usa_rapid_observed_signal_key"] = key
+            if allow_trade_signals:
+                if key == str(state.get("last_usa_rapid_accepted_signal_key") or ""):
+                    new_event = None
+                elif key not in keys:
                     pending.append(new_event)
-                state["usa_rapid_move_active_direction"] = direction
-                state["usa_rapid_move_active_source_key"] = str(rapid.get("source_key") or "")
                 state["last_usa_rapid_signal_key"] = key
-                logger = globals().get("log_to_file")
-                if callable(logger):
-                    logger(
-                        f"🚨 [USA] [RAPID MOVE] [CONFIRMED SIGNAL] {direction} | "
-                        f"{new_event['horizon_minutes']}m {new_event['move_pct']:+.2f}% "
-                        f"| threshold=±{new_event['threshold_pct']:.2f}% | {new_event['reason']}"
-                    )
+            logger = globals().get("log_to_file")
+            if new_event is not None and callable(logger):
+                prefix = (
+                    "🚨 [USA] [RAPID MOVE] [CONFIRMED SIGNAL] "
+                    if allow_trade_signals else
+                    "👁️ [USA] [RAPID MOVE] [OBSERVATION ONLY — AUTO1 OFF] "
+                )
+                logger(
+                    f"{prefix}{direction} | {new_event['horizon_minutes']}m "
+                    f"{new_event['move_pct']:+.2f}% | threshold=±{new_event['threshold_pct']:.2f}% "
+                    f"| {new_event['reason']}"
+                )
     pending = pending[-50:]
-    state["usa_rapid_pending_events"] = pending
-    if new_event or category == "NORMAL" or cycle_key != saved_cycle:
+    if allow_trade_signals:
+        state["usa_rapid_pending_events"] = pending
+    if new_event or category == "NORMAL" or cycle_key != saved_cycle or process_restarted:
         _market_regime_state_save()
 
-    event = pending[0] if pending else None
+    event = pending[0] if allow_trade_signals and pending else (new_event if not allow_trade_signals else None)
     direction = str(event.get("direction") or "").upper() if event else (
         str(rapid.get("direction") or "").upper()
         if category in {"RAPID_UP", "RAPID_DOWN"} else "WAIT"
@@ -5575,6 +5612,8 @@ def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None):
         "cycle_key": cycle_key, "trade_signal": contract, "vertex": meta,
         "rapid_move": rapid, "pending_event": event, "priority_hold": priority_hold,
         "evaluated": bool(rapid.get("ready")), "duplicate_bar": False,
+        "observation_only": not bool(allow_trade_signals),
+        "observed_event": dict(new_event) if new_event else None,
     }
 
 
@@ -5635,7 +5674,7 @@ def _market_regime_usa_clear_strategy_pending(strategy_name, now_kst=None):
 
 
 def _market_regime_usa_rapid_direction_result(result, strategy_signal):
-    """Publish RAPID as the official USA direction when AUTO1 owns the tick."""
+    """Publish RAPID as the first-priority USA observer direction."""
     output = dict(result) if isinstance(result, dict) else {}
     strategy = strategy_signal if isinstance(strategy_signal, dict) else {}
     output["composite_reference"] = {
@@ -5729,12 +5768,12 @@ def _market_regime_usa_auto_disabled_status_message(result, now_kst=None):
     """Explain why both USA strategy selectors are inactive."""
     now_kst = _as_kst_datetime(now_kst)
     return "\n".join([
-        "🟡 [USA] [DIRECTION] [AUTO STRATEGY SWITCHES] 두 알고리즘 OFF — WAIT",
+        "🟡 [USA] [DIRECTION] [AUTO ORDER GATE] 두 주문 스위치 OFF — OBSERVATION ONLY",
         f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
         "• AUTO1/RAPID: OFF | /auto on 또는 /auto1 on",
         "• AUTO2/STR: OFF | /auto2 on",
         "• 공통 자동 KIS 계좌·주문 게이트: OFF",
-        "• 시장 데이터 수집은 유지하지만 USA RAPID/STR 신호와 자동주문은 실행하지 않습니다.",
+        "• USA RAPID/STR 분석과 확정 신호 기록은 계속 실행하며, AUTO1/AUTO2 OFF로 KIS 자동주문만 차단합니다.",
     ])
 
 
@@ -6558,14 +6597,6 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         required_switch and isinstance(live_config, dict)
         and live_config.get(required_switch, False)
     )
-    if not strategy_enabled:
-        logger = globals().get("log_to_file")
-        if callable(logger):
-            logger(
-                f"⛔ [USA TRADE ADAPTER] {strategy_marker or 'UNKNOWN'} disabled "
-                f"| required_switch={required_switch or 'NONE'} | event ignored"
-            )
-        return False
     if str(market_state.get("usa_trade_signal_strategy") or "") != strategy_marker:
         market_state["usa_trade_signal_strategy"] = strategy_marker
         market_state["candidate_direction"] = ""
@@ -6872,6 +6903,16 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         market_state["vertex_entry_candidate_direction"] = ""
         market_state["vertex_entry_candidate_count"] = 0
         market_state["vertex_entry_candidate_key"] = ""
+        _market_regime_state_save()
+        return False
+
+    if not strategy_enabled:
+        if callable(file_logger):
+            file_logger(
+                f"👁️ [USA TRADE ADAPTER] {strategy_marker or 'UNKNOWN'} "
+                f"signal recorded in observation-only mode "
+                f"| required_switch={required_switch or 'NONE'} | KIS order blocked"
+            )
         _market_regime_state_save()
         return False
 
@@ -7443,42 +7484,66 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
 
-    # AUTO1 (/auto or /auto1) runs RAPID only. AUTO2 (/auto2) runs STR only.
-    # RAPID gets first priority; STR is re-bootstrapped through a shock bar.
+    # AUTO1/AUTO2 authorize live KIS orders only; both USA algorithms always observe.
+    # RAPID always has first priority; STR re-bootstraps through the same shock bar.
     auto1_enabled = bool(LIVE_CONFIG.get("AUTO1_ENABLED", False))
     auto2_enabled = bool(LIVE_CONFIG.get("AUTO2_ENABLED", False))
-    rapid_observation = None
-    rapid_strategy_signal = None
-    rapid_priority = False
-    strategy_observation = None
-    if auto1_enabled:
-        rapid_observation = _market_regime_usa_rapid_move_snapshot(now_kst=now_kst)
-        rapid_strategy_signal = _market_regime_usa_rapid_move_strategy_signal(
-            rapid_observation, now_kst=now_kst
-        )
-        rapid_priority = bool(
-            isinstance(rapid_strategy_signal, dict)
-            and rapid_strategy_signal.get("priority_hold")
-        )
-    if auto2_enabled:
-        strategy_observation = _market_regime_usa_steady_trend_reversal_snapshot(
-            snapshot, now_kst=now_kst,
-            suppress_signals=bool(auto1_enabled and rapid_priority),
-        )
+    # Observation is independent from order authorization: both engines always advance.
+    rapid_observation = _market_regime_usa_rapid_move_snapshot(now_kst=now_kst)
+    rapid_strategy_signal = _market_regime_usa_rapid_move_strategy_signal(
+        rapid_observation, now_kst=now_kst, allow_trade_signals=auto1_enabled
+    )
+    rapid_priority = bool(
+        isinstance(rapid_strategy_signal, dict)
+        and rapid_strategy_signal.get("priority_hold")
+    )
+    strategy_observation = _market_regime_usa_steady_trend_reversal_snapshot(
+        snapshot, now_kst=now_kst,
+        suppress_signals=bool(rapid_priority),
+        allow_trade_signals=auto2_enabled,
+    )
+
+    # Order selection follows the enabled switches. With both OFF, publish
+    # an observer result while both trade contracts remain WAIT.
     if rapid_priority:
-        result["usa_strategy_signal"] = rapid_strategy_signal
-        result["_usa_strategy_selector"] = "RAPID"
+        selected_strategy = rapid_strategy_signal
+        strategy_selector = "RAPID"
     elif auto2_enabled:
-        result["usa_strategy_signal"] = strategy_observation
-        result["_usa_strategy_selector"] = "STR"
+        selected_strategy = strategy_observation
+        strategy_selector = "STR"
     elif auto1_enabled:
-        result["usa_strategy_signal"] = rapid_strategy_signal
-        result["_usa_strategy_selector"] = "RAPID"
+        selected_strategy = rapid_strategy_signal
+        strategy_selector = "RAPID"
     else:
-        result["usa_strategy_signal"] = None
-        result["_usa_strategy_selector"] = "DISABLED"
+        selected_strategy = strategy_observation
+        strategy_selector = "STR"
+    result["usa_strategy_signal"] = selected_strategy
+    result["usa_rapid_observation"] = rapid_strategy_signal
+    result["usa_str_observation"] = strategy_observation
+    result["_usa_strategy_selector"] = strategy_selector
+    result["_usa_strategy_observation_only"] = not (
+        (strategy_selector == "RAPID" and auto1_enabled)
+        or (strategy_selector == "STR" and auto2_enabled)
+    )
     result["_usa_auto1_enabled"] = auto1_enabled
     result["_usa_auto2_enabled"] = auto2_enabled
+    observer_logger = globals().get("log_to_file")
+    if callable(observer_logger):
+        rapid_data = rapid_strategy_signal if isinstance(rapid_strategy_signal, dict) else {}
+        str_data = strategy_observation if isinstance(strategy_observation, dict) else {}
+        rapid_raw = rapid_data.get("rapid_move") if isinstance(rapid_data.get("rapid_move"), dict) else {}
+        observer_logger(
+            "👁️ [USA] [STRATEGY OBSERVERS] "
+            f"AUTO1={'ON' if auto1_enabled else 'OFF'} AUTO2={'ON' if auto2_enabled else 'OFF'} "
+            f"| RAPID={rapid_raw.get('category') or 'DATA_WAIT'}/"
+            f"{rapid_data.get('observed_direction') or 'WAIT'} "
+            f"| STR={str_data.get('data_status') or 'DATA_WAIT'}/"
+            f"{str_data.get('observed_direction') or 'WAIT'} "
+            f"| selected={strategy_selector} "
+            f"| observation_only={result['_usa_strategy_observation_only']} "
+            f"| rapid_reason={str(rapid_data.get('reason') or '')[:100]} "
+            f"| str_reason={str(str_data.get('reason') or '')[:100]}"
+        )
     score_elapsed = time.perf_counter() - score_started
 
     # Compare the AI candidate in parallel only. The baseline result above
