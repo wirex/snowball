@@ -201,9 +201,9 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         warning_runtime = (root / "kor_crash_warning_runtime.py").read_text(encoding="utf-8")
 
         for source in (server, decision, forecast):
-            self.assertIn('VERSION = "12.12.14"', source)
+            self.assertIn('VERSION = "12.13.01"', source)
         self.assertIn('VERSION = "12.12.09"', warning_runtime)
-        self.assertIn("# Version: 12.12.14", server.splitlines()[:10])
+        self.assertIn("# Version: 12.13.01", server.splitlines()[:10])
         self.assertIn("Starting SnowBall Engine Control System", server)
         self.assertNotIn("Starting WaveEngine Control System", server)
         telegram = (root / "telegram_commands_runtime.py").read_text(encoding="utf-8")
