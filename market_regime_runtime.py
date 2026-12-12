@@ -5230,7 +5230,9 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
             continue
         stamp = _safe_float(row.get("timestamp"), 0.0)
         close = _safe_float(row.get("close"), 0.0)
-        if stamp < fresh_bar_start or stamp <= 0.0 or stamp + 60.0 > now_ts or close <= 0.0:
+        # Use completed bars from the current market cycle for 5m EMA/efficiency warm-up.
+        # STR bootstrap only advances the watermark and never replays their old signals.
+        if stamp <= 0.0 or stamp + 60.0 > now_ts or close <= 0.0:
             continue
         fresh_bars.append(dict(row))
     fresh_bars.sort(key=lambda item: _safe_float(item.get("timestamp"), 0.0))
