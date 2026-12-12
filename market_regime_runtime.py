@@ -2234,10 +2234,9 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             notifications[mode] = previous
             _market_regime_state_save()
             return bool(fast_sent)
-        action = (
-            "BUY" if is_kor_vertex_direction or direction == "BULLISH"
-            else "SELL"
-        )
+        action = "BUY" if direction == "BULLISH" else "SELL"
+        if is_kor_vertex_direction:
+            action = "BUY"
     else:
         previous.update({
             "telegram_last_source_key": source_key,
