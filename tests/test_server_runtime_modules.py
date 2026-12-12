@@ -25,7 +25,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         )
         version = server_version_line.split('"')[1]
         self.assertIn(f'VERSION = "{version}"', source)
-        self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
+        # Only the concise process-start version banner belongs in TRADING.
+        # The full startup/session diagnostics stay in file logs and Telegram.
+        self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_sheet_row', source)
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
         notice_start = source.index("def notify_market_session_boundaries():")
