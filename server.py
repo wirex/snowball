@@ -13155,9 +13155,10 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: USA STR V1.1 on SOXL completed 1m + completed 5m context; KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
-        "USA STR: 5m EMA5/EMA13, EMA5 slope and 8-bar efficiency filter; 1m EMA9 pullback + prior-3-bar breakout for BULLISH, failed rebound pivot for BEARISH. "
-        "USA BULLISH=SOXL BUY / BEARISH=SOXS BUY. Six-ETF score and rapid-move checks are diagnostic only, not direction/order authorities. "
+        "AUTO DIRECTION/ENTRY: USA RAPID MOVE V1 first on completed SOXL 1m bars (1/2/3m ±1.00/1.25/1.50%); STR V1.1 only when rapid classification is NORMAL. KOR VERTEX_DETECTION_V3 remains on KODEX 200 completed 1m bars. "
+        "USA rapid BULLISH=SOXL BUY / BEARISH=SOXS BUY; RAPID_UP/RAPID_DOWN suppresses same-bar STR, MIXED/DATA_WAIT blocks STR. "
+        "STR V1.1: completed 5m EMA5/EMA13, EMA5 slope and 8-bar efficiency; completed 1m EMA9 pullback + prior-3-bar breakout for BULLISH, failed rebound pivot for BEARISH. "
+        "Six-ETF composite and USA FLASH CRASH are not official direction/order authorities. "
         "KOR retains independent VERTEX V3 split engines and alternation coordinator. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both markets retain AUTO, session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
