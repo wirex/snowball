@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.04
+# Version: 12.12.05
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
 # 12.11.29: Keep AUTO OFF market-close supervision silent while preserving all KIS API and order guards.
@@ -199,7 +199,8 @@ are installed from focused runtime modules.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
 # 12.12.03: Gate confirmed V3 pivot events on a 0.30% minimum same-type pivot change.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
-VERSION = "12.12.04"
+# 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
+VERSION = "12.12.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
