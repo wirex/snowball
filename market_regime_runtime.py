@@ -7608,9 +7608,10 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXL 독립 BULLISH(역피봇 고점) / BEARISH(정피봇 저점) 엔진 + 중간 제어 장치 교대 "
-        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (해당 방향 엔진에 전달, 중간 제어 장치가 채택한 경우만 공식 신호) "
-        "| /auto on 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
+        "| AUTO1=/auto 또는 /auto1 RAPID 전용, AUTO2=/auto2 STR 전용 (모두 기본 OFF) "
+        "| 공통 KIS 게이트=AUTO1 OR AUTO2 | 둘 다 ON이면 RAPID 우선, 급변 봉은 STR에서 제외 "
+        "| RAPID 기준=완료 1/2/3분 ±1.00/1.25/1.50% | STR=완료 5분 추세 + 완료 1분 눌림·돌파/실패 반등 "
+        "| 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
