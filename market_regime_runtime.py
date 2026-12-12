@@ -56,7 +56,8 @@ USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
 # Set once when this runtime module is imported by a new server process.
 # Only fully completed 1-minute candles that start after the next minute boundary
 # are eligible for a fresh Vertex analysis cycle.
-USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()  # KOR compatibility/legacy diagnostics only.
+USA_STR_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_MAX_BAR_AGE_SEC = 180.0
 
@@ -7112,14 +7113,15 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         )
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
-    result["vertex_detection"] = _market_regime_usa_vertex_detection_snapshot(
+    result["usa_strategy_signal"] = _market_regime_usa_steady_trend_reversal_snapshot(
         snapshot, now_kst=now_kst
     )
-    vertex_observation = result.get("vertex_detection")
+    strategy_observation = result.get("usa_strategy_signal")
     rapid_observation = (
-        vertex_observation.get("rapid_move")
-        if isinstance(vertex_observation, dict) else None
+        strategy_observation.get("rapid_move")
+        if isinstance(strategy_observation, dict) else None
     )
+    # Keep rapid-move alerts as diagnostics/risk context only; STR controls direction and entries.
     _market_regime_notify_usa_rapid_move(
         rapid_observation, now_kst=now_kst
     )
@@ -7188,17 +7190,23 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
-    result = _market_regime_usa_vertex_direction_result(result)
+    result = _market_regime_usa_steady_trend_reversal_direction_result(result)
     publish_started = time.perf_counter()
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
     apply_started = time.perf_counter()
-    if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
-        _market_regime_apply_usa_vertex_detection(
-            result.get("vertex_detection"), now_kst=now_kst
-        )
+    if (
+        session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
+        and isinstance(result.get("usa_strategy_signal"), dict)
+        and is_strategy_signal(result["usa_strategy_signal"].get("trade_signal"))
+        and str(result["usa_strategy_signal"].get("trade_signal", {}).get("status") or "").upper() == "READY"
+        and not bool(result["usa_strategy_signal"].get("duplicate_bar"))
+    ):
+        active_strategy_signal = result["usa_strategy_signal"]
+        _market_regime_apply_usa_vertex_detection(active_strategy_signal, now_kst=now_kst)
+        _market_regime_usa_str_clear_pending_if_accepted(active_strategy_signal, now_kst=now_kst)
     apply_elapsed = time.perf_counter() - apply_started
 
     input_ages = []
@@ -7319,6 +7327,11 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_direction_change",
         "_market_regime_usa_vertex_seven_bar_state_log",
         "_market_regime_usa_vertex_detection_snapshot",
+        "_market_regime_usa_steady_trend_reversal_snapshot",
+        "_market_regime_usa_steady_trend_reversal_direction_result",
+        "_market_regime_usa_str_make_trade_signal",
+        "_market_regime_usa_str_clear_pending_if_accepted",
+        "_market_regime_usa_str_status_message",
         "_market_regime_usa_vertex_detection_basis_line",
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
@@ -7353,6 +7366,8 @@ def install_market_regime_runtime(namespace):
         "USA_TIMING_CONFIRM_BARS": USA_TIMING_CONFIRM_BARS,
         "USA_VERTEX_SOXL_MAX_BAR_AGE_SEC": USA_VERTEX_SOXL_MAX_BAR_AGE_SEC,
         "USA_VERTEX_PROCESS_START_TS": USA_VERTEX_PROCESS_START_TS,
+        "USA_STR_PROCESS_START_TS": USA_STR_PROCESS_START_TS,
+        "USA_STEADY_TREND_REVERSAL_V1_ID": USA_STEADY_TREND_REVERSAL_V1_ID,
         "KOR_VERTEX_PROCESS_START_TS": KOR_VERTEX_PROCESS_START_TS,
         "KOR_VERTEX_MAX_BAR_AGE_SEC": KOR_VERTEX_MAX_BAR_AGE_SEC,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
