@@ -573,7 +573,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         inverse_end = sender.index("# USA NY 20:00", inverse_start)
         inverse_filter = sender[inverse_start:inverse_end]
         self.assertIn("_telegram_usa_startup_restore = bool(", sender)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원", regime)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 STR V1.1 최종 상태 복원", regime)
         self.assertIn("and not _telegram_usa_startup_restore", inverse_filter)
         self.assertIn("과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.", sender)
 
