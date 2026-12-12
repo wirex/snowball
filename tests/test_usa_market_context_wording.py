@@ -70,7 +70,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn("unsupported strategy_id=", adapter)
         self.assertIn("_decision_engine_reconcile_pending(\"USA\", fast_state)", adapter)
         self.assertIn("pending_orders", adapter)
-        self.assertIn("_market_regime_try_buy(", adapter)
+        self.assertIn('_market_regime_apply_direction("USA", trade_result', adapter)
         buy_start = runtime.index("def _market_regime_try_buy(")
         buy_end = runtime.index("\\ndef _market_regime_usa_transition_action(", buy_start)
         buy_gate = runtime[buy_start:buy_end]
