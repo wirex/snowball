@@ -4485,7 +4485,7 @@ def _is_telegram_strategy_trade_signal(message):
     title_is_usa_vertex = bool(
         re.search(
             r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[(?:VERTEX DETECTION|STR V1\.1|RAPID MOVE) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
@@ -4522,7 +4522,7 @@ def _is_trade_signal_sheet_row(message):
     )
     is_usa_vertex_trade_event = bool(
         re.search(
-            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1|RAPID MOVE) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -4553,7 +4553,7 @@ def _is_telegram_trade_command_sheet_row(message):
     title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
     return bool(
         re.fullmatch(
-            r"🕹️ \[(?:KOR|USA)\] \[TRADE COMMAND\] /(?:(?:auto|at)\s+(?:on|off)|(?:buy|b|bu|sell|se|switch|sw)\s+\S+(?:\s+\S+)*)",
+            r"🕹️ \[(?:KOR|USA)\] \[TRADE COMMAND\] /(?:(?:auto|auto1|auto2|at)\s+(?:on|off)|(?:buy|b|bu|sell|se|switch|sw)\s+\S+(?:\s+\S+)*)",
             title_line,
             flags=re.IGNORECASE,
         )
