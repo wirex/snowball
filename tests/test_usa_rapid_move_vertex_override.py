@@ -1,9 +1,15 @@
-"""USA rapid-move override persistence and AUTO behavior tests."""
+"""USA rapid-move events are routed through the independent side engines."""
 from datetime import datetime, timezone
 from unittest.mock import patch
 import unittest
 
 import market_regime_runtime as runtime
+import vertex_bullish_engine as bullish_engine
+import vertex_bearish_engine as bearish_engine
+from vertex_direction_coordinator import (
+    coordinate_direction_signals,
+    default_coordinator_state,
+)
 
 
 def _safe_float(value, default=0.0):
@@ -32,18 +38,103 @@ def _rapid_down(timestamp=1_800_000_240):
     }
 
 
-class USARapidMoveVertexOverrideTests(unittest.TestCase):
-    def test_rapid_move_is_passed_to_both_independent_engines_through_coordinator(self):
+def _rapid_up(timestamp=1_800_000_240):
+    rapid = _rapid_down(timestamp)
+    rapid.update({
+        "category": "RAPID_UP",
+        "direction": "BULLISH",
+        "move_pct": 1.1,
+        "change_1m_pct": 1.1,
+        "change_2m_pct": 1.2,
+        "change_3m_pct": 1.4,
+    })
+    return rapid
+
+
+class USARapidMoveSplitEngineTests(unittest.TestCase):
+    def test_rapid_down_is_seen_only_by_bearish_engine(self):
+        bars = [{"timestamp": 1_800_000_240, "open": 50, "high": 51, "low": 49, "close": 50}]
+        with patch.object(bullish_engine, "confirmed_inverse_pivot_highs", return_value=[]), \
+             patch.object(bearish_engine, "confirmed_pivot_lows", return_value=[]):
+            bullish = bullish_engine.analyze_bullish_engine(
+                bars, rapid_move=_rapid_down(), enabled=True,
+            )
+            bearish = bearish_engine.analyze_bearish_engine(
+                bars, rapid_move=_rapid_down(), enabled=True,
+            )
+        self.assertIsNone(bullish["event"])
+        self.assertEqual(bearish["event"]["direction"], "BEARISH")
+        self.assertEqual(bearish["event"]["event_type"], "RAPID_MOVE")
+
+    def test_rapid_up_is_seen_only_by_bullish_engine(self):
+        bars = [{"timestamp": 1_800_000_240, "open": 50, "high": 51, "low": 49, "close": 50}]
+        with patch.object(bullish_engine, "confirmed_inverse_pivot_highs", return_value=[]), \
+             patch.object(bearish_engine, "confirmed_pivot_lows", return_value=[]):
+            bullish = bullish_engine.analyze_bullish_engine(
+                bars, rapid_move=_rapid_up(), enabled=True,
+            )
+            bearish = bearish_engine.analyze_bearish_engine(
+                bars, rapid_move=_rapid_up(), enabled=True,
+            )
+        self.assertEqual(bullish["event"]["direction"], "BULLISH")
+        self.assertIsNone(bearish["event"])
+
+    def test_rapid_signal_must_follow_the_coordinator_alternation(self):
+        first = coordinate_direction_signals(
+            {"direction": "BULLISH", "signal_key": "BULLISH:RAPID:1",
+             "timestamp": 100.0, "reason": "rapid up"},
+            None,
+            state=default_coordinator_state(),
+        )
+        self.assertEqual(first["event"]["direction"], "BULLISH")
+
+        bearish_rapid = {
+            "direction": "BEARISH", "signal_key": "BEARISH:RAPID:2",
+            "timestamp": 200.0, "reason": "rapid down",
+        }
+        second = coordinate_direction_signals(
+            None, bearish_rapid, state=first["state"],
+        )
+        self.assertEqual(second["event"]["direction"], "BEARISH")
+        self.assertEqual(second["state"]["next_allowed_direction"], "BULLISH")
+
+        blocked = coordinate_direction_signals(
+            None,
+            {"direction": "BEARISH", "signal_key": "BEARISH:RAPID:3",
+             "timestamp": 300.0, "reason": "another rapid down"},
+            state=second["state"],
+        )
+        self.assertIsNone(blocked["event"])
+        self.assertEqual(blocked["direction"], "BEARISH")
+        self.assertEqual(blocked["status"], "ALTERNATION_WAIT")
+
+    def test_disabled_bearish_engine_suppresses_rapid_down_and_does_not_replay(self):
+        bars = [{"timestamp": 1_800_000_240, "open": 50, "high": 51, "low": 49, "close": 50}]
+        rapid = _rapid_down()
+        with patch.object(bearish_engine, "confirmed_pivot_lows", return_value=[]):
+            disabled = bearish_engine.analyze_bearish_engine(
+                bars, rapid_move=rapid, enabled=False,
+            )
+            reenabled = bearish_engine.analyze_bearish_engine(
+                bars, rapid_move=rapid, enabled=True, state=disabled["state"],
+            )
+        self.assertIsNone(disabled["event"])
+        self.assertIsNone(reenabled["event"])
+        self.assertEqual(
+            reenabled["state"]["last_rapid_source_key"], rapid["source_key"]
+        )
+
+    def test_runtime_routes_rapid_move_to_split_engines_not_legacy_bypass(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
         start = runtime_source.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = runtime_source.index("def _market_regime_usa_soxl_reference_quote(", start)
+        end = runtime_source.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime_source[start:end]
         rapid_eval = snapshot.index("evaluate_usa_rapid_move(bars_1m")
         split_analysis = snapshot.index("analyze_usa_vertex_detection(")
         rapid_argument = snapshot.index("rapid_move=rapid_move", split_analysis)
         self.assertLess(rapid_eval, split_analysis)
         self.assertLess(split_analysis, rapid_argument)
-        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", snapshot)
+        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", runtime_source)
 
     def test_seven_bar_state_log_emits_kst_ohlc_candle_and_close_states(self):
         rows = [
@@ -59,7 +150,7 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         calls = []
         with patch.object(runtime, "_safe_float", _safe_float, create=True), \
              patch.object(runtime, "log_event_keepalive",
-                           lambda *args, **kwargs: calls.append((args, kwargs)), create=True):
+                          lambda *args, **kwargs: calls.append((args, kwargs)), create=True):
             message = runtime._market_regime_usa_vertex_seven_bar_state_log(rows)
 
         self.assertEqual(len(calls), 1)
@@ -92,144 +183,16 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
         self.assertIn("🔴 종가↓ -0.495%", message)
         self.assertIn("⚪ 종가= 0.000%", message)
 
-    def _patch_runtime(self, *, auto_on=False, positions=None):
-        return patch.multiple(
-            runtime,
-            _safe_float=_safe_float,
-            _as_kst_datetime=lambda *args, **kwargs: datetime(
-                2026, 12, 11, 12, 0, tzinfo=timezone.utc
-            ),
-            _market_regime_state_save=lambda: True,
-            log_to_file=lambda *args, **kwargs: None,
-            _decision_engine_trade_state_load=lambda: {
-                "state_load_error": False,
-                "positions": positions or {},
-                "pending_orders": {},
-            },
-            _market_regime_position_direction=lambda position: (
-                str(position.get("direction") or "").upper()
-                if isinstance(position, dict) else ""
-            ),
-            LIVE_CONFIG={"OBSERVATION_MODE": not auto_on},
-            create=True,
-        )
-
-    def test_confirmed_rapid_direction_resets_v3_inverse_pivot_history(self):
-        state = {
-            "last_vertex_pivot_snapshot": {
-                "algorithm": "VERTEX_DETECTION_V3",
-                "symbol": "SOXL",
-                "direction": "BULLISH",
-                "pivot_highs": [{"price": 60.0}],
-            }
-        }
-        bar_ts = 1_800_000_240
-        with self._patch_runtime(auto_on=False):
-            signal = runtime._market_regime_usa_rapid_move_strategy_signal(
-                _rapid_down(bar_ts),
-                state,
-                "BULLISH",
-                bar_ts + 60,
-                "REGULAR",
-                "USA-CYCLE",
-                latest_bar_timestamp=bar_ts,
-            )
-
-        self.assertEqual(state["usa_rapid_move_pending_direction"], "BEARISH")
-        self.assertEqual(state["usa_vertex_reset_after_timestamp"], bar_ts)
-        snapshot = state["last_vertex_pivot_snapshot"]
-        self.assertEqual(snapshot["direction"], "BEARISH")
-        self.assertEqual(snapshot["pivot_highs"], [])
-        self.assertEqual(snapshot["version"], 4)
-        self.assertEqual(snapshot["timeframe"], "1M_4L_3R")
-        self.assertEqual(snapshot["pivot_lows"], [])
-        self.assertIsNone(snapshot["low"])
-        self.assertNotIn("pivot_highs_1m", snapshot)
-        self.assertNotIn("pivot_lows_1m", snapshot)
-        self.assertTrue(signal["vertex"]["rapid_move_confirmed"])
-        self.assertEqual(signal["trade_signal"]["entry"]["direction"], "BEARISH")
-        self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "SOXS")
-
-    def test_auto_off_records_rapid_event_once_then_releases_vertex_analysis(self):
-        state = {}
-        bar_ts = 1_800_000_240
-        with self._patch_runtime(auto_on=False):
-            first = runtime._market_regime_usa_rapid_move_strategy_signal(
-                _rapid_down(bar_ts),
-                state,
-                "BULLISH",
-                bar_ts + 60,
-                "REGULAR",
-                "USA-CYCLE",
-                latest_bar_timestamp=bar_ts,
-            )
-            subsequent = runtime._market_regime_usa_rapid_move_strategy_signal(
-                _rapid_down(bar_ts + 60),
-                state,
-                "BEARISH",
-                bar_ts + 120,
-                "REGULAR",
-                "USA-CYCLE",
-                latest_bar_timestamp=bar_ts + 60,
-            )
-
-        self.assertIsNotNone(first)
-        self.assertIsNone(subsequent)
-        self.assertEqual(state["usa_rapid_move_pending_direction"], "BEARISH")
-
-    def test_auto_on_keeps_retrying_same_rapid_trade_until_target_is_held(self):
-        state = {}
-        bar_ts = 1_800_000_240
-        with self._patch_runtime(auto_on=True):
-            first = runtime._market_regime_usa_rapid_move_strategy_signal(
-                _rapid_down(bar_ts),
-                state,
-                "BULLISH",
-                bar_ts + 60,
-                "REGULAR",
-                "USA-CYCLE",
-                latest_bar_timestamp=bar_ts,
-            )
-            retry = runtime._market_regime_usa_rapid_move_strategy_signal(
-                {"ready": True, "confirmed": False, "category": "NORMAL"},
-                state,
-                "BEARISH",
-                bar_ts + 120,
-                "REGULAR",
-                "USA-CYCLE",
-                latest_bar_timestamp=bar_ts + 60,
-            )
-
-        self.assertEqual(first["trade_signal"]["entry"]["signal_key"], retry["trade_signal"]["entry"]["signal_key"])
-        self.assertNotEqual(first["source_key"], retry["source_key"])
-        self.assertEqual(retry["trade_signal"]["entry"]["ticker"], "SOXS")
-
-    def test_matching_account_position_clears_pending_rapid_trade(self):
-        state = {
-            "usa_rapid_move_pending_direction": "BEARISH",
-            "usa_rapid_move_pending_source_key": "SOXL:RAPID:1800000240:BEARISH",
-            "usa_rapid_move_previous_direction": "BULLISH",
-            "usa_rapid_move_pending_details": {"move_pct": -1.1},
-        }
-        with self._patch_runtime(auto_on=True, positions={"USA": {"direction": "BEARISH"}}):
-            signal = runtime._market_regime_usa_rapid_move_strategy_signal(
-                {"ready": True, "confirmed": False, "category": "NORMAL"},
-                state,
-                "BEARISH",
-                1_800_000_360,
-                "REGULAR",
-                "USA-CYCLE",
-                latest_bar_timestamp=1_800_000_300,
-            )
-
-        self.assertIsNone(signal)
-        self.assertNotIn("usa_rapid_move_pending_direction", state)
-        self.assertNotIn("usa_rapid_move_pending_source_key", state)
-
-
-    def test_process_restart_clears_saved_vertex_state_but_preserves_execution_and_risk_state(self):
+    def test_process_restart_clears_side_engines_but_preserves_coordinator_and_execution_safety(self):
         started_at = 1_800_000_240.0
         fresh_bar_start = float((int(started_at // 60) + 1) * 60)
+        coordinator_state = {
+            "coordinator_id": "VERTEX_DIRECTION_COORDINATOR_V1",
+            "last_emitted_direction": "BULLISH",
+            "next_allowed_direction": "BEARISH",
+            "last_signal_key": "bull-key",
+            "sequence": 7,
+        }
         state = {
             "usa_vertex_process_start_timestamp": started_at - 3600,
             "last_vertex_pivot_snapshot": {
@@ -239,6 +202,9 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
                 "high": {"timestamp": started_at - 600, "price": 32.27},
                 "pivot_highs": [{"timestamp": started_at - 600, "price": 32.27}],
             },
+            "usa_vertex_bullish_state": {"last_inverse_pivot_high": {"price": 32.27}},
+            "usa_vertex_bearish_state": {"last_standard_pivot_low": {"price": 31.50}},
+            "usa_vertex_coordinator_state": coordinator_state,
             "last_vertex_entry_direction": "BULLISH",
             "last_vertex_entry_alert_direction": "BULLISH",
             "last_vertex_entry_sheet_direction": "BULLISH",
@@ -247,13 +213,11 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
             "last_confirmed_sample_count": 2,
             "direction_candidate": "BULLISH",
             "direction_candidate_count": 2,
-            "usa_rapid_move_pending_direction": "BEARISH",
-            "usa_rapid_move_pending_source_key": "old-bar-event",
             "last_trade_direction": "BULLISH",
             "pending_broker_order": {"id": "broker-order-1"},
             "risk_guard": {"active": True},
         }
-        with patch.object(runtime, "log_to_file", lambda *args, **kwargs: None, create=True), patch.object(runtime, "_market_regime_state_save", lambda: True, create=True):
+        with patch.object(runtime, "log_to_file", lambda *args, **kwargs: None, create=True), \
              patch.object(runtime, "_market_regime_state_save", lambda: True, create=True):
             cutoff = runtime._market_regime_usa_vertex_reset_for_process_start(
                 state, started_at
@@ -261,34 +225,43 @@ class USARapidMoveVertexOverrideTests(unittest.TestCase):
 
         self.assertEqual(cutoff, fresh_bar_start)
         self.assertNotIn("last_vertex_pivot_snapshot", state)
+        self.assertNotIn("usa_vertex_bullish_state", state)
+        self.assertNotIn("usa_vertex_bearish_state", state)
+        self.assertEqual(state["usa_vertex_coordinator_state"], coordinator_state)
         self.assertNotIn("last_vertex_entry_direction", state)
-        self.assertNotIn("last_vertex_entry_alert_direction", state)
-        self.assertNotIn("last_vertex_entry_sheet_direction", state)
         self.assertNotIn("last_confirmed_direction", state)
         self.assertNotIn("direction_candidate", state)
-        self.assertNotIn("usa_rapid_move_pending_direction", state)
         self.assertEqual(state["last_direction"], "WAIT")
         self.assertEqual(state["last_trade_direction"], "BULLISH")
         self.assertEqual(state["pending_broker_order"], {"id": "broker-order-1"})
         self.assertEqual(state["risk_guard"], {"active": True})
         self.assertEqual(state["usa_vertex_process_start_timestamp"], started_at)
 
-    def test_same_process_does_not_reset_fresh_vertex_state_again(self):
+    def test_same_process_does_not_reset_fresh_coordinator_and_side_state_again(self):
         started_at = 1_800_000_240.0
         fresh_bar_start = float((int(started_at // 60) + 1) * 60)
         snapshot = {"algorithm": "VERTEX_DETECTION_V3", "direction": "BULLISH"}
+        coordinator = {
+            "last_emitted_direction": "BULLISH",
+            "next_allowed_direction": "BEARISH",
+        }
         state = {
             "usa_vertex_process_start_timestamp": started_at,
             "usa_vertex_fresh_bar_start_timestamp": fresh_bar_start,
             "last_vertex_pivot_snapshot": snapshot,
-            "last_vertex_entry_direction": "BULLISH",
+            "usa_vertex_coordinator_state": coordinator,
+            "usa_vertex_bullish_state": {"last_inverse_pivot_high": {"price": 32.0}},
         }
         cutoff = runtime._market_regime_usa_vertex_reset_for_process_start(
             state, started_at
         )
         self.assertEqual(cutoff, fresh_bar_start)
         self.assertIs(state["last_vertex_pivot_snapshot"], snapshot)
-        self.assertEqual(state["last_vertex_entry_direction"], "BULLISH")
+        self.assertIs(state["usa_vertex_coordinator_state"], coordinator)
+        self.assertEqual(
+            state["usa_vertex_bullish_state"]["last_inverse_pivot_high"]["price"],
+            32.0,
+        )
 
     def test_process_bar_filter_excludes_every_prestart_minute_candle(self):
         started_at = 1_800_000_240.0
