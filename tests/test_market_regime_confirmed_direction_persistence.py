@@ -82,6 +82,21 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
                 self.assertFalse(self.record("USA", result, self.now))
         self.assertNotIn("last_confirmed_direction", self.state["markets"]["USA"])
 
+    def test_usa_rollover_drops_legacy_vertex_trade_cycle_guard(self):
+        self.state["markets"]["USA"] = {
+            "session_date": "20261209",
+            "last_vertex_entry_direction": "BULLISH",
+            "last_confirmed_direction": "BULLISH",
+            "last_confirmed_direction_source": "VERTEX_DETECTION_V3",
+            "usa_vertex_coordinator_state": {"last_signal_direction": "BULLISH"},
+            "last_vertex_entry_alert_direction": "BULLISH",
+        }
+        market_state = self.installed["_market_regime_market_state"]
+        rolled = market_state("USA", "20261210")
+        self.assertEqual(rolled["last_vertex_entry_direction"], "")
+        self.assertNotIn("usa_vertex_coordinator_state", rolled)
+        self.assertNotIn("last_vertex_entry_alert_direction", rolled)
+
     def test_startup_restores_only_a_saved_str_full_status_message(self):
         saved_message = (
             "🟢 [USA] [DIRECTION] [DECISION ENGINE] [STR V1.1] 최종 방향: BULLISH\n"
