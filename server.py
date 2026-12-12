@@ -4509,7 +4509,7 @@ def _is_telegram_trade_command_sheet_row(message):
     title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
     return bool(
         re.fullmatch(
-            r"🕹️ \[(?:KOR|USA)\] \[TRADE COMMAND\] /[a-z][a-z0-9_-]*(?:\s+\S+)*",
+            r"🕹️ \[(?:KOR|USA)\] \[TRADE COMMAND\] /(?:(?:auto|at)\s+(?:on|off)|(?:buy|b|bu|sell|se|switch|sw)\s+\S+(?:\s+\S+)*)",
             title_line,
             flags=re.IGNORECASE,
         )
