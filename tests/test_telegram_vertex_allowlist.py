@@ -24,7 +24,7 @@ def _load_vertex_notice_filter():
 class TelegramVertexAllowlistTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.is_allowed = _load_vertex_notice_filter()
+        cls.is_allowed = staticmethod(_load_vertex_notice_filter())
 
     def _message(self, direction, strategy="VERTEX_DETECTION_V3"):
         light = "🟢" if direction == "BULLISH" else "🔴"
