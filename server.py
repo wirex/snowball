@@ -4476,7 +4476,7 @@ def _is_telegram_strategy_trade_signal(message):
     title_is_usa_vertex = bool(
         re.search(
             r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[(?:VERTEX DETECTION|STR V1\.1|RAPID MOVE V1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
