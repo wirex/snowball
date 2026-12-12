@@ -72,7 +72,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn("pending_orders", adapter)
         self.assertIn('_market_regime_apply_direction("USA", trade_result', adapter)
         buy_start = runtime.index("def _market_regime_try_buy(")
-        buy_end = runtime.index("\\ndef _market_regime_usa_transition_action(", buy_start)
+        buy_end = runtime.index("\ndef _market_regime_usa_transition_action(", buy_start)
         buy_gate = runtime[buy_start:buy_end]
         self.assertIn('is_regular_auto_trade_session(mode, "BUY", now_kst)', buy_gate)
         self.assertIn("BUY_DISABLED", buy_gate)
