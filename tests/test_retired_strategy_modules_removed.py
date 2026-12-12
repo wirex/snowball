@@ -59,7 +59,8 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", usa_tick)
         self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
         self.assertIn("def _market_regime_apply_usa_strategy_signal(", runtime)
-        self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", runtime)
+        self.assertIn("strategy_marker not in {USA_STEADY_TREND_REVERSAL_V1_ID, USA_RAPID_MOVE_V1_ID}", runtime)
+        self.assertIn("is_rapid_move_signal = strategy_marker == USA_RAPID_MOVE_V1_ID", runtime)
 
         kor_start = runtime.index("def _market_regime_kor_result(")
         kor_end = runtime.index("\ndef _market_regime_flash_flip_action(", kor_start)
