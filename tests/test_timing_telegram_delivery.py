@@ -172,7 +172,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "data_key": f"bull-{index}",
                 "status": "READY",
                 "direction": "BULLISH",
-                "direction_source": "VERTEX_DETECTION_V1",
+                "direction_source": "VERTEX_DETECTION_V3",
                 "confidence": 70.0,
                 "score": 25.0,
                 "usa_timing_5m_bucket": 100 + index,
@@ -180,10 +180,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
         self.assertEqual(len(messages), 1)
-        self.assertIn("[VERTEX DETECTION] BULLISH 방향 확정", messages[0])
-        self.assertIn("SOXX 확정 역피봇 고점 2개만 공식 방향", messages[0])
+        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
+        self.assertIn("확인 근거: 서로 다른 연속 완료 5분봉 2개에서 같은 방향 연속 확인", messages[0])
         self.assertIn("BULLISH 2/2 완료", messages[0])
-        self.assertIn("새 역피봇 고점으로 방향 전환이 확정되면", messages[0])
+        self.assertIn("실제 주문은 /auto", messages[0])
         self.assertEqual(state["sheet_rows"], [])
 
     def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
@@ -192,7 +192,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "VERTEX_DETECTION_V1",
+            "direction_source": "VERTEX_DETECTION_V3",
             "confidence": 82.0,
             "score": -35.52,
             "usa_timing_5m_diagnostic": "SOXX_VERTEX_5M",
@@ -209,7 +209,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("BEARISH 2/2 완료", messages[0])
-        self.assertIn("[VERTEX DETECTION] BEARISH 방향 확정", messages[0])
+        self.assertIn("시장 판단: BEARISH | 알림 동작: SELL", messages[0])
         self.assertEqual(state["sheet_rows"], [])
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
@@ -501,7 +501,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         result = {
             "evaluated": True,
             "direction": "WAIT",
-            "direction_source": "VERTEX_DETECTION_V1",
+            "direction_source": "VERTEX_DETECTION_V3",
             "status": "WAIT",
             "vertex_detection": {
                 "source_key": "SOXX:1796783520",
@@ -573,7 +573,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         inverse_end = sender.index("# USA NY 20:00", inverse_start)
         inverse_filter = sender[inverse_start:inverse_end]
         self.assertIn("_telegram_usa_startup_restore = bool(", sender)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 최종 상태 복원", regime)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원", regime)
         self.assertIn("and not _telegram_usa_startup_restore", inverse_filter)
         self.assertIn("이 알림은 저장된 이전 평가 메시지 복원입니다.", sender)
 
@@ -593,7 +593,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         start = source.index("def send_telegram_message(")
         end = source.index("def kis_request(", start)
         sender = source[start:end]
-        self.assertIn("_telegram_strategy_trade_signal = bool(", sender)
+        self.assertIn("_telegram_strategy_trade_signal = _is_telegram_strategy_trade_signal(msg)", sender)
         self.assertIn("or _telegram_strategy_trade_signal", sender)
         self.assertIn("and not _telegram_strategy_trade_signal", sender)
         self.assertIn("[매매]", sender)
@@ -617,68 +617,38 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         gap = source[gap_start:gap_end]
         self.assertIn("and not _telegram_market_timing", gap)
 
-    def test_startup_direction_notices_wait_then_report_first_direction_per_market(self):
+    def test_startup_direction_wait_notice_is_one_shot_until_live_timing_alert(self):
         messages = []
-        sheet_rows = []
-        pending = {"KOR", "USA"}
+        pending = {"USA"}
         fixed_now = datetime(
             2026, 12, 4, 15, 31, 33, tzinfo=timezone(timedelta(hours=9))
         )
-        market_states = {
-            mode: {
-                "session_date": "20261204",
-                "last_source_key": f"{mode.lower()}-bar-0",
-                "candidate_direction": "",
-                "candidate_count": 0,
-                "last_trade_direction": "",
-                "pending_flip_direction": "",
-            }
-            for mode in ("KOR", "USA")
-        }
         persisted = {
             "state_load_error": False,
-            "markets": market_states,
+            "markets": {"KOR": {}, "USA": {}},
             "notifications": {"KOR": {}, "USA": {}},
         }
-        trade_state = {
-            "state_load_error": False,
-            "positions": {"KOR": None, "USA": None},
-            "pending_orders": {"KOR": None, "USA": None},
-        }
-
-        def safe_float(value, default=0.0):
-            try:
-                return float(value) if value is not None else default
-            except (TypeError, ValueError, OverflowError):
-                return default
-
         namespace = {
             "__builtins__": __builtins__,
             "LIVE_CONFIG": {
-                "SHEET_CURRENT_MODE": "AUTO",
-                "RAW_CURRENT_MODE": "AUTO",
-                "CURRENT_MODE": "AUTO",
-                "DUAL_MARKET_MONITOR_ENABLED": True,
+                "SHEET_CURRENT_MODE": "USA",
+                "RAW_CURRENT_MODE": "USA",
+                "CURRENT_MODE": "USA",
+                "DUAL_MARKET_MONITOR_ENABLED": False,
                 "_STARTUP_DIRECTION_NOTICE_PENDING": pending,
                 "_STARTUP_DIRECTION_WAIT_NOTICE_SENT": set(),
             },
-            "CURRENT_MODE": "AUTO",
-            "MARKET_REGIME_REVERSAL_CONFIRM_MINUTES": 2,
+            "CURRENT_MODE": "USA",
             "_as_kst_datetime": lambda value=None: value or fixed_now,
-            "_safe_float": safe_float,
+            "_safe_float": lambda value, default=0.0: (
+                float(value) if value is not None else default
+            ),
+            "_market_regime_mode_selected": lambda mode: mode == "USA",
             "_market_regime_state_load": lambda: persisted,
             "_market_regime_state_save": lambda: True,
-            "_decision_engine_trade_state_load": lambda: trade_state,
-            "datetime": datetime,
-            "dtime": dtime,
-            "KOR_HOLIDAYS": set(),
             "get_usa_session": lambda _now=None: "DAY",
-            "send_telegram_message": (
-                lambda message, **kwargs: messages.append(message) or True
-            ),
-            "COL_SUMM": 14,
-            "log_to_sheet_col": lambda column, message, dedup_sec=None, trend_direction=None: (
-                sheet_rows.append((column, message, dedup_sec, trend_direction)) or True
+            "send_telegram_message": lambda message, **kwargs: (
+                messages.append(message) or True
             ),
             "log_event_keepalive": lambda *args, **kwargs: None,
             "log_to_file": lambda *args, **kwargs: None,
@@ -687,67 +657,25 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         namespace.update(installed)
         namespace["_market_regime_state_load"] = lambda: persisted
         namespace["_market_regime_state_save"] = lambda: True
-        namespace["_decision_engine_trade_state_load"] = lambda: trade_state
         notice = installed["_market_regime_startup_direction_notice"]
 
-        # Boot sends one wait notice per selected market before market data is ready.
-        self.assertTrue(notice("KOR", None, now_kst=fixed_now))
-        self.assertIn("[KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
+        self.assertTrue(notice("USA", None, now_kst=fixed_now))
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
         self.assertIn("현재 방향: WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
-        self.assertEqual(pending, {"KOR", "USA"})
-        self.assertEqual(sheet_rows, [])  # WAIT notice is never written.
-
-        # KOR preserves its one-shot startup WAIT behavior.
-        self.assertFalse(notice("KOR", {
-            "evaluated": True, "status": "PARTIAL", "direction": "NEUTRAL",
-            "score": -23.64, "confidence": 45.0,
-        }, now_kst=fixed_now))
-        kor_first = {
-            "evaluated": True, "status": "READY", "direction": "BEARISH",
-            "score": -42.76, "confidence": 90.0, "data_key": "kor-bar-1",
-        }
-        self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 1)
-        self.assertEqual(pending, {"USA"})
-        self.assertEqual(sheet_rows, [])
-
-        # The initial USA WAIT notice must not consume the startup latch.
-        self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("현재 방향: WAIT", messages[1])
-        self.assertNotIn("BEARISH", messages[1])
-        self.assertEqual(pending, {"USA"})
-
-        # USA's current direction must come from Vertex Detection V1. The
-        # reference-model confidence and the 5m persistence counter do not
-        # suppress the structure direction; entry checks remain independent.
-        usa_first = {
-            "evaluated": True, "duplicate_bar": False, "status": "READY",
-            "direction": "BULLISH", "direction_source": "VERTEX_DETECTION_V1",
-            "composite_reference": {"score": 29.98, "confidence": 45.0},
-            "usa_direction_confirmation_count": 1,
-            "usa_direction_confirmed": False,
-            "data_key": "usa-soxx-structure-1",
-        }
-        self.assertTrue(notice("USA", usa_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 3)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[2])
-        self.assertIn("BULLISH (상승)", messages[2])
-        self.assertIn("6개 ETF 참고 점수: +29.98/100", messages[2])
-        self.assertIn("판정: READY", messages[2])
-        self.assertIn("6개 ETF 참고 합의도: 45%", messages[2])
-        self.assertIn("Vertex Detection V1", messages[2])
-        self.assertIn("역피봇 고점", messages[2])
-        self.assertNotIn("판정 품질 미충족", messages[2])
-        self.assertNotIn("KOR", messages[2])
         self.assertEqual(pending, set())
-        self.assertEqual(sheet_rows, [])  # Startup direction notices never enter worksheets.
-        self.assertEqual(persisted["notifications"], {"KOR": {}, "USA": {}})
-        # Each market sends its wait and actual direction at most once per process.
-        self.assertFalse(notice("USA", usa_first, now_kst=fixed_now))
-        self.assertFalse(notice("KOR", kor_first, now_kst=fixed_now))
-        self.assertEqual(len(messages), 3)
-        self.assertEqual(sheet_rows, [])  # No startup direction rows at all.
+
+        live_bullish = {
+            "evaluated": True,
+            "duplicate_bar": False,
+            "status": "READY",
+            "direction": "BULLISH",
+            "direction_source": "VERTEX_DETECTION_V3",
+            "composite_reference": {"score": -13.95, "confidence": 45.0},
+            "usa_timing_5m_bucket": 401,
+        }
+        self.assertFalse(notice("USA", live_bullish, now_kst=fixed_now))
+        self.assertEqual(len(messages), 1)
 
     def test_startup_direction_uses_live_soxx_direction_not_saved_direction(self):
         messages = []
@@ -773,7 +701,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     "last_confirmed_score": -13.95,
                     "last_confirmed_confidence": 77.0,
                     "last_confirmed_at": "2026-12-09T19:35:00+09:00",
-                    "last_confirmed_direction_source": "VERTEX_DETECTION_V1",
+                    "last_confirmed_direction_source": "VERTEX_DETECTION_V3",
                     "last_confirmed_sample_count": 2,
                     "last_confirmed_sample_bucket": 401,
                 },
@@ -826,8 +754,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         # KOR retains its existing persisted restart snapshot behavior.
         self.assertTrue(notice("KOR", None, now_kst=fixed_now))
         self.assertIn("BEARISH (하락)", messages[0])
-        self.assertIn("저장된 마지막 확정 방향", messages[0])
-        self.assertIn("2026-12-09 15:16:00+09:00", messages[0])
+        self.assertIn("마지막 방향 복원", messages[0])
+        self.assertIn("2026-12-09T15:16:00+09:00", messages[0])
         self.assertIn("-42.76/100", messages[0])
         self.assertEqual(sheet_rows, [])  # KOR startup notices are also excluded.
         self.assertEqual(pending, {"USA"})
@@ -847,7 +775,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "VERTEX_DETECTION_V1",
+            "direction_source": "VERTEX_DETECTION_V3",
             "composite_reference": {"score": -13.95, "confidence": 45.0},
             "usa_direction_confirmation_count": 1,
             "usa_direction_confirmed": False,
@@ -904,7 +832,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "VERTEX_DETECTION_V1",
+            "direction_source": "VERTEX_DETECTION_V3",
             "bar_key": "soxx-20261209-2005",
             "usa_timing_5m_bucket": 400,
             "composite_reference": {"score": -9.43, "confidence": 77.0},
@@ -917,7 +845,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         saved = persisted["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
         self.assertEqual(saved["last_confirmed_score"], -9.43)
-        self.assertEqual(saved["last_confirmed_direction_source"], "VERTEX_DETECTION_V1")
+        self.assertEqual(saved["last_confirmed_direction_source"], "VERTEX_DETECTION_V3")
         self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
         self.assertEqual(saved["last_confirmed_sample_count"], 2)
         self.assertEqual(saved["last_confirmed_sample_bucket"], 401)
@@ -926,7 +854,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(rolled["last_direction"], "WAIT")
         self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
         self.assertEqual(rolled["last_confirmed_score"], -9.43)
-        self.assertEqual(rolled["last_confirmed_direction_source"], "VERTEX_DETECTION_V1")
+        self.assertEqual(rolled["last_confirmed_direction_source"], "VERTEX_DETECTION_V3")
         self.assertEqual(rolled["last_confirmed_sample_count"], 2)
         self.assertEqual(rolled["last_confirmed_sample_bucket"], 401)
 
@@ -977,7 +905,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "VERTEX_DETECTION_V1",
+            "direction_source": "VERTEX_DETECTION_V3",
             "composite_reference": {"score": 12.5, "confidence": 82.0},
             "vertex_detection": {
                 "source_key": "same-structure-key",
