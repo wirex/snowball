@@ -19,6 +19,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
                      "fetch_current_price": lambda ticker, mode=None: 45.67 if ticker == "SOXL" and mode == "USA" else 0.0,
                      "USA_LIVE_QUOTE": {"SOXL": {"price": 45.67, "prior_close": 44.55, "day_change_pct": 2.51, "ts": time.time()}}}
         installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
         return installed["_market_regime_notify_usa_vertex_detection"], messages, logs
 
     @staticmethod
