@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.12.08"
-# USA swing-structure trading is evaluated separately; this six-ETF score remains diagnostic context.
+VERSION = "12.12.09"
+# Vertex Detection V3 owns official KOR/USA direction; this scorer supplies diagnostic reference context only.
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
