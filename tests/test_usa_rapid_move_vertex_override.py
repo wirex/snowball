@@ -133,7 +133,7 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
     def test_runtime_routes_rapid_first_and_keeps_rapid_separate_from_str(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
         start = runtime_source.index("def _market_regime_usa_tick(")
-        end = runtime_source.index("\\ndef usa_market_regime_thread(", start)
+        end = runtime_source.index("\ndef usa_market_regime_thread(", start)
         tick = runtime_source[start:end]
         rapid_gate = tick.index("if auto1_enabled:")
         rapid_eval = tick.index("_market_regime_usa_rapid_move_snapshot(", rapid_gate)
