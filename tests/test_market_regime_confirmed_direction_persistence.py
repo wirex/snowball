@@ -159,7 +159,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
         self.assertIn("[STR V1.1]", self.messages[0])
-        self.assertIn("현재 방향: BULLISH", self.messages[0])
+        self.assertIn("최종 방향: BULLISH", self.messages[0])
         self.assertIn("BULLISH=SOXL 매수 / BEARISH=SOXS 매수", self.messages[0])
         self.assertIn("완료 5분봉", self.messages[0])
         self.assertIn("실제 KIS 주문", self.messages[0])
