@@ -121,7 +121,7 @@ def save_auto_strategy_state(path, auto1_enabled, auto2_enabled):
             os.makedirs(parent, exist_ok=True)
             with open(temp_path, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"))
-                handle.write("\\n")
+                handle.write("\n")
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temp_path, target)
