@@ -237,6 +237,50 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
         self.assertEqual(state["risk_guard"], {"active": True})
         self.assertEqual(state["usa_vertex_process_start_timestamp"], started_at)
 
+    def test_ny_session_date_rollover_preserves_coordinator_but_resets_side_engine_states(self):
+        coordinator = {
+            "coordinator_id": "VERTEX_DIRECTION_COORDINATOR_V1",
+            "last_emitted_direction": "BULLISH",
+            "next_allowed_direction": "BEARISH",
+            "last_signal_key": "bullish-event-7",
+            "sequence": 7,
+        }
+        old_market = {
+            "session_date": "20261211",
+            "last_vertex_pivot_snapshot": {
+                "algorithm": "VERTEX_DETECTION_V3",
+                "symbol": "SOXL",
+                "direction": "BULLISH",
+                "high": {"timestamp": 1_800_000_000, "price": 32.0},
+            },
+            "usa_vertex_coordinator_state": coordinator,
+            "usa_vertex_bullish_state": {
+                "last_inverse_pivot_high": {"timestamp": 1_800_000_000, "price": 32.0}
+            },
+            "usa_vertex_bearish_state": {
+                "last_standard_pivot_low": {"timestamp": 1_800_000_000, "price": 31.0}
+            },
+        }
+        root = {
+            "markets": {"KOR": {}, "USA": old_market},
+            "state_load_error": False,
+            "notifications": {"KOR": None, "USA": None},
+        }
+        with patch.object(runtime, "MARKET_REGIME_STATE", root), \
+             patch.object(runtime, "_market_regime_state_save", lambda: True):
+            new_market = runtime._market_regime_market_state("USA", "20261212")
+
+        self.assertEqual(
+            new_market["usa_vertex_coordinator_state"]["last_emitted_direction"],
+            "BULLISH",
+        )
+        self.assertEqual(
+            new_market["usa_vertex_coordinator_state"]["next_allowed_direction"],
+            "BEARISH",
+        )
+        self.assertNotIn("usa_vertex_bullish_state", new_market)
+        self.assertNotIn("usa_vertex_bearish_state", new_market)
+
     def test_same_process_does_not_reset_fresh_coordinator_and_side_state_again(self):
         started_at = 1_800_000_240.0
         fresh_bar_start = float((int(started_at // 60) + 1) * 60)
