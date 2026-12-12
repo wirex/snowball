@@ -13,6 +13,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
             "version": 1,
             "markets": {"KOR": {}, "USA": {}},
             "notifications": {"KOR": {}, "USA": {}},
+            "file_logs": [],
         }
         messages = []
         namespace = {
@@ -28,7 +29,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
             "send_telegram_message": lambda message, **_kwargs: (
                 messages.append(message) or True
             ),
-            "log_to_file": lambda *_args, **_kwargs: None,
+            "log_to_file": lambda message, *_args, **_kwargs: state["file_logs"].append(str(message)),
             "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
         installed = install_market_regime_runtime(namespace)
@@ -116,79 +117,58 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         notify = installed["_market_regime_notify_direction_change"]
 
         self.assertFalse(notify("USA", self._result(100, "minute-1"), now))
-        self.assertEqual(
-            state["notifications"]["USA"]["telegram_candidate_count"], 1
-        )
-        # A new 1m evaluation in the same completed 5m bucket cannot become sample 2.
+        self.assertEqual(state["notifications"]["USA"]["telegram_candidate_count"], 1)
         self.assertFalse(notify("USA", self._result(100, "minute-2"), now))
-        self.assertEqual(
-            state["notifications"]["USA"]["telegram_candidate_count"], 1
-        )
+        self.assertEqual(state["notifications"]["USA"]["telegram_candidate_count"], 1)
 
         self.assertTrue(notify("USA", self._result(101, "minute-3"), now))
-        self.assertEqual(len(messages), 1)
-        self.assertIn("서로 다른 연속 완료 5분봉 2개", messages[0])
-        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
+        self.assertEqual(messages, [])
+        self.assertTrue(any("[DIRECTION TIMING — FILE LOG ONLY]" in line for line in state["file_logs"]))
+        self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
 
     def test_partial_sample_breaks_confirmation_and_never_sends(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
 
         self.assertFalse(
-            notify(
-                "USA",
-                self._result(100, "minute-1", status="PARTIAL", score=24.0),
-                now,
-            )
+            notify("USA", self._result(100, "minute-1", status="PARTIAL", score=24.0), now)
         )
-        self.assertEqual(
-            state["notifications"]["USA"]["telegram_candidate_count"], 0
-        )
+        self.assertEqual(state["notifications"]["USA"]["telegram_candidate_count"], 0)
         self.assertFalse(notify("USA", self._result(101, "minute-2"), now))
-        self.assertEqual(messages, [])
+        self.assertEqual(state["notifications"]["USA"]["telegram_candidate_count"], 1)
         self.assertTrue(notify("USA", self._result(102, "minute-3"), now))
-        self.assertEqual(len(messages), 1)
+
+        self.assertEqual(messages, [])
+        self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
 
     def test_low_six_etf_reference_score_does_not_block_soxx_direction_alert(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
 
-        self.assertFalse(
-            notify("USA", self._result(100, "minute-1", score=2.5), now)
-        )
-        self.assertEqual(
-            state["notifications"]["USA"]["telegram_candidate_count"], 1
-        )
+        self.assertFalse(notify("USA", self._result(100, "minute-1", score=2.5), now))
+        self.assertEqual(state["notifications"]["USA"]["telegram_candidate_count"], 1)
         self.assertTrue(notify("USA", self._result(101, "minute-2", score=-1.0), now))
-        self.assertEqual(len(messages), 1)
-        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
 
+        # V3 direction timing is diagnostic; actionable trade events own Telegram.
+        self.assertEqual(messages, [])
+        self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
 
     def test_direction_reversal_requires_two_new_consecutive_5m_bars(self):
-        installed, _state, messages, now = self._build_runtime()
+        installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
 
         self.assertFalse(notify("USA", self._result(100, "m1"), now))
         self.assertTrue(notify("USA", self._result(101, "m2"), now))
-        self.assertEqual(len(messages), 1)
-
         self.assertFalse(
-            notify(
-                "USA",
-                self._result(102, "m3", direction="BEARISH", score=-21.0),
-                now,
-            )
+            notify("USA", self._result(102, "m3", direction="BEARISH", score=-21.0), now)
         )
-        self.assertEqual(len(messages), 1)
         self.assertTrue(
-            notify(
-                "USA",
-                self._result(103, "m4", direction="BEARISH", score=-22.0),
-                now,
-            )
+            notify("USA", self._result(103, "m4", direction="BEARISH", score=-22.0), now)
         )
-        self.assertEqual(len(messages), 2)
-        self.assertIn("매도 타이밍 확정", messages[1])
+
+        self.assertEqual(messages, [])
+        self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
+        self.assertTrue(any("BEARISH 2/2 완료" in line for line in state["file_logs"]))
 
     def test_gap_in_5m_buckets_restarts_confirmation_at_one(self):
         installed, state, messages, now = self._build_runtime()
@@ -196,11 +176,11 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
 
         self.assertFalse(notify("USA", self._result(100, "m1"), now))
         self.assertFalse(notify("USA", self._result(102, "m2"), now))
-        self.assertEqual(
-            state["notifications"]["USA"]["telegram_candidate_count"], 1
-        )
+        self.assertEqual(state["notifications"]["USA"]["telegram_candidate_count"], 1)
         self.assertTrue(notify("USA", self._result(103, "m3"), now))
-        self.assertEqual(len(messages), 1)
+
+        self.assertEqual(messages, [])
+        self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
 
 
 if __name__ == "__main__":
