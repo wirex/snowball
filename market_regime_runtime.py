@@ -5700,9 +5700,9 @@ def _market_regime_usa_rapid_status_message(result, now_kst=None):
     status = str(result.get("status") or "WAIT").upper()
     reason = str(strategy.get("reason") or result.get("reason") or "급등락 신호 대기")
     price = _safe_float(rapid.get("price") or rapid.get("latest_completed_1m_close"), None)
-    price_text = f"\${price:,.2f}" if price is not None and price > 0 else "N/A"
+    price_text = f"${price:,.2f}" if price is not None and price > 0 else "N/A"
     candidate = f"{entry.get('direction')} → {entry.get('ticker')} BUY" if entry.get("direction") else "새 RAPID 신호 대기"
-    return "\\n".join([
+    return "\n".join([
         f"{light} [USA] [DIRECTION] [RAPID MOVE] 최종 방향: {label}",
         f"• 알고리즘: {USA_RAPID_MOVE_V1_ID} | 상태: {status} | 감지: {category}",
         f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST | SOXL 완료 1분봉: {int(_safe_float(rapid.get('completed_1m_count'), 0.0))}개",
@@ -5719,7 +5719,7 @@ def _market_regime_usa_rapid_status_message(result, now_kst=None):
 def _market_regime_usa_auto_disabled_status_message(result, now_kst=None):
     """Explain why both USA strategy selectors are inactive."""
     now_kst = _as_kst_datetime(now_kst)
-    return "\\n".join([
+    return "\n".join([
         "🟡 [USA] [DIRECTION] [AUTO STRATEGY SWITCHES] 두 알고리즘 OFF — WAIT",
         f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
         "• AUTO1/RAPID: OFF | /auto on 또는 /auto1 on",
