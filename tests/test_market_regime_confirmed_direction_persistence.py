@@ -48,8 +48,14 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
             "log_event_keepalive": lambda *_args, **_kwargs: None,
             "KOR_HOLIDAYS": set(),
         }
+        self.namespace["MARKET_REGIME_STATE"] = self.state
+        self.namespace["MARKET_REGIME_STATE_LOCK"] = __import__("threading").RLock()
         self.installed = install_market_regime_runtime(self.namespace)
         self.namespace.update(self.installed)
+        # Rebind test state callbacks after installation of production functions.
+        self.namespace["MARKET_REGIME_STATE"] = self.state
+        self.namespace["_market_regime_state_load"] = lambda: self.state
+        self.namespace["_market_regime_state_save"] = lambda: True
         self.record = self.installed["_market_regime_record_confirmed_direction"]
         self.startup_notice = self.installed["_market_regime_startup_direction_notice"]
 
@@ -173,7 +179,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("[STR V1.1]", self.messages[0])
+        self.assertIn("공식 기준: STR V1.1", self.messages[0])
         self.assertIn("최종 방향: BULLISH", self.messages[0])
         self.assertIn("BULLISH=SOXL 매수 / BEARISH=SOXS 매수", self.messages[0])
         self.assertIn("완료 5분봉", self.messages[0])
