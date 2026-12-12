@@ -22,8 +22,8 @@ class AutoOnNoticeTests(unittest.TestCase):
             "[KOR] 포지션: SETTING CLOSE 시각 + 10분 청산 규칙 적용",
             "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
             "[USA] GAP: KST 09:00~10:00 (서머타임) / 10:00~11:00 (표준시) 자동주문 중단",
-            "[USA] 청산: 매일 KST 05:50~06:00 보유분 전량 청산 (실제 자동청산은 /auto ON 필요)",
-            "[공통] 기존 보유분: AUTO ON 후 첫 유효한 확정 방향과 반대이면 즉시 매도 우선",
+            "[USA] 청산1: KST 05:50~06:00 보유분 전량 청산",
+            "[공통] 기존 보유분은 AUTO ON 직후 최신 잔고와 대조하며, 방향이 일치하면 유지하고 반대면 3분간 유지 후 방향이 계속 반대일 때만 전환",
             "선택된 시장 없음",
         )
         for phrase in required:
@@ -51,7 +51,8 @@ class AutoOnNoticeTests(unittest.TestCase):
         stop_thread = SERVER_SOURCE[stop_start:] if stop_end < 0 else SERVER_SOURCE[stop_start:stop_end]
         self.assertNotIn("STOP_ARM_TS", stop_thread)
         self.assertNotIn("[STOP_ARM]", stop_thread)
-        self.assertNotIn("if is_observation_mode():", stop_thread)
+        # AUTO OFF blocks broker risk polling; AUTO ON evaluates the emergency stop immediately.
+        self.assertIn("if is_observation_mode():", stop_thread)
         self.assertIn("_execute_stop_loss_order(", stop_thread)
         self.assertIn('LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)', stop_thread)
 
@@ -71,9 +72,9 @@ class AutoOnNoticeTests(unittest.TestCase):
         off_start = TELEGRAM_SOURCE.index('        elif arg in ("off", "false"')
         off_end = TELEGRAM_SOURCE.index("        else:", off_start)
         off_notice = TELEGRAM_SOURCE[off_start:off_end]
-        self.assertIn('f"{_auto_on_direction_light()} 자동매매 OFF — KIS 자동주문만 차단', off_notice)
-        self.assertIn("시장 감시·방향 분석·HH/HL·LH/LL·BOS 판정은 계속 수행합니다.", off_notice)
-        self.assertIn("Telegram 알림·워크시트 기록·KIS 잔고/체결 대조도 계속 수행합니다.", off_notice)
+        self.assertIn('f"{_auto_on_direction_light()} 자동매매 OFF — 자동 KIS 계좌/거래 작업 차단', off_notice)
+        self.assertIn("시장 시세/분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속됩니다.", off_notice)
+        self.assertIn("자동 잔고조회·자동주문·자동 체결/미체결 대조·자동주문 취소를 중단합니다.", off_notice)
         self.assertIn("apply_direction_light=False", off_notice)
         self.assertNotIn("🤖", off_notice)
         self.assertIn("_auto_on_direction_light()", off_notice)
