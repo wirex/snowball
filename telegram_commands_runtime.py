@@ -802,7 +802,7 @@ def handle_telegram_command(text, chat_id):
             )
             auto_header = (
                 f"🤖{_auto_on_direction_light()} 자동매매: ON"
-                if auto_on else f"🤖{_auto_on_direction_light()} 자동매매: OFF"
+                if auto_on else f"{_auto_on_direction_light()} 자동매매: OFF"
             )
             send_telegram_message(
                 auto_header + "\n"
