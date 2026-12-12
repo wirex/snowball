@@ -33,18 +33,17 @@ def _rapid_down(timestamp=1_800_000_240):
 
 
 class USARapidMoveVertexOverrideTests(unittest.TestCase):
-    def test_rapid_move_override_is_evaluated_before_vertex_v3(self):
+    def test_rapid_move_is_passed_to_both_independent_engines_through_coordinator(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
         start = runtime_source.index("def _market_regime_usa_vertex_detection_snapshot(")
         end = runtime_source.index("def _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime_source[start:end]
         rapid_eval = snapshot.index("evaluate_usa_rapid_move(bars_1m")
-        rapid_override = snapshot.index("_market_regime_usa_rapid_move_strategy_signal(")
-        rapid_return = snapshot.index("if isinstance(rapid_signal, dict):")
-        vertex_v3 = snapshot.index("analyze_usa_vertex_detection(")
-        self.assertLess(rapid_eval, rapid_override)
-        self.assertLess(rapid_override, rapid_return)
-        self.assertLess(rapid_return, vertex_v3)
+        split_analysis = snapshot.index("analyze_usa_vertex_detection(")
+        rapid_argument = snapshot.index("rapid_move=rapid_move", split_analysis)
+        self.assertLess(rapid_eval, split_analysis)
+        self.assertLess(split_analysis, rapid_argument)
+        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", snapshot)
 
     def test_seven_bar_state_log_emits_kst_ohlc_candle_and_close_states(self):
         rows = [
