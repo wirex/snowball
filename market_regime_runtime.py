@@ -1187,7 +1187,7 @@ def _market_regime_usa_vertex_direction_result(result):
     output["reason"] = str(
         vertex_signal.get("market_direction_reason")
         or vertex_signal.get("reason")
-        or "SOXL 1분봉 7개(좌4·우3) 역피봇 검출 및 종가 기준선 판정 대기"
+        or "SOXL 1분봉 6개(좌4·우2) 역피봇 검출 및 종가 기준선 판정 대기"
     )
     return output
 
@@ -1284,7 +1284,7 @@ def _market_regime_status_message(
             else:
                 progress = (
                     "• 진입 단계: 역피봇 고점·정피봇 저점 비교 대기 — "
-                    + str(vertex.get("reason") or "완료 1분봉 7개(좌4·우3) 피봇 확정 대기")
+                    + str(vertex.get("reason") or "완료 1분봉 6개(좌4·우2) 피봇 확정 대기")
                 )
         previous_pivot = vertex.get("previous_pivot_high")
         latest_pivot = vertex.get("latest_pivot_high")
@@ -1298,6 +1298,8 @@ def _market_regime_status_message(
         latest_low_price = _safe_float((latest_pivot_low or {}).get("price"), None)
         previous_low_text = f"{previous_low_price:,.4f}" if previous_low_price is not None else "N/A"
         latest_low_text = f"{latest_low_price:,.4f}" if latest_low_price is not None else "N/A"
+        direction_threshold = _safe_float(vertex.get("minimum_direction_change_pct"), 0.20)
+        reversal_threshold = _safe_float(vertex.get("min_pivot_reversal_pct"), 0.25)
         lines = [
             f"{direction_light} [USA] [DIRECTION] [DECISION ENGINE] [VERTEX DETECTION] 최종 방향: {labels.get(direction, direction)}",
             f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
@@ -1310,10 +1312,10 @@ def _market_regime_status_message(
             f"• 역피봇 고점 비교: 이전 {previous_text} → 최신 {latest_text}",
             f"• 정피봇 저점 비교: 이전 {previous_low_text} → 최신 {latest_low_text}",
             f"• 6개 ETF 통합 점수(참고용): {score_text} | 참고 모델 방향: {reference_direction} | 합의도: {reference_confidence_text} — 공식 방향 판정에는 미반영",
-            "• 공식 기준: 역피봇 고점 상승 ≥0.30%=BULLISH | 정피봇 저점 하락 ≥0.30%=BEARISH (두 피봇 모두 완료 1분봉 좌4·우3 확정)",
+            f"• 공식 기준: 역피봇 고점 상승 ≥{direction_threshold:.2f}%=BULLISH | 정피봇 저점 하락 ≥{direction_threshold:.2f}%=BEARISH (반전/반등 {reversal_threshold:.2f}%, 좌4·우2)",
             (
                 f"• SOXL 데이터: 완료 1분봉 {vertex_signal.get('soxl_completed_1m_count', 'N/A')}개 "
-                f"| 피봇 확인 좌4(후보 포함)·우3 "
+                f"| 피봇 확인 좌4(후보 포함)·우2 "
                 f"| 최신 1분봉 시각 {vertex_signal.get('soxl_completed_bar_timestamp') or vertex_signal.get('soxl_completed_1m_timestamp') or 'N/A'}"
                 + (
                     f" | 최신 완료봉 지연 {float(vertex_signal.get('soxl_completed_1m_age_sec')):.0f}초"
@@ -1324,7 +1326,7 @@ def _market_regime_status_message(
             (
                 f"• 구조 돌파 확인: {vertex.get('trigger_type')} | 기준가={_safe_float(vertex.get('breakout_level'), 0.0):,.4f}"
                 if vertex.get("breakout_confirmed") else
-                "• 구조 판정: 역피봇 고점 상승 ≥0.30%=BULLISH | 정피봇 저점 하락 ≥0.30%=BEARISH | 두 피봇 모두 좌4·우3 완료봉으로 확정"
+                f"• 구조 판정: 역피봇 고점 상승 ≥{direction_threshold:.2f}%=BULLISH | 정피봇 저점 하락 ≥{direction_threshold:.2f}%=BEARISH | 반전/반등 {reversal_threshold:.2f}% · 좌4·우2"
             ),
             "• 항목별 ETF 점수 (참고용 — 최종 방향 및 주문 판정에 미반영)",
             "• 참고 점수 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
@@ -1340,6 +1342,9 @@ def _market_regime_status_message(
         latest_high = vertex.get("latest_pivot_high")
         previous_low = vertex.get("previous_pivot_low")
         latest_low = vertex.get("latest_pivot_low")
+
+        direction_threshold = _safe_float(vertex.get("minimum_direction_change_pct"), 0.15)
+        reversal_threshold = _safe_float(vertex.get("min_pivot_reversal_pct"), 0.18)
 
         def _kor_pivot_text(item):
             if not isinstance(item, dict):
@@ -1358,7 +1363,7 @@ def _market_regime_status_message(
         else:
             official_basis = "WAIT — 완료 1분봉 피봇 확정 대기"
             target = "관망"
-            trade_action = "좌4·우3 완료봉 구조 확정 대기"
+            trade_action = "좌4·우2 완료봉 구조 확정 대기"
 
         if entry_direction in {"BULLISH", "BEARISH"}:
             progress = f"• 신호: {entry_direction} 신규 확정 — {target} 매수(BUY)"
@@ -1374,7 +1379,7 @@ def _market_regime_status_message(
             progress,
             f"• 역피봇 고점: {_kor_pivot_text(previous_high)} → {_kor_pivot_text(latest_high)}",
             f"• 정피봇 저점: {_kor_pivot_text(previous_low)} → {_kor_pivot_text(latest_low)}",
-            "• 판정 기준: KODEX 200 완료 1분봉 7개 구조(좌4·우3), 종가 기준 0.30% 반전/반등, 주요 꼭지점 최소 5분 간격",
+            f"• 판정 기준: KODEX 200 완료 1분봉 6개 구조(좌4·우2), 종가 반전/반등 {reversal_threshold:.2f}%, 피봇 간 방향 변화 {direction_threshold:.2f}%, 최소 간격 3분",
             "• 급변 기준: 완료 1분봉 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% — V3 방향 조정기를 통과한 신호만 인정",
             f"• KODEX 200 데이터: 완료 1분봉 {vertex_signal.get('completed_1m_bar_count', 'N/A')}개 | 최신 봉 {vertex_signal.get('completed_1m_bar_timestamp') or 'N/A'} | 지연 {_safe_float(vertex_signal.get('completed_1m_bar_age_sec'), 0.0):.0f}초",
             f"• 점수 엔진은 참고용: {score_text} | 참고 방향={reference.get('direction', 'N/A')} | 합의도={_safe_float(reference.get('confidence'), 0.0):.0f}% — 공식 방향·주문 판정에는 미반영",
@@ -2326,7 +2331,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             f"{action_icon} [KOR] [DIRECTION] [VERTEX DETECTION V3] {direction} 방향 확정",
             f"• 공식 기준: {structure_label}",
             f"• 신호: {target_name} ({target_ticker}) 매수(BUY)",
-            f"• 확인 방식: {event_label} | 완료 1분봉 7개 구조(좌4·우3) | 반전/반등 0.30% | 주요 꼭지점 간격 5분",
+            f"• 확인 방식: {event_label} | 완료 1분봉 6개 구조(좌4·우2) | 피봇 간격 3분",
             "• 급변 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% — 양방향 엔진과 방향 조정기 통과 필요",
             switch_line,
             _market_regime_timing_price_line("KOR", direction, now_kst=now_kst),
@@ -2616,7 +2621,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                     "• 아래 본문은 SOXL Vertex Detection V3의 마지막 공식 방향 상태입니다.",
                     "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
                     saved_message,
-                    "• 현재 공식 기준: 새 확정 역피봇 고점 상승=BULLISH | 새 확정 정피봇 저점 하락=BEARISH (SOXL 완료 1분봉 좌4·우3)",
+                    "• 현재 공식 기준: 새 확정 역피봇 고점 상승=BULLISH | 새 확정 정피봇 저점 하락=BEARISH (SOXL 완료 1분봉 좌4·우2)",
                 ])
                 if len(restore_message) > 3900:
                     restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
@@ -2725,7 +2730,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         if mode in wait_sent:
             return False
         guidance = (
-            "• 공식 방향: SOXL 완료 1분봉의 확정 피봇 비교 (좌4·우3)\n"
+            "• 공식 방향: SOXL 완료 1분봉의 확정 피봇 비교 (좌4·우2)\n"
             "• BULLISH: 새로 확정된 역피봇 고점이 이전 역피봇 고점보다 높을 때\n"
             "• BEARISH: 새로 확정된 정피봇 저점이 이전 정피봇 저점보다 낮을 때\n"
             if mode == "USA"
@@ -3804,7 +3809,7 @@ def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
         vertex = {
             "algorithm": "VERTEX_DETECTION_V3",
             "symbol": "069500",
-            "timeframe": "1M_4L_3R",
+            "timeframe": "1M_4L_2R",
             "direction": "WAIT",
             "previous_direction": previous_direction or "WAIT",
             "last_confirmed_direction": previous_direction or "WAIT",
@@ -3878,9 +3883,9 @@ def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
     latest_ts = _safe_float(latest_1m.get("timestamp"), 0.0)
     age = max(0.0, now_ts - (latest_ts + 60.0)) if latest_ts > 0 else 999999.0
     reported_age = _safe_float(index_etf.get("age_sec"), age)
-    if count < 7:
+    if count < 6:
         return _wait(
-            f"KODEX 200 재시작 이후 완료 1분봉 부족({count}/7) — 좌4·우3 구조 확정 대기",
+            f"KODEX 200 재시작 이후 완료 1분봉 부족({count}/6) — 좌4·우2 구조 확정 대기",
             {"one_minute_count": count, "latest_1m_timestamp": latest_ts},
         )
     if latest_ts <= 0.0 or age > KOR_VERTEX_MAX_BAR_AGE_SEC or reported_age > KOR_VERTEX_MAX_BAR_AGE_SEC:
@@ -3914,9 +3919,14 @@ def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
         rapid_move["reason"] = str(rapid_move.get("reason") or "").replace(
             "SOXL", "KODEX 200"
         )
-    reversal_pct = _safe_float(live_config.get("VERTEX_REVERSAL_PERCENT"), 0.30)
+    reversal_pct = _safe_float(live_config.get("KOR_VERTEX_REVERSAL_PERCENT"), 0.18)
     if not 0.05 <= reversal_pct <= 5.0:
-        reversal_pct = 0.30
+        reversal_pct = 0.18
+    direction_change_pct = _safe_float(
+        live_config.get("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.15
+    )
+    if not 0.05 <= direction_change_pct <= 5.0:
+        direction_change_pct = 0.15
 
     direction_signal = analyze_usa_vertex_detection(
         bars_1m,
@@ -3935,6 +3945,7 @@ def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
         bearish_enabled=_enabled("KOR_VERTEX_BEARISH_ENABLED"),
         rapid_move=rapid_move,
         min_pivot_reversal_pct=reversal_pct,
+        min_direction_change_pct=direction_change_pct,
     )
 
     def _translate(value):
@@ -3974,7 +3985,7 @@ def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
     vertex.update({
         "algorithm": "VERTEX_DETECTION_V3",
         "symbol": "069500",
-        "timeframe": "1M_4L_3R",
+        "timeframe": "1M_4L_2R",
         "direction": direction,
         "last_confirmed_direction": (
             direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "WAIT"
@@ -3992,7 +4003,7 @@ def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
         "symbol": "069500",
         "version": 1,
         "direction_architecture": "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR",
-        "timeframe": "1M_4L_3R",
+        "timeframe": "1M_4L_2R",
         "cycle_key": session_date,
         "direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction,
         "high": vertex.get("latest_pivot_high"),
@@ -5027,7 +5038,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             isinstance(saved_snapshot, dict)
             and str(saved_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V3"
             and str(saved_snapshot.get("symbol") or "").upper() == "SOXL"
-            and str(saved_snapshot.get("timeframe") or "") == "1M_4L_3R"
+            and str(saved_snapshot.get("timeframe") or "") == "1M_4L_2R"
         )
         else {}
     )
@@ -5092,7 +5103,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
             )
         vertex = {
             "algorithm": "VERTEX_DETECTION_V3",
-            "timeframe": "1M_4L_3R",
+            "timeframe": "1M_4L_2R",
             "ready": False,
             "direction": "WAIT",
             "previous_direction": previous_direction or "WAIT",
@@ -5194,11 +5205,11 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     rapid_move = evaluate_usa_rapid_move(bars_1m, now_ts=now_ts)
     count = len(bars_1m)
     latest_1m = bars_1m[-1] if count and isinstance(bars_1m[-1], dict) else {}
-    minimum_bars = 7
+    minimum_bars = 6
     if count < minimum_bars:
         return _wait(
             f"SOXL 완료 1분봉 부족({count}/{minimum_bars}) — "
-            "재시작 이후 새 분봉만 사용 — 역피봇 고점·정피봇 저점 확정은 좌4·우3 필요",
+            "재시작 이후 새 분봉만 사용 — 역피봇 고점·정피봇 저점 확정은 좌4·우2 필요",
             diagnostics={"one_minute_count": count, "latest_1m_timestamp": latest_1m.get("timestamp")},
         )
     stamp_1m = _safe_float(latest_1m.get("timestamp"), 0.0)
@@ -5239,7 +5250,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         soxl_price=price,
         source_key=source_key,
         min_pivot_reversal_pct=_safe_float(
-            live_config.get("VERTEX_REVERSAL_PERCENT"), 0.3
+            live_config.get("USA_VERTEX_REVERSAL_PERCENT", live_config.get("VERTEX_REVERSAL_PERCENT")), 0.25
+        ),
+        min_direction_change_pct=_safe_float(
+            live_config.get("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.20
         ),
         bullish_state=bullish_engine_state,
         bearish_state=bearish_engine_state,
@@ -5277,7 +5291,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
     vertex.update({
         "algorithm": "VERTEX_DETECTION_V3",
         "direction_architecture": "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR",
-        "timeframe": "1M_4L_3R",
+        "timeframe": "1M_4L_2R",
         "direction": direction,
         "last_confirmed_direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "WAIT",
         "completed_1m_bar_count": count,
@@ -5335,7 +5349,7 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         "symbol": "SOXL",
         "version": 5,
         "direction_architecture": "INDEPENDENT_BULLISH_ENGINE__INDEPENDENT_BEARISH_ENGINE__COORDINATOR",
-        "timeframe": "1M_4L_3R",
+        "timeframe": "1M_4L_2R",
         "cycle_key": str(cycle_key),
         "direction": direction if direction in {"BULLISH", "BEARISH"} else previous_direction or "",
         "high": dict(latest_vertex_high) if isinstance(latest_vertex_high, dict) else None,
@@ -5670,15 +5684,15 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
             f"• 알림 유형: 새 {pivot_name} 확정"
         ),
         "• 알고리즘: VERTEX_DETECTION_V3",
-        "• 기준: 완료 1분봉 7개 | 좌측 4개(후보 봉 포함) + 우측 3개 완료 후 피봇 확정",
+        "• 기준: 완료 1분봉 6개 | 좌측 4개(후보 봉 포함) + 우측 2개 완료 후 피봇 확정",
         f"• 이전 {pivot_name}: {previous_price:,.4f}",
         f"• 새 {pivot_name}: {latest_price:,.4f}",
         f"• 비교 결과: {comparison} ({change_pct:+.4f}%)",
         f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
         f"• 매매 방향: {action}",
-        f"• 중간 제어장치: {USA_VERTEX_COORDINATOR_ID} | 다음 허용 신호: {next_allowed_direction} 엔진만 활성",
+        f"• 중간 제어장치: {USA_VERTEX_COORDINATOR_ID} | 양쪽 엔진 관측 중, 다음 공식 신호만 {next_allowed_direction} 허용",
         f"• SOXL 참고 시세: {quote_text}",
-        "• 공식 기준: 역피봇 고점 상승 ≥0.30%=BULLISH | 정피봇 저점 하락 ≥0.30%=BEARISH",
+        f"• 공식 기준: 피봇 간 방향 변화 { _safe_float(vertex.get('minimum_direction_change_pct'), 0.20):.2f}% | 반전/반등 { _safe_float(vertex.get('min_pivot_reversal_pct'), 0.25):.2f}% | 좌4·우2 · 3분 간격",
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
     ])
     logger = globals().get("log_to_file")
@@ -5991,7 +6005,7 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
             "algorithm": "VERTEX_DETECTION_V3",
             "symbol": "SOXL",
             "version": 4,
-            "timeframe": "1M_4L_3R",
+            "timeframe": "1M_4L_2R",
             "direction": str(signal.get("market_direction") or "WAIT").upper(),
             "pattern": "VERTEX",
             "high": dict(latest_vertex_high) if isinstance(latest_vertex_high, dict) else None,
@@ -6300,9 +6314,9 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "새 정피봇 저점 0.30% 이상 하락 확정 — SOXL 매도 후 SOXS 순방향 전환"
+                    "새 정피봇 저점 하락 확정 — SOXL 매도 후 SOXS 순방향 전환"
                     if event_direction == "BEARISH"
-                    else "새 역피봇 고점 0.30% 이상 상승 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                    else "새 역피봇 고점 상승 확정 — SOXS 매도 후 SOXL 순방향 전환"
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )

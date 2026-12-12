@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.12.09"
+VERSION = "12.12.10"
 # Vertex Detection V3 owns official KOR/USA direction; this scorer supplies diagnostic reference context only.
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10

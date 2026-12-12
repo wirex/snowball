@@ -113,7 +113,7 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(len(self.messages), 1)
         self.assertIn("재시작 후 방향 확인 대기", self.messages[0])
         self.assertIn("현재 방향: WAIT", self.messages[0])
-        self.assertIn("SOXL 완료 1분봉의 확정 피봇 비교 (좌4·우3)", self.messages[0])
+        self.assertIn("SOXL 완료 1분봉의 확정 피봇 비교 (좌4·우2)", self.messages[0])
         self.assertNotIn("현재 방향: BEARISH", self.messages[0])
         self.assertFalse(self.config["_STARTUP_DIRECTION_NOTICE_PENDING"])
 
