@@ -76,20 +76,19 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertTrue(notify(self._signal(), {}))
         self.assertEqual(messages, [])
 
-    def test_usa_startup_and_direction_only_updates_are_file_log_only(self):
+    def test_usa_startup_status_is_sent_once_but_pivot_observation_stays_file_only(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef ", startup_start + 1)
         startup = source[startup_start:startup_end]
         self.assertIn("send_telegram_message(", startup)
-        self.assertIn('pending.discard("USA")', startup)
+        self.assertIn("pending.discard(mode)", startup)
+        self.assertIn("VERTEX_DETECTION_V3", startup)
+        self.assertIn("BULLISH", startup)
+        self.assertIn("BEARISH", startup)
+        self.assertNotIn("usa_consecutive_5m_sample", source)
+        self.assertNotIn("USA_TIMING_CONFIRM_BARS", source)
 
-        timing_start = source.index("def _market_regime_notify_direction_change(")
-        timing_end = source.index("\ndef ", timing_start + 1)
-        timing = source[timing_start:timing_end]
-        self.assertIn("send_telegram_message(message", timing)
-        self.assertIn("usa_consecutive_5m_sample", timing)
-        self.assertIn("USA_TIMING_CONFIRM_BARS", source)
 
     def test_startup_direction_notices_match_v3_pivot_rules(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -99,9 +98,6 @@ class UsaVertexNoticeTests(unittest.TestCase):
 
         self.assertIn("새로 확정된 역피봇 고점이 이전 역피봇 고점보다 높을 때", startup)
         self.assertIn("새로 확정된 정피봇 저점이 이전 정피봇 저점보다 낮을 때", startup)
-        self.assertIn("새 확정 역피봇 고점 상승=BULLISH", startup)
-        self.assertIn("새 확정 정피봇 저점 하락=BEARISH", startup)
-        self.assertIn("stale_bearish_criteria", startup)
         self.assertNotIn("이전 확정 역피봇 가격 아래로 내려왔을 때", startup)
         self.assertNotIn("기준선 종가 하향 이탈=BEARISH", startup)
 

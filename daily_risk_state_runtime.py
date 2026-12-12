@@ -2,7 +2,7 @@
 
 The trading engine keeps its active daily counters in server.py globals for
 backwards compatibility. This module snapshots those globals together with
-market-scoped equity baselines and re-entry/whipsaw guards so a process restart
+market-scoped equity baselines and re-entry safeguards so a process restart
 cannot silently reset the day's risk limits.
 """
 from __future__ import annotations
@@ -137,17 +137,7 @@ def save_daily_risk_state(mode=None, reason="UPDATE", reset_invalid=False):
     reentry_state = _daily_risk_dict(
         _daily_risk_dict(REENTRY_WAIT_STATE).get(market)
     )
-    whipsaw_map = _daily_risk_dict(LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE"))
-    whipsaw_state = _daily_risk_dict(whipsaw_map.get(market))
-    pending = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING")
-    if isinstance(pending, dict):
-        pending = dict(pending)
-    elif isinstance(pending, list):
-        pending = list(pending)
-    elif isinstance(pending, set):
-        pending = sorted(str(item) for item in pending)
-    else:
-        pending = bool(pending)
+
 
     record = {
         "session_date": today,
@@ -166,12 +156,6 @@ def save_daily_risk_state(mode=None, reason="UPDATE", reset_invalid=False):
         },
         "stop_loss_cooldowns": cooldowns,
         "reentry_wait": reentry_state,
-        "ema520_whipsaw_guard": whipsaw_state,
-        "ema520_liquidation_pending": pending,
-        "ema520_buy_block": bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK")),
-        "ema520_buy_block_reason": str(
-            LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK_REASON") or ""
-        ),
         "equity": equity,
     }
 
@@ -270,21 +254,7 @@ def restore_daily_risk_state(mode=None):
     reentry_map[market] = _daily_risk_dict(record.get("reentry_wait"))
     REENTRY_WAIT_STATE = reentry_map
 
-    whipsaw_map = _daily_risk_dict(LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE"))
-    whipsaw_map[market] = _daily_risk_dict(record.get("ema520_whipsaw_guard"))
-    LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = whipsaw_map
 
-    pending = record.get("ema520_liquidation_pending", False)
-    if isinstance(pending, (dict, list)):
-        pending = pending.copy()
-    LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = pending
-    LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = bool(record.get("ema520_buy_block"))
-    if record.get("ema520_buy_block_reason"):
-        LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK_REASON"] = str(
-            record.get("ema520_buy_block_reason")
-        )
-    else:
-        LIVE_CONFIG.pop("EMA520_WHIPSAW_BUY_BLOCK_REASON", None)
 
     equity = record.get("equity")
     if not isinstance(equity, dict):

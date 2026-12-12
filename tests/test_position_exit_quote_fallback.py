@@ -14,14 +14,14 @@ class UsaDecisionExitQuoteFallbackTests(unittest.TestCase):
         block = SOURCE[start:end]
         self.assertIn('best_bid, _best_ask = fetch_usa_bid_ask(ticker)', block)
         normalized_block = " ".join(block.split())
-        self.assertIn('latest_price = float( fetch_current_price(ticker, mode="USA") or 0.0 )', normalized_block)
+        self.assertIn('fetch_current_price(ticker, mode="USA")', normalized_block)
         self.assertIn('sell_price_source = "LAST_FALLBACK"', block)
         self.assertNotIn('if not bid or float(bid) <= 0:', block)
         self.assertIn('유효한 매도 가격 확인 후 재시도', block)
 
-    def test_flash_crash_exit_keeps_bid1_based_aggressive_price(self):
-        self.assertIn('usa_sell_price = float(usa_flash_crash_limit_price)', SOURCE)
-        self.assertIn('FLASH_CRASH_BID1_MINUS_TICK', SOURCE)
+    def test_non_v3_flash_crash_execution_path_is_removed(self):
+        self.assertNotIn("flash_crash", SOURCE.lower())
+        self.assertIn('sell_price_source = "LAST_FALLBACK"', SOURCE)
 
     def test_failed_exit_logs_broker_status_and_reason(self):
         self.assertIn('[DECISION EXIT ORDER NOT CONFIRMED]', SOURCE)

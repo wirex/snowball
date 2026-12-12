@@ -5,6 +5,8 @@ from unittest.mock import patch
 import vertex_bullish_engine as bullish_engine
 import vertex_bearish_engine as bearish_engine
 from vertex_direction_coordinator import (
+    analyze_kor_vertex_detection_split,
+    analyze_usa_vertex_detection_split,
     coordinate_direction_signals,
     default_coordinator_state,
 )
@@ -25,6 +27,116 @@ def event(direction, key, timestamp):
 
 
 class IndependentVertexEngineTests(unittest.TestCase):
+    def test_kor_wrapper_emits_kor_signal_and_routes_bullish_to_069500(self):
+        import vertex_direction_coordinator as coordinator_module
+
+        def result(engine_id, direction, enabled, event_value=None):
+            return {
+                "engine_id": engine_id,
+                "direction": direction,
+                "configured_enabled": enabled,
+                "active": enabled,
+                "event": event_value,
+                "state": {},
+                "pivot_history": [],
+                "previous_pivot": None,
+                "latest_pivot": None,
+                "observed_pivot_count": 0,
+                "last_eligible_pivot_timestamp": 400.0 if event_value else None,
+                "reason": "test",
+            }
+
+        bullish_event = {
+            "direction": "BULLISH",
+            "signal_key": "069500:BULLISH:400",
+            "timestamp": 400.0,
+            "reason": "higher inverse pivot",
+            "event_type": "CONFIRMED_PIVOT",
+            "trigger_type": "HIGHER_INVERSE_PIVOT",
+            "previous_pivot": pivot(100, 100.0),
+            "latest_pivot": pivot(400, 100.5),
+            "change_pct": 0.5,
+        }
+        with patch.object(
+            coordinator_module, "analyze_bullish_engine",
+            side_effect=lambda *args, **kwargs: result(
+                "VERTEX_BULLISH_ENGINE_V3", "BULLISH",
+                kwargs["enabled"], bullish_event if kwargs["enabled"] else None,
+            ),
+        ), patch.object(
+            coordinator_module, "analyze_bearish_engine",
+            side_effect=lambda *args, **kwargs: result(
+                "VERTEX_BEARISH_ENGINE_V3", "BEARISH", kwargs["enabled"], None,
+            ),
+        ):
+            signal = analyze_kor_vertex_detection_split(
+                [], kodex200_price=35000.0, source_key="069500:1m:400",
+                coordinator_state=default_coordinator_state(),
+            )
+
+        self.assertEqual(signal["market_direction"], "BULLISH")
+        self.assertEqual(signal["trade_signal"]["market"], "KOR")
+        self.assertEqual(signal["trade_signal"]["strategy_id"], "VERTEX_DETECTION_V3")
+        self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "069500")
+        observation = signal["trade_signal"]["evidence"]["observations"][0]
+        self.assertEqual(observation["symbol"], "069500")
+        self.assertEqual(observation["price"], 35000.0)
+        self.assertEqual(observation["currency"], "KRW")
+
+    def test_kor_wrapper_emits_bearish_to_114800_only_after_bullish_turn(self):
+        import vertex_direction_coordinator as coordinator_module
+
+        def result(engine_id, direction, enabled, event_value=None):
+            return {
+                "engine_id": engine_id,
+                "direction": direction,
+                "configured_enabled": enabled,
+                "active": enabled,
+                "event": event_value,
+                "state": {},
+                "pivot_history": [],
+                "previous_pivot": None,
+                "latest_pivot": None,
+                "observed_pivot_count": 0,
+                "last_eligible_pivot_timestamp": 700.0 if event_value else None,
+                "reason": "test",
+            }
+
+        bearish_event = {
+            "direction": "BEARISH",
+            "signal_key": "069500:BEARISH:700",
+            "timestamp": 700.0,
+            "reason": "lower standard pivot low",
+            "event_type": "CONFIRMED_PIVOT",
+            "trigger_type": "LOWER_STANDARD_PIVOT_LOW",
+            "previous_pivot": pivot(400, 100.0),
+            "latest_pivot": pivot(700, 99.5),
+            "change_pct": -0.5,
+        }
+        coordinator_state = default_coordinator_state("BULLISH")
+        with patch.object(
+            coordinator_module, "analyze_bullish_engine",
+            side_effect=lambda *args, **kwargs: result(
+                "VERTEX_BULLISH_ENGINE_V3", "BULLISH", kwargs["enabled"], None,
+            ),
+        ), patch.object(
+            coordinator_module, "analyze_bearish_engine",
+            side_effect=lambda *args, **kwargs: result(
+                "VERTEX_BEARISH_ENGINE_V3", "BEARISH",
+                kwargs["enabled"], bearish_event if kwargs["enabled"] else None,
+            ),
+        ):
+            signal = analyze_kor_vertex_detection_split(
+                [], kodex200_price=34800.0, source_key="069500:1m:700",
+                coordinator_state=coordinator_state,
+            )
+
+        self.assertEqual(signal["market_direction"], "BEARISH")
+        self.assertEqual(signal["trade_signal"]["market"], "KOR")
+        self.assertEqual(signal["trade_signal"]["entry"]["ticker"], "114800")
+        self.assertEqual(signal["trade_signal"]["entry"]["direction"], "BEARISH")
+        self.assertTrue(signal["vertex"]["direction_changed"])
+
     def test_bullish_engine_emits_only_bullish_from_higher_inverse_pivot_high(self):
         previous = pivot(100, 100.0)
         latest = pivot(400, 100.4, 1)
@@ -292,18 +404,6 @@ class IndependentVertexEngineTests(unittest.TestCase):
             at_boundary["state"]["last_confirmed_vertex_timestamp"], 400.0
         )
 
-        rapid = event("BEARISH", "bear-rapid", 200)
-        rapid["event_type"] = "RAPID_MOVE"
-        rapid_result = coordinate_direction_signals(
-            None,
-            rapid,
-            state=first["state"],
-        )
-        self.assertEqual(rapid_result["event"]["event_type"], "RAPID_MOVE")
-        self.assertFalse(rapid_result["interval_suppressed"])
-        self.assertEqual(
-            rapid_result["state"]["last_confirmed_vertex_timestamp"], 100.0
-        )
 
     def test_split_adapter_migrates_last_pivot_timestamp_into_coordinator_state(self):
         import vertex_direction_coordinator as coordinator_module

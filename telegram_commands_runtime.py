@@ -5,7 +5,6 @@ from server_runtime_binding import bind_server_function
 
 MARKET_SCOPED_TELEGRAM_COMMANDS = frozenset({
     "/b", "/bu", "/buy", "/se", "/sell", "/sw", "/switch", "/swich",
-    "/range", "/rg",
 })
 
 
@@ -49,7 +48,7 @@ def resolve_telegram_command_market(parts, live_config):
         return mode, normalized_parts, ""
 
     # In AUTO, accept an explicit country as the first argument:
-    # /bu usa inv, /se kor, /sw usa lev, /rg usa <low> <high>.
+    # /bu usa inv, /se kor, /sw usa lev.
     if mode == "AUTO":
         if len(normalized_parts) > 1:
             requested_market = str(normalized_parts[1] or "").strip().upper()
@@ -98,17 +97,15 @@ def handle_telegram_command(text, chat_id):
         parts, LIVE_CONFIG
     )
 
-    # AUTO OFF blocks internal reconciliation and range-guard controls.
     # Explicit manual-order commands are allowed through the server's temporary
-    # thread-local KIS scope; /clearpending and /range remain AUTO ON-only.
+    # thread-local KIS scope; internal pending reconciliation remains AUTO ON-only.
     if is_observation_mode() and (
         cmd in {"/clearpending"}
-        or (cmd in ("/range", "/rg") and len(parts) >= 3)
     ):
         send_telegram_message(
             "🔒 AUTO OFF — 일반 KIS 계좌/거래 API가 차단되어 있습니다.\n"
             "• 자동 잔고조회·자동주문·자동 체결/미체결 대조·자동주문 취소는 중단되어 있습니다.\n"
-            "• 내부 미체결 대조/초기화와 가격범위 자동청산은 /auto on 이후에 사용할 수 있습니다."
+            "• 내부 미체결 대조/초기화는 /auto on 이후에 사용할 수 있습니다."
         )
         log_to_file(f"⛔ [AUTO OFF COMMAND GATE] 일반 KIS 명령 미실행 | {cmd}")
         return
@@ -117,9 +114,8 @@ def handle_telegram_command(text, chat_id):
     # position checks, or execution gates prevent an actual broker order.
     _trade_audit_commands = {
         "/manual", "/man", "/b", "/buy", "/bu", "/sell", "/se", "/sw", "/switch", "/swich",
-        "/auto", "/at", "/exit", "/range", "/rg",
+        "/auto", "/at", "/exit",
         "/stop", "/start", "/mode", "/mo",
-        "/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be",
         "/reset", "/re",
     }
     _auto_toggle_command = (
@@ -205,267 +201,45 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            f"🤖 SnowBall 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
+            f"🤖 SnowBall 텔레그램 명령어 ({VERSION})\n\n"
             "📊 상태 / 설정\n"
-            "• /help : 이 명령어 안내\n"
+            "• /help : 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
             "• /sync, /sy, /sheet : Google Sheet 설정 동기화\n"
-            "• /reset 또는 /re : 당일 리스크/셧다운/보호 상태 초기화 (주의: 리스크 제한 재설정)\n"
-            "• /reset kor 또는 /re kor : KOR 신호·보호·타이밍 상태 초기화\n"
-            "• /reset usa 또는 /re usa : USA 신호·레거시 추세엔진 후보 상태 초기화\n"
-            "• /clearpending usa confirm : 증권사에 미체결 주문이 없음을 확인한 뒤 내부 USA SOXL SELL 대기만 초기화\n\n"
+            "• /reset 또는 /re : 당일 위험관리/셧다운 상태 초기화\n"
+            "• /clearpending usa confirm : 증권사 미체결 주문이 없음을 확인한 뒤 내부 USA SOXL SELL 대기만 초기화\n\n"
             "⚙️ 자동매매 / 엔진 제어\n"
             "• /auto 또는 /at : 자동매매 ON/OFF 상태 조회\n"
-            "• /auto on 또는 /at on : 자동매매 ON (실주문 허용)\n"
-            "• /auto off 또는 /at off : 자동 잔고조회·자동주문·자동 체결대조 차단 (수동 /b·/buy·/sell·/switch는 계속 허용)\n"
-            "• /fast : 빠른 반대 방향 자동 스위칭 설정 조회\n"
-            "• /fast on : FAST SWITCH 경고 시 자동 /sw 전환\n"
-            "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
-            "• /stop : 엔진 전체 정지 (자동 매수·매도 중지)\n"
-            "• /start : 엔진 재개, 신규 매수 허용 및 당일 셧다운 해제\n"
-            "• /exit : EXIT 현재 ON/OFF 상태 조회 (상태 변경 없음)\n"
-            "• /exit on : 신규 자동매수 차단 + 등록된 USA 가격 범위 청산 감시 시작\n"
-            "• /exit off : 사용자 범위 감시 종료, 범위 초기화 및 신규 자동매수 허용\n"
-            "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산 (실행 중에만 유지)\n"
-            "• AUTO에서는 /rg usa 하한 상한 또는 /rg kor 하한 상한으로 국가를 지정하세요.\n\n"
-            "🌐 시장 모드\n"
-            "• /mode 또는 /mo : 현재 모드/실제 적용 시장 조회\n"
-            "• /mode kor 또는 /mo kor : KOR 모드 수동 지정\n"
-            "• /mode usa 또는 /mo usa : USA 모드 수동 지정\n"
-            "• /mode auto 또는 /mo auto : 수동 지정 해제, 시간 기준 AUTO 전환\n"
-            "• /mode none 또는 /mo none : 시장 모드 NONE으로 지정\n"
-            "• /mode wait 또는 /mo wait : NONE으로 지정 (WAIT 별칭)\n\n"
-            "🧭 방향 기준 설정 (신호 기준만 변경, 주문하지 않음)\n"
-            "• /bullish, /bull, /buillish : BULLISH 기준 설정\n"
-            "• /bearish, /bear, /be : BEARISH 기준 설정\n"
-            "※ /bu 는 매수 별칭입니다. 방향 기준 설정에는 /bull 또는 /bear 를 사용하세요.\n\n"
-            "🧭 사용자 직접 주문 (AUTO OFF에서도 수동주문 가능)\n"
-            "• KOR/USA 고정 모드: /bu inv, /bu lev, /se (국가를 생략하고 현재 시장 사용)\n"
-            "• AUTO 모드: /bu usa inv, /bu kor lev, /se usa, /se kor (국가 필수)\n"
-            "• /b, /buy : 고정 모드에서는 현재 방향으로 종목 선택; AUTO에서는 /b usa 또는 /b kor로 지정\n"
-            "• AUTO OFF에서도 /b·/buy·/sell·/switch 직접 주문을 허용하며, 해당 주문의 잔고·주문·체결 확인만 임시 수행합니다.\n"
-            "• /manual 설정은 자동매매 KIS 권한을 변경하지 않습니다.\n"
-            "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 수동주문에도 계속 적용됩니다.\n"
-            "• /b 등록 포지션의 KIS 자동 손절/익절 감시는 AUTO ON 상태에서만 작동\n"
-            "• /manual 또는 /man은 구버전 호환 상태 조회/설정이며 직접 주문 권한에 영향 없음\n\n"
-            "💰 기존 수동 매도\n"
-            "• /sell 또는 /se : 고정 KOR/USA 모드의 보유 종목 전량 시장가 청산\n"
-            "• /sell lev 가격 또는 /se lev 가격 : 보유 레버리지 종목 지정가 전량 매도\n"
-            "• /sell inv 가격 또는 /se inv 가격 : 보유 인버스 종목 지정가 전량 매도\n"
-            "• AUTO에서는 /se usa 또는 /se kor, 지정가는 /se usa inv 가격처럼 국가를 먼저 입력하세요.\n"
-            "• 지정가 매도 동일 종목의 대기주문 재입력 시 기존 대기주문 교체 처리\n\n"
-            "🔄 포지션 전환\n"
-            "• /sw, /switch, /swich : 고정 모드에서 단일 보유 포지션을 반대 방향으로 전환\n"
-            "• /sw lev 또는 /switch lev : 전량 정리 후 레버리지 방향으로 전환/진입\n"
-            "• /sw inv 또는 /switch inv : 전량 정리 후 인버스 방향으로 전환/진입\n"
-            "• AUTO에서는 /sw usa inv 또는 /sw kor lev처럼 국가를 먼저 입력하세요.\n"
-            "※ 레버리지와 인버스를 모두 보유한 경우 /sw lev 또는 /sw inv 로 대상을 지정하세요.\n\n"
-            "📈 DAY / AFTER 연구\n"
-            "• /daybt 또는 /afterbt : 애프터마켓 방향에 따른 다음 DAY SOXL/SOXS 매매 성과 비교\n"
-            "• /daybt 0.5 : 애프터마켓 ±0.5% 이상일 때만 진입하는 기준으로 분석\n\n"
-            "⚠️ 주의\n"
-            "• /exit는 신규 자동매수를 차단합니다. /rg 범위가 저장되어 있으면 USA 전략 보유 종목의 가격이 범위 밖일 때 추가 청산합니다.\n"
-            "• /rg 범위는 파일에 저장하지 않습니다. 서버 재시작 또는 /exit off 시 초기화되며, 미설정 시 기본 하드/소프트 스탑을 사용합니다.\n"
-            "• /stop 은 엔진을 정지시킵니다. /start 는 엔진을 재개하고 당일 셧다운 상태도 해제합니다.\n"
-            "• 수동 /buy, /sell, /sw 명령은 실제 주문을 발생시킬 수 있습니다. 주문 전 시장 모드와 종목을 확인하세요.\n"
+            "• /auto on : 자동매매 ON (설정된 세션/위험관리 조건에서 자동주문 허용)\n"
+            "• /auto off : 자동 잔고조회·자동주문·자동 체결대조 차단 (수동 주문은 허용)\n"
+            "• /stop : 엔진 전체 정지\n"
+            "• /start : 엔진 재개\n"
+            "• /exit : 신규 자동매수 차단 상태 조회\n"
+            "• /exit on 또는 /exit off : 신규 자동매수 차단/허용\n\n"
+            "🧭 자동 방향 알고리즘\n"
+            "• USA: SOXL 완료 1분봉 기반 Vertex Detection V3만 사용\n"
+            "• 상승 역피봇 고점 확인 = BULLISH, 하락 정피봇 저점 확인 = BEARISH\n"
+            "• KOR 자동 방향 알고리즘은 비활성화되어 있으며 수동 주문 기능은 유지됩니다.\n\n"
+            "💳 수동 주문 (AUTO OFF에서도 허용)\n"
+            "• /buy 또는 /b : 현재 방향에 대응하는 종목 매수\n"
+            "• /sell 또는 /se : 현재 시장 보유 종목 전량 매도\n"
+            "• /switch 또는 /sw : 보유 포지션 반대 종목으로 전환\n"
+            "• AUTO 모드에서는 /buy usa, /buy kor, /sell usa, /switch usa처럼 국가를 명시하세요.\n"
+            "• /manual 또는 /man : 수동 포지션 상태/설정\n"
+            "• /b 등록 포지션 자동 손절/익절 감시는 AUTO ON에서만 동작\n\n"
+            "⚠️ 안전\n"
+            "• 모든 주문은 AUTO/세션/계좌/중복주문/수량/손절/일일 위험관리 검사를 통과해야 합니다.\n"
+            "• /buy, /sell, /switch는 실제 주문을 발생시킬 수 있으므로 시장과 종목을 확인하세요."
         )
         send_telegram_message(msg)
 
-    elif cmd in ("/daybt", "/afterbt"):
-        if len(parts) >= 2:
-            try:
-                _daybt_threshold = max(0.0, min(5.0, float(parts[1].replace("%", ""))))
-                _daybt_thresholds = (_daybt_threshold,)
-            except (TypeError, ValueError):
-                send_telegram_message("사용법: /daybt 또는 /daybt 0.5  (단위: %)")
-                return
-        else:
-            _daybt_thresholds = (0.0, 0.2, 0.5, 1.0)
-        _daybt_report = build_usa_after_to_day_backtest(_daybt_thresholds)
-        log_to_file(
-            f"📊 [AFTER→DAY BACKTEST] command={cmd} "
-            f"| thresholds={_daybt_thresholds} | report_chars={len(_daybt_report)}"
-        )
-        send_telegram_message(_daybt_report)
-
     elif cmd in ("/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be"):
-        # Direction commands define the signal baseline only; they never place orders.
-        manual_direction = (
-            "BULLISH" if cmd in ("/bullish", "/bull", "/buillish") else "BEARISH"
-        )
-        manual_session_date = str(_session_date(mode) or "").strip()
-        manual_now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        manual_now_iso = manual_now_kst.isoformat()
-
-        # Read the latest calculated completed-bar snapshot so the command baseline
-        # starts from the current bar rather than replaying an already-processed bar.
-        snapshots = LIVE_CONFIG.get("_QUANT_SNAPSHOT_BY_MODE") or {}
-        manual_snapshot = snapshots.get(mode) if isinstance(snapshots, dict) else {}
-        if not isinstance(manual_snapshot, dict):
-            manual_snapshot = {}
-        snapshot_session_date = str(
-            manual_snapshot.get("EMA520_SESSION_DATE") or ""
-        ).strip()
-        snapshot_bar_key = str(
-            manual_snapshot.get("EMA520_BAR_KEY") or ""
-        ).strip()
-        snapshot_close = None
-        try:
-            _snapshot_close_value = float(manual_snapshot.get("EMA520_CLOSE"))
-            if pd.notna(_snapshot_close_value) and _snapshot_close_value > 0 and _snapshot_close_value < float("inf"):
-                snapshot_close = _snapshot_close_value
-        except (TypeError, ValueError):
-            snapshot_close = None
-        snapshot_is_current_session = bool(
-            snapshot_session_date in ("", manual_session_date)
-        )
-        if not snapshot_is_current_session:
-            snapshot_bar_key = ""
-            snapshot_close = None
-
-        ema_states = LIVE_CONFIG.setdefault("_EMA520_CROSS_STATE", {})
-        if not isinstance(ema_states, dict):
-            ema_states = {}
-            LIVE_CONFIG["_EMA520_CROSS_STATE"] = ema_states
-        ema_state = ema_states.get(mode)
-        if not isinstance(ema_state, dict):
-            ema_state = {}
-        if str(ema_state.get("session_date") or "").strip() != manual_session_date:
-            ema_state = {}
-
-        manual_baseline_bar_key = snapshot_bar_key or str(
-            ema_state.get("last_bar_key") or ""
-        ).strip()
-        ema_state.update({
-            "session_date": manual_session_date,
-            "direction": manual_direction,
-            "pending_direction": "",
-            "pending_count": 0,
-            "pending_bar_key": "",
-            "last_trigger": f"TELEGRAM_MANUAL_BASELINE_{manual_direction}",
-            "last_bar_key": manual_baseline_bar_key,
-            "last_signal_bar_key": manual_baseline_bar_key,
-            "ema510_candidate_direction": "NEUTRAL",
-            "ema510_candidate_age_bars": 0,
-            "ema510_candidate_bar_key": "",
-            "manual_baseline_direction": manual_direction,
-            "manual_baseline_at": manual_now_iso,
-            "manual_baseline_bar_key": manual_baseline_bar_key,
-        })
-        ema_state.pop("pending_required_count", None)
-        ema_states[mode] = ema_state
-
-        # Synchronize the authoritative direction and legacy-compatible state fields.
-        LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = manual_direction
-        LIVE_CONFIG["TREND_DIRECTION"] = manual_direction
-        LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = manual_direction
-        _manual_bos_states = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
-        if not isinstance(_manual_bos_states, dict):
-            _manual_bos_states = {}
-        _manual_baseline_key = f"MANUAL_BASELINE:{mode}:{manual_now_iso}:{manual_direction}"
-        _manual_bos_states[mode] = {
-            "direction": manual_direction,
-            "event_key": _manual_baseline_key,
-            "bos_direction": manual_direction,
-            "bos_event_key": _manual_baseline_key,
-            "bos_last_confirmed_bar_key": "",
-            "bos_last_confirmed_bar_close_key": "",
-            "price_action_active": False,
-            "price_action_event_key": "",
-            "price_action_direction": "NEUTRAL",
-            "price_action_bar_key": "",
-            "price_action_confirm_bar_key": "",
-        }
-        LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _manual_bos_states
-        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = manual_direction
-        LIVE_CONFIG["PENDING_SIGNAL"] = ""
-        LIVE_CONFIG["PENDING_COUNT"] = 0
-        LIVE_CONFIG["PENDING_BAR_KEY"] = ""
-        LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = manual_direction
-
-        # The first new reversal must be compared with the manual baseline, not stale
-        # Telegram-deduplication state from the direction that existed before the command.
-        timing_alerts = LIVE_CONFIG.setdefault("_LAST_TIMING_ALERT_DIRECTION", {})
-        if not isinstance(timing_alerts, dict):
-            timing_alerts = {}
-            LIVE_CONFIG["_LAST_TIMING_ALERT_DIRECTION"] = timing_alerts
-        timing_alerts[mode] = manual_direction
-
-        if mode == "KOR":
-            action_alerts = LIVE_CONFIG.setdefault("_LAST_KOR_ACTIONABLE_SIGNAL", {})
-            if not isinstance(action_alerts, dict):
-                action_alerts = {}
-                LIVE_CONFIG["_LAST_KOR_ACTIONABLE_SIGNAL"] = action_alerts
-            action_key = (
-                f"KOR:{manual_now_kst.strftime('%Y-%m-%d')}:REGULAR"
-            )
-            action_alerts[action_key] = manual_direction
-            LIVE_CONFIG.pop("_KOR_FINAL_DIRECTION_RECONCILIATION_LAST_KEY", None)
-
-        # Rebase the KOR fixed-close change guard to the manual baseline's current
-        # completed close, when available. Missing data is explicit and will be
-        # initialized safely by the normal engine before allowing a reversal.
-        anchors = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE")
-        if not isinstance(anchors, dict):
-            anchors = {}
-        anchors = dict(anchors)
-        anchors[mode] = {
-            "price": snapshot_close,
-            "bar_key": manual_baseline_bar_key,
-            "direction": manual_direction,
-            "session_date": manual_session_date,
-        }
-        LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = anchors
-
-        # Persist the baseline under the actual resolved market key. The resolver
-        # may use AUTO for the raw setting, so temporarily select the effective mode.
-        _manual_original_mode = LIVE_CONFIG.get("CURRENT_MODE")
-        try:
-            LIVE_CONFIG["CURRENT_MODE"] = mode
-            save_engine_state()
-        except Exception as _manual_save_error:
-            log_to_file(
-                f"⚠️ [MANUAL DIRECTION BASELINE] 저장 실패 | {mode} {manual_direction} "
-                f"| {type(_manual_save_error).__name__}: {_manual_save_error}"
-            )
-        finally:
-            if _manual_original_mode not in ("KOR", "USA"):
-                LIVE_CONFIG["CURRENT_MODE"] = _manual_original_mode
-
-        log_to_file(
-            f"🧭 [MANUAL DIRECTION BASELINE] mode={mode} direction={manual_direction} "
-            f"| completed_bar={manual_baseline_bar_key or 'NA'} "
-            f"| close={snapshot_close if snapshot_close is not None else 'NA'} "
-            "| signal baseline only; no order submitted"
-        )
         send_telegram_message(
-            f"🧭 [수동 방향 기준 설정] {manual_direction}\n"
-            f"• 적용 시장: {mode}\n"
-            f"• 기준 방향과 EMA 내부 상태를 {manual_direction}으로 동기화했습니다.\n"
-            "• 다음 새 완료봉부터 해당 방향을 기준으로 Quant가 반대 전환을 계산합니다.\n"
-            "• 같은 방향 조건이면 그대로 유지하고, 반대 방향은 완료봉 확인 후 전환합니다.\n"
-            "• 이 명령은 기준 방향 설정만 수행하며 실제 매수·매도 주문은 내지 않습니다."
+            "🧭 수동 방향 덮어쓰기 명령은 제거되었습니다.\n"
+            "• 자동 방향은 USA SOXL Vertex Detection V3만 판정합니다.\n"
+            "• 매수/매도는 기존 /buy, /sell 수동 주문 명령을 사용할 수 있습니다."
         )
-
-    elif cmd == "/fast":
-        arg = parts[1].lower() if len(parts) >= 2 else ""
-        if arg in ("on", "off"):
-            enabled = arg == "on"
-            LIVE_CONFIG["FAST_SWITCH_ENABLED"] = enabled
-            state_text = "ON — 경고 발생 시 자동 스위칭" if enabled else "OFF — 경고만 표시"
-            send_telegram_message(
-                f"⚡ [FAST SWITCH] {state_text}\n"
-                f"• 시장: {mode}\n"
-                f"• 대상: {target_lev} ↔ {target_inv}"
-            )
-            log_to_file(f"⚡ [FAST SWITCH] {'ON' if enabled else 'OFF'} | mode={mode}")
-        else:
-            enabled = bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False))
-            send_telegram_message(
-                f"⚡ [FAST SWITCH] {'ON' if enabled else 'OFF'}\n"
-                f"• /fast on : 경고 발생 시 자동 /sw 전환\n"
-                f"• /fast off : 경고만 표시"
-            )
+        return
 
     elif cmd in ["/re", "/reset"] and len(parts) >= 2:
         send_telegram_message(
@@ -500,17 +274,11 @@ def handle_telegram_command(text, chat_id):
             pass
 
         max_p = float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5) or 1.5)
-        max_w = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 6) or 6)
-        whipsaw_pending = bool(LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {})
-        log_to_file("🔄 [RESET] 텔레그램 /reset — 양 시장 신호·당일 리스크·휩소 누적/중단 상태 초기화")
+        log_to_file("🔄 [RESET] 텔레그램 /reset — 공통 세션 상태·당일 위험관리 초기화")
         send_telegram_message(
             "🔄 /reset 완료 — KOR·USA 전체 상태 초기화\n\n"
             "• 양 시장 방향/신호/보호 상태: 초기화\n"
-            "• 당일 휩소 누적: 0 / " + str(max_w) + "\n"
-            + ("• 미확인 청산 잔량이 있어 신규 BUY 잠금 유지\n" if whipsaw_pending
-               else "• 휩소 당일 거래중단 잠금: 해제\n")
-            + "• 당일 셧다운/연속손실/누적손실: 초기화\n"
-            + "• 신규 자동진입: " + ("🔴 잔여 청산 확인 전까지 차단" if whipsaw_pending else "🟢 휩소 잠금 해제") + "\n"
+            "• 당일 셧다운/연속손실/누적손실: 초기화\n"
             + "• 자동매매 상태: 기존 설정 유지 — 재개가 필요하면 /auto on\n"
             + "• 연속 손실 누적 카운터: 0\n"
             + f"• 누적 손실률: 0.00% / {max_p:.2f}%\n"
@@ -532,9 +300,7 @@ def handle_telegram_command(text, chat_id):
         arg = parts[1].lower() if len(parts) >= 2 else ""
 
         def _auto_on_direction_light():
-            direction_value = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-            if direction_value is None or str(direction_value).strip() == "":
-                direction_value = LIVE_CONFIG.get("TREND_DIRECTION")
+            direction_value = _confirmed_v3_direction(mode)
             direction = str(direction_value or "UNKNOWN").upper().strip()
             return {
                 "BULLISH": "🟢",
@@ -652,99 +418,6 @@ def handle_telegram_command(text, chat_id):
                     f"{type(_auto_reconcile_error).__name__}: {_auto_reconcile_error}"
                 )
 
-            # If emergency liquidation left strategy shares behind, permit SELL/stop
-            # protection but keep automated BUYs blocked until a fresh balance is flat.
-            _whipsaw_pending_map = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {}
-            if not isinstance(_whipsaw_pending_map, dict):
-                _whipsaw_pending_map = {}
-            _whipsaw_pending_mode = (
-                CURRENT_MODE if CURRENT_MODE in _whipsaw_pending_map
-                else next(iter(_whipsaw_pending_map), "")
-            )
-            _whipsaw_pending = _whipsaw_pending_map.get(_whipsaw_pending_mode) if _whipsaw_pending_mode else None
-            if _whipsaw_pending:
-                _whipsaw_pending_mode = str(
-                    (_whipsaw_pending or {}).get("mode") or _whipsaw_pending_mode
-                ).upper()
-
-            _whipsaw_block_remaining = False
-            _whipsaw_remaining_lines = []
-            if _whipsaw_pending and _whipsaw_pending_mode in ("KOR", "USA"):
-                _pending_holdings, _pending_balance_fresh, _pending_balance_ts = _ema_whipsaw_refresh_holdings(
-                    _whipsaw_pending_mode
-                )
-                if _pending_balance_fresh:
-                    _pending_strategy_tickers = _ema_whipsaw_strategy_tickers(_whipsaw_pending_mode)
-                    _pending_remaining = {}
-                    for _pending_ticker in _pending_strategy_tickers:
-                        try:
-                            _pending_qty = int(float(((_pending_holdings.get(_pending_ticker) or {}).get("qty", 0)) or 0))
-                        except (TypeError, ValueError, OverflowError):
-                            _pending_qty = 0
-                        if _pending_qty > 0:
-                            _pending_remaining[_pending_ticker] = _pending_qty
-                    if _pending_remaining:
-                        _whipsaw_block_remaining = True
-                        _whipsaw_pending_map[_whipsaw_pending_mode] = {
-                            "mode": _whipsaw_pending_mode,
-                            "tickers": {
-                                _tk: {"qty": _qty, "verified": True}
-                                for _tk, _qty in _pending_remaining.items()
-                            },
-                            "updated_at": time.time(),
-                        }
-                        _whipsaw_remaining_lines = [
-                            f"• 잔여 보유: {_tk} {_qty}주"
-                            for _tk, _qty in _pending_remaining.items()
-                        ]
-                    else:
-                        _whipsaw_pending_map.pop(_whipsaw_pending_mode, None)
-                else:
-                    _whipsaw_block_remaining = True
-                    _whipsaw_remaining_lines = [
-                        "• 잔고 재확인 실패: 잔여 수량 확인 전 신규매수를 차단합니다."
-                    ]
-                LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = _whipsaw_pending_map
-
-            _whipsaw_guard_states = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
-            if not isinstance(_whipsaw_guard_states, dict):
-                _whipsaw_guard_states = {}
-                LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_guard_states
-            _active_whipsaw_state = _whipsaw_guard_states.get(mode) or {}
-            _active_whipsaw_same_date = (
-                str(_active_whipsaw_state.get("session_date") or "") == str(_session_date(mode) or "")
-            )
-            _active_whipsaw_daily_shutdown = bool(
-                _active_whipsaw_same_date and _active_whipsaw_state.get("shutdown", False)
-            )
-            _whipsaw_block_remaining = bool(
-                _whipsaw_pending_map or _active_whipsaw_daily_shutdown
-            )
-            LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = _whipsaw_block_remaining
-            if _whipsaw_block_remaining:
-                LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK_REASON"] = (
-                    "EMA520_WHIPSAW_LIQUIDATION_PENDING"
-                    if _whipsaw_pending_map else "EMA520_WHIPSAW_DAILY_LIMIT"
-                )
-            else:
-                LIVE_CONFIG.pop("EMA520_WHIPSAW_BUY_BLOCK_REASON", None)
-            _daily_whipsaw_count = int(_active_whipsaw_state.get("daily_whipsaw_count", 0) or 0)
-            _daily_whipsaw_limit = int(
-                LIVE_CONFIG.get("MAX_DAILY_TRADES", 6) or 6
-            )
-            log_to_file(
-                "🟢 [/auto on] 사용자 수동 AUTO 재가동 — "
-                + (
-                    f"당일 휩소 한도 도달({_daily_whipsaw_count}/{_daily_whipsaw_limit}), "
-                    "신규 자동진입은 /reset 전까지 계속 차단"
-                    if _active_whipsaw_daily_shutdown
-                    else (
-                        "잔여 포지션 확인 전까지 신규 BUY 잠금 유지, 자동 SELL/손절 허용"
-                        if _whipsaw_pending_map
-                        else f"당일 휩소 누적 유지({_daily_whipsaw_count}/{_daily_whipsaw_limit})"
-                    )
-                )
-            )
             # Emergency Hard Stop starts immediately; account/quote/session guards remain active.
             # Keep the 180s startup grace for an opposite ETF holding; matching holdings remain invested.
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
@@ -760,15 +433,8 @@ def handle_telegram_command(text, chat_id):
                     f"⚠️ [/auto on] 세션 상태 초기화 실패: "
                     f"{type(_auto_on_session_error).__name__}: {_auto_on_session_error}"
                 )
-            _auto_on_lock_notice = (
-                "⚠️ 휩소 청산 잔량 또는 잔고 미확인으로 신규 자동매수 잠금 유지\n"
-                + ("\n".join(_whipsaw_remaining_lines) + "\n" if _whipsaw_remaining_lines else "")
-                + "기존 포지션 자동 SELL/손절은 계속 허용됩니다.\n"
-                if _whipsaw_block_remaining else ""
-            )
             send_telegram_message(
                 f"🤖{_auto_on_direction_light()} 자동매매 ON\n"
-                + _auto_on_lock_notice
                 + _auto_on_market_notice(_auto_selected_modes),
                 apply_direction_light=False,
             )
@@ -840,12 +506,6 @@ def handle_telegram_command(text, chat_id):
 
         if not IS_ENGINE_RUNNING:
             buy_status_str = "🔴 전체 정지 (/stop)"
-        elif bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
-            buy_status_str = (
-                "🟠 휩소 보호: 신규 자동매수 및 일반 KIS 접근 차단 (AUTO OFF, 수동주문 가능)"
-                if is_observation_mode()
-                else "🟠 휩소 보호: 신규매수 차단 / 자동 매도·손절 허용"
-            )
         elif BUY_DISABLED:
             buy_status_str = "🟠 신규 매수 금지 중 (/exit)"
         else:
@@ -996,24 +656,20 @@ def handle_telegram_command(text, chat_id):
         manual_side = ""
         selection_reason = "사용자 명시 선택"
         if len(parts) == 1:
-            # Bare /b follows the currently published final direction.
-            # An explicit NEUTRAL is authoritative and must not fall through to a stale trend.
-            direction_value = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-            if direction_value is None or str(direction_value).strip() == "":
-                direction_value = LIVE_CONFIG.get("TREND_DIRECTION")
-            current_direction = str(direction_value or "NEUTRAL").upper().strip()
+            current_direction = _confirmed_v3_direction(mode)
             if current_direction == "BULLISH":
                 manual_side = "lev"
             elif current_direction == "BEARISH":
                 manual_side = "inv"
             else:
                 send_telegram_message(
-                    "🛑 [MANUAL BUY] 현재 최종 방향이 확정되지 않아 /b 자동 선택을 중단했습니다.\n"
-                    f"• 현재 최종 방향: {current_direction or 'NEUTRAL'}\n"
-                    "• 방향 확정 후 /b를 다시 입력하거나, 의도한 경우 /b lev 또는 /b inv를 명시하세요."
+                    "🛑 [MANUAL BUY] 현재 시장의 Vertex V3 확정 방향이 없어 자동 종목 선택을 중단했습니다.\n"
+                    f"• 현재 모드: {mode} | V3 방향: {current_direction}\n"
+                    "• USA는 V3 피봇 방향 확정 후 /b를 다시 입력하거나, 수동 선택은 /b lev 또는 /b inv를 명시하세요.\n"
+                    "• KOR은 자동 방향 알고리즘이 없으므로 /b lev 또는 /b inv를 반드시 명시해야 합니다."
                 )
                 return
-            selection_reason = f"현재 최종 방향 {current_direction} → {manual_side.upper()}"
+            selection_reason = f"Vertex Detection V3 확정 방향 {current_direction} → {manual_side.upper()}"
         elif len(parts) == 2 and parts[1].lower() in ("lev", "inv"):
             manual_side = parts[1].lower()
         else:
@@ -1208,196 +864,22 @@ def handle_telegram_command(text, chat_id):
             )
         return
 
-    elif cmd in ["/range", "/rg"]:
-        # /rg 설정은 보존하되, 계좌조회와 매도 감시는 /auto on 상태에서만 수행한다.
-        if len(parts) == 1:
-            _rg_state = _range_guard_get_state()
-            _rg_active = bool(_rg_state.get("active", False))
-            _rg_tickers = list(_rg_state.get("tickers") or [])
-            _rg_low = _rg_state.get("low")
-            _rg_high = _rg_state.get("high")
-            _rg_status_lines = [
-                f"📏 [USA RANGE GUARD] {'🟢 감시 중' if _rg_active else '🔴 OFF'}",
-            ]
-            if _rg_active:
-                _rg_status_lines.extend([
-                    f"• 청산 조건: 현재가 < ${float(_rg_low):g} 또는 현재가 > ${float(_rg_high):g}",
-                    "• KIS 계좌/매도 감시는 /auto on 상태에서만 수행",
-                    f"• 감시 종목: {', '.join(_rg_tickers) if _rg_tickers else '없음'}",
-                    f"• 미확인 매도 주문: {', '.join((_rg_state.get('pending_orders') or {}).keys()) or '없음'}",
-                ])
-            else:
-                _rg_status_lines.append("• 시작: /rg 하한 상한 (예: /rg 25 45)")
-            _rg_status_lines.append("• 중지: /rg off")
-            send_telegram_message("\n".join(_rg_status_lines))
-            return
-
-        if len(parts) == 2 and parts[1].lower() == "off":
-            _rg_state = _range_guard_get_state()
-            with RANGE_GUARD_STATE_LOCK:
-                _rg_state["active"] = False
-                _rg_state["tickers"] = list((_rg_state.get("pending_orders") or {}).keys())
-                _rg_state["retry_after"] = {}
-                _range_guard_save_state(_rg_state)
-            RANGE_GUARD_PENDING_TICKERS.clear()
-            RANGE_GUARD_PENDING_TICKERS.update(
-                str(ticker).upper().strip()
-                for ticker in (_rg_state.get("pending_orders") or {})
-            )
-            send_telegram_message(
-                "🔴 [USA RANGE GUARD] 신규 가격 감시를 중지했습니다.\n"
-                "• /auto 설정은 변경하지 않았습니다.\n"
-                "• AUTO OFF에서는 KIS 미체결 조회/잔고 대조가 중단되며, AUTO ON 이후 재개됩니다."
-            )
-            return
-
-        if len(parts) != 3:
-            send_telegram_message("❌ 사용법: /rg 하한 상한 또는 /rg off (예: /rg 25 45)")
-            return
-
-        try:
-            _range_min_new = float(parts[1].replace(",", ""))
-            _range_max_new = float(parts[2].replace(",", ""))
-        except (TypeError, ValueError, OverflowError):
-            send_telegram_message("❌ 가격 범위는 숫자로 입력하세요. 예: /rg 25 45")
-            return
-
-        if not (
-            _range_min_new > 0
-            and _range_max_new > _range_min_new
-            and _range_min_new != float("inf")
-            and _range_max_new != float("inf")
-        ):
-            send_telegram_message("❌ 잘못된 범위입니다. 0보다 큰 하한과 그보다 큰 상한을 입력하세요.")
-            return
-
-        _old_rg_state = _range_guard_get_state()
-        if (_old_rg_state.get("pending_orders") or {}):
-            _pending_rg_names = ", ".join((_old_rg_state.get("pending_orders") or {}).keys())
-            send_telegram_message(
-                "🟡 [USA RANGE GUARD] 기존 청산 주문의 체결 확인이 진행 중입니다.\n"
-                f"• 확인 대상: {_pending_rg_names}\n"
-                "• 주문 상태 확인 전 새 범위로 덮어쓰지 않았습니다."
-            )
-            return
-
-        try:
-            _usa_total, _usa_cash, _usa_holdings = account_balance(mode="USA", force=True)
-        except Exception as _rg_balance_error:
-            log_to_file(
-                f"❌ [USA RANGE GUARD] 계좌 잔고 조회 실패: "
-                f"{type(_rg_balance_error).__name__}: {_rg_balance_error}"
-            )
-            send_telegram_message("❌ [USA RANGE GUARD] 미국 계좌 잔고를 조회하지 못해 감시를 시작하지 않았습니다.")
-            return
-
-        _rg_cache = BALANCE_CACHE.get("USA", {}) or {}
-        _rg_cache_ts = float(_rg_cache.get("timestamp", 0) or 0)
-        _rg_cache_age = max(0.0, time.time() - _rg_cache_ts) if _rg_cache_ts > 0 else float("inf")
-        if _rg_cache_age > 45.0:
-            send_telegram_message(
-                f"❌ [USA RANGE GUARD] 잔고 스냅샷이 오래되어 감시를 시작하지 않았습니다.\n"
-                f"• 잔고 갱신 경과: {_rg_cache_age:.1f}초"
-            )
-            return
-
-        _rg_norm_holdings = {
-            str(_ticker).upper().strip(): _info
-            for _ticker, _info in (_usa_holdings or {}).items()
-            if isinstance(_info, dict)
-        }
-        _rg_tickers = []
-        _rg_exchange_map = {}
-        _rg_display_lines = []
-        for _ticker, _info in sorted(_rg_norm_holdings.items()):
-            try:
-                _qty = max(0.0, float(_info.get("qty", 0) or 0))
-                _avg = max(0.0, float(_info.get("avg_price", 0) or 0))
-                _balance_price = max(0.0, float(_info.get("current_price", 0) or 0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if _qty <= 0:
-                continue
-            _exchange = str(_info.get("exchange") or _usa_exchange_for_ticker(_ticker)).upper()
-            _rg_tickers.append(_ticker)
-            _rg_exchange_map[_ticker] = _exchange
-            try:
-                _bid, _ask = fetch_usa_bid_ask(_ticker)
-                _display_price = _bid if _bid > 0 else _balance_price
-            except Exception:
-                _display_price = _balance_price
-            _price_display = f"${_display_price:,.2f}" if _display_price > 0 else "실시간 시세 대기"
-            _avg_display = f"${_avg:,.2f}" if _avg > 0 else "평단 미확인"
-            _rg_display_lines.append(
-                f"• {_ticker}: {_qty:g}주 | 평단 {_avg_display} | 현재가 {_price_display}"
-            )
-
-        if not _rg_tickers:
-            send_telegram_message(
-                "⚠️ [USA RANGE GUARD] 현재 미국 계좌에 감시할 보유 종목이 없습니다.\n"
-                "• 범위는 저장하지 않았고 자동 감시도 시작하지 않았습니다."
-            )
-            return
-
-        LIVE_CONFIG["_USA_TICKER_EXCHANGE_MAP"] = dict(_rg_exchange_map)
-        _rg_new_state = {
-            "version": 1,
-            "active": True,
-            "mode": "USA",
-            "low": _range_min_new,
-            "high": _range_max_new,
-            "tickers": list(_rg_tickers),
-            "exchanges": dict(_rg_exchange_map),
-            "pending_orders": {},
-            "retry_after": {},
-            "activated_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
-        }
-        with RANGE_GUARD_STATE_LOCK:
-            LIVE_CONFIG["_RANGE_GUARD_STATE"] = _rg_new_state
-            _range_guard_save_state(_rg_new_state)
-        RANGE_GUARD_PENDING_TICKERS.clear()
-
-        send_telegram_message(
-            f"🟢 [USA RANGE GUARD] 감시 시작\n"
-            f"• 하한: ${_range_min_new:,.2f} 미만 → 해당 종목 전량 매도\n"
-            f"• 상한: ${_range_max_new:,.2f} 초과 → 해당 종목 전량 매도\n"
-            "• 계좌조회와 자동매도는 /auto on 상태에서만 작동합니다.\n"
-            "• 현재 미국 계좌 보유 종목:"
-            + ("\n" + "\n".join(_rg_display_lines) if _rg_display_lines else "")
-        )
-        log_to_file(
-            f"🟢 [USA RANGE GUARD] started | low={_range_min_new:.4f} "
-            f"high={_range_max_new:.4f} tickers={','.join(_rg_tickers)} "
-            f"| AUTO_OFF={is_observation_mode()} EXIT_ON={bool(LIVE_CONFIG.get('EXIT_CONTROL_ACTIVE', False))}"
-        )
-
     elif cmd in ["/exit", "/ex"]:
         # Bare /exit is status-only. State changes require explicit on/off.
         if len(parts) == 1:
             _exit_is_on = bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
-            _exit_range_exists = (
-                bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False))
-                and LIVE_CONFIG.get("EXIT_RANGE_MIN") is not None
-                and LIVE_CONFIG.get("EXIT_RANGE_MAX") is not None
-            )
             _exit_status_label = "🟢 ON" if _exit_is_on else "🔴 OFF"
             _exit_buy_label = "신규 자동매수 차단" if BUY_DISABLED else "신규 자동매수 허용"
-            if _exit_range_exists:
-                _exit_range_label = (
-                    f"${float(LIVE_CONFIG.get('EXIT_RANGE_MIN')):g} ~ "
-                    f"${float(LIVE_CONFIG.get('EXIT_RANGE_MAX')):g}"
-                )
-            else:
-                _exit_range_label = "미설정 — 기본 하드/소프트 스탑 사용"
+            _exit_protection_label = "공통 계좌·손절·일일 위험관리만 적용"
             _exit_status_message = (
                 f"📊 [EXIT STATUS] {_exit_status_label}\n"
                 f"• 신규 매수: {_exit_buy_label}\n"
-                f"• 사용자 청산 범위: {_exit_range_label}\n"
+                f"• 청산 보호: {_exit_protection_label}\n"
                 "• 상태 변경: /exit on 또는 /exit off"
             )
             log_to_file(
                 f"ℹ️ [EXIT STATUS] {'ON' if _exit_is_on else 'OFF'} "
-                f"| BUY_DISABLED={BUY_DISABLED} | range={_exit_range_label}"
+                f"| BUY_DISABLED={BUY_DISABLED}"
             )
             send_telegram_message(_exit_status_message)
             return
@@ -1411,21 +893,12 @@ def handle_telegram_command(text, chat_id):
             LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = True
             BUY_DISABLED = True
     
-            if bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)):
-                _exit_range_text = (
-                    f"• 사용자 범위: ${float(LIVE_CONFIG.get('EXIT_RANGE_MIN')):g} 이하 "
-                    f"또는 ${float(LIVE_CONFIG.get('EXIT_RANGE_MAX')):g} 이상이면 전량 청산"
-                )
-            else:
-                _exit_range_text = "• /rg 설정 이력 없음: 기존 기본 하드/소프트 스탑 조건 사용"
-
             log_to_file(
                 f"🟠 [ENGINE] /exit on | 신규 자동매수 차단 "
-                f"| range_history={bool(LIVE_CONFIG.get('EXIT_RANGE_HISTORY', False))}"
             )
             send_telegram_message(
                 "🟠 [/exit ON] 신규 자동 매수가 차단되었습니다.\n"
-                f"{_exit_range_text}\n"
+                "• 공통 계좌·손절·위험관리 감시는 계속 작동합니다.\n"
                 "<i>※ 기존 청산·손절 감시는 계속 작동합니다.</i>"
             )
         else:
@@ -1433,16 +906,11 @@ def handle_telegram_command(text, chat_id):
             BUY_DISABLED = False
     
             log_to_file(
-                "🔵 [ENGINE] /exit off | 범위 청산 감시 OFF "
-                "| 신규 자동매수 허용"
+                "🔵 [ENGINE] /exit off | 신규 자동매수 허용"
             )
-            LIVE_CONFIG["EXIT_RANGE_HISTORY"] = False
-            LIVE_CONFIG["EXIT_RANGE_MIN"] = None
-            LIVE_CONFIG["EXIT_RANGE_MAX"] = None
             send_telegram_message(
-                "🔵 [/exit OFF] 사용자 지정 범위 청산 감시를 종료했습니다.\n"
+                "🔵 [/exit OFF] 신규 자동매수를 허용했습니다.\n"
                 "• 신규 자동매수: 허용\n"
-                "• 현재 /rg 가격 범위: 초기화\n"
                 "• 기존 기본 하드/소프트 스탑 감시는 계속 작동합니다."
             )
 
@@ -1529,12 +997,7 @@ def handle_telegram_command(text, chat_id):
                     MANUAL_PROTECTED_TICKERS.discard(ticker)
                     arm_reentry_wait(
                         mode,
-                        blocked_direction=_ai_norm_direction(
-                            LIVE_CONFIG.get(
-                                "TREND_DIRECTION",
-                                LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""),
-                            )
-                        ),
+                        blocked_direction=_confirmed_v3_direction(mode),
                         ticker=ticker,
                         reason="MANUAL_SELL",
                     )
@@ -1614,12 +1077,7 @@ def handle_telegram_command(text, chat_id):
         if order_status == "PENDING" and order_result.get("order_no"):
             arm_reentry_wait(
                 mode,
-                blocked_direction=_ai_norm_direction(
-                    LIVE_CONFIG.get(
-                        "TREND_DIRECTION",
-                        LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""),
-                    )
-                ),
+                blocked_direction=_confirmed_v3_direction(mode),
                 ticker=ticker,
                 reason="MANUAL_SELL_PENDING",
             )
@@ -1642,12 +1100,7 @@ def handle_telegram_command(text, chat_id):
             if res:
                 arm_reentry_wait(
                     mode,
-                    blocked_direction=_ai_norm_direction(
-                        LIVE_CONFIG.get(
-                            "TREND_DIRECTION",
-                            LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""),
-                        )
-                    ),
+                    blocked_direction=_confirmed_v3_direction(mode),
                     ticker=ticker,
                     reason="MANUAL_SELL",
                 )

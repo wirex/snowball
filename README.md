@@ -1,12 +1,22 @@
-**12.12.08:** Remove the inactive Vertex Detection V1/V2 decision implementations and outdated live labels. VERTEX_DETECTION_V3 remains the only active USA Vertex strategy; its split BULLISH/BEARISH engines, coordinator, seven-bar confirmation, 0.30% reversal/rebound, and five-minute vertex spacing are retained.
+# SnowBall
 
-## Current production architecture — 12.12.08
+## Current production architecture — 12.12.11
 
-USA direction is driven by three independent components: a BULLISH-only engine that confirms rising inverse-pivot highs, a BEARISH-only engine that confirms falling standard-pivot lows, and a direction coordinator that enforces strict alternation. The first unambiguous side establishes the initial direction; after BULLISH, only BEARISH may emit next, and after BEARISH, only BULLISH may emit next. Each side keeps its own pivot history and can be independently enabled or paused without altering the opposite engine's state.
+**Vertex Detection V3 is the only automatic market-direction and trade-signal algorithm for both markets.** The KOR reference is KODEX 200 (069500), using KRX completed 1-minute candles; the USA reference is SOXL, using KIS completed 1-minute candles. The two markets keep independent data feeds, pivot histories, coordinator state, and last-confirmed direction.
 
-The engines analyze completed SOXL 1-minute candles using the 4-left-including-candidate + 3-right confirmation window and the configured 0.30% minimum reversal/rebound. Consecutive confirmed pivot vertices must be at least five minutes apart by their originating candle timestamps. Candidates inside that interval are discarded without moving the comparison baseline; every time-eligible pivot advances the shared spacing clock even when it does not reverse direction. Confirmed 1m/2m/3m rapid moves use the same side-engine and coordinator path; they cannot bypass alternation. USA six-ETF composite scores remain diagnostic reference context and do not authorize the official Vertex direction. Confirmed trade events are still routed through the separate trade adapter, which preserves /auto, session, balance, pending-order, and risk gates. Process restart resets side-engine working state while preserving the coordinator's last accepted direction and shared vertex-spacing timestamp to prevent same-side repeats and interval resets.
+Each market uses the same independent side engines and coordinator. A newly confirmed higher inverse-pivot high produces BULLISH; a newly confirmed lower standard-pivot low produces BEARISH. The shared V3 confirmation uses four left bars including the candidate plus three completed right bars, a 0.30% close-based reversal/rebound, and at least five minutes between eligible pivot timestamps. The coordinator enforces strict BULLISH/BEARISH alternation; the previous side engine is paused until its opposite side is accepted.
 
-Active source VERSION declarations are aligned to 12.12.08.
+KOR signals route BULLISH to KODEX 200 (069500) and BEARISH to KODEX Inverse (114800). USA signals route BULLISH to SOXL and BEARISH to SOXS. Direction is based only on the relevant index/reference 1-minute bars, not on the leveraged ETF's own price, six-ETF scores, forecasts, or macro indicators.
+
+The KOR collector stores same-day KRX 069500 completed 1-minute bars in its per-symbol SQLite database. Incomplete bars, stale bars, prior-session bars, and bars from before the current process restart are excluded from a fresh V3 evaluation. The USA SOXL collector remains separate and applies the same completed-bar discipline.
+
+KIS order submission, fill/pending-order reconciliation, startup account-position adoption, AUTO and market-specific trading-session gates, manual-position protection, market-close handling, hard/soft stop protection, daily loss/trade limits, cooldowns, and manual order commands remain in the common execution and safety layer. BULLISH/BEARISH decisions and trade-event records are generated independently of AUTO; AUTO OFF continues to prevent automatic KIS orders.
+
+The source VERSION declaration in server.py is 12.12.11.
+
+**12.12.11 — Apply Vertex Detection V3 to KOR:** Use the same V3 split engines and alternation coordinator for KOR KODEX 200 completed 1-minute bars, while retaining USA SOXL V3. Add KRX intraday collection for 069500 and route confirmed direction events to 069500/114800. Preserve KOR session, account, order, AUTO and risk protections.
+
+**12.12.10 — Vertex V3 only:** Remove remaining market-direction and entry algorithms other than Vertex Detection V3, including the KOR scorer, six-ETF composite, forecast/adaptive weighting, EMA/RSI/VWAP/BOS-style filters, independent range/flash-crash/rapid-move algorithms, and their unused market-data paths. Keep the V3 USA SOXL 1-minute pivot pipeline, the common KIS order adapter, and shared account/session/risk protections.
 
 **USA startup direction guidance — 12.12.02:** Align both the USA restart WAIT notice and restored-direction notice with the active Vertex Detection V3 rules: a newly confirmed higher inverse-pivot high establishes BULLISH, and a newly confirmed lower standard-pivot low establishes BEARISH; both use completed SOXL 1-minute bars with 4-left-including-candidate + 3-right confirmation. Strip obsolete bearish close-breakdown explanations from saved historical status text before restoring it. No pivot calculation, signal timing, trade mapping, AUTO, session, broker, or risk behavior changes. At that release, the source VERSION declarations were `12.12.02`.
 

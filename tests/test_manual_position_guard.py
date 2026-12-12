@@ -21,23 +21,24 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertNotIn('elif cmd in ["/bu", "/buy"]:', SOURCE)
         self.assertIn('elif len(parts) == 2 and parts[1].lower() in ("lev", "inv"):', SOURCE)
 
-    def test_b_without_side_uses_confirmed_final_direction_and_blocks_neutral(self):
-        start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
-        end = SOURCE.index('elif cmd in ["/range", "/rg"]:', start)
-        block = SOURCE[start:end]
-        self.assertIn("if len(parts) == 1:", block)
-        self.assertIn('LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")', block)
-        self.assertIn('if current_direction == "BULLISH":', block)
-        self.assertIn('manual_side = "lev"', block)
-        self.assertIn('elif current_direction == "BEARISH":', block)
-        self.assertIn('manual_side = "inv"', block)
-        self.assertIn("현재 최종 방향이 확정되지 않아 /b 자동 선택을 중단", block)
-        self.assertIn('elif len(parts) == 2 and parts[1].lower() in ("lev", "inv"):', block)
-        self.assertIn('ticker = target_lev if manual_side == "lev" else target_inv', block)
+    def test_b_without_side_uses_confirmed_v3_direction_and_blocks_wait(self):
+        source = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
+        start = source.index('elif cmd in ("/b", "/bu", "/buy"):' )
+        end = source.index('elif cmd in ["/se", "/sell"]:', start)
+        block = source[start:end]
+        self.assertIn('_confirmed_v3_direction(mode)', block)
+        self.assertIn('current_direction == "BULLISH"', block)
+        self.assertIn('current_direction == "BEARISH"', block)
+        self.assertIn("else:", block)
+        self.assertIn("현재 시장의 Vertex V3 확정 방향이 없어", block)
+        self.assertIn('/b lev 또는 /b inv', block)
+        self.assertNotIn('FINAL_SIGNAL_DIRECTION', block)
+        self.assertNotIn('TREND_DIRECTION', block)
+
 
     def test_b_aliases_are_independent_of_auto_and_manual_toggles(self):
         start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
-        end = SOURCE.index('elif cmd in ["/range", "/rg"]:', start)
+        end = SOURCE.index('elif cmd in ["/exit", "/ex"]:', start)
         block = SOURCE[start:end]
         self.assertNotIn('MANUAL_TRADING_ENABLED', block)
         self.assertNotIn('MANUAL BUY BLOCKED', block)
@@ -75,7 +76,6 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertNotIn("SOXL_LOOP_ENABLED", SOURCE)
         self.assertNotIn("SOXL_LOOP_ONLY_MODE", SOURCE)
         self.assertNotIn("soxl_loop_trading_thread", SOURCE)
-        self.assertIn("def execute_decision(", SOURCE)
         self.assertNotIn("def soxl_accumulation_watcher_thread():", SOURCE)
 
     def test_manual_buy_and_guard_exits_are_allowed_when_auto_is_off(self):

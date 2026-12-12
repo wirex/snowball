@@ -10,8 +10,6 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
-        cls.decision_engine = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
-        cls.forecast_engine = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         cls.trade_contract = (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         cls.telegram_commands = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
@@ -116,6 +114,16 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         for message in rejected:
             with self.subTest(message=message):
                 self.assertFalse(self.is_telegram_trade_signal(message))
+
+    def test_kor_vertex_trade_event_is_a_confirmed_sheet_trade_row(self):
+        message = (
+            "🟢 [KOR] [매매] BUY 069500\n"
+            "• 알고리즘: VERTEX_DETECTION_V3\n"
+            "• 주문 종목: 069500 — 매수 (BUY)\n"
+            "• KODEX 200 기준가: 35,000 KRW"
+        )
+        self.assertTrue(self.is_trade_signal_row(message))
+        self.assertIn("VERTEX_DETECTION_V3", message)
 
     def test_confirmed_structure_notice_is_telegram_only_not_a_trade_sheet_row(self):
         message = (
@@ -272,22 +280,11 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
                 self.assertFalse(self.is_trade_signal_row(message))
 
     def test_source_version_matches_release_header(self):
-        version_line = next(
-            line for line in self.server.splitlines()
-            if line.startswith('VERSION = "')
-        )
+        version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.12.08")
-        self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
+        self.assertEqual(version, "12.12.11")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
-
-        for source in (self.decision_engine, self.forecast_engine):
-            source_version_line = next(
-                line for line in source.splitlines()
-                if line.startswith('VERSION = "')
-            )
-            self.assertEqual(source_version_line.split('"')[1], version)
-
+        self.assertIn('"direction_source": "VERTEX_DETECTION_V3"', self.runtime)
 
 
 if __name__ == "__main__":
