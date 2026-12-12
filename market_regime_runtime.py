@@ -4266,6 +4266,10 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
         or active_direction == direction
     ):
         return False
+    next_allowed_direction = str(
+        coordinator.get("next_allowed_direction")
+        or ("BEARISH" if direction == "BULLISH" else "BULLISH")
+    ).upper().strip()
 
     movement = "급락" if direction == "BEARISH" else "급등"
     light = "🔴" if direction == "BEARISH" else "🟢"
@@ -4283,6 +4287,7 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
         f"| 3분 {_safe_float(rapid_move.get('change_3m_pct'), 0.0):+.2f}%",
         "• 판정 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% (3분까지만)",
         "• 처리: 해당 방향 전용 엔진의 급변 신호를 중간 제어 장치가 순서에 맞게 채택했습니다.",
+        f"• 중간 제어장치: {USA_VERTEX_COORDINATOR_ID} | 다음 허용 신호: {next_allowed_direction}",
         "• 반대 방향 엔진은 이 급변으로 신호를 만들지 않으며, 다음 신호는 반대 엔진만 허용됩니다.",
         "• /auto on: 채택된 방향 신호만 기존 SELL→잔고 0 확인→반대 ETF BUY 검증 경로로 전달합니다.",
         "• /auto off: 신호·알림 기록만 수행하며 실제 주문은 하지 않습니다. 기존 세션·잔고·미체결·위험 보호는 유지합니다.",
