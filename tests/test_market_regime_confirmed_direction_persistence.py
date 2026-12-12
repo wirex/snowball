@@ -185,7 +185,8 @@ class VertexDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
         self.assertIn("현재 방향: BULLISH (상승)", self.messages[0])
-        self.assertIn("Vertex Detection V3", self.messages[0])
+        self.assertIn("독립 BULLISH(역피봇 고점 상승)", self.messages[0])
+        self.assertIn("BEARISH(정피봇 저점 하락)", self.messages[0])
         self.assertIn("신규 주문 지시가 아닙니다.", self.messages[0])
 
     def test_old_status_title_is_not_restored_even_when_message_is_saved(self):
