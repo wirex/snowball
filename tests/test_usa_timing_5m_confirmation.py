@@ -33,6 +33,10 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+        # The rebound functions share this test namespace. Keep all state I/O
+        # isolated from the user's runtime JSON file.
+        namespace["_market_regime_state_load"] = lambda: state
+        namespace["_market_regime_state_save"] = lambda: True
         # Keep this notifier-only quote stub after the installer binds its
         # production helper into the shared namespace.
         namespace["_market_regime_timing_price_line"] = lambda *_args, **_kwargs: (
