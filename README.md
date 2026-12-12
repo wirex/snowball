@@ -1,6 +1,6 @@
-**12.12.10:** VERTEX_DETECTION_V3.1 targets approximately five confirmed direction signals per active market day without forcing a signal quota. KOR uses KODEX 200 with 0.18% pivot reversal and 0.15% pivot-to-pivot change; USA uses SOXL with 0.25% and 0.20%. Both use 4-left/2-right completed 1-minute pivots, a three-minute minimum pivot interval, continuous observation by both side engines, and coordinator-enforced strict alternation. Rapid-move thresholds remain 1m ±1.00%, 2m ±1.25%, 3m ±1.50%.
+**12.12.13:** VERTEX_DETECTION_V3.1 remains the sole official USA/KOR direction and order-signal authority. STEADY TREND REVERSAL V1.1 is added as an independent USA SOXL shadow observer on completed 1-minute bars. It requires a qualified completed 5-minute uptrend, a fresh 1-minute EMA9 pullback and breakout for bullish continuation, and the documented failed-rebound condition for bearish observation. After a direction flip, it cannot reuse a pre-flip pullback and waits for at least three completed bars before re-entry. STR is shadow_only: distinct events go to the file log and diagnostic snapshot only. STR does not create trade contracts, Telegram/worksheet trade rows, or broker orders, and does not change VERTEX direction or execution.
 
-## Current production architecture — 12.12.10
+## Current production architecture — 12.12.13
 
 Both KOR and USA direction are driven by the same three independent components: a BULLISH-only engine that confirms rising inverse-pivot highs, a BEARISH-only engine that confirms falling standard-pivot lows, and a direction coordinator that enforces strict alternation. KOR reads KODEX 200 (069500) completed 1-minute candles; USA reads SOXL completed 1-minute candles. Each market has isolated engine histories and coordinator state. The first unambiguous side establishes the initial direction; after BULLISH, only BEARISH may emit next, and after BEARISH, only BULLISH may emit next. Both configured sides observe every completed-bar cycle and continuously update their own pivot baselines; only the coordinator's next allowed side can emit an official direction/trade event. A side can still be manually disabled in SETTING without altering the opposite engine's history.
 
@@ -8,7 +8,7 @@ The engines analyze completed market-specific 1-minute candles using the 4-left-
 
 The KOR composite score, KOSPI200 futures, blue-chip, U.S. ETF, foreign-flow and USD/KRW inputs remain diagnostic references only and do not determine official KOR direction. The legacy KOR flash-flip order route is retired; the separate crash early-warning observer remains. Both markets retain existing KIS holdings reconciliation, SELL-to-verified-flat-before-BUY flow, AUTO, session, worksheet-time, pending-order, broker and risk protections.
 
-Active source VERSION declarations are aligned to 12.12.10.
+Active source VERSION declarations are aligned to 12.12.13.
 
 **USA startup direction guidance — 12.12.02:** Align both the USA restart WAIT notice and restored-direction notice with the active Vertex Detection V3 rules: a newly confirmed higher inverse-pivot high establishes BULLISH, and a newly confirmed lower standard-pivot low establishes BEARISH; both use completed SOXL 1-minute bars with 4-left-including-candidate + 3-right confirmation. Strip obsolete bearish close-breakdown explanations from saved historical status text before restoring it. No pivot calculation, signal timing, trade mapping, AUTO, session, broker, or risk behavior changes. At that release, the source VERSION declarations were `12.12.02`.
 
