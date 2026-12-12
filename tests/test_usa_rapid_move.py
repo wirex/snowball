@@ -1,6 +1,7 @@
 import unittest
 
 from usa_rapid_move import evaluate_usa_rapid_move
+from market_regime_runtime import _market_regime_usa_rapid_move_priority
 
 
 def make_bars(closes, *, start_ts=1_800_000_000):
@@ -98,6 +99,46 @@ class UsaRapidMoveTests(unittest.TestCase):
         self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["confirmed"])
 
+    def test_priority_router_runs_rapid_move_before_str_and_only_runs_str_on_normal(self):
+        self.assertEqual(
+            _market_regime_usa_rapid_move_priority({
+                "ready": True, "category": "RAPID_UP", "direction": "BULLISH",
+            }),
+            "RAPID_MOVE",
+        )
+        self.assertEqual(
+            _market_regime_usa_rapid_move_priority({
+                "ready": True, "category": "RAPID_DOWN", "direction": "BEARISH",
+            }),
+            "RAPID_MOVE",
+        )
+        self.assertEqual(
+            _market_regime_usa_rapid_move_priority({
+                "ready": True, "category": "NORMAL",
+            }),
+            "STR",
+        )
+        self.assertEqual(
+            _market_regime_usa_rapid_move_priority({
+                "ready": True, "category": "MIXED",
+            }),
+            "MIXED_WAIT",
+        )
+        self.assertEqual(
+            _market_regime_usa_rapid_move_priority({
+                "ready": False, "category": "DATA_WAIT",
+            }),
+            "DATA_WAIT",
+        )
+
+    def test_pending_rapid_move_stays_ahead_of_str_on_normal_bars(self):
+        self.assertEqual(
+            _market_regime_usa_rapid_move_priority(
+                {"ready": True, "category": "NORMAL"},
+                pending_event={"direction": "BEARISH", "signal_key": "pending"},
+            ),
+            "RAPID_MOVE_PENDING",
+        )
 
 if __name__ == "__main__":
     unittest.main()
