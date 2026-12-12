@@ -42,9 +42,9 @@ class USARangeGuardTests(unittest.TestCase):
         )
         self.assertNotIn('LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] =', command)
         self.assertNotIn("if is_observation_mode():", command)
-        self.assertIn("독립", command)
+        self.assertIn("계좌조회와 매도 감시는 /auto on 상태에서만 수행한다", command)
         monitor = _block("def range_guard_thread():", "def manual_position_guard_thread():")
-        self.assertNotIn("is_observation_mode()", monitor)
+        self.assertIn('account_balance(mode="USA", force=True)', monitor)
         self.assertNotIn("EXIT_CONTROL_ACTIVE", monitor)
 
     def test_trigger_uses_strict_absolute_price_bounds(self):
@@ -86,7 +86,8 @@ class USARangeGuardTests(unittest.TestCase):
         self.assertIn('_rg_state["active"] = False', off)
         self.assertIn('_rg_state["tickers"] = list((_rg_state.get("pending_orders") or {}).keys())', off)
         self.assertIn("pending_orders", off)
-        self.assertIn("중복 방지 상태", off)
+        self.assertIn("RANGE_GUARD_PENDING_TICKERS.update(", off)
+        self.assertIn("AUTO OFF에서는 KIS 미체결 조회/잔고 대조가 중단", off)
 
 
 if __name__ == "__main__":
