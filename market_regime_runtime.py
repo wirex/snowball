@@ -711,8 +711,11 @@ def _market_regime_market_state(mode, session_date):
             market.get("last_confirmed_direction_source") or ""
         ).upper().strip()
         if mode == "USA" and previous_direction_source != USA_STEADY_TREND_REVERSAL_V1_ID:
-            # Never promote a retired VERTEX direction or six-ETF score into STR state.
+            # Never promote a retired VERTEX direction or its trade-cycle guard into STR state.
             previous_direction = ""
+            previous_vertex_entry_direction = ""
+            previous_vertex_alert_state = {}
+            previous_vertex_state = {}
         if mode == "KOR" and previous_direction_source != "VERTEX_DETECTION_V3":
             # Never promote a legacy KOR composite score into V3 startup state.
             previous_direction = ""
