@@ -776,11 +776,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
             "composite_reference": {"score": -13.95, "confidence": 45.0},
-            "usa_direction_confirmation_count": 1,
-            "usa_direction_confirmed": False,
-            "data_key": "soxl-live-bullish-1",
+            "usa_direction_confirmation_count": 0,
+            "usa_direction_confirmed": True,
+            "data_key": "SOXL:1m:1796846400",
         }
         self.assertFalse(notice("USA", live_bullish, now_kst=fixed_now))
         self.assertEqual(len(messages), 2)
