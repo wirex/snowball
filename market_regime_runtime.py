@@ -2117,7 +2117,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         structure_label = (
             "역피봇 고점 상승 = BULLISH"
             if direction == "BULLISH"
-            else "역피봇 고점 하락 = BEARISH"
+            else "정피봇 저점 하락 = BEARISH"
         )
         lines = [
             (
