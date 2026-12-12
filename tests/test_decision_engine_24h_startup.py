@@ -276,7 +276,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V3",
             "composite_reference": {"score": -9.43, "confidence": 77.0},
         }
         self.assertFalse(notice("USA", ready_bearish, now_kst=now_kst))
