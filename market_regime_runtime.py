@@ -523,8 +523,16 @@ def _market_regime_market_state(mode, session_date):
         # market-date resets so a process restart can report the true last
         # structure state before fresh candles arrive.
         previous_vertex_state = {}
-        # Keep this process's fresh-bar epoch across NY date rollover. Only a
-        # new Python process may discard the Vertex analysis history.
+        # The coordinator owns the alternating signal sequence, not a daily
+        # pivot baseline. Preserve it across NY date rollover so BULLISH is
+        # still followed by BEARISH (and vice versa) on the next session.
+        previous_vertex_coordinator = market.get("usa_vertex_coordinator_state")
+        if isinstance(previous_vertex_coordinator, dict):
+            previous_vertex_state["usa_vertex_coordinator_state"] = dict(
+                previous_vertex_coordinator
+            )
+        # Keep this process's fresh-bar epoch across NY date rollover. Side
+        # engine pivot histories rebuild from the new cycle's completed bars.
         for process_key in (
             "usa_vertex_process_start_timestamp",
             "usa_vertex_fresh_bar_start_timestamp",
