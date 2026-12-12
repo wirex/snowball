@@ -450,7 +450,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "state_load_error": False,
             "markets": {"USA": {}},
             "notifications": {
-                "USA": {"usa_vertex_status_key": "SOXX:1796783520"}
+                "USA": {"usa_str_status_key": "SOXL:1m:1796783520"}
             },
         }
 
@@ -501,12 +501,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         result = {
             "evaluated": True,
             "direction": "WAIT",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
             "status": "WAIT",
-            "vertex_detection": {
-                "source_key": "SOXX:1796783520",
+            "usa_strategy_signal": {
+                "source_key": "SOXL:1m:1796783520",
                 "session": "AFTER",
-                "reason": "SOXX 구조 불일치·미확정 대기",
+                "reason": "STR V1.1 완료봉 신호 대기",
             },
         }
 
