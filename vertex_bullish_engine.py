@@ -140,6 +140,22 @@ def analyze_bullish_engine(
     """Only higher confirmed inverse-pivot highs can produce BULLISH."""
     enabled = bool(enabled)
     next_state = _engine_state(state)
+    if not enabled:
+        previous = _pivot_copy(next_state.get("previous_inverse_pivot_high"))
+        latest = _pivot_copy(next_state.get("last_inverse_pivot_high"))
+        return {
+            "engine_id": ENGINE_ID,
+            "direction": "BULLISH",
+            "enabled": False,
+            "active": False,
+            "event": None,
+            "state": next_state,
+            "pivot_history": list(next_state["inverse_pivot_history"]),
+            "previous_pivot": previous,
+            "latest_pivot": latest,
+            "observed_pivot_count": 0,
+            "reason": "BULLISH 엔진 비활성/대기 — BEARISH 차례에는 계산과 기준점 갱신을 중지",
+        }
     configured_reversal = _number(
         min_pivot_reversal_pct, MIN_PIVOT_REVERSAL_PCT
     )
