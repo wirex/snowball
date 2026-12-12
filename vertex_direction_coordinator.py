@@ -1,4 +1,4 @@
-"""Middle controller for independent USA BULLISH and BEARISH engines.
+"""Shared middle controller for independent KOR/USA BULLISH and BEARISH engines.
 
 The controller receives two one-sided events and enforces strict alternation:
 the first confirmed event may be either side; every following event must be
@@ -201,10 +201,11 @@ def coordinate_direction_signals(
     }
 
 
-def analyze_usa_vertex_detection_split(
-    candles, *, soxl_price, source_key="",
+def analyze_vertex_detection_split(
+    candles, *, market, symbol, reference_price, long_ticker, inverse_ticker,
+    currency, source_key="",
     bullish_state=None, bearish_state=None, coordinator_state=None,
-    bullish_enabled=True, bearish_enabled=True, rapid_move=None,
+    bullish_enabled=True, bearish_enabled=True,
     min_pivot_reversal_pct=0.30,
 ):
     """Run only the side whose turn the coordinator expects; the other engine is paused."""
@@ -258,13 +259,13 @@ def analyze_usa_vertex_detection_split(
 
     bullish = analyze_bullish_engine(
         candles, state=bullish_state,
-        enabled=bullish_active, rapid_move=rapid_move,
+        enabled=bullish_active,
         min_pivot_reversal_pct=min_pivot_reversal_pct,
         minimum_pivot_timestamp=minimum_pivot_timestamp,
     )
     bearish = analyze_bearish_engine(
         candles, state=bearish_state,
-        enabled=bearish_active, rapid_move=rapid_move,
+        enabled=bearish_active,
         min_pivot_reversal_pct=min_pivot_reversal_pct,
         minimum_pivot_timestamp=minimum_pivot_timestamp,
     )
@@ -307,14 +308,9 @@ def analyze_usa_vertex_detection_split(
     entry_direction = str(chosen.get("direction") or "") if chosen else ""
     direction_changed = bool(coordinated["direction_changed"])
     if chosen:
-        if chosen.get("event_type") == "CONFIRMED_PIVOT":
-            pivot_label = "역피봇 고점" if entry_direction == "BULLISH" else "정피봇 저점"
-            trigger_type = str(chosen.get("trigger_type") or "")
-            reason = chosen["reason"]
-        else:
-            pivot_label = "급등" if entry_direction == "BULLISH" else "급락"
-            trigger_type = str(chosen.get("trigger_type") or "RAPID_MOVE")
-            reason = chosen["reason"]
+        pivot_label = "역피봇 고점" if entry_direction == "BULLISH" else "정피봇 저점"
+        trigger_type = str(chosen.get("trigger_type") or "CONFIRMED_PIVOT")
+        reason = chosen["reason"]
     else:
         pivot_label = ""
         trigger_type = coordinated["status"]
@@ -334,19 +330,15 @@ def analyze_usa_vertex_detection_split(
     )
     signal_key = str(chosen.get("signal_key") or "") if chosen else ""
     if not signal_key:
-        signal_key = f"SOXL:1m:{source_key}:WAIT" if source_key else ""
-    ticker = "SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else ""
+        signal_key = f"{str(symbol).upper().strip()}:1m:{source_key}:WAIT" if source_key else ""
+    ticker = long_ticker if entry_direction == "BULLISH" else inverse_ticker if entry_direction == "BEARISH" else ""
     reason_code = (
-        "VERTEX_BULLISH_RAPID_MOVE" if chosen and entry_direction == "BULLISH" and chosen.get("event_type") == "RAPID_MOVE"
-        else "VERTEX_BEARISH_RAPID_MOVE" if chosen and entry_direction == "BEARISH" and chosen.get("event_type") == "RAPID_MOVE"
-        else "VERTEX_BULLISH_HIGHER_INVERSE_PIVOT" if entry_direction == "BULLISH"
+        "VERTEX_BULLISH_HIGHER_INVERSE_PIVOT" if entry_direction == "BULLISH"
         else "VERTEX_BEARISH_LOWER_STANDARD_PIVOT_LOW" if entry_direction == "BEARISH"
         else ""
     )
     entry_reason = (
-        ("새 역피봇 고점 상승 확인 — SOXL 매수" if entry_direction == "BULLISH" else "새 정피봇 저점 하락 확인 — SOXS 매수")
-        if chosen and chosen.get("event_type") == "CONFIRMED_PIVOT"
-        else reason + (" — SOXL 매수" if entry_direction == "BULLISH" else " — SOXS 매수")
+        (f"새 역피봇 고점 상승 확인 — {symbol} 기준 {long_ticker} 매수" if entry_direction == "BULLISH" else f"새 정피봇 저점 하락 확인 — {symbol} 기준 {inverse_ticker} 매수")
         if chosen else ""
     )
     previous_pivot_high = (
@@ -406,11 +398,11 @@ def analyze_usa_vertex_detection_split(
             f"{'ACTIVE' if bearish_active else 'PAUSED'} "
             f"| pivot=4L/3R | min_reversal={MIN_DIRECTION_CHANGE_PCT:.2f}% "
             f"| min_vertex_gap={MIN_VERTEX_INTERVAL_SEC / 60.0:.0f}m "
-            f"| rapid=1/2/3m"
+            f"| rapid=disabled"
         ),
     }
     trade_signal = make_strategy_signal(
-        market="USA",
+        market=str(market or "USA").upper().strip(),
         strategy_id=STRATEGY_ID,
         source_key=source_key,
         status="READY" if direction in {"BULLISH", "BEARISH"} else "WAIT",
@@ -438,12 +430,12 @@ def analyze_usa_vertex_detection_split(
             },
         },
         evidence={
-            "summary": f"SOXL independent BULLISH/BEARISH engines | {reason}",
+            "summary": f"{symbol} independent BULLISH/BEARISH engines | {reason}",
             "observations": [{
-                "symbol": "SOXL",
+                "symbol": str(symbol).upper().strip(),
                 "structure": vertex["structure_pattern"],
-                "price": _number(soxl_price),
-                "currency": "$",
+                "price": _number(reference_price),
+                "currency": str(currency or "").strip(),
                 "previous_inverse_pivot": _number((previous_pivot_high or {}).get("price")),
                 "latest_inverse_pivot": _number((latest_pivot_high or {}).get("price")),
                 "previous_standard_pivot_low": _number((previous_pivot_low or {}).get("price")),
@@ -488,12 +480,53 @@ def analyze_usa_vertex_detection_split(
             "reason": coordinated["reason"],
             "accepted_event": chosen,
         },
-        "soxl": {
+        "reference": {
+            "symbol": str(symbol).upper().strip(),
             "ready": direction in {"BULLISH", "BEARISH"},
             "structure_pattern": vertex["structure_pattern"],
             "reason": reason,
             "diagnostic": vertex["diagnostic"],
         },
+        "soxl": {
+            "ready": direction in {"BULLISH", "BEARISH"},
+            "structure_pattern": vertex["structure_pattern"],
+            "reason": reason,
+            "diagnostic": vertex["diagnostic"],
+        } if str(market or "").upper().strip() == "USA" else None,
         "reason": reason,
         "trade_signal": trade_signal,
     }
+
+
+def analyze_usa_vertex_detection_split(
+    candles, *, soxl_price, source_key="",
+    bullish_state=None, bearish_state=None, coordinator_state=None,
+    bullish_enabled=True, bearish_enabled=True,
+    min_pivot_reversal_pct=0.30,
+):
+    """Backward-compatible USA wrapper for the shared V3 split engines."""
+    return analyze_vertex_detection_split(
+        candles, market="USA", symbol="SOXL", reference_price=soxl_price,
+        long_ticker="SOXL", inverse_ticker="SOXS", currency="$",
+        source_key=source_key, bullish_state=bullish_state,
+        bearish_state=bearish_state, coordinator_state=coordinator_state,
+        bullish_enabled=bullish_enabled, bearish_enabled=bearish_enabled,
+        min_pivot_reversal_pct=min_pivot_reversal_pct,
+    )
+
+
+def analyze_kor_vertex_detection_split(
+    candles, *, kodex200_price, source_key="",
+    bullish_state=None, bearish_state=None, coordinator_state=None,
+    bullish_enabled=True, bearish_enabled=True,
+    min_pivot_reversal_pct=0.30,
+):
+    """KOR wrapper: use KODEX 200 candles and route signals to 069500/114800."""
+    return analyze_vertex_detection_split(
+        candles, market="KOR", symbol="069500", reference_price=kodex200_price,
+        long_ticker="069500", inverse_ticker="114800", currency="KRW",
+        source_key=source_key, bullish_state=bullish_state,
+        bearish_state=bearish_state, coordinator_state=coordinator_state,
+        bullish_enabled=bullish_enabled, bearish_enabled=bearish_enabled,
+        min_pivot_reversal_pct=min_pivot_reversal_pct,
+    )

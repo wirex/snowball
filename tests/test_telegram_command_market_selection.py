@@ -93,18 +93,7 @@ class TelegramCommandMarketSelectionTests(unittest.TestCase):
         self.assertEqual(parts, ["/se", "inv", "32.50"])
         self.assertEqual(error, "")
 
-    def test_auto_accepts_country_prefix_for_switch_and_range(self):
-        mode, parts, error = resolve_telegram_command_market(
-            ["/sw", "usa", "inv"],
-            {"SHEET_CURRENT_MODE": "AUTO", "RAW_CURRENT_MODE": "AUTO"},
-        )
-        self.assertEqual((mode, parts, error), ("USA", ["/sw", "inv"], ""))
 
-        mode, parts, error = resolve_telegram_command_market(
-            ["/rg", "kor", "4000", "5000"],
-            {"SHEET_CURRENT_MODE": "AUTO", "RAW_CURRENT_MODE": "AUTO"},
-        )
-        self.assertEqual((mode, parts, error), ("KOR", ["/rg", "4000", "5000"], ""))
 
     def test_handler_resolves_worksheet_market_before_ticker_mapping(self):
         from pathlib import Path

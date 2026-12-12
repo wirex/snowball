@@ -20,7 +20,7 @@ def escape_telegram_html(text: str) -> str:
 
     Existing bold/italic/code tags and HTML entities are retained to avoid double-escaping
     intentional formatting. Raw '<', '>', and '&' characters are escaped, including EMA comparison
-    strings such as 'EMA5 < EMA10 < EMA20'.
+    strings such as 'PIVOT_HIGH_2 > PIVOT_HIGH_1'.
     """
     value = str(text or "")
     parts: list[str] = []

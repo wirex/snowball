@@ -96,45 +96,11 @@ def _bullish_pivot_event(previous, latest, change_pct):
     }
 
 
-def _bullish_rapid_event(rapid_move, state, enabled):
-    rapid = rapid_move if isinstance(rapid_move, dict) else {}
-    source_key = str(rapid.get("source_key") or "").strip()
-    if not (
-        rapid.get("ready") and rapid.get("confirmed")
-        and str(rapid.get("direction") or "").upper().strip() == "BULLISH"
-        and str(rapid.get("category") or "").upper().strip() == "RAPID_UP"
-        and source_key and source_key != state.get("last_rapid_source_key")
-    ):
-        return None
-    if not enabled:
-        return None
-    state["last_rapid_source_key"] = source_key
-    timestamp = _number(rapid.get("timestamp"), 0.0) or 0.0
-    horizon = int(_number(rapid.get("horizon_minutes"), 0.0) or 0)
-    threshold = _number(rapid.get("threshold_pct"), 0.0) or 0.0
-    move = _number(rapid.get("move_pct"), 0.0) or 0.0
-    return {
-        "engine_id": ENGINE_ID,
-        "direction": "BULLISH",
-        "event_type": "RAPID_MOVE",
-        "trigger_type": "RAPID_MOVE_UP",
-        "timestamp": timestamp,
-        "previous_pivot": None,
-        "latest_pivot": None,
-        "change_pct": move,
-        "signal_key": f"BULLISH:RAPID:{source_key}",
-        "horizon_minutes": horizon,
-        "threshold_pct": threshold,
-        "reason": (
-            f"SOXL {horizon}분 급등 {move:+.2f}% "
-            f"(기준 +{threshold:.2f}%) — BULLISH"
-        ),
-    }
+
 
 
 def analyze_bullish_engine(
-    candles, *, state=None, enabled=True, rapid_move=None,
-    min_pivot_reversal_pct=MIN_PIVOT_REVERSAL_PCT,
+    candles, *, state=None, enabled=True, min_pivot_reversal_pct=MIN_PIVOT_REVERSAL_PCT,
     minimum_pivot_timestamp=None,
 ):
     """Only higher confirmed inverse-pivot highs can produce BULLISH."""
@@ -240,9 +206,6 @@ def analyze_bullish_engine(
     next_state["inverse_pivot_history"] = history
     next_state["previous_inverse_pivot_high"] = previous_baseline
     next_state["last_inverse_pivot_high"] = dict(baseline) if baseline else None
-    rapid_event = _bullish_rapid_event(rapid_move, next_state, enabled)
-    if rapid_event is not None:
-        event = rapid_event
 
     return {
         "engine_id": ENGINE_ID,

@@ -121,8 +121,9 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         self.assertIsNone(self.state["positions"]["USA"])
         self.assertEqual(self.saves, [])
 
-    def test_poller_and_regime_reconcile_before_new_entry(self):
+    def test_poller_and_v3_adapter_reconcile_before_new_entry(self):
         from pathlib import Path
+        import ast
         root = Path(__file__).resolve().parents[1]
         server = (root / "server.py").read_text(encoding="utf-8")
         regime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -132,17 +133,18 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         poll_end = server.index("def _market_close_liquidation_tick(", poll_start)
         poll = server[poll_start:poll_end]
         self.assertLess(poll.index("_account_adopt_startup_strategy_holding(mode, state, now_kst)"), poll.index('position = (state.get("positions") or {}).get(mode)'))
-        apply_start = regime.index("def _market_regime_apply_direction(")
-        apply_end = regime.index("def _market_regime_kor_result(", apply_start)
-        apply_block = regime[apply_start:apply_end]
-        self.assertIn("_account_adopt_startup_strategy_holding", apply_block)
-        self.assertIn("_ACCOUNT_ADOPTION_BLOCKS", apply_block)
+        tree = ast.parse(regime)
+        apply_node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_market_regime_apply_direction")
+        apply_block = ast.get_source_segment(regime, apply_node)
+        self.assertIn("_daily_single_trade_adopt_opposite_account_holding", apply_block)
+        self.assertIn("_daily_single_trade_adopt_matching_account_holding", apply_block)
         self.assertIn("다른 시장 [{other_mode}] 보유", telegram)
         self.assertIn("DECISION_ENGINE_USA_BALANCE_NOT_VERIFIED", account)
         self.assertIn("KIS 잔고 미확인/오래된 스냅샷", account)
         self.assertIn("is_observation_mode() and not _manual_kis_access_active()", account)
         self.assertIn("현재 선택 모드: {mode} | 대상 종목: {ticker}", telegram)
         self.assertIn("/mode usa 후 /bu", telegram)
+
 
 
 if __name__ == "__main__":

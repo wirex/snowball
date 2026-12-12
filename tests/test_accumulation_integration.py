@@ -25,8 +25,11 @@ class RetiredAccumulationIntegrationTests(unittest.TestCase):
         self.assertNotIn("[ACCUMULATION WATCH]", fetch)
         self.assertNotIn("send_telegram_message(_accumulation_message)", fetch)
 
-    def test_live_direction_is_owned_by_decision_engine(self):
-        self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
+    def test_live_direction_is_owned_by_vertex_v3(self):
+        self.assertIn("analyze_usa_vertex_detection(", self.runtime)
+        self.assertIn("VERTEX_DETECTION_V3", self.runtime)
+        self.assertIn("def _market_regime_kor_tick(", self.runtime)
+        self.assertIn("analyze_kor_vertex_detection(", self.runtime)
         self.assertNotIn("def _calculate_session_ema_direction(", self.server)
 
     def test_broker_execution_remains_a_separate_layer(self):

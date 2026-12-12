@@ -16,8 +16,6 @@ class VertexSplitRuntimeTests(unittest.TestCase):
         self.assertIn("bullish_state=bullish_engine_state", snapshot)
         self.assertIn("bearish_state=bearish_engine_state", snapshot)
         self.assertIn("coordinator_state=coordinator_state", snapshot)
-        self.assertIn("rapid_move=rapid_move", snapshot)
-        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", snapshot)
 
         bullish = (ROOT / "vertex_bullish_engine.py").read_text(encoding="utf-8")
         bearish = (ROOT / "vertex_bearish_engine.py").read_text(encoding="utf-8")
@@ -44,13 +42,14 @@ class VertexSplitRuntimeTests(unittest.TestCase):
 
     def test_split_engine_architecture_is_reported_and_feed_clock_diagnostics_remain(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("independent BULLISH inverse-high engine", source)
-        self.assertIn("independent BEARISH standard-low engine", source)
+        self.assertIn("independent V3 side engines", source)
+        self.assertNotIn("rapid override", source)
+        self.assertIn("alternation coordinator", source)
         self.assertIn("alternation coordinator", source)
         market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('"latest_source_timezone"', market_data)
-        self.assertIn('"latest_raw_local_clock"', market_data)
-        self.assertIn('"latest_raw_kst_clock"', market_data)
+        self.assertIn('"latest_completed_1m_timestamp"', market_data)
+        self.assertIn('"one_minute_fetch"', market_data)
+        self.assertIn('"source_timezone"', market_data)
 
 
 if __name__ == "__main__":

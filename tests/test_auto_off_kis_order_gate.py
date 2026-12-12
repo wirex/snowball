@@ -59,12 +59,10 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("ORDER_RESULT_LOCAL.manual_kis_access = True", manual_commands)
         self.assertIn("ORDER_RESULT_LOCAL.manual_kis_access = previous", manual_commands)
         self.assertIn("finally:", manual_commands)
+        self.assertNotIn('"/range"', COMMANDS)
+        self.assertNotIn('"/rg"', COMMANDS)
+        self.assertIn('cmd in {"/clearpending"}', COMMANDS)
 
-        handler = _function(COMMANDS, "handle_telegram_command")
-        gate = handler[handler.index("# AUTO OFF blocks internal reconciliation"):handler.index("# 11.12.19: Persist")]
-        self.assertIn('cmd in {"/clearpending"}', gate)
-        self.assertNotIn('"/b", "/bu", "/buy"', gate)
-        self.assertIn('"/range", "/rg"', gate)
 
     def test_auto_on_off_transition_still_serializes_and_refreshes_balance_on_enable(self):
         handler = _function(COMMANDS, "handle_telegram_command")
@@ -90,7 +88,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertLess(status.index("if is_observation_mode():"), status.index("account_balance("))
 
     def test_background_broker_guards_remain_paused_when_auto_off(self):
-        for name in ("stop_loss_thread", "manual_position_guard_thread", "range_guard_thread",
+        for name in ("stop_loss_thread", "manual_position_guard_thread",
                      "_market_close_liquidation_tick"):
             block = _function(SERVER, name)
             self.assertIn("is_observation_mode()", block, name)
@@ -134,14 +132,19 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         startup_adoption = _function(ACCOUNT, "_account_adopt_startup_strategy_holding")
         self.assertLess(startup_adoption.index("if is_observation_mode():"), startup_adoption.index("_decision_engine_market_holdings("))
 
-    def test_market_analysis_remains_active(self):
-        self.assertNotIn("is_observation_mode()", REGIME)
+    def test_market_analysis_remains_active_but_kor_orders_are_gated_when_auto_off(self):
+        kor_snapshot = _function(REGIME, "_market_regime_kor_vertex_detection_snapshot")
+        usa_snapshot = _function(REGIME, "_market_regime_usa_vertex_detection_snapshot")
+        kor_apply = _function(REGIME, "_market_regime_apply_kor_vertex_detection")
+        self.assertNotIn("is_observation_mode()", kor_snapshot)
+        self.assertNotIn("is_observation_mode()", usa_snapshot)
+        self.assertIn("is_observation_mode()", kor_apply)
         self.assertNotIn("is_observation_mode()", MARKET_DATA)
 
     def test_code_versions_are_aligned(self):
-        for source in (SERVER, (ROOT / "decision_engine.py").read_text(encoding="utf-8"),
-                       (ROOT / "forecast_engine.py").read_text(encoding="utf-8")):
-            self.assertIn('VERSION = "12.12.08"', source)
+        self.assertIn('VERSION = "12.12.11"', SERVER)
+        self.assertIn("# Version: 12.12.11", SERVER.splitlines()[:10])
+
 
 
 if __name__ == "__main__":

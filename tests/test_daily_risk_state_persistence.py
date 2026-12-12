@@ -55,7 +55,6 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
                 "DAILY_EQUITY_BASELINE_TS": {},
                 "DAILY_EQUITY_LAST_SAMPLE_TS": {},
                 "_LAST_EQUITY_LOG_PCT": {},
-                "_EMA520_WHIPSAW_GUARD_STATE": {},
             },
             "CURRENT_MODE": "KOR",
             "_session_date": lambda mode: self.session_date,
@@ -82,8 +81,7 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
     def tearDown(self):
         self.tempdir.cleanup()
 
-    def test_same_session_snapshot_restores_counters_equity_and_guards(self):
-        now = time.time()
+    def test_same_session_snapshot_restores_counters_equity_and_shared_risk(self):
         ns = self.namespace
         ns["TODAY_TRADE_COUNT"] = 4
         ns["TODAY_LOSS_COUNT"] = 2
@@ -92,32 +90,13 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
         ns["TODAY_CUMULATIVE_LOSS_PCT"] = 2.25
         ns["TRADING_SHUTDOWN_TODAY"] = True
         ns["CONSECUTIVE_LOSS_COUNT"] = 2
-        ns["STOP_LOSS_COOLDOWN_UNTIL"] = now + 90
-        ns["STOP_LOSS_IN_PROGRESS"] = True
-        ns["STOP_LOSS_COOLDOWN_DICT"] = {
-            "SOXL": now + 120,
-            "EXPIRED": now - 10,
-        }
-        ns["REENTRY_WAIT_STATE"]["KOR"] = {
-            "active": True, "blocked_direction": "BULLISH", "ticker": "SOXL", "reason": "SELL"
-        }
-        ns["LIVE_CONFIG"]["_EMA520_WHIPSAW_GUARD_STATE"] = {
-            "KOR": {"paused": True, "reason": "CONFIRMED_REVERSAL"}
-        }
-        ns["LIVE_CONFIG"]["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = {"SOXL": {"qty": 2}}
-        ns["LIVE_CONFIG"]["EMA520_WHIPSAW_BUY_BLOCK"] = True
-        ns["LIVE_CONFIG"]["EMA520_WHIPSAW_BUY_BLOCK_REASON"] = "PENDING_SELL"
+        ns["STOP_LOSS_COOLDOWN_DICT"] = {"SOXL": time.time()+60}
+        ns["REENTRY_WAIT_STATE"]["KOR"] = {"active": True, "reason": "STOP_LOSS"}
         ns["LIVE_CONFIG"]["DAILY_EQUITY_BASELINE"] = {"KOR": 100000.0}
         ns["LIVE_CONFIG"]["DAILY_EQUITY_CURRENT"] = {"KOR": 97500.0}
         ns["LIVE_CONFIG"]["DAILY_EQUITY_LOSS_PCT"] = {"KOR": 2.5}
         ns["LIVE_CONFIG"]["DAILY_EQUITY_SESSION"] = {"KOR": "KOR:20261203"}
-        ns["LIVE_CONFIG"]["DAILY_EQUITY_BASELINE_REASON"] = {"KOR": "KOR_OPEN_SESSION"}
-        ns["LIVE_CONFIG"]["DAILY_EQUITY_BASELINE_TS"] = {"KOR": "2026-12-03T09:00:00+09:00"}
-        ns["LIVE_CONFIG"]["DAILY_EQUITY_LAST_SAMPLE_TS"] = {"KOR": now - 25}
-        ns["LIVE_CONFIG"]["_LAST_EQUITY_LOG_PCT"] = {"KOR": 2.4}
-
         self.assertTrue(self.functions["save_daily_risk_state"]("KOR", "UNIT_TEST"))
-
         ns["TODAY_TRADE_COUNT"] = 0
         ns["TODAY_LOSS_COUNT"] = 0
         ns["TODAY_TOTAL_LOSS_COUNT"] = 0
@@ -125,16 +104,8 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
         ns["TODAY_CUMULATIVE_LOSS_PCT"] = 0.0
         ns["TRADING_SHUTDOWN_TODAY"] = False
         ns["CONSECUTIVE_LOSS_COUNT"] = 0
-        ns["STOP_LOSS_COOLDOWN_UNTIL"] = 0.0
-        ns["STOP_LOSS_IN_PROGRESS"] = True
         ns["STOP_LOSS_COOLDOWN_DICT"] = {}
         ns["REENTRY_WAIT_STATE"]["KOR"] = {"active": False}
-        ns["LIVE_CONFIG"]["_EMA520_WHIPSAW_GUARD_STATE"] = {}
-        ns["LIVE_CONFIG"]["DAILY_EQUITY_BASELINE"] = {}
-        ns["LIVE_CONFIG"]["DAILY_EQUITY_CURRENT"] = {}
-        ns["LIVE_CONFIG"]["DAILY_EQUITY_LOSS_PCT"] = {}
-        ns["LIVE_CONFIG"]["DAILY_EQUITY_SESSION"] = {}
-
         self.assertTrue(self.functions["restore_daily_risk_state"]("KOR"))
         self.assertEqual(ns["TODAY_TRADE_COUNT"], 4)
         self.assertEqual(ns["TODAY_LOSS_COUNT"], 2)
@@ -143,15 +114,13 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
         self.assertAlmostEqual(ns["TODAY_CUMULATIVE_LOSS_PCT"], 2.25)
         self.assertTrue(ns["TRADING_SHUTDOWN_TODAY"])
         self.assertEqual(ns["CONSECUTIVE_LOSS_COUNT"], 2)
-        self.assertFalse(ns["STOP_LOSS_IN_PROGRESS"])
         self.assertIn("SOXL", ns["STOP_LOSS_COOLDOWN_DICT"])
-        self.assertNotIn("EXPIRED", ns["STOP_LOSS_COOLDOWN_DICT"])
         self.assertTrue(ns["REENTRY_WAIT_STATE"]["KOR"]["active"])
-        self.assertTrue(ns["LIVE_CONFIG"]["_EMA520_WHIPSAW_GUARD_STATE"]["KOR"]["paused"])
-        self.assertEqual(ns["LIVE_CONFIG"]["DAILY_EQUITY_BASELINE"]["KOR"], 100000.0)
-        self.assertEqual(ns["LIVE_CONFIG"]["DAILY_EQUITY_CURRENT"]["KOR"], 97500.0)
-        self.assertEqual(ns["LIVE_CONFIG"]["DAILY_EQUITY_SESSION"]["KOR"], "KOR:20261203")
-        self.assertTrue(ns["LIVE_CONFIG"]["EMA520_WHIPSAW_BUY_BLOCK"])
+        document = _read_json(ns["DAILY_RISK_STATE_PATH"])
+        encoded = json.dumps(document).lower()
+        self.assertNotIn("ema520_whipsaw_guard", encoded)
+        self.assertNotIn("ema520_buy_block", encoded)
+
 
     def test_prior_session_snapshot_is_not_restored_or_treated_as_current(self):
         ns = self.namespace

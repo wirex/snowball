@@ -1,48 +1,21 @@
-"""Decision Engine strategy/risk exits; worksheet CLOSE liquidation is managed separately."""
+"""Vertex V3 direction exits and common risk exits; worksheet CLOSE liquidation is separate."""
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 
 
 def _decision_engine_exit_reason_for_request(mode, existing_reason, requested_reason):
-    """Keep a latched KOR/USA flash-crash reason so later exits retain aggressive pricing."""
-    mode = str(mode or "").upper().strip()
+    """Keep the latest confirmed V3 direction-exit reason; no flash-crash strategy exists."""
     existing = str(existing_reason or "").strip()
     requested = str(requested_reason or "").strip()
-    if (
-        (mode == "KOR" and existing.startswith("KOR_FLASH_CRASH:"))
-        or (mode == "USA" and existing.startswith("USA_FLASH_CRASH:"))
-    ):
-        return existing, True
     return requested or existing, False
 
 
-def _kor_flash_crash_aggressive_limit_price(reference_price):
-    """One 5-won tick below a live KRX ETF reference."""
-    try:
-        price = float(reference_price)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    if not (price > 0 and price < float("inf")):
-        return None
-    # KRX ETF quotations use a 5-won tick; do not apply common-stock bands.
-    tick = 5
-    limit_price = int(round(price)) - tick
-    return limit_price if limit_price > 0 else None
 
 
-def _usa_flash_crash_aggressive_limit_price(reference_price):
-    """One US ETF tick below the live best bid for SOXL-class ETFs."""
-    try:
-        price = float(reference_price)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    if not (price >= 1.0 and price < float("inf")):
-        # The KIS overseas ETF order bridge formats limit prices to two decimals.
-        # Fail closed below USD 1 rather than pretending to submit a 0.0001 tick.
-        return None
-    limit_price = round(price - 0.01, 2)
-    return limit_price if limit_price > 0 else None
+
+
+
 
 
 def _decision_engine_process_exit(mode, ticker, reason, now_kst):
@@ -80,16 +53,15 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     _existing_exit_reason = str(position.get("exit_reason") or "")
     if reason and not _existing_exit_reason.startswith(("EOD_", "OVERNIGHT_")):
         position["exit_requested"] = True
-        # A confirmed flash-crash exit keeps its aggressive one-tick price path;
-        # a simultaneous ordinary direction flip must not downgrade it to market.
-        selected_reason, flash_crash_reason_preserved = (
+        selected_reason, _reason_preserved = (
             _decision_engine_exit_reason_for_request(
                 mode, _existing_exit_reason, reason
             )
         )
         position["exit_reason"] = selected_reason
-        if not flash_crash_reason_preserved:
-            position["exit_source"] = "DECISION_ENGINE"
+        position["exit_source"] = (
+            "VERTEX_DETECTION_V3" if mode == "USA" else "RISK_CONTROL"
+        )
 
     if (
         bool(position.get("exit_requested", False))
@@ -146,57 +118,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         )
         return False
 
-    exit_reason = str(position.get("exit_reason") or "DECISION_ENGINE_EXIT")
-    kor_flash_crash_limit_price = None
-    usa_flash_crash_limit_price = None
-    if mode == "USA" and exit_reason.startswith("USA_FLASH_CRASH:"):
-        best_bid, _best_ask = fetch_usa_bid_ask(ticker)
-        reference_price = float(best_bid or 0.0)
-        reference_source = "BEST_BID"
-        if reference_price <= 0:
-            reference_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
-            reference_source = "LAST_PRICE_FALLBACK"
-        usa_flash_crash_limit_price = _usa_flash_crash_aggressive_limit_price(
-            reference_price
-        )
-        if usa_flash_crash_limit_price is None:
-            log_event_keepalive(
-                f"USA_FLASH_CRASH_QUOTE_WAIT_{ticker}",
-                f"🛡️ [USA 급락 매도 대기] {ticker} 실시간 호가/현재가 확인 불가 "
-                "— 가격 없는 매도 주문은 제출하지 않습니다",
-                interval_sec=15,
-            )
-            return False
-        log_to_file(
-            f"🔴 [USA FLASH CRASH SELL] {ticker} "
-            f"| 기준={reference_source} ${reference_price:.2f} "
-            f"| 공격적 지정가=${usa_flash_crash_limit_price:.2f} "
-            "| US ETF 1틱 아래"
-        )
-    if mode == "KOR" and exit_reason.startswith("KOR_FLASH_CRASH:"):
-        best_bid, _best_ask = fetch_kor_bid_ask(ticker)
-        reference_price = float(best_bid or 0.0)
-        reference_source = "BEST_BID"
-        if reference_price <= 0:
-            reference_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
-            reference_source = "LAST_PRICE_FALLBACK"
-        kor_flash_crash_limit_price = _kor_flash_crash_aggressive_limit_price(
-            reference_price
-        )
-        if kor_flash_crash_limit_price is None:
-            log_event_keepalive(
-                f"KOR_FLASH_CRASH_QUOTE_WAIT_{ticker}",
-                f"🛡️ [KOR 급락 매도 대기] {ticker} 실시간 호가/현재가 확인 불가 "
-                "— 가격 없는 매도 주문은 제출하지 않습니다",
-                interval_sec=15,
-            )
-            return False
-        log_to_file(
-            f"🔴 [KOR FLASH CRASH SELL] {ticker} "
-            f"| 기준={reference_source} ₩{reference_price:,.0f} "
-            f"| 공격적 지정가=₩{kor_flash_crash_limit_price:,} "
-            "| ETF 1틱 아래"
-        )
+    exit_reason = str(position.get("exit_reason") or "VERTEX_V3_OR_RISK_EXIT")
 
     state["pending_orders"][mode] = {
         "side": "SELL", "ticker": ticker, "before_qty": qty,
@@ -208,46 +130,36 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 
     try:
         if mode == "USA":
-            if usa_flash_crash_limit_price is not None:
-                # Flash-crash exits intentionally require a live Bid1 so the
-                # one-tick-aggressive limit is grounded in a verified quote.
-                usa_sell_price = float(usa_flash_crash_limit_price)
-                sell_price_source = "FLASH_CRASH_BID1_MINUS_TICK"
+            # V3 reversal and common risk exits share the normal verified quote path.
+            try:
+                best_bid, _best_ask = fetch_usa_bid_ask(ticker)
+                best_bid_value = float(best_bid or 0.0)
+            except Exception:
+                best_bid_value = 0.0
+            if best_bid_value > 0.0:
+                usa_sell_price = best_bid_value
+                sell_price_source = "BID1"
             else:
-                # Ordinary strategy exits must not silently stop just because
-                # PREMARKET/DAY Bid1 is absent. Prefer Bid1, then fall back to
-                # the latest KIS Last price, matching the common order route.
                 try:
-                    best_bid, _best_ask = fetch_usa_bid_ask(ticker)
-                    best_bid_value = float(best_bid or 0.0)
-                except Exception:
-                    best_bid_value = 0.0
-                if best_bid_value > 0.0:
-                    usa_sell_price = best_bid_value
-                    sell_price_source = "BID1"
-                else:
-                    try:
-                        latest_price = float(
-                            fetch_current_price(ticker, mode="USA") or 0.0
-                        )
-                    except (TypeError, ValueError, OverflowError):
-                        latest_price = 0.0
-                    if latest_price <= 0.0:
-                        state["pending_orders"][mode] = None
-                        _decision_engine_trade_state_save()
-                        log_event_keepalive(
-                            f"DECISION_EXIT_QUOTE_WAIT_{mode}_{ticker}",
-                            f"⏳ [추세 청산 보류] [{mode}] {ticker} Bid1 및 현재가 모두 확인 불가 "
-                            "— 유효한 매도 가격 확인 후 재시도",
-                            interval_sec=30,
-                        )
-                        return False
-                    usa_sell_price = latest_price
-                    sell_price_source = "LAST_FALLBACK"
-                log_to_file(
-                    f"📤 [DECISION EXIT PRICE] [{mode}] {ticker} "
-                    f"| source={sell_price_source} | limit=${usa_sell_price:.2f}"
-                )
+                    latest_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+                except (TypeError, ValueError, OverflowError):
+                    latest_price = 0.0
+                if latest_price <= 0.0:
+                    state["pending_orders"][mode] = None
+                    _decision_engine_trade_state_save()
+                    log_event_keepalive(
+                        f"DECISION_EXIT_QUOTE_WAIT_{mode}_{ticker}",
+                        f"⏳ [추세 청산 보류] [{mode}] {ticker} Bid1 및 현재가 모두 확인 불가 "
+                        "— 유효한 매도 가격 확인 후 재시도",
+                        interval_sec=30,
+                    )
+                    return False
+                usa_sell_price = latest_price
+                sell_price_source = "LAST_FALLBACK"
+            log_to_file(
+                f"📤 [VERTEX/RISK EXIT PRICE] [{mode}] {ticker} "
+                f"| source={sell_price_source} | limit=${usa_sell_price:.2f}"
+            )
             execute_order(
                 ticker, "SELL", qty, order_price=float(usa_sell_price),
                 mode="USA", is_manual=False, single_attempt=True,
@@ -256,7 +168,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         else:
             execute_order(
                 ticker, "SELL", qty,
-                order_price=kor_flash_crash_limit_price,
+                order_price=None,
                 mode="KOR", is_manual=False,
                 is_market_close=str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")),
             )
@@ -390,8 +302,6 @@ def _decision_engine_clear_stale_sell_pending(mode, ticker, state, actual_qty):
 
 def install_position_exit_runtime(namespace):
     return {
-        "_kor_flash_crash_aggressive_limit_price": _kor_flash_crash_aggressive_limit_price,
-        "_usa_flash_crash_aggressive_limit_price": _usa_flash_crash_aggressive_limit_price,
         "_decision_engine_exit_reason_for_request": _decision_engine_exit_reason_for_request,
         "_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace),
         "_decision_engine_clear_stale_sell_pending": _decision_engine_clear_stale_sell_pending,

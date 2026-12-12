@@ -216,7 +216,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn('_market_close_liquidation_tick("KOR", now_kst)', SERVER_SOURCE)
         self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
         close_start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
-        close_end = SERVER_SOURCE.index("\ndef decision_engine_exit_monitor_thread(", close_start)
+        close_end = SERVER_SOURCE.index("\ndef position_exit_monitor_thread(", close_start)
         close_runner = SERVER_SOURCE[close_start:close_end]
         self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", close_runner)
         self.assertIn("USA_AFTER_CLOSE_2", SERVER_SOURCE)
@@ -227,7 +227,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
     def test_market_close_priority_is_restored_from_persisted_state(self):
         start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
         end = SERVER_SOURCE.index(
-            "\ndef decision_engine_exit_monitor_thread(", start
+            "\ndef position_exit_monitor_thread(", start
         )
         close_runner = SERVER_SOURCE[start:end]
         sync_call = close_runner.index("    _sync_active_flag()")
@@ -241,7 +241,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
     def test_close_deadline_requires_fresh_balance_before_flat_confirmation(self):
         start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
         end = SERVER_SOURCE.index(
-            "\ndef decision_engine_exit_monitor_thread(", start
+            "\ndef position_exit_monitor_thread(", start
         )
         close_runner = SERVER_SOURCE[start:end]
         deadline_start = close_runner.index(

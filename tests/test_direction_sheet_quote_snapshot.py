@@ -36,6 +36,12 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertNotIn("USA_INV", usa_direction_price)
         self.assertIn('KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV', writer)
 
+    def test_order_history_direction_reads_the_matching_market_state(self):
+        writer = self.functions["log_to_sheet_col"]
+        self.assertIn("_markets.get(_sheet_event_market_code)", writer)
+        self.assertNotIn('_markets.get("USA")', writer)
+        self.assertIn('(_market_state or {}).get("last_confirmed_direction")', writer)
+
     def test_usa_soxx_structure_rows_always_record_soxl_reference_quote(self):
         writer = self.functions["log_to_sheet_col"]
         self.assertIn("sheet_price_ticker = USA_LEV", writer)
@@ -55,9 +61,14 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertIn('new_row_data[4] = event_price if event_price > 0 else ""', worker_source)
         self.assertIn("sheet_price_market_mode, sheet_price_ticker", writer)
 
+    def test_both_markets_classify_nonstandard_direction_rows_as_vertex_v3(self):
+        writer = self.functions["log_to_sheet_col"]
+        self.assertIn('_sheet_event_market_code in ("KOR", "USA")', writer)
+        self.assertNotIn('if _sheet_event_market_code == "USA" else "MANUAL_OR_SYSTEM"', writer)
+
     def test_readme_documents_structure_and_reference_price_separately(self):
         self.assertIn('`SYMBOL` and `PRICE`', self.readme)
-        self.assertIn("SOXX is used only to determine the official USA HH/HL and LH/LL structure", self.readme)
+        self.assertIn("The KOR reference is KODEX 200 (069500)", self.readme)
         self.assertIn("display the live SOXL reference price", self.readme)
         self.assertIn("actual order ticker remains SOXL for BULLISH and SOXS for BEARISH", self.readme)
         self.assertIn("KOR rows retain BULLISH → 069500 and BEARISH → 114800", self.readme)

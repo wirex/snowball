@@ -52,18 +52,18 @@ class TwoDayEngineResetTests(unittest.TestCase):
         reset = self.functions["_reset_engine_session_for_mode"]
         saver = self.engine_state_functions["save_engine_state"]
         self.assertIn('"_ENGINE_RESET_DATE"', reset)
-        self.assertIn('"ENGINE_RESET_DATE": engine_reset_date', saver)
+        self.assertIn('"ENGINE_RESET_DATE": reset_date', saver)
 
 
-    def test_decision_engine_direction_memory_is_saved_and_restored_per_market(self):
+    def test_strategy_direction_is_not_saved_or_restored_in_session_state(self):
         restore = self.engine_state_functions["apply_saved_engine_state"]
         saver = self.engine_state_functions["save_engine_state"]
-        remember = self.functions["_remember_last_directional_target"]
-        self.assertIn('"LAST_DIRECTIONAL_TARGET": _saved_directional_target', saver)
-        self.assertIn('saved.get("LAST_DIRECTIONAL_TARGET")', restore)
-        self.assertIn("_LAST_DIRECTIONAL_TARGET_BY_MODE", remember)
-        self.assertIn("ENGINE_SESSION_RESET_INTERVAL_DAYS", self.source)
-        self.assertNotIn("def _calculate_session_ema_direction(", self.source)
+        self.assertNotIn("LAST_DIRECTIONAL_TARGET", saver)
+        self.assertNotIn("TREND_DIRECTION", saver)
+        self.assertNotIn("TREND_DIRECTION", restore)
+        self.assertIn("SESSION_OPEN_RESET_KEY", saver)
+        self.assertIn('"_STATE_RESTORED_DIRECTION"] = "NEUTRAL"', restore)
+
 
     def test_same_date_restart_does_not_clear_market_close_state(self):
         rollover = self.functions["maybe_rollover_engine_session"]
@@ -77,8 +77,9 @@ class TwoDayEngineResetTests(unittest.TestCase):
         saver = self.engine_state_functions["save_engine_state"]
         self.assertIn("read_json_state_file(STATE_PATH)", loader)
         self.assertIn('sessions = data.get("sessions")', loader)
-        self.assertIn('legacy_mode = str(data.get("CURRENT_MODE")', loader)
-        self.assertIn('"version": 2', loader)
+        self.assertNotIn('legacy_mode = str(data.get("CURRENT_MODE")', loader)
+        self.assertIn('"version": 3', loader)
+        self.assertNotIn("TREND_DIRECTION", loader)
         self.assertIn("write_json_state_file_atomic(", saver)
         self.assertIn('"sessions"] = sessions', saver)
         self.assertIn("with STATE_SAVE_LOCK:", saver)
@@ -97,8 +98,8 @@ class TwoDayEngineResetTests(unittest.TestCase):
         startup = self.source[main_start:]
         self.assertIn("restore_daily_risk_state(_daily_risk_start_mode)", startup)
         self.assertIn("maybe_rollover_engine_session(_daily_risk_start_mode)", startup)
-        self.assertLess(startup.index("restore_daily_risk_state"), startup.index("t_kor_decision.start()"))
-        self.assertLess(startup.index("maybe_rollover_engine_session"), startup.index("t_kor_decision.start()"))
+        self.assertLess(startup.index("restore_daily_risk_state"), startup.index("t_usa_regime.start()"))
+        self.assertLess(startup.index("maybe_rollover_engine_session"), startup.index("t_usa_regime.start()"))
 
     def test_manual_reset_still_uses_explicit_reset_path(self):
         reset = self.functions["reset_market_signal_state"]
