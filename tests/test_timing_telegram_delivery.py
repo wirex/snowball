@@ -179,11 +179,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "usa_timing_5m_diagnostic": "SOXX_VERTEX_5M",
             }, now_kst=now)
             self.assertEqual(sent, index == 2)
-        self.assertEqual(len(messages), 1)
-        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
-        self.assertIn("확인 근거: 서로 다른 연속 완료 5분봉 2개에서 같은 방향 연속 확인", messages[0])
-        self.assertIn("BULLISH 2/2 완료", messages[0])
-        self.assertIn("실제 주문은 /auto", messages[0])
+        self.assertEqual(messages, [])
+        self.assertTrue(any("[DIRECTION TIMING — FILE LOG ONLY]" in line for line in state["file_logs"]))
+        self.assertTrue(any("시장 판단: BULLISH | 알림 동작: BUY" in line for line in state["file_logs"]))
+        self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
         self.assertEqual(state["sheet_rows"], [])
 
     def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
@@ -207,9 +206,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(notify("USA", {
             **base, "data_key": "bearish-5m-101", "usa_timing_5m_bucket": 101,
         }, now_kst=now))
-        self.assertEqual(len(messages), 1)
-        self.assertIn("BEARISH 2/2 완료", messages[0])
-        self.assertIn("시장 판단: BEARISH | 알림 동작: SELL", messages[0])
+        self.assertEqual(messages, [])
+        self.assertTrue(any("[DIRECTION TIMING — FILE LOG ONLY]" in line for line in state["file_logs"]))
+        self.assertTrue(any("BEARISH 2/2 완료" in line for line in state["file_logs"]))
+        self.assertTrue(any("시장 판단: BEARISH | 알림 동작: SELL" in line for line in state["file_logs"]))
         self.assertEqual(state["sheet_rows"], [])
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
@@ -765,11 +765,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("재시작 후 방향 확인 대기", messages[1])
         self.assertNotIn("현재 방향: BEARISH", messages[1])
         self.assertNotIn("저장된 마지막 확정 방향", messages[1])
-        self.assertEqual(pending, {"USA"})
+        # The one-shot WAIT startup notice consumes the startup slot. Later
+        # live direction changes are handled by timing/trade events, not replayed
+        # as another startup notification.
+        self.assertEqual(pending, set())
         self.assertEqual(sheet_rows, [])
 
-        # A live Vertex BULLISH direction overrides the persisted BEARISH snapshot,
-        # even while reference consensus is weak and 5m persistence is 1/2.
         live_bullish = {
             "evaluated": True,
             "duplicate_bar": False,
@@ -779,18 +780,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "composite_reference": {"score": -13.95, "confidence": 45.0},
             "usa_direction_confirmation_count": 1,
             "usa_direction_confirmed": False,
-            "data_key": "soxx-live-bullish-1",
+            "data_key": "soxl-live-bullish-1",
         }
-        self.assertTrue(notice("USA", live_bullish, now_kst=fixed_now))
-        self.assertIn("BULLISH (상승)", messages[2])
-        self.assertIn("현재 방향: BULLISH (상승)", messages[2])
-        self.assertNotIn("BEARISH", messages[2])
-        self.assertNotIn("저장된 마지막 확정 방향", messages[2])
-        self.assertIn("6개 ETF 참고 점수: -13.95/100", messages[2])
-        self.assertEqual(sheet_rows, [])  # Live USA startup direction is Telegram-only.
-        self.assertEqual(pending, set())
         self.assertFalse(notice("USA", live_bullish, now_kst=fixed_now))
-        self.assertEqual(len(messages), 3)
+        self.assertEqual(len(messages), 2)
         self.assertEqual(sheet_rows, [])
 
     def test_confirmed_direction_snapshot_is_saved_and_survives_market_date_rollover(self):
@@ -804,6 +797,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                     "session_date": "20261208",
                     "last_direction": "WAIT",
                     "last_confirmed_direction": "",
+                    "last_vertex_pivot_snapshot": {
+                        "algorithm": "VERTEX_DETECTION_V3",
+                        "symbol": "SOXL",
+                        "direction": "BEARISH",
+                        "high": {"timestamp": 1796846400.0, "price": 32.5},
+                    },
                 }
             },
             "notifications": {"USA": {}},
