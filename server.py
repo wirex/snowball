@@ -4620,9 +4620,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         re.search(r"(?m)^\s*📤\s*\[ORDER REQUEST\]\s+(?:KOR|USA)\s+(?:MANUAL|AUTO)\s+(?:BUY|SELL)\s+\S+\s+[\d,.]+주\b", log_msg)
     )
     is_telegram_trade_command_row = _is_telegram_trade_command_sheet_row(log_msg)
-    is_operational_state_row = bool(
-        re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
-    )
     # 10.21.28: Explicitly allow only these two AI operational exceptions in addition
     # to the existing trade/fill/session state rows; general AI analysis stays excluded.
     is_ai_api_error_row = bool(re.search(r"\[AI API 오류\]", log_msg, flags=re.IGNORECASE))
