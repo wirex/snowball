@@ -86,7 +86,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         end = runtime.index("\ndef _market_regime_flash_flip_action(", start)
         kor_result = runtime[start:end]
         self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
-        self.assertIn("_market_regime_apply_direction(\"KOR\"", kor_tick)
+        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
         self.assertIn('direction_source != "VERTEX_DETECTION_V3"', runtime)
 
 
