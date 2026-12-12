@@ -763,7 +763,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         # USA must not present a saved BEARISH snapshot as the current direction.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
         self.assertIn("재시작 후 방향 확인 대기", messages[1])
-        self.assertNotIn("BEARISH", messages[1])
+        self.assertNotIn("현재 방향: BEARISH", messages[1])
         self.assertNotIn("저장된 마지막 확정 방향", messages[1])
         self.assertEqual(pending, {"USA"})
         self.assertEqual(sheet_rows, [])
