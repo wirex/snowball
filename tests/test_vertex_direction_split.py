@@ -27,7 +27,7 @@ def event(direction, key, timestamp):
 class IndependentVertexEngineTests(unittest.TestCase):
     def test_bullish_engine_emits_only_bullish_from_higher_inverse_pivot_high(self):
         previous = pivot(100, 100.0)
-        latest = pivot(200, 100.4, 1)
+        latest = pivot(400, 100.4, 1)
         state = {
             "last_inverse_pivot_high": previous,
             "previous_inverse_pivot_high": pivot(50, 99.0),
@@ -38,7 +38,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             return_value=[latest],
         ):
             result = bullish_engine.analyze_bullish_engine(
-                [{"timestamp": 200, "high": 101, "low": 99, "close": 100}],
+                [{"timestamp": 400, "high": 101, "low": 99, "close": 100}],
                 state=state,
             )
         self.assertEqual(result["event"]["direction"], "BULLISH")
@@ -48,7 +48,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
 
     def test_bearish_engine_emits_only_bearish_from_lower_standard_pivot_low(self):
         previous = pivot(100, 100.0)
-        latest = pivot(200, 99.5, 1)
+        latest = pivot(400, 99.5, 1)
         state = {
             "last_standard_pivot_low": previous,
             "previous_standard_pivot_low": pivot(50, 101.0),
@@ -59,7 +59,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             return_value=[latest],
         ):
             result = bearish_engine.analyze_bearish_engine(
-                [{"timestamp": 200, "high": 101, "low": 99, "close": 100}],
+                [{"timestamp": 400, "high": 101, "low": 99, "close": 100}],
                 state=state,
             )
         self.assertEqual(result["event"]["direction"], "BEARISH")
@@ -168,6 +168,240 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertFalse(second["bullish_engine"]["active"])
         self.assertTrue(second["bearish_engine"]["active"])
 
+    def test_first_bullish_vertex_pair_requires_a_full_five_minute_gap(self):
+        close_but_too_soon = [
+            pivot(100, 100.0),
+            pivot(399, 100.5, 1),
+        ]
+        with patch.object(
+            bullish_engine, "confirmed_inverse_pivot_highs",
+            return_value=close_but_too_soon,
+        ):
+            too_soon = bullish_engine.analyze_bullish_engine(
+                [{"timestamp": 399, "high": 101, "low": 99, "close": 100}],
+                state=None,
+            )
+        self.assertIsNone(too_soon["event"])
+        self.assertEqual(
+            too_soon["state"]["last_inverse_pivot_high"]["timestamp"], 399.0
+        )
+
+        exactly_five_minutes = [
+            pivot(100, 100.0),
+            pivot(400, 100.5, 1),
+        ]
+        with patch.object(
+            bullish_engine, "confirmed_inverse_pivot_highs",
+            return_value=exactly_five_minutes,
+        ):
+            at_boundary = bullish_engine.analyze_bullish_engine(
+                [{"timestamp": 400, "high": 101, "low": 99, "close": 100}],
+                state=None,
+            )
+        self.assertEqual(at_boundary["event"]["direction"], "BULLISH")
+        self.assertEqual(at_boundary["event"]["previous_pivot"]["timestamp"], 100.0)
+        self.assertEqual(at_boundary["event"]["latest_pivot"]["timestamp"], 400.0)
+
+    def test_bearish_engine_suppresses_a_pivot_before_the_minimum_vertex_timestamp(self):
+        previous = pivot(100, 100.0)
+        latest = pivot(399, 99.5, 1)
+        state = {
+            "last_standard_pivot_low": previous,
+            "previous_standard_pivot_low": pivot(50, 101.0),
+            "standard_pivot_low_history": [pivot(50, 101.0), previous],
+        }
+        with patch.object(
+            bearish_engine, "confirmed_pivot_lows",
+            return_value=[latest],
+        ):
+            result = bearish_engine.analyze_bearish_engine(
+                [{"timestamp": 399, "high": 101, "low": 99, "close": 100}],
+                state=state,
+                minimum_pivot_timestamp=400,
+            )
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["state"]["last_standard_pivot_low"]["timestamp"], 100.0)
+        self.assertEqual(result["minimum_interval_filtered_count"], 1)
+
+    def test_bullish_engine_suppresses_a_pivot_before_the_minimum_vertex_timestamp(self):
+        previous = pivot(100, 100.0)
+        latest = pivot(399, 100.5, 1)
+        state = {
+            "last_inverse_pivot_high": previous,
+            "previous_inverse_pivot_high": pivot(50, 99.0),
+            "inverse_pivot_history": [pivot(50, 99.0), previous],
+        }
+        with patch.object(
+            bullish_engine, "confirmed_inverse_pivot_highs",
+            return_value=[latest],
+        ):
+            result = bullish_engine.analyze_bullish_engine(
+                [{"timestamp": 399, "high": 101, "low": 99, "close": 100}],
+                state=state,
+                minimum_pivot_timestamp=400,
+            )
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["state"]["last_inverse_pivot_high"]["timestamp"], 100.0)
+        self.assertEqual(result["minimum_interval_filtered_count"], 1)
+
+    def test_bullish_engine_suppresses_a_pivot_before_the_minimum_vertex_timestamp(self):
+        previous = pivot(100, 100.0)
+        latest = pivot(399, 100.5, 1)
+        state = {
+            "last_inverse_pivot_high": previous,
+            "previous_inverse_pivot_high": pivot(50, 99.0),
+            "inverse_pivot_history": [pivot(50, 99.0), previous],
+        }
+        with patch.object(
+            bullish_engine, "confirmed_inverse_pivot_highs",
+            return_value=[latest],
+        ):
+            result = bullish_engine.analyze_bullish_engine(
+                [{"timestamp": 399, "high": 101, "low": 99, "close": 100}],
+                state=state,
+                minimum_pivot_timestamp=400,
+            )
+        self.assertIsNone(result["event"])
+        self.assertEqual(result["state"]["last_inverse_pivot_high"]["timestamp"], 100.0)
+        self.assertEqual(result["minimum_interval_filtered_count"], 1)
+
+    def test_coordinator_enforces_five_minute_spacing_for_pivots_only(self):
+        first = coordinate_direction_signals(
+            event("BULLISH", "bull-first", 100),
+            None,
+            state=default_coordinator_state(),
+        )
+        too_close = coordinate_direction_signals(
+            None,
+            event("BEARISH", "bear-too-close", 399),
+            state=first["state"],
+        )
+        self.assertIsNone(too_close["event"])
+        self.assertEqual(too_close["status"], "VERTEX_INTERVAL_WAIT")
+        self.assertTrue(too_close["interval_suppressed"])
+        self.assertEqual(too_close["state"]["last_emitted_direction"], "BULLISH")
+        self.assertEqual(too_close["state"]["last_confirmed_vertex_timestamp"], 100.0)
+
+        at_boundary = coordinate_direction_signals(
+            None,
+            event("BEARISH", "bear-five-minutes", 400),
+            state=too_close["state"],
+        )
+        self.assertEqual(at_boundary["event"]["direction"], "BEARISH")
+        self.assertEqual(
+            at_boundary["state"]["last_confirmed_vertex_timestamp"], 400.0
+        )
+
+        rapid = event("BEARISH", "bear-rapid", 200)
+        rapid["event_type"] = "RAPID_MOVE"
+        rapid_result = coordinate_direction_signals(
+            None,
+            rapid,
+            state=first["state"],
+        )
+        self.assertEqual(rapid_result["event"]["event_type"], "RAPID_MOVE")
+        self.assertFalse(rapid_result["interval_suppressed"])
+        self.assertEqual(
+            rapid_result["state"]["last_confirmed_vertex_timestamp"], 100.0
+        )
+
+    def test_split_adapter_migrates_last_pivot_timestamp_into_coordinator_state(self):
+        import vertex_direction_coordinator as coordinator_module
+
+        def empty_engine(engine_id, direction, enabled):
+            return {
+                "engine_id": engine_id,
+                "direction": direction,
+                "enabled": enabled,
+                "active": enabled,
+                "event": None,
+                "state": {},
+                "pivot_history": [],
+                "previous_pivot": None,
+                "latest_pivot": None,
+                "observed_pivot_count": 0,
+                "reason": "test",
+            }
+
+        bullish_state = {"last_inverse_pivot_high": pivot(1000, 101.0)}
+        with patch.object(
+            coordinator_module, "analyze_bullish_engine",
+            side_effect=lambda *args, **kwargs: empty_engine(
+                "VERTEX_BULLISH_ENGINE_V1", "BULLISH", kwargs["enabled"]
+            ),
+        ), patch.object(
+            coordinator_module, "analyze_bearish_engine",
+            side_effect=lambda *args, **kwargs: empty_engine(
+                "VERTEX_BEARISH_ENGINE_V1", "BEARISH", kwargs["enabled"]
+            ),
+        ) as bearish:
+            result = coordinator_module.analyze_usa_vertex_detection_split(
+                [],
+                soxl_price=100.0,
+                source_key="migration",
+                bullish_state=bullish_state,
+                bearish_state={},
+                coordinator_state={
+                    "last_emitted_direction": "BULLISH",
+                    "sequence": 4,
+                },
+            )
+        self.assertEqual(
+            result["coordinator"]["state"]["last_confirmed_vertex_timestamp"],
+            1000.0,
+        )
+        self.assertEqual(
+            bearish.call_args.kwargs["minimum_pivot_timestamp"],
+            1300.0,
+        )
+
+    def test_split_adapter_advances_global_gap_clock_for_a_non_directional_pivot(self):
+        import vertex_direction_coordinator as coordinator_module
+
+        def engine_result(engine_id, direction, enabled, latest_timestamp=None):
+            return {
+                "engine_id": engine_id,
+                "direction": direction,
+                "enabled": enabled,
+                "active": enabled,
+                "event": None,
+                "state": {},
+                "pivot_history": [],
+                "previous_pivot": None,
+                "latest_pivot": None,
+                "observed_pivot_count": 0,
+                "last_eligible_pivot_timestamp": latest_timestamp,
+                "reason": "test observation",
+            }
+
+        with patch.object(
+            coordinator_module, "analyze_bullish_engine",
+            side_effect=lambda *args, **kwargs: engine_result(
+                "VERTEX_BULLISH_ENGINE_V1", "BULLISH", kwargs["enabled"]
+            ),
+        ), patch.object(
+            coordinator_module, "analyze_bearish_engine",
+            side_effect=lambda *args, **kwargs: engine_result(
+                "VERTEX_BEARISH_ENGINE_V1", "BEARISH", kwargs["enabled"], 400.0
+            ),
+        ):
+            result = coordinator_module.analyze_usa_vertex_detection_split(
+                [],
+                soxl_price=100.0,
+                source_key="non-directional-pivot",
+                bullish_state={},
+                bearish_state={},
+                coordinator_state={
+                    "last_emitted_direction": "BULLISH",
+                    "last_confirmed_vertex_timestamp": 100.0,
+                },
+            )
+        self.assertEqual(result["market_direction"], "BULLISH")
+        self.assertEqual(
+            result["coordinator"]["state"]["last_confirmed_vertex_timestamp"],
+            400.0,
+        )
+
     def test_coordinator_starts_with_first_confirmed_side_then_strictly_alternates(self):
         state = default_coordinator_state()
         first = coordinate_direction_signals(
@@ -191,7 +425,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
 
         bearish = coordinate_direction_signals(
             None,
-            event("BEARISH", "bear-1", 300),
+            event("BEARISH", "bear-1", 400),
             state=blocked["state"],
         )
         self.assertEqual(bearish["event"]["direction"], "BEARISH")

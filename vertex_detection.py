@@ -17,6 +17,7 @@ LEFT_BARS = 2
 RIGHT_BARS = 1
 MIN_BARS = 6
 MIN_REVERSAL_PCT = 0.3
+MIN_VERTEX_INTERVAL_SEC = 5 * 60
 PIVOT_EARLY_EXIT_ATR_MULTIPLIER = 0.1
 STRATEGY_ID = "VERTEX_DETECTION_V1"
 
@@ -210,11 +211,102 @@ def confirmed_pivot_highs(candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS
     return pivots
 
 
-def confirmed_pivot_lows(candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS):
-    """Find standard local swing lows; retain the legacy function as an alias."""
+def confirmed_pivot_lows(
+    candles, *, left_bars=LEFT_BARS, right_bars=RIGHT_BARS,
+    min_reversal_pct=None,
+):
+    """Find legacy standard lows, or mirrored ZigZag lows when a reversal is set."""
+    if min_reversal_pct is not None:
+        return confirmed_zigzag_pivot_lows(
+            candles,
+            left_bars=left_bars,
+            right_bars=right_bars,
+            min_reversal_pct=min_reversal_pct,
+        )
     return confirmed_inverse_pivot_lows(
         candles, left_bars=left_bars, right_bars=right_bars
     )
+
+
+def confirmed_zigzag_pivot_lows(
+    candles, *, left_bars=2, right_bars=1,
+    min_reversal_pct=MIN_REVERSAL_PCT,
+):
+    """Find confirmed swing lows using the inverse-high detector's mirrored rules.
+
+    A candidate low must be the lowest low in its left-side window, including
+    the candidate candle. It is confirmed only after the configured number of
+    completed right-side candles and a close-based rebound of at least
+    min_reversal_pct. After confirmation, another low cannot be considered
+    until price first falls by the same percentage from the highest close of
+    the intervening upswing.
+    """
+    rows = _clean_bars(candles)
+    left = max(1, int(_finite(left_bars, 2)))
+    right = max(1, int(_finite(right_bars, 1)))
+    reversal_pct = max(0.0, _finite(min_reversal_pct, MIN_REVERSAL_PCT))
+    reversal = reversal_pct / 100.0
+    pivots = []
+    candidate_low = None
+    peak_close = None
+    peak_index = None
+    dip_low = None
+    seeking_low = True
+
+    for index, row in enumerate(rows):
+        close = row["close"]
+        if seeking_low:
+            left_window = rows[index - left:index + 1] if index >= left else []
+            left_low_confirmed = bool(
+                left_window
+                and row["low"] <= min(item["low"] for item in left_window)
+            )
+            if left_low_confirmed and (
+                candidate_low is None or row["low"] <= candidate_low["price"]
+            ):
+                candidate_low = {
+                    "index": index,
+                    "timestamp": row["timestamp"],
+                    "price": row["low"],
+                }
+            if (
+                candidate_low is not None
+                and index - candidate_low["index"] >= right
+                and close >= candidate_low["price"] * (1.0 + reversal)
+            ):
+                pivots.append(dict(candidate_low))
+                seeking_low = False
+                peak_close = close
+                peak_index = index
+                dip_low = None
+                candidate_low = None
+        else:
+            if peak_close is None or close > peak_close:
+                peak_close = close
+                peak_index = index
+                dip_low = None
+            elif peak_index is not None and index > peak_index:
+                if dip_low is None or row["low"] < dip_low["price"]:
+                    dip_low = {
+                        "index": index,
+                        "timestamp": row["timestamp"],
+                        "price": row["low"],
+                    }
+            if (
+                peak_close is not None
+                and close <= peak_close * (1.0 - reversal)
+            ):
+                seeking_low = True
+                candidate_low = dict(dip_low) if dip_low else {
+                    "index": index,
+                    "timestamp": row["timestamp"],
+                    "price": row["low"],
+                }
+                peak_close = None
+                peak_index = None
+                dip_low = None
+
+    return pivots
 
 
 def _average_true_range(rows, period=14):
