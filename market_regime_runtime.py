@@ -7,7 +7,7 @@ from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 from usa_rapid_move import evaluate_usa_rapid_move
-from vertex_detection_split import (
+from vertex_direction_coordinator import (
     STRATEGY_ID as USA_VERTEX_DETECTION_STRATEGY_ID,
     analyze_usa_vertex_detection_split as analyze_usa_vertex_detection,
     default_coordinator_state as default_usa_vertex_coordinator_state,
