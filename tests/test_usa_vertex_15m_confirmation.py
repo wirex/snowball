@@ -109,7 +109,7 @@ class VertexTimeframeWiringTests(unittest.TestCase):
     def test_three_independent_components_are_the_live_runtime_route(self):
         runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime_source.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = runtime_source.index("\\ndef _market_regime_usa_soxl_reference_quote(", start)
+        end = runtime_source.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
         snapshot = runtime_source[start:end]
         self.assertIn("analyze_usa_vertex_detection(", snapshot)
         self.assertIn("bullish_state=bullish_engine_state", snapshot)
