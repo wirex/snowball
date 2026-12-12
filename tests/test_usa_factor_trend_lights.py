@@ -88,12 +88,12 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertIn(line, message)
 
-        # SOXX is first, then the VIXY inverse-adjustment note, then other ETFs.
+        # Current diagnostic order places SOXX first, followed by VIXY and QQQ.
         soxx_row = message.index("SOXX 반도체 ETF:")
-        vixy_note = message.index("VIXY는 역방향 보정")
         vixy_row = message.index("VIXY 변동성 ETF:")
-        self.assertLess(soxx_row, vixy_note)
-        self.assertLess(vixy_note, vixy_row)
+        qqq_row = message.index("QQQ 나스닥 ETF:")
+        self.assertLess(soxx_row, vixy_row)
+        self.assertLess(vixy_row, qqq_row)
 
         # The same USA display order is used by quality, provenance, and errors.
         quality_line = message.split("• 추세 품질 진단: ", 1)[1].splitlines()[0]
