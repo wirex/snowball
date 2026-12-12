@@ -48,7 +48,8 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('"usa_steady_trend_reversal_v1_state"', snapshot)
         self.assertIn('"usa_str_pending_events"', snapshot)
         self.assertIn('"last_usa_str_snapshot_log_key"', snapshot)
-        self.assertIn("bootstrap=not bool(previous_state.get(\"initialized\"))", snapshot)
+        self.assertIn('bootstrap=bool(suppress_signals or not previous_state.get("initialized"))', snapshot)
+        self.assertIn("suppress_signals", snapshot)
 
     def test_str_contract_maps_bullish_to_soxl_and_bearish_to_soxs(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
