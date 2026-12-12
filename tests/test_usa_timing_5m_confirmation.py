@@ -53,7 +53,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
     def _result(bucket, data_key, *, direction="BULLISH", score=20.0, status="READY"):
         return {
             "market": "USA",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V3",
             "direction": direction,
             "status": status,
             "confidence": 80.0,
@@ -157,7 +157,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         )
         self.assertTrue(notify("USA", self._result(101, "minute-2", score=-1.0), now))
         self.assertEqual(len(messages), 1)
-        self.assertIn("SOXX HH/HL·LH/LL 구조 방향", messages[0])
+        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
 
 
     def test_direction_reversal_requires_two_new_consecutive_5m_bars(self):
