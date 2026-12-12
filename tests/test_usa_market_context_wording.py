@@ -82,12 +82,12 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
 
     def test_kor_keeps_vertex_v3_as_its_separate_authority(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = runtime.index("def _market_regime_kor_tick(")
-        end = runtime.index("\ndef _market_regime_usa_flash_crash_snapshot(", start)
-        kor_tick = runtime[start:end]
-        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_tick)
+        start = runtime.index("def _market_regime_kor_result(")
+        end = runtime.index("\ndef _market_regime_flash_flip_action(", start)
+        kor_result = runtime[start:end]
+        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
         self.assertIn("_market_regime_apply_direction(\"KOR\"", kor_tick)
-        self.assertIn('direction_source == "VERTEX_DETECTION_V3"', runtime)
+        self.assertIn('direction_source != "VERTEX_DETECTION_V3"', runtime)
 
 
 if __name__ == "__main__":
