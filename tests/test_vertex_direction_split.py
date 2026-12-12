@@ -118,13 +118,15 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(bearish["event"]["direction"], "BEARISH")
         self.assertEqual(bearish["state"]["next_allowed_direction"], "BULLISH")
 
-        bullish = coordinate_direction_signals(
-            event("BULLISH", "bull-3", 400),
-            event("BEARISH", "bear-2", 400),
-            state=bearish["state"],
+        # On initial bootstrap, same-timestamp signals from both sides are
+        # ambiguous and are held rather than arbitrarily selecting one.
+        conflict = coordinate_direction_signals(
+            event("BULLISH", "bull-conflict", 400),
+            event("BEARISH", "bear-conflict", 400),
+            state=default_coordinator_state(),
         )
-        self.assertEqual(bullish["status"], "CONFLICT_WAIT")
-        self.assertIsNone(bullish["event"])
+        self.assertEqual(conflict["status"], "CONFLICT_WAIT")
+        self.assertIsNone(conflict["event"])
 
     def test_disabled_expected_engine_stalls_sequence_without_faking_opposite_signal(self):
         first = coordinate_direction_signals(
