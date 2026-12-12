@@ -53,6 +53,26 @@ class UsaStrRuntimeTests(unittest.TestCase):
         self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
         self.assertNotIn("analyze_steady_trend_reversal_v1(", kor_result)
 
+
+    def test_usa_tick_does_not_invoke_flash_crash_and_priority_is_inside_strategy_snapshot(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = runtime.index("def _market_regime_usa_tick(")
+        end = runtime.index("\\ndef usa_market_regime_thread(", start)
+        tick = runtime[start:end]
+        self.assertNotIn("_market_regime_usa_flash_crash_snapshot(", tick)
+        self.assertNotIn("_market_regime_apply_usa_flash_crash(", tick)
+        start = runtime.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
+        end = runtime.index("\\ndef _market_regime_usa_steady_trend_reversal_direction_result(", start)
+        snapshot = runtime[start:end]
+        self.assertLess(
+            snapshot.index("rapid_move = evaluate_usa_rapid_move("),
+            snapshot.index("observation = analyze_steady_trend_reversal_v1("),
+        )
+        self.assertIn("USA_RAPID_MOVE_V1_ID", runtime)
+        buy_start = runtime.index("def _market_regime_try_buy(")
+        buy_end = runtime.index("\\ndef _market_regime_usa_transition_action(", buy_start)
+        self.assertIn('if mode == "KOR" and', runtime[buy_start:buy_end])
+
     def test_startup_diagnostics_identify_usa_str_and_kor_vertex(self):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
         self.assertIn("USA STR V1.1 on SOXL completed 1m + completed 5m context", server)
