@@ -832,6 +832,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "status": "READY",
             "direction": "BEARISH",
             "direction_source": "STEADY_TREND_REVERSAL_V1",
+            "score": -100.0,
+            "confidence": 100.0,
             "bar_key": "SOXL:1m:1796846400",
             "composite_reference": {"score": -9.43, "confidence": 77.0},
         }
