@@ -191,7 +191,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         audit_start = apply_source.index("# Audit confirmed strategy actions before any KIS balance")
         reconcile_start = apply_source.index("fast_state = _decision_engine_trade_state_load()", audit_start)
         self.assertLess(audit_start, reconcile_start)
-        self.assertIn('sheet_column=globals().get("COL_DECI")', apply_source[audit_start:reconcile_start])
+        self.assertIn('sheet_column=(globals().get("COL_DECI") if entry_sheet_needed else None)', apply_source[audit_start:reconcile_start])
         self.assertIn('action="BUY"', apply_source[audit_start:reconcile_start])
         self.assertIn('action="SELL"', apply_source[audit_start:reconcile_start])
         self.assertIn("last_vertex_exit_sheet_key", apply_source)
