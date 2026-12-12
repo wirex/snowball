@@ -435,7 +435,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         end = source.index("def _market_regime_try_buy(", start)
         publisher = source[start:end]
         self.assertIn("_market_regime_notify_direction_change(", publisher)
-        self.assertIn("log_to_all(", publisher)
+        self.assertIn("log_to_file(message)", publisher)
+        self.assertNotIn("log_to_all(", publisher)
         self.assertNotIn("send_telegram_message(", publisher)
 
     def test_usa_reference_diagnostics_are_file_logged_every_five_minutes_when_status_is_deduped(self):
