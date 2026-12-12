@@ -127,6 +127,7 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         server = (root / "server.py").read_text(encoding="utf-8")
         regime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
         telegram = (root / "telegram_commands_runtime.py").read_text(encoding="utf-8")
+        account = (root / "account_runtime.py").read_text(encoding="utf-8")
         poll_start = server.index("def _decision_engine_poll_positions(")
         poll_end = server.index("def _market_close_liquidation_tick(", poll_start)
         poll = server[poll_start:poll_end]
@@ -137,7 +138,9 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         self.assertIn("_account_adopt_startup_strategy_holding", apply_block)
         self.assertIn("_ACCOUNT_ADOPTION_BLOCKS", apply_block)
         self.assertIn("다른 시장 [{other_mode}] 보유", telegram)
-        self.assertIn("보유 없음으로 단정하지 않고 재조회", telegram)
+        self.assertIn("DECISION_ENGINE_USA_BALANCE_NOT_VERIFIED", account)
+        self.assertIn("KIS 잔고 미확인/오래된 스냅샷", account)
+        self.assertIn("is_observation_mode() and not _manual_kis_access_active()", account)
         self.assertIn("현재 선택 모드: {mode} | 대상 종목: {ticker}", telegram)
         self.assertIn("/mode usa 후 /bu", telegram)
 
