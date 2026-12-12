@@ -71,7 +71,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         saved = self.state["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
         self.assertEqual(saved["last_confirmed_direction_source"], STR_ID)
-        self.assertEqual(saved["last_confirmed_data_key"], "SOXL:1m:1800000000")
+        self.assertEqual(saved["last_confirmed_source_key"], "SOXL:1m:1800000000")
         self.assertNotIn("last_confirmed_sample_count", saved)
         self.assertTrue(result["usa_direction_confirmed"])
 
