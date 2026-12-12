@@ -21,6 +21,20 @@ from trade_signal_contract import (
     make_trade_event,
 )
 
+def _safe_float(value, default=0.0):
+    """Convert optional numeric input safely for an isolated runtime namespace."""
+    if value is None:
+        return default
+    try:
+        text = str(value).replace(",", "").strip()
+        if not text:
+            return default
+        result = float(text)
+        return result if result == result and abs(result) != float("inf") else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 # USA direction and KOR's embedded U.S. context share the six-factor model.
@@ -2669,11 +2683,9 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 interval_sec=300,
             )
 
-    log_to_all(
-        COL_SUMM,
-        message,
-        trend_direction=str(result.get("direction") or "NEUTRAL"),
-    )
+    # Full status/diagnostic snapshots are file-only. Trade-event dispatchers
+    # remain the only path that writes actionable signals to the worksheet.
+    log_to_file(message)
     return True
 
 def _market_regime_try_buy(
@@ -6188,6 +6200,10 @@ def usa_market_regime_thread():
 
 
 def install_market_regime_runtime(namespace):
+    # Runtime functions are rebound into server.py's namespace. Keep a local
+    # fallback for isolated tests and embedded consumers that do not install
+    # the server's shared numeric helper.
+    namespace.setdefault("_safe_float", _safe_float)
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
@@ -6241,6 +6257,7 @@ def install_market_regime_runtime(namespace):
     # Rebound functions resolve globals from server.py, not this module.
     # Export shared helpers and input-key constants into that same namespace.
     return {
+        "_safe_float": namespace["_safe_float"],
         "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
         "USA_ETF_DISPLAY_ORDER": USA_ETF_DISPLAY_ORDER,
         "KOR_US_CONTEXT_KEYS": KOR_US_CONTEXT_KEYS,
