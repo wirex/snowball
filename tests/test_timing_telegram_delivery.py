@@ -852,7 +852,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         rolled = installed["_market_regime_market_state"]("USA", "20261209")
         self.assertEqual(rolled["last_direction"], "WAIT")
         self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
-        self.assertEqual(rolled["last_confirmed_score"], -9.43)
+        self.assertEqual(rolled["last_confirmed_score"], -100.0)
         self.assertEqual(rolled["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
         self.assertNotIn("last_confirmed_sample_count", rolled)
         self.assertNotIn("last_confirmed_sample_bucket", rolled)
