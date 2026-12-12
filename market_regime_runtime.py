@@ -8,6 +8,7 @@ from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 from usa_rapid_move import evaluate_usa_rapid_move
 from vertex_direction_coordinator import (
+    COORDINATOR_ID as USA_VERTEX_COORDINATOR_ID,
     STRATEGY_ID as USA_VERTEX_DETECTION_STRATEGY_ID,
     analyze_usa_vertex_detection_split as analyze_usa_vertex_detection,
     default_coordinator_state as default_usa_vertex_coordinator_state,
@@ -5066,6 +5067,10 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
     except Exception:
         pass
     light = "🟢" if direction == "BULLISH" else "🔴"
+    next_allowed_direction = str(
+        vertex.get("next_allowed_direction")
+        or ("BEARISH" if direction == "BULLISH" else "BULLISH")
+    ).upper().strip()
     message = "\n".join([
         f"{light} [USA] [VERTEX DETECTION V3] {direction}",
         (
@@ -5082,6 +5087,7 @@ def _market_regime_notify_usa_vertex_detection(signal, market_state, startup_res
         f"• 비교 결과: {comparison} ({change_pct:+.4f}%)",
         f"• 현재 방향: {direction} {'전환' if direction_changed else '유지'}",
         f"• 매매 방향: {action}",
+        f"• 중간 제어장치: {USA_VERTEX_COORDINATOR_ID} | 다음 허용 신호: {next_allowed_direction} 엔진만 활성",
         f"• SOXL 참고 시세: {quote_text}",
         "• 공식 기준: 역피봇 고점 상승 ≥0.30%=BULLISH | 정피봇 저점 하락 ≥0.30%=BEARISH",
         "• 관찰 알림이며 실제 주문은 AUTO·세션·잔고·미체결·리스크 검증을 통과해야 합니다.",
