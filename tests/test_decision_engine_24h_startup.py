@@ -141,7 +141,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             startup,
         )
         # Both selected markets must receive their saved-state snapshot.
-        # USA's restored SOXX structure notice is independent of new signals
+        # USA's restored SOXL Vertex direction notice is independent of new signals
         # and never submits an order.
         self.assertIn('if _market_regime_mode_selected(mode)', startup)
         self.assertNotIn(
@@ -212,14 +212,14 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "SOXX_STRUCTURE",
+            "direction_source": "VERTEX_DETECTION_V3",
             "composite_reference": {"score": 16.13, "confidence": 62.0},
         }
 
         self.assertTrue(notice("USA", result, now_kst=now_kst))
         self.assertEqual(pending, set())
         self.assertEqual(len(sent_messages), 1)
-        self.assertIn("[STARTUP DIRECTION] 재시작 후 현재 방향 확인", sent_messages[0])
+        self.assertIn("[STARTUP DIRECTION] 현재 방향 확인", sent_messages[0])
         self.assertIn("현재 방향: BEARISH", sent_messages[0])
         # A status-only restart notice is never a trade event, even when READY.
         self.assertEqual(sheet_rows, [])
@@ -268,9 +268,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertEqual(pending, set())
         self.assertEqual(len(sent_messages), 1)
         self.assertIn("[STARTUP DIRECTION]", sent_messages[0])
-        self.assertIn("현재 방향 확인 대기", sent_messages[0])
+        self.assertIn("재시작 후 방향 확인 대기", sent_messages[0])
 
-        # A later fresh SOXX READY direction is not a delayed startup notice.
+        # A later fresh SOXL Vertex direction is not a delayed startup notice.
         ready_bearish = {
             "evaluated": True,
             "duplicate_bar": False,
@@ -1018,7 +1018,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         ))
         self.assertEqual(file_rows, ["USA:bar-1", "USA:bar-2"])
         # USA composite-score status is diagnostic only. Confirmed
-        # SOXX/VIXY structure signals own USA Telegram trade notifications.
+        # SOXL Vertex trade signals own USA Telegram trade notifications.
         self.assertEqual(telegram_statuses, [])
         publish_source_start = REGIME.index("def _market_regime_publish_status(")
         publish_source_end = REGIME.index("def _market_regime_try_buy(", publish_source_start)
