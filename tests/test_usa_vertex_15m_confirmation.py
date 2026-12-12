@@ -38,7 +38,7 @@ class UsaStrRuntimeTests(unittest.TestCase):
         self.assertIn('"data_status": "DATA_WAIT"', wait)
         self.assertIn('"status": "DATA_WAIT"', wait)
         self.assertIn('"trade_signal": trade_signal', wait)
-        self.assertIn("bar_reader(\\"SOXL\\", 1, max_bars=1600", snapshot)
+        self.assertIn('bar_reader("SOXL", 1, max_bars=1600', snapshot)
         self.assertIn("stamp + 60.0 > now_ts", snapshot)
         self.assertIn("age > max_age", snapshot)
         self.assertIn("USA_STR_SOXL_MAX_BAR_AGE_SEC", snapshot)
