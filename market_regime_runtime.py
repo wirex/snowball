@@ -41,21 +41,21 @@ def _safe_float(value, default=0.0):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# USA direction and KOR's embedded U.S. context share the six-factor model.
+# Six-factor scoring remains a diagnostic/reference context for USA and KOR.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction uses two isolated SOXL side engines plus a strict alternation coordinator.
+# USA official direction is STR V1.1; KOR retains its separate VERTEX V3 engine.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
 USA_TIMING_MIN_SCORE = 15.0
 USA_TIMING_CONFIRM_BARS = 2
-USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0
+USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0  # Legacy USA VERTEX snapshot compatibility only.
+USA_STR_SOXL_MAX_BAR_AGE_SEC = 180.0
 
 # Set once when this runtime module is imported by a new server process.
-# Only fully completed 1-minute candles that start after the next minute boundary
-# are eligible for a fresh Vertex analysis cycle.
+# Legacy USA VERTEX compatibility only; active USA STR state has its own process watermark.
 USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()  # KOR compatibility/legacy diagnostics only.
 USA_STR_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
@@ -5255,7 +5255,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
     latest = bars_1m[-1] if bars_1m else {}
     latest_timestamp = _safe_float(latest.get("timestamp"), 0.0)
     age = max(0.0, now_ts - (latest_timestamp + 60.0)) if latest_timestamp > 0 else 999999.0
-    max_age = _safe_float(globals().get("USA_VERTEX_SOXL_MAX_BAR_AGE_SEC"), 180.0)
+    max_age = _safe_float(globals().get("USA_STR_SOXL_MAX_BAR_AGE_SEC"), 180.0)
     if not bars_1m:
         return _wait("재시작 이후 SOXL 완료 1분봉 대기", state_direction=previous_direction)
     if age > max_age:
