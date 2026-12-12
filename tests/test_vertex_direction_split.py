@@ -151,6 +151,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
             first = coordinator_module.analyze_usa_vertex_detection_split(
                 [], soxl_price=100.0, source_key="100",
                 coordinator_state=default_coordinator_state(),
+                min_pivot_reversal_pct=0.65,
             )
             second = coordinator_module.analyze_usa_vertex_detection_split(
                 [], soxl_price=100.0, source_key="160",
@@ -163,6 +164,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(bearish.call_args_list[0].kwargs["enabled"], True)
         self.assertEqual(bullish.call_args_list[1].kwargs["enabled"], False)
         self.assertEqual(bearish.call_args_list[1].kwargs["enabled"], True)
+        self.assertEqual(bullish.call_args_list[0].kwargs["min_pivot_reversal_pct"], 0.65)
         self.assertFalse(second["bullish_engine"]["active"])
         self.assertTrue(second["bearish_engine"]["active"])
 
