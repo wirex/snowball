@@ -62,7 +62,6 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🟢 [KOR] [매매] BUY 069500\n• 알고리즘: VERTEX_DETECTION_V3",
         )
         rejected = (
-        rejected = (
             "🟡 [USA] [DIRECTION] [DECISION ENGINE] 최종 방향: WAIT",
             "🟡 [USA] [DIRECTION] [DECISION ENGINE] 총점 -8.68/100",
             "🟢 [USA] [DIRECTION] [매매 타이밍] 매수 타이밍 확정",
@@ -97,6 +96,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🔴 [USA] [SOXL SIGNAL] BEARISH\n"
             "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• 이벤트: 신규 진입 신호 (BUY)",
+            "🟢 [USA] [STR V1.1 SIGNAL] BULLISH\n"
+            "• 알고리즘: STEADY_TREND_REVERSAL_V1\n"
+            "• SOXL STR 방향: 🟢 매수 방향 (BULLISH)",
+            "🔴 [USA] [RAPID MOVE SIGNAL] BEARISH\n"
+            "• 알고리즘: USA_RAPID_MOVE_V1\n"
+            "• SOXL RAPID 방향: 🔴 매수 방향 (BEARISH)",
             "🔴 [USA] [VERTEX DETECTION SIGNAL] BEARISH\n"
             "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• 이벤트: 신규 매수 신호 (BUY)",
