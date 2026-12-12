@@ -301,7 +301,7 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         self.assertIn("analyze_steady_trend_reversal_v1(", source)
         self.assertIn('"usa_strategy_signal"', usa_tick)
         self.assertIn("_market_regime_usa_str_make_trade_signal(", source)
-        self.assertIn("_market_regime_apply_usa_vertex_detection(", usa_tick)
+        self.assertIn("_market_regime_apply_usa_strategy_signal(", usa_tick)
         self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", source)
         self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
         kor_start = source.index("def _market_regime_kor_tick(")
