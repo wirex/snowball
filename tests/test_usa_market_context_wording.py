@@ -25,6 +25,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
             self.assertTrue(callable(installed.get(name)), name)
         self.assertEqual(installed["USA_STEADY_TREND_REVERSAL_V1_ID"], STR_ID)
         self.assertEqual(installed["USA_RAPID_MOVE_V1_ID"], "USA_RAPID_MOVE_V1")
+        self.assertEqual(installed["USA_RAPID_MOVE_PENDING_MAX_AGE_SEC"], 180.0)
         self.assertTrue(callable(installed["_market_regime_usa_rapid_move_priority"]))
         self.assertTrue(callable(installed["_market_regime_usa_rapid_move_clear_pending_if_accepted"]))
         self.assertTrue(callable(installed["_market_regime_usa_rapid_move_pending_in_flight"]))
