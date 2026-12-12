@@ -10,6 +10,7 @@ EXPECTED = {
     "_account_usa_empty_snapshot_is_suspicious",
     "_account_balance_impl",
     "account_balance",
+    "reset_account_balance_cache",
     "_get_position_snapshot",
     "_decision_engine_market_holdings",
     "_decision_engine_holding_qty",
@@ -24,6 +25,7 @@ class AccountRuntimeTests(unittest.TestCase):
             "BALANCE_QUERY_LOCK": threading.RLock(),
             "time": time_module,
             "LIVE_CONFIG": {},
+            "is_observation_mode": lambda: False,
             "log_event_keepalive": lambda *args, **kwargs: None,
             "BALANCE_CACHE": {
                 "USA": {
