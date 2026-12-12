@@ -611,11 +611,11 @@ def handle_telegram_command(text, chat_id):
                     f"❌ {target_label} ON 저장 실패 — 기존 스위치와 공통 KIS 게이트를 변경하지 않았습니다."
                 )
                 return
-            LIVE_CONFIG["AUTO1_ENABLED"] = next_auto1
-            LIVE_CONFIG["AUTO2_ENABLED"] = next_auto2
             _switch_state_saved = True
             auto_on = next_auto1 or next_auto2
             if effective_before and auto_on:
+                LIVE_CONFIG["AUTO1_ENABLED"] = next_auto1
+                LIVE_CONFIG["AUTO2_ENABLED"] = next_auto2
                 send_telegram_message(
                     f"⚙️ [{target_label}] ON — 전략 선택만 변경했습니다.\n"
                     + _auto_switches_status()
@@ -631,6 +631,8 @@ def handle_telegram_command(text, chat_id):
                 with BALANCE_QUERY_LOCK:
                     with KIS_API_LOCK:
                         reset_account_balance_cache()
+                        LIVE_CONFIG["AUTO1_ENABLED"] = next_auto1
+                        LIVE_CONFIG["AUTO2_ENABLED"] = next_auto2
                         OBSERVATION_MODE = False
                         LIVE_CONFIG["OBSERVATION_MODE"] = False
 
