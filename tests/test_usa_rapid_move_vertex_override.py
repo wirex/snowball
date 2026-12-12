@@ -1,5 +1,6 @@
 """USA rapid-move events are routed through the independent side engines."""
 from datetime import datetime, timezone
+import threading
 from unittest.mock import patch
 import unittest
 
@@ -271,9 +272,15 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
             "state_load_error": False,
             "notifications": {"KOR": None, "USA": None},
         }
-        with patch.object(runtime, "MARKET_REGIME_STATE", root), \
-             patch.object(runtime, "_market_regime_state_save", lambda: True):
-            new_market = runtime._market_regime_market_state("USA", "20261212")
+        namespace = {
+            "MARKET_REGIME_STATE": root,
+            "MARKET_REGIME_STATE_LOCK": threading.RLock(),
+        }
+        installed = runtime.install_market_regime_runtime(namespace)
+        # Save is mocked in the bound server namespace; the test only verifies
+        # the rollover transformation and must not write a state file.
+        namespace["_market_regime_state_save"] = lambda: True
+        new_market = installed["_market_regime_market_state"]("USA", "20261212")
 
         self.assertEqual(
             new_market["usa_vertex_coordinator_state"]["last_emitted_direction"],
