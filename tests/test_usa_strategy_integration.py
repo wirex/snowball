@@ -28,7 +28,7 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.regime)
         self.assertIn("def _market_regime_usa_steady_trend_reversal_snapshot(", self.regime)
         self.assertIn("analyze_steady_trend_reversal_v1(", self.regime)
-        self.assertIn("def _market_regime_apply_usa_vertex_detection(", self.regime)
+        self.assertIn("def _market_regime_apply_usa_strategy_signal(", self.regime)
         tick_start = self.regime.index("def _market_regime_usa_tick(")
         tick_end = self.regime.index("\ndef usa_market_regime_thread(", tick_start)
         usa_tick = self.regime[tick_start:tick_end]
