@@ -207,6 +207,29 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(conflict["status"], "CONFLICT_WAIT")
         self.assertIsNone(conflict["event"])
 
+    def test_last_direction_overrides_corrupted_next_allowed_field(self):
+        stale_state = {
+            "coordinator_id": "VERTEX_DIRECTION_COORDINATOR_V1",
+            "last_emitted_direction": "BULLISH",
+            "next_allowed_direction": "BULLISH",
+            "sequence": 2,
+        }
+        same_side = coordinate_direction_signals(
+            event("BULLISH", "bull-again", 200),
+            None,
+            state=stale_state,
+        )
+        self.assertIsNone(same_side["event"])
+        self.assertEqual(same_side["expected_direction"], "BEARISH")
+        self.assertEqual(same_side["state"]["next_allowed_direction"], "BEARISH")
+
+        opposite = coordinate_direction_signals(
+            None,
+            event("BEARISH", "bear-next", 300),
+            state=stale_state,
+        )
+        self.assertEqual(opposite["event"]["direction"], "BEARISH")
+
     def test_disabled_expected_engine_stalls_sequence_without_faking_opposite_signal(self):
         first = coordinate_direction_signals(
             event("BULLISH", "bull-1", 100),
