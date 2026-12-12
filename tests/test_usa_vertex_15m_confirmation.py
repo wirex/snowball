@@ -106,19 +106,29 @@ class VertexTimeframeWiringTests(unittest.TestCase):
         self.assertEqual(cleared["pending_direction"], "")
         self.assertFalse(cleared["direction_changed"])
 
-    def test_15m_is_direction_authority_and_1m_only_confirms_entry(self):
-        source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = source.index("def _market_regime_usa_vertex_detection_snapshot(")
-        end = source.index("\ndef _market_regime_usa_soxl_reference_quote(", start)
-        snapshot = source[start:end]
-        self.assertIn("aggregate_completed_15m_bars(bars_1m, now_ts=now_ts)", snapshot)
-        self.assertIn("direction_signal = analyze_usa_vertex_detection(", snapshot)
-        self.assertIn("bars_15m,", snapshot)
-        self.assertIn("entry_signal = analyze_usa_vertex_detection(", snapshot)
-        self.assertIn("bars_1m,", snapshot)
-        self.assertIn("resolve_vertex_timeframe_alignment(", snapshot)
-        self.assertIn("15M_DIRECTION_1M_ENTRY", snapshot)
-        self.assertIn("direction_changed and previous_direction", snapshot)
+    def test_three_independent_components_are_the_live_runtime_route(self):
+        runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        start = runtime_source.index("def _market_regime_usa_vertex_detection_snapshot(")
+        end = runtime_source.index("\\ndef _market_regime_usa_soxl_reference_quote(", start)
+        snapshot = runtime_source[start:end]
+        self.assertIn("analyze_usa_vertex_detection(", snapshot)
+        self.assertIn("bullish_state=bullish_engine_state", snapshot)
+        self.assertIn("bearish_state=bearish_engine_state", snapshot)
+        self.assertIn("coordinator_state=coordinator_state", snapshot)
+        self.assertIn("rapid_move=rapid_move", snapshot)
+        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", snapshot)
+
+        bullish = (ROOT / "vertex_bullish_engine.py").read_text(encoding="utf-8")
+        bearish = (ROOT / "vertex_bearish_engine.py").read_text(encoding="utf-8")
+        coordinator = (ROOT / "vertex_direction_coordinator.py").read_text(encoding="utf-8")
+        self.assertIn("from vertex_detection import confirmed_inverse_pivot_highs", bullish)
+        self.assertNotIn("confirmed_pivot_lows", bullish)
+        self.assertIn("from vertex_detection import confirmed_pivot_lows", bearish)
+        self.assertNotIn("confirmed_inverse_pivot_highs", bearish)
+        self.assertIn("analyze_bullish_engine", coordinator)
+        self.assertIn("analyze_bearish_engine", coordinator)
+        self.assertIn("next_allowed_direction", coordinator)
+        self.assertIn("default_coordinator_state", coordinator)
 
     def test_stale_feed_is_data_wait_and_never_publishes_old_direction_as_current(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -131,12 +141,11 @@ class VertexTimeframeWiringTests(unittest.TestCase):
         self.assertIn('status="WAIT"', wait)
         self.assertIn('"soxl_completed_1m_age_sec"', wait)
 
-    def test_v2_startup_banner_and_after_feed_route_clock_diagnostics_are_explicit(self):
-        source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = source.index("def usa_market_regime_thread():")
-        end = source.index("\ndef install_market_regime_runtime(", start)
-        self.assertIn("Vertex Detection V2 (15분봉 방향 + 1분봉 진입 확인)", source[start:end])
-        self.assertNotIn("Vertex Detection V1 역피봇 고점", source[start:end])
+    def test_split_engine_architecture_is_reported_and_after_feed_route_clock_diagnostics_remain(self):
+        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("independent BULLISH inverse-high engine", source)
+        self.assertIn("independent BEARISH standard-low engine", source)
+        self.assertIn("alternation coordinator", source)
         market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         self.assertIn('"latest_source_timezone"', market_data)
         self.assertIn('"latest_raw_local_clock"', market_data)
