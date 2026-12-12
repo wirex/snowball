@@ -5659,7 +5659,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(snapshot, now_kst=None):
 
 
 def _market_regime_usa_steady_trend_reversal_direction_result(result):
-    """Set STR V1.1 as the official USA direction; the six-ETF score is diagnostic only."""
+    """Apply USA rapid-move priority first; STR V1.1 is used only on NORMAL bars."""
     output = dict(result) if isinstance(result, dict) else {}
     strategy = output.get("usa_strategy_signal") if isinstance(output.get("usa_strategy_signal"), dict) else {}
     reference = {
@@ -7567,16 +7567,17 @@ def usa_market_regime_thread():
         "| 분석시간=24시간 (00:00~24:00 KST) "
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
-        "| 추세필터=완료 5분봉 구조 "
-        "| 공식 방향=SOXL 독립 BULLISH(역피봇 고점) / BEARISH(정피봇 저점) 엔진 + 중간 제어 장치 교대 "
-        "| 급변감지=SOXL 완료 1/2/3분 ±1.00/1.25/1.50% (해당 방향 엔진에 전달, 중간 제어 장치가 채택한 경우만 공식 신호) "
+        "| 1순위=SOXL RAPID MOVE V1 완료 1분봉 1/2/3분 ±1.00/1.25/1.50% "
+        "| 급등=BULLISH/SOXL BUY · 급락=BEARISH/SOXS BUY "
+        "| 2순위=급변 NORMAL일 때만 STR V1.1 (완료 5분 EMA5/EMA13 + 완료 1분 눌림/반전 확인) "
+        "| RAPID_UP/RAPID_DOWN/MIXED/DATA_WAIT 구간 STR 신호 억제 "
         "| /auto on 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
     last_window_active = None
-    last_vertex_signal = None
+    last_strategy_signal = None
     while True:
         try:
             now_kst = _as_kst_datetime()
@@ -7600,7 +7601,7 @@ def usa_market_regime_thread():
                 if isinstance(tick_result, dict):
                     candidate_signal = tick_result.get("usa_strategy_signal")
                     if isinstance(candidate_signal, dict):
-                        last_vertex_signal = candidate_signal
+                        last_strategy_signal = candidate_signal
                 last_minute_key = minute_key
 
             time.sleep(1.0)
