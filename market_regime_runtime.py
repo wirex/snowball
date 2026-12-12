@@ -6209,7 +6209,7 @@ def _market_regime_usa_vertex_is_direction_reversal(vertex):
     return bool(vertex.get("new_vertex")) and bool(vertex.get("direction_changed"))
 
 
-def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
+def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
     """Compatibility-named protected adapter; only STR V1.1 is accepted for USA."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
@@ -7070,6 +7070,11 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
 
 
+def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
+    """Legacy compatibility alias; delegates to the STR-only USA adapter."""
+    return _market_regime_apply_usa_strategy_signal(signal, now_kst=now_kst)
+
+
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("USA"):
@@ -7208,7 +7213,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         and not bool(result["usa_strategy_signal"].get("duplicate_bar"))
     ):
         active_strategy_signal = result["usa_strategy_signal"]
-        _market_regime_apply_usa_vertex_detection(active_strategy_signal, now_kst=now_kst)
+        _market_regime_apply_usa_strategy_signal(active_strategy_signal, now_kst=now_kst)
         _market_regime_usa_str_clear_pending_if_accepted(active_strategy_signal, now_kst=now_kst)
     apply_elapsed = time.perf_counter() - apply_started
 
@@ -7339,6 +7344,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
         "_market_regime_notify_usa_vertex_detection",
+        "_market_regime_apply_usa_strategy_signal",
         "_market_regime_apply_usa_vertex_detection",
         "_market_regime_usa_vertex_is_direction_reversal",
         "_market_regime_publish_status",
