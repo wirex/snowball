@@ -292,8 +292,13 @@ def format_trade_event(event):
             event_label = f"보유 {held} 포지션 청산 — {ticker} 매도 (SELL)"
         else:
             event_label = f"보유 포지션 청산 — {ticker} 매도 (SELL)"
-        strategy_label = "STR V1.1" if strategy_id == "STEADY_TREND_REVERSAL_V1" else "VERTEX DETECTION"
-        direction_label = "SOXL STR 방향" if strategy_id == "STEADY_TREND_REVERSAL_V1" else "SOXL Vertex Detection 방향"
+        strategy_labels = {
+            "STEADY_TREND_REVERSAL_V1": ("STR V1.1", "SOXL STR 방향"),
+            "USA_RAPID_MOVE_V1": ("RAPID MOVE", "SOXL RAPID 방향"),
+        }
+        strategy_label, direction_label = strategy_labels.get(
+            strategy_id, ("VERTEX DETECTION", "SOXL Vertex Detection 방향")
+        )
         lines = [
             f"{direction_lights[direction]} [USA] [{strategy_label} SIGNAL] {direction}",
             f"• 알고리즘: {strategy_id}",
@@ -355,7 +360,7 @@ def format_trade_event(event):
     if confirmation:
         lines.append(f"• 확인: {confirmation}")
     lines.append(
-        "• 실제 주문은 /auto, 거래시간, 위험관리, 잔고 및 주문 검증 조건을 별도로 통과해야 합니다."
+        "• 실제 주문은 /auto1(RAPID) 또는 /auto2(STR), 거래시간, 위험관리, 잔고 및 주문 검증 조건을 별도로 통과해야 합니다."
     )
     return "\n".join(lines)
 
