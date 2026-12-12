@@ -575,7 +575,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("_telegram_usa_startup_restore = bool(", sender)
         self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 Vertex Detection 최종 상태 복원", regime)
         self.assertIn("and not _telegram_usa_startup_restore", inverse_filter)
-        self.assertIn("이 알림은 저장된 이전 평가 메시지 복원입니다.", sender)
+        self.assertIn("과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.", sender)
 
     def test_usa_final_status_message_is_persisted_for_process_restart(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
