@@ -1,7 +1,11 @@
 import unittest
+from unittest.mock import patch
 
 from usa_rapid_move import evaluate_usa_rapid_move
-from market_regime_runtime import _market_regime_usa_rapid_move_priority
+from market_regime_runtime import (
+    _market_regime_usa_rapid_move_pending_in_flight,
+    _market_regime_usa_rapid_move_priority,
+)
 
 
 def make_bars(closes, *, start_ts=1_800_000_000):
@@ -139,6 +143,49 @@ class UsaRapidMoveTests(unittest.TestCase):
             ),
             "RAPID_MOVE_PENDING",
         )
+
+    def test_pending_rapid_event_expires_when_no_broker_transition_started(self):
+        pending = {"direction": "BEARISH", "signal_key": "rapid"}
+        with patch(
+            "market_regime_runtime._decision_engine_trade_state_load",
+            return_value={"positions": {}, "pending_orders": {}},
+            create=True,
+        ), patch(
+            "market_regime_runtime._market_regime_position_direction",
+            return_value="",
+            create=True,
+        ):
+            self.assertFalse(
+                _market_regime_usa_rapid_move_pending_in_flight(pending, {})
+            )
+
+    def test_pending_rapid_event_is_preserved_during_broker_transition(self):
+        pending = {"direction": "BEARISH", "signal_key": "rapid"}
+        cases = (
+            {"positions": {}, "pending_orders": {"USA": {"status": "SELL_PENDING"}}},
+            {"positions": {"USA": {"exit_requested": True}}, "pending_orders": {}},
+        )
+        for state in cases:
+            with self.subTest(state=state):
+                with patch(
+                    "market_regime_runtime._decision_engine_trade_state_load",
+                    return_value=state,
+                    create=True,
+                ):
+                    self.assertTrue(
+                        _market_regime_usa_rapid_move_pending_in_flight(pending, {})
+                    )
+
+    def test_pending_rapid_event_is_preserved_when_reconciliation_state_is_unavailable(self):
+        pending = {"direction": "BULLISH", "signal_key": "rapid"}
+        with patch(
+            "market_regime_runtime._decision_engine_trade_state_load",
+            return_value={"state_load_error": True},
+            create=True,
+        ):
+            self.assertTrue(
+                _market_regime_usa_rapid_move_pending_in_flight(pending, {})
+            )
 
 if __name__ == "__main__":
     unittest.main()
