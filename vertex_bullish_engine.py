@@ -10,7 +10,7 @@ from copy import deepcopy
 from vertex_detection import confirmed_inverse_pivot_highs
 from vertex_detection import MIN_VERTEX_INTERVAL_SEC
 
-ENGINE_ID = "VERTEX_BULLISH_ENGINE_V1"
+ENGINE_ID = "VERTEX_BULLISH_ENGINE_V3"
 MIN_PIVOT_REVERSAL_PCT = 0.30
 MIN_DIRECTION_CHANGE_PCT = 0.30
 MAX_PIVOT_HISTORY = 2000

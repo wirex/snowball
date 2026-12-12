@@ -96,11 +96,11 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         exec(compile(module, "<sheet-strategy-label>", "exec"), namespace)
         message = "\n".join((
             "🟢 [USA] [매매] BUY SOXL",
-            "• 알고리즘: VERTEX_DETECTION_V1",
+            "• 알고리즘: VERTEX_DETECTION_V3",
             "• 매수 방향: BULLISH",
         ))
         label = namespace["_sheet_direction_algorithm_for_message"](message)
-        self.assertEqual(label, "VERTEX_DETECTION_V1")
+        self.assertEqual(label, "VERTEX_DETECTION_V3")
 
         # Broker lifecycle rows keep ORDER_EXECUTION even if text also carries
         # a strategy-style trade heading.
