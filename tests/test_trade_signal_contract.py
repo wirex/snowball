@@ -323,5 +323,46 @@ class TradeSignalContractTests(unittest.TestCase):
         self.assertNotIn("VERTEX DETECTION", message)
 
 
+    def test_rapid_trade_event_uses_rapid_title_and_label(self):
+        signal = make_strategy_signal(
+            market="USA",
+            strategy_id="USA_RAPID_MOVE_V1",
+            source_key="RAPID:SOXL:1m:1800000060",
+            status="READY",
+            entry={
+                "direction": "BEARISH",
+                "ticker": "SOXS",
+                "signal_key": "USA_RAPID_MOVE_V1:1800000060:BEARISH",
+                "reason_code": "RAPID_MOVE",
+                "reason": "SOXL 1분 급락 확인",
+            },
+            evidence={
+                "summary": "RAPID MOVE BULLISH → BEARISH",
+                "observations": [{
+                    "symbol": "SOXL",
+                    "structure": "RAPID_DOWN",
+                    "price": 30.0,
+                    "currency": "$",
+                    "levels": {"1m_pct": -1.1},
+                }],
+            },
+        )
+        event = make_trade_event(
+            signal,
+            action="BUY",
+            ticker="SOXS",
+            direction="BEARISH",
+            reason_code="RAPID_MOVE",
+            reason="SOXL 1분 급락 확인",
+            signal_key="USA_RAPID_MOVE_V1:1800000060:BEARISH",
+        )
+        message = format_trade_event(event)
+        self.assertIn("[USA] [RAPID MOVE SIGNAL] BEARISH", message)
+        self.assertIn("• 알고리즘: USA_RAPID_MOVE_V1", message)
+        self.assertIn("• SOXL RAPID 방향:", message)
+        self.assertIn("주문 종목: SOXS", message)
+        self.assertIn("해당 전략 스위치와 공통 AUTO 게이트", message)
+
+
 if __name__ == "__main__":
     unittest.main()
