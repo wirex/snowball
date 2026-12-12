@@ -225,6 +225,18 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🟢 [USA] [SOXL SIGNAL] BULLISH",
         )
 
+    def test_usa_vertex_str_and_rapid_trade_signal_headers_keep_strong_lights(self):
+        for strategy_title in (
+            "VERTEX DETECTION SIGNAL",
+            "STR V1.1 SIGNAL",
+            "RAPID MOVE SIGNAL",
+        ):
+            with self.subTest(strategy_title=strategy_title):
+                message = f"🔵 [USA] [{strategy_title}] BEARISH"
+                result = prepend_telegram_direction_light(message, "BEARISH")
+                self.assertTrue(result.startswith("🔴 "))
+                self.assertIn(f"[{strategy_title}]", result)
+
     def test_unknown_direction_uses_white_light(self):
         self.assertTrue(
             prepend_telegram_direction_light("[SYSTEM] ready", "PENDING").startswith(
