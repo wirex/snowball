@@ -13155,12 +13155,12 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: KOR KODEX 200 completed 1m bars / USA SOXL completed 1m bars / "
-        "KOR/USA VERTEX_DETECTION_V3.1: market-specific 0.18/0.15% KOR and 0.25/0.20% USA thresholds; 4L/2R pivots, 3m spacing, both engines observe; "
-        "USA SOXL: independent BULLISH inverse-high engine + independent BEARISH standard-low engine + alternation coordinator; "
-        "the coordinator accepts the first confirmed side, then alternates BULLISH → BEARISH → BULLISH; six ETF score is reference-only. "
+        "AUTO DIRECTION/ENTRY: USA STR V1.1 on SOXL completed 1m + completed 5m context; KOR VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
+        "USA STR: 5m EMA5/EMA13, EMA5 slope and 8-bar efficiency filter; 1m EMA9 pullback + prior-3-bar breakout for BULLISH, failed rebound pivot for BEARISH. "
+        "USA BULLISH=SOXL BUY / BEARISH=SOXS BUY. Six-ETF score and rapid-move checks are diagnostic only, not direction/order authorities. "
+        "KOR retains independent VERTEX V3 split engines and alternation coordinator. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
-        "Both markets use VERTEX_DETECTION_V3.1 with continuous two-side observation and strict alternating signal admission. "
+        "Both markets retain AUTO, session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
     )
     _auto_startup_label = "OFF (재시작 시 항상 안전 기본값)"
