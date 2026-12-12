@@ -20,6 +20,9 @@ class UsaVertexNoticeTests(unittest.TestCase):
                      "USA_LIVE_QUOTE": {"SOXL": {"price": 45.67, "prior_close": 44.55, "day_change_pct": 2.51, "ts": time.time()}}}
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+        # Runtime installer rebinds the production state writer into the test
+        # namespace; keep this observer-notice test isolated from disk state.
+        namespace["_market_regime_state_save"] = lambda: True
         return installed["_market_regime_notify_usa_vertex_detection"], messages, logs
 
     @staticmethod
