@@ -277,6 +277,7 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
             "MARKET_REGIME_STATE_LOCK": threading.RLock(),
         }
         installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
         # Save is mocked in the bound server namespace; the test only verifies
         # the rollover transformation and must not write a state file.
         namespace["_market_regime_state_save"] = lambda: True
