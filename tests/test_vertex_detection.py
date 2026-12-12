@@ -55,12 +55,20 @@ class ConfirmedInversePivotDetectionTests(unittest.TestCase):
             bar["close"] = bar["high"]
 
         fast = confirmed_inverse_pivot_highs(bars, min_reversal_pct=0.3)
-        slower = confirmed_inverse_pivot_highs(bars, min_reversal_pct=0.5)
+        slower_before_confirmation = confirmed_inverse_pivot_highs(
+            bars[:-1], min_reversal_pct=0.5
+        )
+        slower_after_confirmation = confirmed_inverse_pivot_highs(
+            bars, min_reversal_pct=0.5
+        )
 
         self.assertEqual(len(fast), 1)
-        self.assertEqual(len(slower), 1)
+        self.assertEqual(len(slower_before_confirmation), 0)
+        self.assertEqual(len(slower_after_confirmation), 1)
+        # The timestamp identifies the 100.00 high; the 0.5% threshold
+        # changes confirmation timing rather than rewriting the pivot time.
         self.assertEqual(fast[0]["timestamp"], BASE_TS + 2 * 60)
-        self.assertEqual(slower[0]["timestamp"], BASE_TS + 3 * 60)
+        self.assertEqual(slower_after_confirmation[0]["timestamp"], BASE_TS + 2 * 60)
 
     def test_analysis_reports_configured_reversal_percent(self):
         bars = make_bars([1, 2, 5, 3, 1, 2, 6, 3, 1])
