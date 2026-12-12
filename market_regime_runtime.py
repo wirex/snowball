@@ -5618,7 +5618,11 @@ def _market_regime_usa_clear_strategy_pending(strategy_name, now_kst=None):
         state["usa_rapid_move_active_direction"] = ""
         state["usa_rapid_move_active_source_key"] = ""
     elif strategy in {"STR", "AUTO2", USA_STEADY_TREND_REVERSAL_V1_ID}:
+        # Re-enable starts with a fresh completed-bar bootstrap; do not replay
+        # candles or pending STR events accumulated while AUTO2 was OFF.
         state.pop("usa_str_pending_events", None)
+        state.pop("usa_steady_trend_reversal_v1_state", None)
+        state["last_usa_str_snapshot_log_key"] = ""
     else:
         return False
     _market_regime_state_save()
