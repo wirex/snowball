@@ -181,7 +181,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             self.assertEqual(sent, index == 2)
         self.assertEqual(messages, [])
         self.assertTrue(any("[DIRECTION TIMING — FILE LOG ONLY]" in line for line in state["file_logs"]))
-        self.assertTrue(any("시장 판단: BULLISH | 알림 동작: BUY" in line for line in state["file_logs"]))
+        self.assertTrue(any("공식 방향: 역피봇 고점 상승 = BULLISH" in line for line in state["file_logs"]))
         self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
         self.assertEqual(state["sheet_rows"], [])
 
@@ -209,7 +209,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(messages, [])
         self.assertTrue(any("[DIRECTION TIMING — FILE LOG ONLY]" in line for line in state["file_logs"]))
         self.assertTrue(any("BEARISH 2/2 완료" in line for line in state["file_logs"]))
-        self.assertTrue(any("시장 판단: BEARISH | 알림 동작: SELL" in line for line in state["file_logs"]))
+        self.assertTrue(any("공식 방향: 정피봇 저점 하락 = BEARISH" in line for line in state["file_logs"]))
         self.assertEqual(state["sheet_rows"], [])
 
     def test_failed_telegram_delivery_does_not_write_timing_row_to_sheet(self):
