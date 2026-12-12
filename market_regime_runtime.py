@@ -2573,10 +2573,15 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     if mode in ("KOR", "USA"):
         _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
-        # A repeated completed bar may still be useful for startup restoration,
-        # but it must not create another direction notification or status row.
-        if mode == "USA" and bool(result.get("duplicate_bar")):
+
+    if mode == "USA":
+        # USA composite-score snapshots are diagnostic only. Confirmed SOXL
+        # Vertex trade events are the sole owner of USA Telegram/sheet signals.
+        # Repeated bars may still support startup restoration above, but must
+        # not create duplicate status rows or notifications.
+        if bool(result.get("duplicate_bar")):
             return False
+    elif mode == "KOR":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
     if mode == "USA":
