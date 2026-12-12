@@ -139,16 +139,16 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         normal_flip_at = apply_block.index("transition_action = _market_regime_usa_transition_action(")
         self.assertLess(check_at, normal_flip_at)
 
-        vertex_apply_start = REGIME.index("def _market_regime_apply_usa_vertex_detection(")
-        vertex_apply_end = REGIME.index("def _market_regime_usa_tick(", vertex_apply_start)
-        vertex_adapter = REGIME[vertex_apply_start:vertex_apply_end]
-        grace_at = vertex_adapter.index("_market_regime_auto_on_mismatch_exit(")
-        reversal_at = vertex_adapter.index("direction_reversal = _market_regime_usa_vertex_is_direction_reversal(")
+        strategy_apply_start = REGIME.index("def _market_regime_apply_usa_strategy_signal(")
+        strategy_apply_end = REGIME.index("def _market_regime_apply_usa_vertex_detection(", strategy_apply_start)
+        strategy_adapter = REGIME[strategy_apply_start:strategy_apply_end]
+        grace_at = strategy_adapter.index("_market_regime_auto_on_mismatch_exit(")
+        reversal_at = strategy_adapter.index("direction_reversal = _market_regime_usa_vertex_is_direction_reversal(")
         self.assertLess(grace_at, reversal_at)
-        self.assertIn('auto_reconcile_pending.get("USA")', vertex_adapter)
-        no_entry_start = vertex_adapter.index("if not entry_direction:")
-        no_entry_end = vertex_adapter.index("    trade_result = {", no_entry_start)
-        no_entry_branch = vertex_adapter[no_entry_start:no_entry_end]
+        self.assertIn('auto_reconcile_pending.get("USA")', strategy_adapter)
+        no_entry_start = strategy_adapter.index("if not entry_direction:")
+        no_entry_end = strategy_adapter.index("    trade_result = {", no_entry_start)
+        no_entry_branch = strategy_adapter[no_entry_start:no_entry_end]
         self.assertIn("AUTO_ON_ACCOUNT_DIRECTION_RECONCILE", no_entry_branch)
         self.assertIn("_market_regime_apply_direction(", no_entry_branch)
         self.assertIn('"USA", auto_flip_result', no_entry_branch)
