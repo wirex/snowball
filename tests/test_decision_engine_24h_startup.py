@@ -230,7 +230,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertEqual(len(sent_messages), 1)
         self.assertIn("[STARTUP DIRECTION] 현재 방향 확인", sent_messages[0])
         self.assertIn("BEARISH", sent_messages[0])
-        self.assertIn("[STR V1.1]", sent_messages[0])
+        self.assertIn("공식 기준: STR V1.1", sent_messages[0])
         # A status-only restart notice is never a trade event, even when READY.
         self.assertEqual(sheet_rows, [])
 
