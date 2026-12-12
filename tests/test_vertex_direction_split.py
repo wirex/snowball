@@ -492,7 +492,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         kor_result = runtime[kor_start:kor_end]
         self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
         self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
-        self.assertIn('"KODEX200:1m:"', runtime)
+        self.assertIn("KODEX200:1m:", runtime)
         self.assertIn("KOR_VERTEX_PROCESS_START_TS", runtime)
         self.assertIn("KOR_VERTEX_BULLISH_ENABLED", runtime)
         self.assertIn("KOR_VERTEX_BEARISH_ENABLED", runtime)
