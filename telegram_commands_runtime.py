@@ -558,9 +558,9 @@ def handle_telegram_command(text, chat_id):
             common = auto1 or auto2
             return (
                 f"• AUTO1 / RAPID: {'🟢 ON' if auto1 else '🔴 OFF'} "
-                f"(명령: /auto 또는 /auto1)\\n"
+                f"(명령: /auto 또는 /auto1)\n"
                 f"• AUTO2 / STR: {'🟢 ON' if auto2 else '🔴 OFF'} "
-                f"(명령: /auto2)\\n"
+                f"(명령: /auto2)\n"
                 f"• 공통 KIS 자동 계좌·주문 게이트: {'🟢 ON' if common else '🔴 OFF'}"
             )
 
@@ -601,7 +601,7 @@ def handle_telegram_command(text, chat_id):
                 "[공통] AUTO1/OFF 또는 AUTO2/OFF는 해당 전략만 끄며 다른 ON 전략과 공통 게이트는 유지",
                 "[공통] 모든 주문은 시장별 SETTING 허용 시간과 잔고·주문·위험관리 검증을 거쳐 실행",
             ])
-            return "\\n".join(lines)
+            return "\n".join(lines)
 
         if arg in ("on", "true", "1", "auto", "자동"):
             next_auto1 = True if target_key == "AUTO1_ENABLED" else current_auto1
@@ -617,9 +617,9 @@ def handle_telegram_command(text, chat_id):
             auto_on = next_auto1 or next_auto2
             if effective_before and auto_on:
                 send_telegram_message(
-                    f"⚙️ [{target_label}] ON — 전략 선택만 변경했습니다.\\n"
+                    f"⚙️ [{target_label}] ON — 전략 선택만 변경했습니다.\n"
                     + _auto_switches_status()
-                    + "\\n공통 KIS 게이트는 이미 ON이므로 계좌 재초기화나 180초 유예를 다시 시작하지 않습니다.",
+                    + "\n공통 KIS 게이트는 이미 ON이므로 계좌 재초기화나 180초 유예를 다시 시작하지 않습니다.",
                     apply_direction_light=False,
                 )
                 log_to_file(f"⚙️ [{target_label}] ON | shared KIS gate remains ON")
@@ -823,11 +823,11 @@ def handle_telegram_command(text, chat_id):
                 if callable(clearer):
                     clearer("AUTO2")
             if auto_on:
-                warning = "" if _switch_state_saved else "\\n⚠️ 스위치 파일 저장 실패 — 현재 프로세스에서만 OFF 적용"
+                warning = "" if _switch_state_saved else "\n⚠️ 스위치 파일 저장 실패 — 현재 프로세스에서만 OFF 적용"
                 send_telegram_message(
-                    f"⚙️ [{target_label}] OFF — 해당 알고리즘만 중지했습니다.{warning}\\n"
+                    f"⚙️ [{target_label}] OFF — 해당 알고리즘만 중지했습니다.{warning}\n"
                     + _auto_switches_status()
-                    + "\\n다른 전략이 ON이므로 공통 KIS 자동 계좌·주문 게이트는 계속 ON입니다.",
+                    + "\n다른 전략이 ON이므로 공통 KIS 자동 계좌·주문 게이트는 계속 ON입니다.",
                     apply_direction_light=False,
                 )
                 log_to_file(f"⚙️ [{target_label}] OFF | other USA strategy remains enabled")
@@ -862,9 +862,9 @@ def handle_telegram_command(text, chat_id):
 
         else:
             send_telegram_message(
-                "⚙️ [USA AUTO STRATEGY SWITCHES]\\n"
+                "⚙️ [USA AUTO STRATEGY SWITCHES]\n"
                 + _auto_switches_status()
-                + "\\n• /auto on|off 또는 /auto1 on|off: RAPID 전용\\n"
+                + "\n• /auto on|off 또는 /auto1 on|off: RAPID 전용\n"
                 + "• /auto2 on|off: STR V1.1 전용",
                 apply_direction_light=False,
             )
