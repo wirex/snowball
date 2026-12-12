@@ -197,8 +197,9 @@ are installed from focused runtime modules.
 # 12.11.02: Correct the startup signal-source label to the active SOXL two-pivot V2 algorithm.
 # 12.11.18: Suppress AUTO OFF equity-baseline and startup-position KIS checks; resume after AUTO ON.
 # Other ETF rows remain diagnostics; existing order and risk gates stay intact.
-# 12.12.03: Gate V3 direction changes on a 0.30% confirmed-pivot move; audit reversal SELL before BUY.
-VERSION = "12.12.03"
+# 12.12.03: Gate confirmed V3 pivot events on a 0.30% minimum same-type pivot change.
+# 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
+VERSION = "12.12.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -637,6 +638,8 @@ LIVE_CONFIG = {
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
     "VERTEX_REVERSAL_PERCENT": 0.3,   # USA SOXL 역피봇 ZigZag 반전 기준 (%)
+    "USA_VERTEX_BULLISH_ENABLED": True,
+    "USA_VERTEX_BEARISH_ENABLED": True,
     "HARD_STOP_PERCENT": 1.50,          # 국장 하드스탑 (%)
     "HARD_STOP_PERCENT_USA": 3.00,      # 미장 비상 하드스탑 (%)
     "MAX_DAILY_TRADES": 6,
@@ -4252,6 +4255,22 @@ def sync_sheet_settings():
                         "— 0.05~5.0 범위 필요, 마지막 정상값 유지",
                         interval_sec=300,
                     )
+
+        # 12.12.04: Independently enable/disable the USA BULLISH and BEARISH engines.
+        for _vertex_engine_key in (
+            "USA_VERTEX_BULLISH_ENABLED",
+            "USA_VERTEX_BEARISH_ENABLED",
+        ):
+            if _vertex_engine_key in row:
+                _raw_engine_enabled = row.get(_vertex_engine_key)
+                if _raw_engine_enabled is not None and str(_raw_engine_enabled).strip():
+                    _engine_enabled = parse_bool(
+                        _raw_engine_enabled,
+                        default=bool(LIVE_CONFIG.get(_vertex_engine_key, True)),
+                    )
+                    if bool(LIVE_CONFIG.get(_vertex_engine_key, True)) != _engine_enabled:
+                        LIVE_CONFIG[_vertex_engine_key] = _engine_enabled
+                        updated_keys.append(f"{_vertex_engine_key}={_engine_enabled}")
 
         # HARD_STOP_PERCENT (국장)
         if "HARD_STOP_PERCENT" in row:
@@ -13105,7 +13124,8 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
-        "USA SOXL VERTEX_DETECTION_V3 (completed 1m pivots; higher inverse-pivot high=BULLISH / lower standard-pivot low=BEARISH); six ETF score is reference-only. "
+        "USA SOXL: independent BULLISH inverse-high engine + independent BEARISH standard-low engine + alternation coordinator; 0.30% minimum pivot change; " 
+        "the coordinator accepts the first confirmed side, then alternates BULLISH → BEARISH → BULLISH; six ETF score is reference-only. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
