@@ -27,6 +27,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertEqual(installed["USA_RAPID_MOVE_V1_ID"], "USA_RAPID_MOVE_V1")
         self.assertTrue(callable(installed["_market_regime_usa_rapid_move_priority"]))
         self.assertTrue(callable(installed["_market_regime_usa_rapid_move_clear_pending_if_accepted"]))
+        self.assertTrue(callable(installed["_market_regime_usa_rapid_move_pending_in_flight"]))
 
     def test_usa_tick_uses_str_and_never_calls_usa_vertex_snapshot(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -103,6 +104,12 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('market_state["usa_str_pending_events"] = []', snapshot)
         self.assertIn('"usa_rapid_move_pending_event"', snapshot)
         self.assertIn("USA_RAPID_MOVE_PENDING_MAX_AGE_SEC", snapshot)
+        self.assertLess(
+            snapshot.index("pending_age ="),
+            snapshot.index('if category in {"RAPID_UP", "RAPID_DOWN"}:'),
+        )
+        self.assertIn("반대 급변 신호 보류", snapshot)
+        self.assertIn("_market_regime_usa_rapid_move_pending_in_flight(", snapshot)
 
     def test_kor_keeps_vertex_v3_as_its_separate_authority(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
