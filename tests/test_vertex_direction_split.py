@@ -482,5 +482,25 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertEqual(waiting["status"], "EXPECTED_ENGINE_DISABLED")
 
 
+    def test_kor_official_direction_uses_kodeX_vertex_v3_not_composite_score(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
+        kor_start = runtime.index("def _market_regime_kor_result(")
+        kor_end = runtime.index("def _market_regime_flash_flip_action(", kor_start)
+        kor_result = runtime[kor_start:kor_end]
+        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
+        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
+        self.assertIn('"KODEX200:1m:"', runtime)
+        self.assertIn("KOR_VERTEX_PROCESS_START_TS", runtime)
+        self.assertIn("KOR_VERTEX_BULLISH_ENABLED", runtime)
+        self.assertIn("KOR_VERTEX_BEARISH_ENABLED", runtime)
+        self.assertIn("1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50%", runtime)
+        self.assertIn('mode in {"KOR", "USA"}', runtime)
+        recorder_start = runtime.index("def _market_regime_record_confirmed_direction(")
+        recorder_end = runtime.index("def _market_regime_market_state(", recorder_start)
+        self.assertIn('direction_source != "VERTEX_DETECTION_V3"', runtime[recorder_start:recorder_end])
+
 if __name__ == "__main__":
     unittest.main()
