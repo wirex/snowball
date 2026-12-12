@@ -282,7 +282,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_source_version_matches_release_header(self):
         version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.12.11")
+        self.assertEqual(version, "12.12.12")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn('"direction_source": "VERTEX_DETECTION_V3"', self.runtime)
 

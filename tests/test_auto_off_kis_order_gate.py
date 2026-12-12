@@ -142,8 +142,8 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertNotIn("is_observation_mode()", MARKET_DATA)
 
     def test_code_versions_are_aligned(self):
-        self.assertIn('VERSION = "12.12.11"', SERVER)
-        self.assertIn("# Version: 12.12.11", SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "12.12.12"', SERVER)
+        self.assertIn("# Version: 12.12.12", SERVER.splitlines()[:10])
 
 
 

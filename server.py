@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.12.11
+# Version: 12.12.12
+# 12.12.12: Add STR V1 steady-trend entry and failed-rebound reversal as a shadow-only USA observer.
 # 12.12.11: Apply the shared Vertex Detection V3 split engines to KOR KODEX 200 1m bars as well as USA SOXL.
 # 12.12.08: Remove retired Vertex V1/V2 analyzers; keep the V3 split-engine route as the only active USA Vertex strategy.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
@@ -191,7 +192,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.12.11"
+VERSION = "12.12.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
