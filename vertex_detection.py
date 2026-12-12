@@ -843,6 +843,7 @@ V3_LEFT_SIDE_BARS = 4  # includes the candidate candle itself
 V3_RIGHT_SIDE_BARS = 3
 V3_LEFT_COMPARISON_BARS = V3_LEFT_SIDE_BARS - 1
 V3_CONFIRMATION_WINDOW = V3_LEFT_SIDE_BARS + V3_RIGHT_SIDE_BARS
+V3_MIN_DIRECTION_CHANGE_PCT = 0.30
 
 
 def analyze_vertex_detection_v3(
@@ -850,12 +851,12 @@ def analyze_vertex_detection_v3(
     previous_pivot_low=None, last_entry_direction="", pivot_high_history=None,
     pivot_low_history=None,
 ):
-    """Use inverse-pivot highs for BULLISH and standard-pivot lows for BEARISH.
+    """Use completed inverse-high and standard-low pivot pairs for V3 direction.
 
-    Both independent structures use completed 1-minute bars and the same
-    4-left-including-candidate / 3-right confirmation window. A new higher
-    inverse-pivot high confirms BULLISH; a new lower standard-pivot low
-    confirms BEARISH. No consecutive-close bearish fallback is used.
+    Both structures require a 0.30% minimum difference between the compared
+    confirmed pivots before they can set or reverse direction. Smaller moves
+    are retained as observations and do not change the current direction.
+    Each pivot still uses the 4-left-including-candidate / 3-right window.
     """
     rows = _clean_bars(candles)
     price = _finite(current_price)
@@ -882,7 +883,9 @@ def analyze_vertex_detection_v3(
         "entry_direction": "", "breakout_confirmed": False,
         "breakout_level": None, "trigger_type": "PIVOT_WAIT",
         "pivot_key": "", "high_change": None, "high_change_pct": None,
-        "low_change": None, "low_change_pct": None, "reason": "",
+        "low_change": None, "low_change_pct": None,
+        "minimum_direction_change_pct": V3_MIN_DIRECTION_CHANGE_PCT,
+        "reason": "",
         "diagnostic": "",
     }
     if len(rows) < V3_CONFIRMATION_WINDOW:
@@ -942,12 +945,25 @@ def analyze_vertex_detection_v3(
             "previous": high_previous, "latest": high_latest, "side": "HIGH",
             "pivot_key": _pivot_key(high_previous, high_latest),
         }
-        if latest_price > previous_price:
+        if latest_price > previous_price and change_pct >= V3_MIN_DIRECTION_CHANGE_PCT - 1e-9:
             high_event = {
                 **event, "direction": "BULLISH",
                 "trigger_type": "HIGHER_INVERSE_PIVOT",
                 "structure_pattern": "HIGHER_INVERSE_PIVOT",
-                "reason": f"새 역피봇 고점 {latest_price:.4f}이 이전 {previous_price:.4f}보다 높음 — BULLISH",
+                "reason": (
+                    f"새 역피봇 고점 {latest_price:.4f}이 이전 {previous_price:.4f}보다 "
+                    f"{change_pct:+.4f}% 상승 — 최소 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% 충족 — BULLISH"
+                ),
+            }
+        elif latest_price > previous_price:
+            high_observation = {
+                **event,
+                "trigger_type": "HIGHER_INVERSE_PIVOT_BELOW_MIN_CHANGE",
+                "structure_pattern": "HIGHER_INVERSE_PIVOT_OBSERVATION",
+                "reason": (
+                    f"새 역피봇 고점 상승 {change_pct:+.4f}% — "
+                    f"최소 변화폭 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% 미만, 기존 방향 유지"
+                ),
             }
         else:
             high_observation = {
@@ -966,12 +982,25 @@ def analyze_vertex_detection_v3(
             "previous": high_previous, "latest": high_latest, "side": "HIGH",
             "pivot_key": _pivot_key(high_previous, high_latest),
         }
-        if latest_price > previous_price:
+        if latest_price > previous_price and change_pct >= V3_MIN_DIRECTION_CHANGE_PCT - 1e-9:
             high_event = {
                 **event, "direction": "BULLISH",
                 "trigger_type": "BOOTSTRAP_HIGHER_INVERSE_PIVOT",
                 "structure_pattern": "HIGHER_INVERSE_PIVOT",
-                "reason": "초기 역피봇 고점 상승으로 BULLISH 기준 방향 설정",
+                "reason": (
+                    f"초기 역피봇 고점 {change_pct:+.4f}% 상승 — "
+                    f"최소 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% 충족, BULLISH 기준 방향 설정"
+                ),
+            }
+        elif latest_price > previous_price:
+            high_observation = {
+                **event,
+                "trigger_type": "HIGHER_INVERSE_PIVOT_BELOW_MIN_CHANGE",
+                "structure_pattern": "HIGHER_INVERSE_PIVOT_OBSERVATION",
+                "reason": (
+                    f"초기 역피봇 고점 상승 {change_pct:+.4f}% — "
+                    f"최소 변화폭 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% 미만, 방향 기준 설정 대기"
+                ),
             }
         else:
             high_observation = {
@@ -1010,12 +1039,25 @@ def analyze_vertex_detection_v3(
                 f"{_pivot_identity(low_latest)}"
             ),
         }
-        if latest_price < previous_price:
+        if latest_price < previous_price and abs(change_pct) >= V3_MIN_DIRECTION_CHANGE_PCT - 1e-9:
             low_event = {
                 **event, "direction": "BEARISH",
                 "trigger_type": "LOWER_STANDARD_PIVOT_LOW",
                 "structure_pattern": "LOWER_STANDARD_PIVOT_LOW",
-                "reason": f"새 정피봇 저점 {latest_price:.4f}이 이전 {previous_price:.4f}보다 낮음 — BEARISH",
+                "reason": (
+                    f"새 정피봇 저점 {latest_price:.4f}이 이전 {previous_price:.4f}보다 "
+                    f"{abs(change_pct):.4f}% 하락 — 최소 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% 충족 — BEARISH"
+                ),
+            }
+        elif latest_price < previous_price:
+            low_observation = {
+                **event,
+                "trigger_type": "LOWER_STANDARD_PIVOT_LOW_BELOW_MIN_CHANGE",
+                "structure_pattern": "LOWER_STANDARD_PIVOT_LOW_OBSERVATION",
+                "reason": (
+                    f"새 정피봇 저점 하락 {abs(change_pct):.4f}% — "
+                    f"최소 변화폭 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% 미만, 기존 방향 유지"
+                ),
             }
         else:
             low_observation = {
@@ -1038,12 +1080,26 @@ def analyze_vertex_detection_v3(
                 f"{_pivot_identity(low_latest)}"
             ),
         }
-        if latest_price < previous_price:
+        if latest_price < previous_price and abs(change_pct) >= V3_MIN_DIRECTION_CHANGE_PCT - 1e-9:
             low_event = {
                 **event, "direction": "BEARISH",
                 "trigger_type": "BOOTSTRAP_LOWER_STANDARD_PIVOT_LOW",
                 "structure_pattern": "LOWER_STANDARD_PIVOT_LOW",
-                "reason": f"초기 정피봇 저점 {previous_price:.4f} → {latest_price:.4f} 하락으로 BEARISH 기준 방향 설정",
+                "reason": (
+                    f"초기 정피봇 저점 {previous_price:.4f} → {latest_price:.4f} "
+                    f"{abs(change_pct):.4f}% 하락 — 최소 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% "
+                    "충족으로 BEARISH 기준 방향 설정"
+                ),
+            }
+        elif latest_price < previous_price:
+            low_observation = {
+                **event,
+                "trigger_type": "LOWER_STANDARD_PIVOT_LOW_BELOW_MIN_CHANGE",
+                "structure_pattern": "LOWER_STANDARD_PIVOT_LOW_OBSERVATION",
+                "reason": (
+                    f"초기 정피봇 저점 하락 {abs(change_pct):.4f}% — "
+                    f"최소 변화폭 {V3_MIN_DIRECTION_CHANGE_PCT:.2f}% 미만, 방향 기준 설정 대기"
+                ),
             }
         else:
             low_observation = {
@@ -1161,6 +1217,7 @@ def analyze_vertex_detection_v3(
         f"VERTEX_DETECTION_V3 | 1M 7-bar pivots (left=4 incl. candidate, right=3) "
         f"| inverse_high={high_previous_text}->{high_latest_text} "
         f"| standard_low={low_previous_text}->{low_latest_text} "
+        f"| min_direction_change={V3_MIN_DIRECTION_CHANGE_PCT:.2f}% "
         f"| trigger={trigger_type} | direction={direction}"
     )
     return result
