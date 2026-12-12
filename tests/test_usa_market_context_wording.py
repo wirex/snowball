@@ -66,8 +66,10 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         start = runtime.index("def _market_regime_apply_usa_strategy_signal(")
         end = runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", start)
         adapter = runtime[start:end]
-        self.assertIn("strategy_marker != USA_STEADY_TREND_REVERSAL_V1_ID", adapter)
-        self.assertIn("unsupported strategy_id=", adapter)
+        self.assertIn('USA_RAPID_MOVE_V1_ID: "AUTO1_ENABLED"', adapter)
+        self.assertIn('USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO2_ENABLED"', adapter)
+        self.assertIn("if not strategy_enabled:", adapter)
+        self.assertIn("required_switch=", adapter)
         self.assertIn("_decision_engine_reconcile_pending(\"USA\", fast_state)", adapter)
         self.assertIn("pending_orders", adapter)
         self.assertIn('_market_regime_apply_direction("USA", trade_result', adapter)
