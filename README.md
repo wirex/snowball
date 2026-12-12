@@ -1,12 +1,12 @@
-**12.12.05:** USA leveraged trade notifications now identify SOXL as the pivot reference instrument, matching the split BULLISH inverse-high / BEARISH standard-low engines. Runtime version declarations are aligned to `12.12.05`.
+**12.12.06:** The USA BEARISH Vertex explanation now correctly names a falling standard-pivot low; BULLISH remains a rising inverse-pivot high. Runtime version declarations are aligned to `12.12.06`.
 
-## Current production architecture — 12.12.05
+## Current production architecture — 12.12.06
 
 USA direction is driven by three independent components: a BULLISH-only engine that confirms rising inverse-pivot highs, a BEARISH-only engine that confirms falling standard-pivot lows, and a direction coordinator that enforces strict alternation. The first unambiguous side establishes the initial direction; after BULLISH, only BEARISH may emit next, and after BEARISH, only BULLISH may emit next. Each side keeps its own pivot history and can be independently enabled or paused without altering the opposite engine's state.
 
 The engines analyze completed SOXL 1-minute candles using the 4-left-including-candidate + 3-right confirmation window and the configured 0.30% minimum reversal. Confirmed 1m/2m/3m rapid moves use the same side-engine and coordinator path; they cannot bypass alternation. USA six-ETF composite scores remain diagnostic reference context and do not authorize the official Vertex direction. Confirmed trade events are still routed through the separate trade adapter, which preserves /auto, session, balance, pending-order, and risk gates. Process restart resets side-engine working state while preserving the coordinator's last accepted direction to prevent same-side repeats.
 
-Active source VERSION declarations are aligned to 12.12.05.
+Active source VERSION declarations are aligned to 12.12.06.
 
 **USA startup direction guidance — 12.12.02:** Align both the USA restart WAIT notice and restored-direction notice with the active Vertex Detection V3 rules: a newly confirmed higher inverse-pivot high establishes BULLISH, and a newly confirmed lower standard-pivot low establishes BEARISH; both use completed SOXL 1-minute bars with 4-left-including-candidate + 3-right confirmation. Strip obsolete bearish close-breakdown explanations from saved historical status text before restoring it. No pivot calculation, signal timing, trade mapping, AUTO, session, broker, or risk behavior changes. At that release, the source VERSION declarations were `12.12.02`.
 
