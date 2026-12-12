@@ -232,11 +232,12 @@ def _signal_event(direction, previous_direction, candle, reference, rebound=None
 def analyze_steady_trend_reversal_v1(
     candles, *, state=None, source_key="", bootstrap=False
 ):
-    """Analyze completed SOXL 1m candles and emit at most one new shadow event.
+    """Analyze completed SOXL 1m candles and emit at most one official strategy event.
 
     Bootstrap mode stores the current bar watermark without replaying historical
-    entry/reversal signals. Subsequent calls only process candles newer than that
-    watermark. The caller is responsible for passing completed candles only.
+    entry/reversal signals. A fresh post-bootstrap pullback is required before
+    a bullish continuation entry. Subsequent calls process only newer candles.
+    The caller is responsible for passing completed candles only.
     """
     bars = _clean_candles(candles)
     next_state = _state(state)
@@ -257,6 +258,9 @@ def analyze_steady_trend_reversal_v1(
         next_state["initialized"] = True
         next_state["last_processed_timestamp"] = latest_timestamp
         next_state["direction"] = "WAIT"
+        # Treat the latest warm-up candle as the prior signal watermark so
+        # pre-bootstrap pullbacks cannot be reused for a fresh live entry.
+        next_state["last_signal_timestamp"] = latest_timestamp
         next_state["peak_candle"] = None
         next_state["reference_candle"] = None
         next_state["pullback_seen_after_peak"] = False
