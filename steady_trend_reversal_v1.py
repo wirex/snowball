@@ -1,8 +1,9 @@
-"""STEADY TREND REVERSAL V1 — shadow-only USA trend continuation/reversal observer.
+"""STEADY TREND REVERSAL V1 — official USA trend continuation/reversal signal engine.
 
-The engine uses completed 1-minute SOXL candles, a completed 5-minute trend
-filter, and a confirmed rebound pivot. It never places orders and does not
-create a trade-signal contract; the runtime may observe it beside VERTEX V3.
+The pure engine analyzes completed SOXL 1-minute candles and completed
+5-minute trend context. It emits confirmed directional events; the market
+runtime converts those events into the shared trade contract and protected
+order adapter. This module itself never submits broker orders.
 """
 from __future__ import annotations
 
