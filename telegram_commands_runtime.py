@@ -117,25 +117,26 @@ def handle_telegram_command(text, chat_id):
     # position checks, or execution gates prevent an actual broker order.
     _trade_audit_commands = {
         "/manual", "/man", "/b", "/buy", "/bu", "/sell", "/se", "/sw", "/switch", "/swich",
-        "/auto", "/at", "/exit", "/range", "/rg",
+        "/auto", "/at", "/auto1", "/auto2", "/exit", "/range", "/rg",
         "/stop", "/start", "/mode", "/mo",
         "/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be",
         "/reset", "/re",
     }
     _auto_toggle_command = (
-        cmd in ("/auto", "/at")
+        cmd in ("/auto", "/at", "/auto1", "/auto2")
         and len(parts) >= 2
         and parts[1].lower() in ("on", "off", "true", "false", "1", "0", "auto", "자동", "관망")
     )
     if cmd in _trade_audit_commands and (cmd not in ("/auto", "/at") or _auto_toggle_command):
         _trade_command_time = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
         _trade_command_action = ""
-        if cmd in ("/auto", "/at"):
+        if cmd in ("/auto", "/at", "/auto1", "/auto2"):
             _auto_requested_on = parts[1].lower() in ("on", "true", "1", "auto", "자동")
+            _trade_target = "AUTO2 / STR" if cmd == "/auto2" else "AUTO1 / RAPID"
             _trade_command_action = (
-                "• 동작: AUTO ON — 자동 KIS 주문 허용 요청"
+                f"• 동작: {_trade_target} ON 요청"
                 if _auto_requested_on
-                else "• 동작: AUTO OFF — 자동 KIS 주문 차단 요청"
+                else f"• 동작: {_trade_target} OFF 요청"
             )
         _trade_command_message = (
             f"🕹️ [{mode}] [TRADE COMMAND] {text.strip()}\n"
@@ -215,9 +216,12 @@ def handle_telegram_command(text, chat_id):
             "• /reset usa 또는 /re usa : USA 신호·레거시 추세엔진 후보 상태 초기화\n"
             "• /clearpending usa confirm : 증권사에 미체결 주문이 없음을 확인한 뒤 내부 USA SOXL SELL 대기만 초기화\n\n"
             "⚙️ 자동매매 / 엔진 제어\n"
-            "• /auto 또는 /at : 자동매매 ON/OFF 상태 조회\n"
-            "• /auto on 또는 /at on : 자동매매 ON (실주문 허용)\n"
-            "• /auto off 또는 /at off : 자동 잔고조회·자동주문·자동 체결대조 차단 (수동 /b·/buy·/sell·/switch는 계속 허용)\n"
+            "• /auto 또는 /auto1 : AUTO1 RAPID 상태 조회 (기존 /auto는 /auto1과 동일)\n"
+            "• /auto on 또는 /auto1 on : USA RAPID 급등락 전용 활성화\n"
+            "• /auto off 또는 /auto1 off : USA RAPID만 비활성화\n"
+            "• /auto2 : AUTO2 STR 상태 조회\n"
+            "• /auto2 on / /auto2 off : USA STR V1.1만 활성화/비활성화\n"
+            "• 공통 KIS 자동 계좌·주문 게이트: AUTO1 또는 AUTO2 중 하나라도 ON이면 활성, 둘 다 OFF이면 차단\n"
             "• /fast : 빠른 반대 방향 자동 스위칭 설정 조회\n"
             "• /fast on : FAST SWITCH 경고 시 자동 /sw 전환\n"
             "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
@@ -526,10 +530,16 @@ def handle_telegram_command(text, chat_id):
         except Exception as e:
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
-    elif cmd in ["/auto", "/at"]:
-        # AUTO controls only automatic KIS order submission. Server starts with AUTO OFF.
+    elif cmd in ["/auto", "/at", "/auto1", "/auto2"]:
+        # /auto and /at remain backward-compatible aliases for AUTO1 (RAPID).
+        # AUTO2 controls STR independently; either switch opens the common KIS gate.
         global OBSERVATION_MODE
         arg = parts[1].lower() if len(parts) >= 2 else ""
+        target_key = "AUTO2_ENABLED" if cmd == "/auto2" else "AUTO1_ENABLED"
+        target_label = "AUTO2 / STR" if target_key == "AUTO2_ENABLED" else "AUTO1 / RAPID"
+        current_auto1 = bool(LIVE_CONFIG.get("AUTO1_ENABLED", False))
+        current_auto2 = bool(LIVE_CONFIG.get("AUTO2_ENABLED", False))
+        effective_before = current_auto1 or current_auto2
 
         def _auto_on_direction_light():
             direction_value = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
@@ -541,6 +551,18 @@ def handle_telegram_command(text, chat_id):
                 "BEARISH": "🔴",
                 "NEUTRAL": "🟡",
             }.get(direction, "⚪")
+
+        def _auto_switches_status():
+            auto1 = bool(LIVE_CONFIG.get("AUTO1_ENABLED", False))
+            auto2 = bool(LIVE_CONFIG.get("AUTO2_ENABLED", False))
+            common = auto1 or auto2
+            return (
+                f"• AUTO1 / RAPID: {'🟢 ON' if auto1 else '🔴 OFF'} "
+                f"(명령: /auto 또는 /auto1)\\n"
+                f"• AUTO2 / STR: {'🟢 ON' if auto2 else '🔴 OFF'} "
+                f"(명령: /auto2)\\n"
+                f"• 공통 KIS 자동 계좌·주문 게이트: {'🟢 ON' if common else '🔴 OFF'}"
+            )
 
         def _auto_on_market_notice(selected_modes):
             selected_set = {
@@ -563,35 +585,44 @@ def handle_telegram_command(text, chat_id):
             if "USA" in selected:
                 lines.extend([
                     "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
+                    "[USA] RAPID: AUTO1(/auto 또는 /auto1) ON일 때만 실행",
+                    "[USA] STR V1.1: AUTO2(/auto2) ON일 때만 실행",
+                    "[USA] 두 전략 동시 ON: RAPID 우선, 급변 봉은 STR 진입·반전 판정에서 제외",
                     "[USA] GAP: KST 09:00~10:00 (서머타임) / 10:00~11:00 (표준시) 자동주문 중단",
                     "[USA] 청산1: KST 05:50~06:00 보유분 전량 청산",
                     "[USA] AFTER 매매: KST 06:00~09:50 (표준시) / 05:00~08:50 (서머타임)",
-                    "[USA] 청산2: KST 09:50~10:00 (표준시) / 08:50~09:00 (서머타임) 보유분 전량 청산 (실제 자동청산은 /auto ON 필요)",
+                    "[USA] 청산2: KST 09:50~10:00 (표준시) / 08:50~09:00 (서머타임) 보유분 전량 청산 (실제 자동청산은 공통 KIS 게이트 ON 필요)",
                 ])
             if not selected:
                 lines.append("⚠️ SETTING의 CURRENT_MODE 및 DUAL_MARKET_MONITOR_ENABLED를 확인하세요.")
             lines.extend([
-                "[공통] 자동 KIS 잔고조회·자동주문·자동 체결대조는 AUTO ON 상태에서만 허용",
-                "[공통] AUTO OFF에서도 명시적 수동 /b·/buy·/sell·/switch 및 해당 주문의 잔고/체결 확인은 허용",
-                "[공통] 기존 보유분은 AUTO ON 직후 최신 잔고와 대조하며, 방향이 일치하면 유지하고 반대면 3분간 유지 후 방향이 계속 반대일 때만 전환",
+                "[공통] AUTO1 또는 AUTO2 중 하나라도 ON이면 자동 KIS 잔고조회·자동주문·자동 체결대조 허용",
+                "[공통] 두 스위치가 모두 OFF일 때만 공통 자동 KIS 게이트 차단",
+                "[공통] AUTO1/OFF 또는 AUTO2/OFF는 해당 전략만 끄며 다른 ON 전략과 공통 게이트는 유지",
                 "[공통] 모든 주문은 시장별 SETTING 허용 시간과 잔고·주문·위험관리 검증을 거쳐 실행",
             ])
-            return "\n".join(lines)
+            return "\\n".join(lines)
 
         if arg in ("on", "true", "1", "auto", "자동"):
-            # Do not enable live orders unless the explicit choice is durable.
-            if not save_auto_mode_state(AUTO_MODE_STATE_PATH, True):
-                OBSERVATION_MODE = True
-                LIVE_CONFIG["OBSERVATION_MODE"] = True
-                LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
-                log_to_file(
-                    "❌ [/auto on] AUTO 상태 저장 실패 — 안전을 위해 자동매매 OFF 유지"
-                )
+            next_auto1 = True if target_key == "AUTO1_ENABLED" else current_auto1
+            next_auto2 = True if target_key == "AUTO2_ENABLED" else current_auto2
+            if not save_auto_strategy_state(AUTO_MODE_STATE_PATH, next_auto1, next_auto2):
                 send_telegram_message(
-                    "❌ 자동매매 ON을 저장하지 못했습니다.\n"
-                    "• 저장 파일(auto_mode_state.json) 쓰기 실패\n"
-                    "• 실수로 재시작 후 ON/OFF가 달라지지 않도록 이번 ON 요청은 적용하지 않았습니다."
+                    f"❌ {target_label} ON 저장 실패 — 기존 스위치와 공통 KIS 게이트를 변경하지 않았습니다."
                 )
+                return
+            LIVE_CONFIG["AUTO1_ENABLED"] = next_auto1
+            LIVE_CONFIG["AUTO2_ENABLED"] = next_auto2
+            _switch_state_saved = True
+            auto_on = next_auto1 or next_auto2
+            if effective_before and auto_on:
+                send_telegram_message(
+                    f"⚙️ [{target_label}] ON — 전략 선택만 변경했습니다.\\n"
+                    + _auto_switches_status()
+                    + "\\n공통 KIS 게이트는 이미 ON이므로 계좌 재초기화나 180초 유예를 다시 시작하지 않습니다.",
+                    apply_direction_light=False,
+                )
+                log_to_file(f"⚙️ [{target_label}] ON | shared KIS gate remains ON")
                 return
             # Serialize the switch with any in-flight broker order, balance read,
             # or KIS request. Invalidate old snapshots so AUTO ON starts from a
@@ -772,13 +803,41 @@ def handle_telegram_command(text, chat_id):
                 + _auto_on_market_notice(_auto_selected_modes),
                 apply_direction_light=False,
             )
+
         elif arg in ("off", "false", "0", "관망"):
+            next_auto1 = False if target_key == "AUTO1_ENABLED" else current_auto1
+            next_auto2 = False if target_key == "AUTO2_ENABLED" else current_auto2
+            _switch_state_saved = save_auto_strategy_state(
+                AUTO_MODE_STATE_PATH, next_auto1, next_auto2
+            )
+            # OFF applies in-memory even if writing the snapshot fails.
+            LIVE_CONFIG["AUTO1_ENABLED"] = next_auto1
+            LIVE_CONFIG["AUTO2_ENABLED"] = next_auto2
+            auto_on = next_auto1 or next_auto2
+            if target_key == "AUTO1_ENABLED" and current_auto1 and not next_auto1:
+                clearer = globals().get("_market_regime_usa_clear_strategy_pending")
+                if callable(clearer):
+                    clearer("AUTO1")
+            if target_key == "AUTO2_ENABLED" and current_auto2 and not next_auto2:
+                clearer = globals().get("_market_regime_usa_clear_strategy_pending")
+                if callable(clearer):
+                    clearer("AUTO2")
+            if auto_on:
+                warning = "" if _switch_state_saved else "\\n⚠️ 스위치 파일 저장 실패 — 현재 프로세스에서만 OFF 적용"
+                send_telegram_message(
+                    f"⚙️ [{target_label}] OFF — 해당 알고리즘만 중지했습니다.{warning}\\n"
+                    + _auto_switches_status()
+                    + "\\n다른 전략이 ON이므로 공통 KIS 자동 계좌·주문 게이트는 계속 ON입니다.",
+                    apply_direction_light=False,
+                )
+                log_to_file(f"⚙️ [{target_label}] OFF | other USA strategy remains enabled")
+                return
             # Wait for any in-flight order, balance query, and KIS request to
             # finish. Once this block completes, no /trading/ API can be sent.
             with ORDER_TRANSACTION_LOCK:
                 with BALANCE_QUERY_LOCK:
                     with KIS_API_LOCK:
-                        _auto_off_saved = save_auto_mode_state(AUTO_MODE_STATE_PATH, False)
+                        _auto_off_saved = _switch_state_saved
                         OBSERVATION_MODE = True
                         LIVE_CONFIG["OBSERVATION_MODE"] = True
                         LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
@@ -800,16 +859,13 @@ def handle_telegram_command(text, chat_id):
                 "시장 시세/분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속됩니다.",
                 apply_direction_light=False,
             )
+
         else:
-            auto_on = not is_observation_mode()
-            auto_header = (
-                f"🤖{_auto_on_direction_light()} 자동매매: ON"
-                if auto_on else f"{_auto_on_direction_light()} 자동매매: OFF"
-            )
             send_telegram_message(
-                f"{auto_header}\n"
-                f"• 현재 모드: {'AUTO' if auto_on else 'KIS 자동주문 차단'}\n"
-                "• 변경: /auto on 또는 /auto off",
+                "⚙️ [USA AUTO STRATEGY SWITCHES]\\n"
+                + _auto_switches_status()
+                + "\\n• /auto on|off 또는 /auto1 on|off: RAPID 전용\\n"
+                + "• /auto2 on|off: STR V1.1 전용",
                 apply_direction_light=False,
             )
     elif cmd in ["/st","/status"]:
