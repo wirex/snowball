@@ -831,28 +831,29 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "VERTEX_DETECTION_V3",
-            "bar_key": "soxx-20261209-2005",
-            "usa_timing_5m_bucket": 400,
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
+            "bar_key": "SOXL:1m:1796846400",
             "composite_reference": {"score": -9.43, "confidence": 77.0},
         }
 
-        self.assertFalse(record("USA", result, now_kst=fixed_now))
-        self.assertEqual(result["usa_direction_confirmation_count"], 1)
-        result["usa_timing_5m_bucket"] = 401
         self.assertTrue(record("USA", result, now_kst=fixed_now))
+        self.assertEqual(result["usa_direction_confirmation_count"], 0)
+        self.assertTrue(result["usa_direction_confirmed"])
         saved = persisted["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
         self.assertEqual(saved["last_confirmed_score"], -9.43)
-        self.assertEqual(saved["last_confirmed_direction_source"], "VERTEX_DETECTION_V3")
+        self.assertEqual(saved["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
         self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
-        self.assertEqual(saved["last_confirmed_sample_count"], 2)
-        self.assertEqual(saved["last_confirmed_sample_bucket"], 401)
+        self.assertNotIn("last_confirmed_sample_count", saved)
+        self.assertNotIn("last_confirmed_sample_bucket", saved)
 
         rolled = installed["_market_regime_market_state"]("USA", "20261209")
         self.assertEqual(rolled["last_direction"], "WAIT")
         self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
         self.assertEqual(rolled["last_confirmed_score"], -9.43)
+        self.assertEqual(rolled["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
+        self.assertNotIn("last_confirmed_sample_count", rolled)
+        self.assertNotIn("last_confirmed_sample_bucket", rolled)
         self.assertEqual(rolled["last_confirmed_direction_source"], "VERTEX_DETECTION_V3")
         self.assertEqual(rolled["last_confirmed_sample_count"], 2)
         self.assertEqual(rolled["last_confirmed_sample_bucket"], 401)
@@ -865,7 +866,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         persisted = {
             "state_load_error": False,
             "markets": {"USA": {}},
-            "notifications": {"USA": {"usa_vertex_status_key": "same-structure-key"}},
+            "notifications": {"USA": {"usa_str_status_key": "same-structure-key"}},
         }
         namespace = {
             "__builtins__": __builtins__,
@@ -904,11 +905,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "STEADY_TREND_REVERSAL_V1",
             "composite_reference": {"score": 12.5, "confidence": 82.0},
-            "vertex_detection": {
+            "usa_strategy_signal": {
                 "source_key": "same-structure-key",
                 "session": "DAY",
+                "reason": "STR V1.1 confirmed direction",
             },
         }
 
