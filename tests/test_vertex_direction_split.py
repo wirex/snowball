@@ -548,7 +548,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertIn("KOR_VERTEX_BULLISH_ENABLED", runtime)
         self.assertIn("KOR_VERTEX_BEARISH_ENABLED", runtime)
         self.assertIn("1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50%", runtime)
-        self.assertIn('mode in {"KOR", "USA"}', runtime)
+        self.assertIn('mode not in ("KOR", "USA")', runtime)
         recorder_start = runtime.index("def _market_regime_record_confirmed_direction(")
         recorder_end = runtime.index("def _market_regime_market_state(", recorder_start)
         self.assertIn('direction_source != "VERTEX_DETECTION_V3"', runtime[recorder_start:recorder_end])
