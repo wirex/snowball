@@ -36,6 +36,15 @@ from trade_signal_contract import (
     make_strategy_signal,
     make_trade_event,
 )
+from market_regime_abcd import (
+    VERSION as MARKET_REGIME_ABCD_VERSION,
+    RAPID_LOOKBACK_BARS as MARKET_REGIME_ABCD_LOOKBACK_BARS,
+    evaluate_market_regime_abcd,
+    format_market_regime_abcd,
+)
+
+MARKET_REGIME_ABCD_STATE = {"KOR": {}, "USA": {}}
+MARKET_REGIME_ABCD_LOG_KEYS = {"KOR": "", "USA": ""}
 
 def _safe_float(value, default=0.0):
     """Convert optional numeric input safely for an isolated runtime namespace."""
@@ -5013,6 +5022,112 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
     return True
 
 
+
+def _market_regime_abcd_observe(mode, now_kst=None):
+    """Run the new ABCD detector as a read-only observer on stored KIS 1m bars."""
+    mode_value = str(mode or "").upper().strip()
+    if mode_value not in {"KOR", "USA"}:
+        return {"ready": False, "status": "DATA_WAIT", "reason": "지원하지 않는 시장"}
+    normalizer = globals().get("_as_kst_datetime")
+    if callable(normalizer):
+        now_kst = normalizer(now_kst)
+    elif now_kst is None:
+        now_kst = datetime.now(timezone.utc)
+    now_ts = _safe_float(now_kst.timestamp(), 0.0)
+    symbol = "069500" if mode_value == "KOR" else "SOXX"
+    tickers = (
+        {"BULLISH": "069500", "BEARISH": "114800"}
+        if mode_value == "KOR" else
+        {"BULLISH": "SOXL", "BEARISH": "SOXS"}
+    )
+    reader = globals().get("_symbol_market_db_get_bars")
+    state_store = globals().get("MARKET_REGIME_ABCD_STATE")
+    if not isinstance(state_store, dict):
+        state_store = {"KOR": {}, "USA": {}}
+    previous_state = state_store.get(mode_value)
+    raw_bars = []
+    read_error = ""
+    if callable(reader):
+        try:
+            raw_bars = reader(
+                symbol, 1, max_bars=MARKET_REGIME_ABCD_LOOKBACK_BARS,
+                now_ts=now_ts, cycle_key=None,
+            ) or []
+        except Exception as exc:
+            read_error = f"{type(exc).__name__}: {str(exc)[:120]}"
+    else:
+        read_error = "KIS 심볼 분봉 DB 조회기 미설치"
+    evaluator = globals().get("evaluate_market_regime_abcd")
+    if not callable(evaluator):
+        result = {"ready": False, "status": "DATA_WAIT", "reason": "ABCD detector 미설치"}
+    else:
+        result = evaluator(
+            raw_bars, mode_value, now_ts=now_ts, previous_state=previous_state,
+        )
+    if read_error:
+        result = dict(result)
+        result["ready"] = False
+        result["status"] = "DATA_WAIT"
+        result["selected_strategy"] = "D"
+        result["strategy_id"] = "D_NO_TRADE_V1"
+        result["direction"] = ""
+        result["entry_allowed"] = False
+        result["risk_block"] = True
+        result["risk_type"] = "DATA_WAIT"
+        result["reason"] = read_error
+    next_state = result.get("state")
+    if isinstance(next_state, dict):
+        state_store[mode_value] = dict(next_state)
+    result = dict(result)
+    result.update({
+        "market_data_symbol": symbol,
+        "entry_ticker_by_direction": tickers,
+        "entry_ticker": tickers.get(str(result.get("direction") or "").upper(), ""),
+        "observation_only": True,
+        "order_authorized": False,
+    })
+    log_keys = globals().get("MARKET_REGIME_ABCD_LOG_KEYS")
+    if not isinstance(log_keys, dict):
+        log_keys = {"KOR": "", "USA": ""}
+    rapid = result.get("rapid") if isinstance(result.get("rapid"), dict) else {}
+    sideways = result.get("sideways") if isinstance(result.get("sideways"), dict) else {}
+    rapid_events = rapid.get("events") if isinstance(rapid.get("events"), list) else []
+    if rapid.get("active") and rapid_events:
+        last_event = rapid_events[-1]
+        log_key = (
+            f"RAPID:{last_event.get('timestamp')}:{last_event.get('horizon_minutes')}"
+        )
+    elif sideways.get("active"):
+        log_key = f"SIDEWAYS:{result.get('latest_5m_timestamp')}"
+    else:
+        log_key = (
+            f"{result.get('source_key') or result.get('status') or 'DATA_WAIT'}:"
+            f"{result.get('selected_strategy', 'D')}:"
+            f"{bool(result.get('entry_signal_ready'))}:"
+            f"{bool(result.get('entry_allowed'))}"
+        )
+    if log_keys.get(mode_value) != log_key:
+        formatter = globals().get("format_market_regime_abcd")
+        logger = globals().get("log_to_file")
+        if callable(formatter) and callable(logger):
+            logger(formatter(result))
+        log_keys[mode_value] = log_key
+
+    # ABCD is recorded as a separately labeled OBSERVE_ONLY row in the existing
+    # TRADING worksheet. The sheet writer deduplicates unchanged regime states.
+    sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
+    if callable(sheet_writer):
+        try:
+            sheet_writer(result, now_kst=now_kst)
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"⚠️ [TRADING_SHEET][ABCD] {mode_value} publisher error: "
+                    f"{type(exc).__name__}: {str(exc)[:160]}"
+                )
+    return result
+
 def _market_regime_kor_tick(now_kst=None, market=None):
     """Score and publish KOR after applying its bidirectional rapid-move guard."""
     now_kst = _as_kst_datetime(now_kst)
@@ -5021,6 +5136,15 @@ def _market_regime_kor_tick(now_kst=None, market=None):
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
+    if isinstance(result, dict):
+        observer = globals().get("_market_regime_abcd_observe")
+        if callable(observer):
+            try:
+                result["market_regime_abcd"] = observer("KOR", now_kst=now_kst)
+            except Exception as exc:
+                logger = globals().get("log_to_file")
+                if callable(logger):
+                    logger(f"[MARKET REGIME ABCD] KOR observer error: {type(exc).__name__}: {str(exc)[:120]}")
     warning = result.pop("_kor_crash_warning", None) if isinstance(result, dict) else None
     publisher = globals().get("_kor_crash_warning_publish")
     if isinstance(warning, dict) and callable(publisher):
@@ -8386,6 +8510,14 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
+    abcd_observer = globals().get("_market_regime_abcd_observe")
+    if callable(abcd_observer):
+        try:
+            result["market_regime_abcd"] = abcd_observer("USA", now_kst=now_kst)
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(f"[MARKET REGIME ABCD] USA observer error: {type(exc).__name__}: {str(exc)[:120]}")
     timing_5m_alignment = _market_regime_usa_timing_5m_alignment(
         snapshot, now_ts=now_kst.timestamp()
     )
@@ -8616,6 +8748,11 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
     namespace.setdefault("KOR_STR_PROCESS_START_TS", KOR_STR_PROCESS_START_TS)
     namespace.setdefault("KOR_STR_PROBABILITY_CACHE", KOR_STR_PROBABILITY_CACHE)
+    namespace.setdefault("MARKET_REGIME_ABCD_STATE", {"KOR": {}, "USA": {}})
+    namespace.setdefault("MARKET_REGIME_ABCD_LOG_KEYS", {"KOR": "", "USA": ""})
+    namespace.setdefault("evaluate_market_regime_abcd", evaluate_market_regime_abcd)
+    namespace.setdefault("format_market_regime_abcd", format_market_regime_abcd)
+    namespace.setdefault("MARKET_REGIME_ABCD_LOOKBACK_BARS", MARKET_REGIME_ABCD_LOOKBACK_BARS)
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
@@ -8677,6 +8814,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_flash_flip_action",
         "_market_regime_apply_kor_flash_crash",
         "_market_regime_kor_tick",
+        "_market_regime_abcd_observe",
         "_market_regime_usa_flash_crash_snapshot",
         "_market_regime_apply_usa_flash_crash",
         "_market_regime_notify_usa_rapid_move",
@@ -8703,6 +8841,12 @@ def install_market_regime_runtime(namespace):
         "KOR_VERTEX_MAX_BAR_AGE_SEC": KOR_VERTEX_MAX_BAR_AGE_SEC,
         "KOR_STR_PROCESS_START_TS": KOR_STR_PROCESS_START_TS,
         "KOR_STR_PROBABILITY_CACHE": KOR_STR_PROBABILITY_CACHE,
+        "MARKET_REGIME_ABCD_VERSION": MARKET_REGIME_ABCD_VERSION,
+        "MARKET_REGIME_ABCD_LOOKBACK_BARS": MARKET_REGIME_ABCD_LOOKBACK_BARS,
+        "MARKET_REGIME_ABCD_STATE": namespace["MARKET_REGIME_ABCD_STATE"],
+        "MARKET_REGIME_ABCD_LOG_KEYS": namespace["MARKET_REGIME_ABCD_LOG_KEYS"],
+        "evaluate_market_regime_abcd": namespace["evaluate_market_regime_abcd"],
+        "format_market_regime_abcd": namespace["format_market_regime_abcd"],
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
         "USA_VERTEX_COORDINATOR_ID": USA_VERTEX_COORDINATOR_ID,
         "default_usa_vertex_coordinator_state": default_usa_vertex_coordinator_state,

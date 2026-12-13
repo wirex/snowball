@@ -1445,6 +1445,10 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             source_session=session,
                             cycle_key=row_cycle or state_cycle_key,
                             fetched_at=now_ts,
+                            max_rows=(
+                                25000 if ticker == "SOXX" and interval_minutes == 1
+                                else None
+                            ),
                         )
                         actual_state_cycle = (
                             live_cycle_key
@@ -2844,7 +2848,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                             source_exchange="KIS",
                             source_timezone="Asia/Seoul",
                             fetched_at=now_ts,
-                            max_rows=20000,
+                            max_rows=25000,
                             source_session="REGULAR",
                             cycle_key=now_kst.strftime("%Y%m%d"),
                         )
