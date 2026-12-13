@@ -1,4 +1,5 @@
 """Small, dependency-free helpers for current-direction Telegram headers."""
+from __future__ import annotations
 
 import re
 from typing import Any

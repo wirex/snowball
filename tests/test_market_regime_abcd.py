@@ -1,0 +1,313 @@
+import math
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from market_regime_abcd import (
+    STRATEGY_A_ID,
+    STRATEGY_B_ID,
+    STRATEGY_C_ID,
+    STRATEGY_D_ID,
+    evaluate_market_regime_abcd,
+    evaluate_strategy_a_trend_following,
+    evaluate_strategy_b_volatility_expansion,
+    evaluate_strategy_c_volume_breakout,
+    evaluate_strategy_d_no_trade,
+    _aggregate_completed_5m,
+    _normalize_bars,
+)
+from market_regime_runtime import install_market_regime_runtime
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def make_trend_bars(count=2400, start=1760000400.0, volume=1000.0):
+    bars = []
+    previous = 100.0
+    for index in range(count):
+        close = 100.0 + index * 0.002
+        bars.append({
+            "timestamp": start + index * 60.0,
+            "open": previous,
+            "high": close + 0.001,
+            "low": previous - 0.001,
+            "close": close,
+            "volume": volume,
+        })
+        previous = close
+    return bars
+
+
+class MarketRegimeABCDTests(unittest.TestCase):
+    def test_a_trend_following_detects_confirmed_trend(self):
+        bars = make_trend_bars()
+        result = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+        )
+        self.assertEqual(result["candidate_strategy"], "A")
+        self.assertEqual(result["selected_strategy"], "A")
+        self.assertEqual(result["strategy_id"], STRATEGY_A_ID)
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertFalse(result["order_authorized"])
+
+    def test_b_volatility_expansion_is_distinct_from_volume_breakout(self):
+        bars = make_trend_bars()
+        # Widen the last complete five-minute candle without increasing volume.
+        for item in bars[-5:]:
+            item["high"] = item["close"] * 1.001
+            item["low"] = item["open"] * 0.999
+        bars_5m = _aggregate_completed_5m(bars)
+        result = evaluate_strategy_b_volatility_expansion(bars_5m)
+        self.assertTrue(result["ready"], result)
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertGreaterEqual(result["atr_expansion_ratio"], 1.20)
+        self.assertFalse(evaluate_strategy_c_volume_breakout(bars_5m)["ready"])
+
+    def test_c_requires_breakout_and_relative_volume(self):
+        bars = make_trend_bars()
+        # A distinct volume spike on the latest completed 5m group.
+        for item in bars[-5:]:
+            item["volume"] = 5000.0
+        result = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+        )
+        self.assertEqual(result["candidate_strategy"], "C")
+        self.assertEqual(result["selected_strategy"], "C")
+        self.assertEqual(result["strategy_id"], STRATEGY_C_ID)
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertGreaterEqual(result["strategies"]["C"]["volume_ratio"], 1.20)
+
+    def test_c_uses_three_bar_range_and_twenty_bar_volume_baseline(self):
+        bars = make_trend_bars()
+        # 1.19x prior-20 average must fail, even though it breaks the 3-bar range.
+        for item in bars[-5:]:
+            item["volume"] = 1190.0
+        below = evaluate_strategy_c_volume_breakout(_aggregate_completed_5m(bars))
+        self.assertFalse(below["ready"])
+        self.assertAlmostEqual(below["volume_ratio"], 1.19, places=6)
+
+        # Exactly 1.20x prior-20 average is accepted.
+        for item in bars[-5:]:
+            item["volume"] = 1200.0
+        at_threshold = evaluate_strategy_c_volume_breakout(_aggregate_completed_5m(bars))
+        self.assertTrue(at_threshold["ready"], at_threshold)
+        self.assertAlmostEqual(at_threshold["volume_ratio"], 1.20, places=6)
+        self.assertEqual(at_threshold["range_lookback_bars"], 3)
+
+    def test_c_has_priority_over_b_and_a_when_volume_breakout_is_confirmed(self):
+        bars = make_trend_bars()
+        for item in bars[-5:]:
+            item["high"] = item["close"] * 1.001
+            item["low"] = item["open"] * 0.999
+            item["volume"] = 5000.0
+        result = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+        )
+        self.assertTrue(result["strategies"]["A"]["ready"])
+        self.assertTrue(result["strategies"]["B"]["ready"])
+        self.assertTrue(result["strategies"]["C"]["ready"])
+        self.assertEqual(result["selected_strategy"], "C")
+
+    def test_rapid_d_is_immediate_and_blocks_a_b_c(self):
+        bars = make_trend_bars()
+        last = bars[-1]
+        spike = last["close"] * 1.01
+        bars.append({
+            "timestamp": last["timestamp"] + 60.0,
+            "open": last["close"], "high": spike * 1.0001,
+            "low": last["close"], "close": spike, "volume": 1000.0,
+        })
+        result = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+        )
+        self.assertTrue(result["rapid"]["active"])
+        self.assertTrue(result["risk_block"])
+        self.assertEqual(result["selected_strategy"], "D")
+        self.assertEqual(result["strategy_id"], STRATEGY_D_ID)
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["regime"], "RAPID_RISK")
+
+    def test_strict_sideways_d_uses_adx15_and_training_gap_p10(self):
+        import math
+        bars = make_trend_bars(2400)
+        previous = float(bars[-1]["close"])
+        base = previous
+        for index in range(600):
+            close = base * (1.0 + 0.0001 * math.sin(index * 2.0 * math.pi / 30.0))
+            bars.append({
+                "timestamp": bars[-1]["timestamp"] + 60.0,
+                "open": previous, "high": max(previous, close) + 0.001,
+                "low": min(previous, close) - 0.001,
+                "close": close, "volume": 1000.0,
+            })
+            previous = close
+        result = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+        )
+        self.assertTrue(result["sideways"]["active"])
+        self.assertLess(result["sideways"]["adx14"], 15.0)
+        self.assertLess(
+            result["sideways"]["ema_gap_pct"],
+            result["sideways"]["ema_gap_p10_pct"],
+        )
+        self.assertEqual(result["selected_strategy"], "D")
+        self.assertTrue(result["risk_block"])
+        self.assertFalse(result["entry_allowed"])
+
+    def test_d_no_trade_preserves_existing_position_risk_management(self):
+        result = evaluate_strategy_d_no_trade("조건 미충족", risk_block=False)
+        self.assertFalse(result["new_entries_allowed"])
+        self.assertTrue(result["existing_position_risk_management"])
+
+    def test_regime_switch_requires_two_distinct_completed_5m_bars(self):
+        bars = make_trend_bars()
+        first = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            confirm_bars=2, minimum_full_calibration_bars=600,
+            minimum_full_calibration_gaps=100,
+        )
+        self.assertEqual(first["candidate_strategy"], "A")
+        self.assertEqual(first["selected_strategy"], "A")
+        self.assertTrue(first["entry_signal_ready"])
+        self.assertFalse(first["entry_signal_confirmed"])
+        self.assertFalse(first["entry_allowed"])
+        previous = float(bars[-1]["close"])
+        for offset in range(1, 6):
+            close = previous + 0.002
+            bars.append({
+                "timestamp": bars[-1]["timestamp"] + 60.0,
+                "open": previous, "high": close + 0.001,
+                "low": previous - 0.001, "close": close, "volume": 1000.0,
+            })
+            previous = close
+        second = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            previous_state=first["state"], confirm_bars=2,
+            minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+        )
+        self.assertEqual(second["selected_strategy"], "A")
+        self.assertEqual(second["direction"], "BULLISH")
+        self.assertTrue(second["entry_allowed"])
+
+    def test_precalibration_signals_cannot_be_reused_after_calibration_opens(self):
+        bars = make_trend_bars()
+        provisional = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            confirm_bars=2, minimum_full_calibration_bars=30000,
+            minimum_full_calibration_gaps=100,
+        )
+        self.assertEqual(provisional["selected_strategy"], "A")
+        self.assertFalse(provisional["calibration_ready"])
+        self.assertFalse(provisional["entry_allowed"])
+        self.assertEqual(provisional["state"]["confirmed_strategy"], "D")
+        self.assertEqual(provisional["state"]["pending_count"], 0)
+
+        # Once calibrated, the first eligible 5m sample must start at 1/2.
+        calibrated_first = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            previous_state=provisional["state"], confirm_bars=2,
+            minimum_full_calibration_bars=600,
+            minimum_full_calibration_gaps=100,
+        )
+        self.assertTrue(calibrated_first["calibration_ready"])
+        self.assertTrue(calibrated_first["entry_signal_ready"])
+        self.assertFalse(calibrated_first["entry_signal_confirmed"])
+        self.assertFalse(calibrated_first["entry_allowed"])
+
+        previous = float(bars[-1]["close"])
+        for _ in range(5):
+            close = previous + 0.002
+            bars.append({
+                "timestamp": bars[-1]["timestamp"] + 60.0,
+                "open": previous, "high": close + 0.001,
+                "low": previous - 0.001, "close": close, "volume": 1000.0,
+            })
+            previous = close
+        calibrated_second = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            previous_state=calibrated_first["state"], confirm_bars=2,
+            minimum_full_calibration_bars=600,
+            minimum_full_calibration_gaps=100,
+        )
+        self.assertFalse(calibrated_second["entry_signal_confirmed"])
+        self.assertFalse(calibrated_second["entry_allowed"])
+
+        previous = float(bars[-1]["close"])
+        for _ in range(5):
+            close = previous + 0.002
+            bars.append({
+                "timestamp": bars[-1]["timestamp"] + 60.0,
+                "open": previous, "high": close + 0.001,
+                "low": previous - 0.001, "close": close, "volume": 1000.0,
+            })
+            previous = close
+        calibrated_third = evaluate_market_regime_abcd(
+            bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
+            previous_state=calibrated_second["state"], confirm_bars=2,
+            minimum_full_calibration_bars=600,
+            minimum_full_calibration_gaps=100,
+        )
+        self.assertTrue(calibrated_third["entry_signal_confirmed"])
+        self.assertTrue(calibrated_third["entry_allowed"])
+
+    def test_kor_1530_auction_print_is_excluded(self):
+        from zoneinfo import ZoneInfo
+        start = datetime(2026, 12, 11, 15, 18, tzinfo=ZoneInfo("Asia/Seoul")).timestamp()
+        # KST 15:18 is retained; the second row is KST 15:30.
+        rows = [
+            {"timestamp": start, "open": 100, "high": 101, "low": 99, "close": 100, "volume": 1},
+            {"timestamp": start + 12 * 60, "open": 100, "high": 110, "low": 90, "close": 105, "volume": 1},
+        ]
+        normalized = _normalize_bars(rows, "KOR", now_ts=start + 20 * 60)
+        self.assertEqual(len(normalized), 1)
+        self.assertEqual(normalized[0]["close"], 100.0)
+
+    def test_only_complete_five_minute_buckets_are_aggregated(self):
+        bars = make_trend_bars(12)
+        # Remove one minute from the second five-minute group.
+        bars.pop(7)
+        aggregate = _aggregate_completed_5m(bars)
+        self.assertEqual(len(aggregate), 1)
+
+    def test_runtime_observer_is_read_only_and_maps_market_tickers(self):
+        bars = make_trend_bars()
+        now = datetime.fromtimestamp(bars[-1]["timestamp"] + 60.0, timezone.utc)
+        logs = []
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or now,
+            "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
+            "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "SOXX" else [],
+            "log_to_file": logs.append,
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        observed = namespace["_market_regime_abcd_observe"]("USA", now_kst=now)
+        self.assertEqual(observed["market_data_symbol"], "SOXX")
+        self.assertEqual(observed["entry_ticker_by_direction"]["BULLISH"], "SOXL")
+        self.assertFalse(observed["order_authorized"])
+        self.assertTrue(observed["observation_only"])
+        self.assertFalse(observed["calibration_ready"])
+        self.assertTrue(observed["calibration_block"])
+        self.assertFalse(observed["entry_allowed"])
+        self.assertEqual(len(logs), 1)
+        self.assertFalse(any("order" in line.lower() and "submit" in line.lower() for line in logs))
+
+    def test_both_market_workers_call_detector_as_read_only_observer(self):
+        source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        kor_tick = source[source.index("def _market_regime_kor_tick("):source.index("def _market_regime_usa_flash_crash_snapshot(")]
+        usa_tick = source[source.index("def _market_regime_usa_tick("):source.index("def usa_market_regime_thread(")]
+        self.assertIn('observer("KOR"', kor_tick)
+        self.assertIn('abcd_observer("USA"', usa_tick)
+        self.assertIn('"observation_only": True', source)
+        self.assertIn('"order_authorized": False', source)
+
+
+if __name__ == "__main__":
+    unittest.main()
