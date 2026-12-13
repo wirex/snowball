@@ -5,9 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.13.04
-# 12.13.02: Keep USA RAPID/STR observers active after restart; AUTO1/AUTO2 authorize orders only.
-# 12.13.01: Split USA RAPID/AUTO1 and STR/AUTO2 controls; share the KIS gate when either switch is enabled.
+# Version: 12.13.05
+# 12.13.05: Unify /auto and deploy SOXL-only STR+PROB USA direction/entry flow.
 # 12.12.14: Make STR V1.1 the only official USA SOXL/SOXS direction and trade-signal source; keep KOR VERTEX V3.
 # 12.12.09: Apply the shared V3 split-pivot engines and direction coordinator to KOR KODEX 200 as well as USA SOXL.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
@@ -194,7 +193,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.13.04"
+VERSION = "12.13.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -226,7 +225,7 @@ from telegram_direction_light import (
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
-from auto_mode_state_runtime import save_auto_strategy_state
+from auto_mode_state_runtime import save_auto_mode_state
 
 # 11.30.17: Automatic direction and reversal are owned exclusively by the shared Decision Engine.
 # Trend scoring uses completed source bars; no BOS, Stochastic, or legacy EMA strategy is loaded.
@@ -1060,9 +1059,8 @@ LIVE_CONFIG = {
     "EXCHANGE_RATE": 1450.0,
     # 10.01.12: 이벤트 keepalive 기본 간격.
     "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
-    "OBSERVATION_MODE": OBSERVATION_MODE, # Shared KIS gate: enabled by AUTO1 OR AUTO2
-    "AUTO1_ENABLED": False,  # /auto and /auto1: USA RAPID-only strategy
-    "AUTO2_ENABLED": False,  # /auto2: USA STR-only strategy
+    "OBSERVATION_MODE": OBSERVATION_MODE, # Shared KIS gate: enabled only by /auto on
+    "AUTO_ENABLED": False,  # /auto: shared KIS gate and USA STR+PROB authorization
     "OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW": 1000000.0,  # 관망 모드 가상매매 기준자본(실계좌와 분리)
     "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
     "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
@@ -2473,17 +2471,14 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 
 def is_observation_mode() -> bool:
-    """Return whether the shared KIS gate is OFF.
+    """Return whether the single shared /auto KIS authorization gate is OFF.
 
-    AUTO1 (RAPID) and AUTO2 (STR) are independent strategy switches. Either
-    one authorizes the shared background KIS gate; both OFF keeps it closed.
+    USA STR+PROB uses this same explicit switch. KOR keeps its existing
+    strategy, but no background broker request is authorized until /auto on.
     Explicit Telegram manual orders continue to use their separate scoped gate.
     """
     config = globals().get("LIVE_CONFIG")
-    if isinstance(config, dict) and (
-        bool(config.get("AUTO1_ENABLED", False))
-        or bool(config.get("AUTO2_ENABLED", False))
-    ):
+    if isinstance(config, dict) and bool(config.get("AUTO_ENABLED", False)):
         return False
     return bool(OBSERVATION_MODE)
 
@@ -4486,7 +4481,7 @@ def _is_telegram_strategy_trade_signal(message):
     title_is_usa_vertex = bool(
         re.search(
             r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[(?:VERTEX DETECTION|STR V1\.1|RAPID MOVE) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             text,
             flags=re.IGNORECASE,
         )
@@ -4523,7 +4518,7 @@ def _is_trade_signal_sheet_row(message):
     )
     is_usa_vertex_trade_event = bool(
         re.search(
-            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1|RAPID MOVE) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
+            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -4554,7 +4549,7 @@ def _is_telegram_trade_command_sheet_row(message):
     title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
     return bool(
         re.fullmatch(
-            r"🕹️ \[(?:KOR|USA)\] \[TRADE COMMAND\] /(?:(?:auto|auto1|auto2|at)\s+(?:on|off)|(?:buy|b|bu|sell|se|switch|sw)\s+\S+(?:\s+\S+)*)",
+            r"🕹️ \[(?:KOR|USA)\] \[TRADE COMMAND\] /(?:(?:auto)\s+(?:on|off)|(?:buy|b|bu|sell|se|switch|sw)\s+\S+(?:\s+\S+)*)",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -13165,9 +13160,9 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: USA AUTO1 RAPID (/auto or /auto1) and AUTO2 STR (/auto2) are independently selectable; KOR retains VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
-        "USA RAPID uses completed SOXL 1m thresholds ±1.00%/±1.25%/±1.50%; STR uses completed 5m EMA5/EMA13, slope/efficiency plus 1m EMA9 pullback-breakout and failed-rebound rules. "
-        "When both USA switches are ON, RAPID takes priority and the same shock bar is bootstrapped out of STR; the six-ETF score is diagnostic only. "
+        "AUTO DIRECTION/ENTRY: one /auto on/off switch authorizes the shared KIS gate; USA uses STR V1.1 plus SOXL-only PROB 1/3/5/10-minute probabilities, while KOR retains VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
+        "USA STR uses completed 5m EMA5/EMA13 trend, slope/efficiency plus completed 1m EMA9 pullback-breakout and failed-rebound rules; PROB is trained chronologically on completed SOXL candles only and gates new entries. "
+        "SOXX sub-minute lead/latency is not used; the six-ETF score is diagnostic only. "
         "KOR retains independent VERTEX V3 split engines and alternation coordinator. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both markets retain AUTO, session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "

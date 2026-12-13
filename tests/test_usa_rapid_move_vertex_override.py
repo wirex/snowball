@@ -130,21 +130,17 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
             activated["state"]["last_rapid_source_key"], rapid["source_key"]
         )
 
-    def test_runtime_always_observes_rapid_and_str_but_only_enabled_strategy_can_trade(self):
+    def test_runtime_uses_only_str_plus_prob_as_official_usa_strategy(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
         start = runtime_source.index("def _market_regime_usa_tick(")
         end = runtime_source.index("\ndef usa_market_regime_thread(", start)
         tick = runtime_source[start:end]
-        rapid_eval = tick.index("_market_regime_usa_rapid_move_snapshot(")
-        rapid_contract = tick.index("_market_regime_usa_rapid_move_strategy_signal(")
-        str_eval = tick.index("_market_regime_usa_steady_trend_reversal_snapshot(",)
-        self.assertLess(rapid_eval, rapid_contract)
-        self.assertLess(rapid_contract, str_eval)
-        self.assertIn("allow_trade_signals=auto1_enabled", tick)
-        self.assertIn("allow_trade_signals=auto2_enabled", tick)
-        self.assertIn("suppress_signals=bool(rapid_priority)", tick)
-        self.assertIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
-        self.assertIn("[STRATEGY OBSERVERS]", tick)
+        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
+        self.assertIn("allow_trade_signals=auto_enabled", tick)
+        self.assertIn("[STR+PROB OBSERVER]", tick)
+        self.assertNotIn("_market_regime_usa_rapid_move_snapshot(", tick)
+        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", tick)
+        self.assertNotIn("rapid_priority", tick)
         self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
 
     def test_seven_bar_state_log_emits_kst_ohlc_candle_and_close_states(self):

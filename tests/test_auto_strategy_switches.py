@@ -1,97 +1,99 @@
-"""Regression coverage for RAPID-first, independently selected USA strategies."""
+"""Regression coverage for the single USA STR+PROB strategy path."""
 from pathlib import Path
 import unittest
-
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+TELEGRAM = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
+
+
+def _block(source, start, end):
+    return source[source.index(start):source.index(end, source.index(start))]
 
 
 class AutoStrategySwitchTests(unittest.TestCase):
-    def test_rapid_detector_is_not_embedded_in_str_snapshot(self):
-        start = RUNTIME.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
-        end = RUNTIME.index("\ndef _market_regime_usa_rapid_move_snapshot(", start)
-        str_snapshot = RUNTIME[start:end]
-        self.assertNotIn("evaluate_usa_rapid_move(", str_snapshot)
-        self.assertNotIn('"rapid_move": rapid_move', str_snapshot)
+    def test_usa_tick_no_longer_calls_rapid_strategy_or_priority_path(self):
+        tick = _block(RUNTIME, "def _market_regime_usa_tick(", "\ndef usa_market_regime_thread(")
+        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
+        self.assertIn("_market_regime_usa_steady_trend_reversal_direction_result(result)", tick)
+        self.assertIn('LIVE_CONFIG.get("AUTO_ENABLED", False)', tick)
+        self.assertNotIn("_market_regime_usa_rapid_move_snapshot(", tick)
+        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", tick)
+        self.assertNotIn("rapid_priority", tick)
+        self.assertNotIn("RAPID", tick)
 
-    def test_both_observers_run_even_when_both_auto_switches_are_off(self):
-        start = RUNTIME.index("def _market_regime_usa_tick(")
-        end = RUNTIME.index("\ndef usa_market_regime_thread(", start)
-        tick = RUNTIME[start:end]
-        rapid_call = tick.index("_market_regime_usa_rapid_move_snapshot(")
-        rapid_contract = tick.index("_market_regime_usa_rapid_move_strategy_signal(")
-        str_call = tick.index("_market_regime_usa_steady_trend_reversal_snapshot(")
-        self.assertLess(rapid_call, rapid_contract)
-        self.assertLess(rapid_contract, str_call)
-        self.assertIn("allow_trade_signals=auto1_enabled", tick)
-        self.assertIn("allow_trade_signals=auto2_enabled", tick)
-        self.assertIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
-        rapid_start = RUNTIME.index("def _market_regime_usa_rapid_move_strategy_signal(")
-        rapid_end = RUNTIME.index("\ndef _market_regime_usa_rapid_clear_pending_if_accepted(", rapid_start)
-        rapid_signal = RUNTIME[rapid_start:rapid_end]
-        str_start = RUNTIME.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
-        str_end = RUNTIME.index("\ndef _market_regime_usa_rapid_move_snapshot(", str_start)
-        str_signal = RUNTIME[str_start:str_end]
-        self.assertIn("not allow_trade_signals", rapid_signal)
-        self.assertIn("if not allow_trade_signals:", str_signal)
-        self.assertIn('state.pop("usa_rapid_pending_events", None)', rapid_signal)
-        self.assertIn('market_state.pop("usa_str_pending_events", None)', str_signal)
-        self.assertIn("observation_only", rapid_signal)
-        self.assertIn("observation_only", str_signal)
-        self.assertIn("usa_rapid_reversal_candidate", rapid_signal)
-        self.assertIn("(new_events[0] if new_events else None)", str_signal)
-        adapter_start = RUNTIME.index("def _market_regime_apply_usa_strategy_signal(")
-        adapter_end = RUNTIME.index("\ndef _market_regime_apply_usa_vertex_detection(", adapter_start)
-        adapter = RUNTIME[adapter_start:adapter_end]
-        self.assertLess(adapter.index("if not strategy_enabled:"), adapter.index("dispatch_trade_event("))
-        self.assertLess(adapter.index("risk_allowed = ("), adapter.index('action="BUY"'))
-        self.assertLess(adapter.index("if not strategy_enabled:"), adapter.index("fast_state = _decision_engine_trade_state_load()"))
-        self.assertIn("rapid_reversal_candidate", adapter)
-        self.assertIn("adoption_direction", adapter)
-
-    def test_rapid_shock_bootstraps_str_and_blocks_same_bar_replay(self):
-        start = RUNTIME.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
-        end = RUNTIME.index("\ndef _market_regime_usa_rapid_move_snapshot(", start)
-        str_snapshot = RUNTIME[start:end]
-        self.assertIn("suppress_signals", str_snapshot)
-        self.assertIn("bootstrap=bool(suppress_signals or not previous_state.get(\"initialized\"))", str_snapshot)
+    def test_str_observer_runs_when_auto_off_but_only_auto_on_queues_events(self):
+        str_snapshot = _block(
+            RUNTIME,
+            "def _market_regime_usa_steady_trend_reversal_snapshot(",
+            "\ndef _market_regime_usa_steady_trend_reversal_direction_result(",
+        )
+        self.assertIn("if not allow_trade_signals:", str_snapshot)
         self.assertIn('market_state.pop("usa_str_pending_events", None)', str_snapshot)
+        self.assertIn("if allow_trade_signals and event_key", str_snapshot)
+        self.assertIn("Always observe STR V1.1", str_snapshot)
+        self.assertNotIn("suppress_signals", str_snapshot)
+        self.assertIn("_market_regime_usa_str_probability_snapshot(", str_snapshot)
 
-    def test_rapid_and_str_pending_queues_are_separate(self):
-        self.assertIn('"usa_rapid_pending_events"', RUNTIME)
-        self.assertIn('"usa_str_pending_events"', RUNTIME)
-        self.assertIn("def _market_regime_usa_rapid_clear_pending_if_accepted(", RUNTIME)
-        self.assertIn("def _market_regime_usa_str_clear_pending_if_accepted(", RUNTIME)
+    def test_probability_gate_is_applied_only_after_held_position_exit_branch(self):
+        adapter = _block(
+            RUNTIME,
+            "def _market_regime_apply_usa_strategy_signal(",
+            "\ndef _market_regime_apply_usa_vertex_detection(",
+        )
+        self.assertIn("probability_gate = (", adapter)
+        self.assertIn("PROB 확률 데이터/검증 부족", adapter)
+        position_exit_start = adapter.index("if isinstance(position, dict):")
+        probability_gate_start = adapter.index("probability_gate = (")
+        self.assertLess(position_exit_start, probability_gate_start)
+        self.assertIn("구조 청산/보호 로직은 PROB와 독립", adapter)
 
-    def test_disabling_str_discards_old_state_before_reenable(self):
-        start = RUNTIME.index("def _market_regime_usa_clear_strategy_pending(")
-        end = RUNTIME.index("\ndef _market_regime_usa_rapid_direction_result(", start)
-        clearer = RUNTIME[start:end]
+    def test_probability_blocked_str_signal_is_consumed_not_reused_later(self):
+        clearer = _block(
+            RUNTIME,
+            "def _market_regime_usa_str_clear_pending_if_accepted(",
+            "\ndef _market_regime_usa_vertex_detection_snapshot(",
+        )
+        adapter = _block(
+            RUNTIME,
+            "def _market_regime_apply_usa_strategy_signal(",
+            "\ndef _market_regime_apply_usa_vertex_detection(",
+        )
+        self.assertIn("usa_str_probability_blocked_signal_key", adapter)
+        self.assertIn("usa_str_probability_blocked_signal_key", clearer)
+        self.assertIn("last_usa_str_probability_blocked_signal_key", clearer)
+        self.assertIn("market_state.pop", clearer)
+        self.assertIn("market_state[\"usa_str_pending_events\"]", clearer)
+
+    def test_reversal_still_uses_sell_then_verified_flat_cash_wait(self):
+        adapter = _block(
+            RUNTIME,
+            "def _market_regime_apply_usa_strategy_signal(",
+            "\ndef _market_regime_apply_usa_vertex_detection(",
+        )
+        self.assertIn("실제 잔고 0주 확인 후 CASH_WAIT", adapter)
+        self.assertIn("never pre-authorizes", adapter)
+        self.assertIn("usa_can_enter_after_exit(", adapter)
+        self.assertIn('action="SELL"', adapter)
+        self.assertIn('action="BUY"', adapter)
+
+    def test_auto1_auto2_are_explicitly_rejected_and_not_aliases(self):
+        self.assertIn('if cmd in {"/auto1", "/auto2"}:', TELEGRAM)
+        self.assertIn("제거된 AUTO 별칭 거부", TELEGRAM)
+        self.assertNotIn('elif cmd in ["/auto", "/at", "/auto1", "/auto2"]:', TELEGRAM)
+        self.assertNotIn("AUTO1_ENABLED", SERVER)
+        self.assertNotIn("AUTO2_ENABLED", SERVER)
+
+    def test_str_clear_resets_pending_queue_before_reenable(self):
+        clearer = _block(
+            RUNTIME,
+            "def _market_regime_usa_clear_strategy_pending(",
+            "\ndef _market_regime_usa_rapid_direction_result(",
+        )
         self.assertIn('state.pop("usa_str_pending_events", None)', clearer)
         self.assertIn('state.pop("usa_steady_trend_reversal_v1_state", None)', clearer)
-
-    def test_rapid_opposite_direction_requires_next_completed_bar_before_buy(self):
-        start = RUNTIME.index("def _market_regime_usa_rapid_move_strategy_signal(")
-        end = RUNTIME.index("\ndef _market_regime_usa_rapid_clear_pending_if_accepted(", start)
-        rapid = RUNTIME[start:end]
-        self.assertIn('state["usa_rapid_reversal_candidate"] = candidate', rapid)
-        self.assertIn('"RAPID_REVERSAL_CANDIDATE"', rapid)
-        self.assertIn("candidate_confirmed = (", rapid)
-        self.assertIn("continuation_pct <= -minimum_continuation_pct", rapid)
-        self.assertIn("continuation_pct >= minimum_continuation_pct", rapid)
-        self.assertIn("USA_RAPID_REVERSAL_CONFIRM_MIN_PCT", RUNTIME)
-        self.assertIn("다음 완료 1분봉 종가", rapid)
-        self.assertIn("exit_only_ready", rapid)
-        self.assertIn('state.pop("usa_rapid_reversal_candidate", None)', RUNTIME)
-        self.assertIn("RAPID 반대 급변 1차 감지", RUNTIME)
-
-    def test_rapid_signal_contract_uses_a_distinct_strategy_id(self):
-        self.assertIn('USA_RAPID_MOVE_V1_ID = "USA_RAPID_MOVE_V1"', RUNTIME)
-        self.assertIn('strategy_id=USA_RAPID_MOVE_V1_ID', RUNTIME)
-        self.assertIn('"RAPID MOVE"', (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8"))
-        self.assertIn("RAPID MOVE", SERVER)
+        self.assertNotIn("AUTO2", clearer)
 
 
 if __name__ == "__main__":

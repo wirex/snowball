@@ -162,16 +162,17 @@ class RapidReversalConfirmationTests(unittest.TestCase):
         self.assertIn("usa_rapid_reversal_candidate", self.state)
         self.assertNotIn("usa_rapid_pending_events", self.state)
 
-    def test_auto1_clear_discards_reversal_candidate_and_pending_events(self):
-        self.state["usa_rapid_reversal_candidate"] = {
-            "direction": "BEARISH", "trade_authorized": True,
-        }
-        self.state["usa_rapid_pending_events"] = [{"direction": "BEARISH"}]
-        result = runtime._market_regime_usa_clear_strategy_pending("AUTO1", now_kst=_kst_at_bar(BASE_TS))
+    def test_unified_auto_clear_supports_only_str_and_discards_its_pending_events(self):
+        self.state["usa_steady_trend_reversal_v1_state"] = {"initialized": True}
+        self.state["usa_str_pending_events"] = [{"direction": "BEARISH"}]
+        result = runtime._market_regime_usa_clear_strategy_pending("STR", now_kst=_kst_at_bar(BASE_TS))
 
         self.assertTrue(result)
-        self.assertNotIn("usa_rapid_reversal_candidate", self.state)
-        self.assertNotIn("usa_rapid_pending_events", self.state)
+        self.assertNotIn("usa_steady_trend_reversal_v1_state", self.state)
+        self.assertNotIn("usa_str_pending_events", self.state)
+        self.assertFalse(
+            runtime._market_regime_usa_clear_strategy_pending("AUTO1", now_kst=_kst_at_bar(BASE_TS))
+        )
 
 
 if __name__ == "__main__":
