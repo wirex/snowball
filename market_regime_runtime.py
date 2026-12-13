@@ -18,6 +18,17 @@ from steady_trend_reversal_v1 import (
     ENGINE_ID as USA_STEADY_TREND_REVERSAL_V1_ID,
     analyze_steady_trend_reversal_v1,
 )
+from entry_loss_prevention import evaluate_usa_entry_risk
+from usa_position_state import (
+    CASH_WAIT, HOLD_SOXL, HOLD_SOXS,
+    can_enter_after_exit as usa_can_enter_after_exit,
+    default_usa_position_state,
+    prepare_exit as usa_prepare_exit,
+    reconcile_position as usa_reconcile_position,
+    record_entry_pending as usa_record_entry_pending,
+    record_entry_rejected as usa_record_entry_rejected,
+    source_timestamp as usa_source_timestamp,
+)
 from trade_signal_contract import (
     dispatch_trade_event,
     format_strategy_snapshot,
@@ -2991,9 +3002,37 @@ def _market_regime_publish_status(mode, result, now_kst=None):
 def _market_regime_try_buy(
     mode, direction, reason, now_kst, market_state, signal_key, risk_flip=False
 ):
-    """Submit a normal or explicitly authorized opposite-ETF risk-flip BUY."""
+    """Submit a BUY only after mode-specific final entry authorization."""
     if direction not in ("BULLISH", "BEARISH"):
         return False
+    if str(mode or "").upper().strip() == "USA":
+        context = market_state.get("usa_active_entry_context")
+        context = context if isinstance(context, dict) else {}
+        state = default_usa_position_state(market_state.get("usa_position_state"))
+        context_key = str(context.get("signal_key") or "").strip()
+        context_source = str(context.get("source_key") or "").strip()
+        context_direction = str(context.get("direction") or "").upper().strip()
+        risk = context.get("entry_risk") if isinstance(context.get("entry_risk"), dict) else {}
+        allowed, gate_reason = usa_can_enter_after_exit(
+            state, direction, context_key, context_source,
+            signal_timestamp=context.get("signal_timestamp"),
+        )
+        if (
+            not allowed or context_direction != direction
+            or str(risk.get("status") or "").upper() != "ALLOW"
+            or not bool(risk.get("allowed"))
+        ):
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    "USA_FINAL_ENTRY_GATE_BLOCK",
+                    "🛡️ [USA ENTRY GATE] 신규 진입 최종 차단 " +
+                    f"| direction={direction} | state={state.get('state')} " +
+                    f"| state_check={gate_reason} | risk={risk.get('status') or 'MISSING'} " +
+                    f"| signal={context_key or 'MISSING'}",
+                    interval_sec=30,
+                )
+            return False
     _flash_guard_prefix = "kor" if mode == "KOR" else "usa"
     _flash_active = bool(
         market_state.get(f"{_flash_guard_prefix}_flash_crash_active")
@@ -3058,6 +3097,17 @@ def _market_regime_try_buy(
     accepted_or_pending = bool(submitted or isinstance(position, dict) or isinstance(pending, dict))
     if accepted_or_pending:
         market_state["last_trade_direction"] = direction
+        if str(mode or "").upper().strip() == "USA":
+            context = market_state.get("usa_active_entry_context") or {}
+            usa_state = usa_record_entry_pending(
+                market_state.get("usa_position_state"), direction,
+                str(context.get("signal_key") or signal_key),
+            )
+            usa_state["state"] = HOLD_SOXL if direction == "BULLISH" else HOLD_SOXS
+            usa_state["held_ticker"] = ticker
+            usa_state["requires_fresh_entry"] = False
+            usa_state["exit_pending"] = False
+            market_state["usa_position_state"] = usa_state
         market_state["pending_initial_direction"] = ""
         market_state["pending_flip_direction"] = ""
         market_state["last_trade_at"] = now_kst.isoformat(timespec="seconds")
@@ -3517,7 +3567,56 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         pending_flip = ""
         _market_regime_state_save()
 
-    # An opposite direction is completed only after SELL -> verified flat -> BUY.
+    # USA reversals are SELL -> verified flat -> CASH_WAIT. A new, independent
+    # strategy event must later pass the shared entry-risk gate before another BUY.
+    if pending_flip in ("BULLISH", "BEARISH") and mode == "USA":
+        if isinstance(position, dict):
+            ticker = str(position.get("ticker") or "").upper().strip()
+            market_state["usa_position_state"] = usa_prepare_exit(
+                market_state.get("usa_position_state"),
+                held_ticker=ticker,
+                signal_key=str(result.get("data_key") or source_key),
+                source_key=source_key,
+                source_time=usa_source_timestamp(source_key),
+                reason=str(market_state.get("pending_flip_reason") or "USA_DIRECTION_REVERSAL"),
+                now_timestamp=now_kst.timestamp(),
+            )
+            _decision_engine_process_exit(
+                mode, ticker,
+                str(market_state.get("pending_flip_reason") or "Decision Engine 추세 반전"),
+                now_kst,
+            )
+            _market_regime_state_save()
+            return False
+        reconciler = globals().get("_market_regime_usa_reconcile_position_state")
+        if callable(reconciler):
+            reconciler(now_kst=now_kst, source_key=source_key)
+            refreshed_state = _market_regime_market_state("USA", session_date)
+            if isinstance(refreshed_state, dict):
+                market_state = refreshed_state
+        # The order ledger alone never authorizes CASH_WAIT. The reconciler above
+        # must verify both SOXL and SOXS are zero from a fresh KIS snapshot.
+        if str((market_state.get("usa_position_state") or {}).get("state") or "").upper() != CASH_WAIT:
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
+            market_state["pending_initial_direction"] = ""
+            _market_regime_state_save()
+            return False
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        market_state["last_trade_direction"] = ""
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        log_event_keepalive(
+            "USA_CASH_WAIT_AFTER_EXIT",
+            "⏸️ [USA POSITION] 기존 포지션 청산·잔고 0주 확인 — CASH_WAIT " +
+            "| 반대 ETF 자동매수 금지 | 새로운 독립 진입 신호 대기",
+            interval_sec=60,
+        )
+        _market_regime_state_save()
+        return False
+
     if pending_flip in ("BULLISH", "BEARISH"):
         if isinstance(position, dict):
             ticker = str(position.get("ticker") or "").upper().strip()
@@ -4291,7 +4390,7 @@ def _market_regime_kor_result(now_kst, market):
 
 
 def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recovering=False):
-    """Sell the adverse ETF, verify the real account is flat, then buy its inverse."""
+    """Apply market protection; USA is liquidation-only, KOR keeps its existing pair flow."""
     mode = str(mode or "").upper().strip()
     prefix = "kor" if mode == "KOR" else "usa"
     if mode not in ("KOR", "USA"):
@@ -4387,7 +4486,44 @@ def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recoveri
         )
         return "회복 및 양쪽 잔고 0주 확인 — 3분 후 일반 매매 재개"
 
-    # An old adverse ETF must be fully sold before the inverse ETF can be bought.
+    # USA protective flash-crash handling is liquidation-only. KOR keeps its
+    # existing inverse-pair policy, but USA must wait for a fresh STR/RAPID entry.
+    if mode == "USA":
+        if isinstance(position, dict) and ticker == sell_ticker and held_direction == sell_direction:
+            source_key = str(market_state.get(f"{prefix}_flash_crash_last_source_key") or "FLASH_CRASH")
+            market_state["usa_position_state"] = usa_prepare_exit(
+                market_state.get("usa_position_state"), held_ticker=ticker,
+                signal_key=f"USA_FLASH_EXIT:{market_direction}:{source_key}",
+                source_key=source_key, source_time=usa_source_timestamp(source_key),
+                reason=f"USA_FLASH_CRASH:{market_direction}", now_timestamp=now_kst.timestamp(),
+            )
+            _decision_engine_process_exit(
+                mode, ticker, f"USA_FLASH_CRASH:{market_direction}:{source_key}", now_kst
+            )
+            _market_regime_state_save()
+            return f"{sell_ticker} 청산만 요청 — 실제 잔고 0주 확인 후 CASH_WAIT"
+        if isinstance(position, dict):
+            return f"{ticker or '기존 포지션'} 관리 중 — USA 반대 ETF 자동매수 금지"
+        if sell_qty > 0 or buy_qty > 0:
+            return (
+                f"잔고 상태 확인 필요 — {sell_ticker}={sell_qty}주, {buy_ticker}={buy_qty}주; "
+                "신규 진입 보류"
+            )
+        usa_state = usa_reconcile_position(
+            market_state.get("usa_position_state"), None,
+            source_key=str(market_state.get(f"{prefix}_flash_crash_last_source_key") or ""),
+            now_timestamp=now_kst.timestamp(),
+        )
+        usa_state["broker_flat_verified_at"] = now_kst.timestamp()
+        market_state["usa_position_state"] = usa_state
+        market_state["last_trade_direction"] = ""
+        market_state["last_vertex_entry_direction"] = ""
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        _market_regime_state_save()
+        return "CASH_WAIT — 급변 방어 종료, 새로운 독립 STR/RAPID 진입 신호 대기"
+
+    # An old adverse KOR ETF must be fully sold before the inverse ETF can be bought.
     if isinstance(position, dict):
         if ticker == sell_ticker and held_direction == sell_direction:
             _decision_engine_process_exit(
@@ -4957,7 +5093,7 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
         "• 처리: 해당 방향 전용 엔진의 급변 신호를 중간 제어 장치가 순서에 맞게 채택했습니다.",
         f"• 중간 제어장치: {USA_VERTEX_COORDINATOR_ID} | 다음 허용 신호: {next_allowed_direction}",
         "• 반대 방향 엔진은 이 급변으로 신호를 만들지 않으며, 다음 신호는 반대 엔진만 허용됩니다.",
-        "• /auto on: 채택된 방향 신호만 기존 SELL→잔고 0 확인→반대 ETF BUY 검증 경로로 전달합니다.",
+        "• USA /auto on: 보유 ETF 청산 후 실제 양쪽 잔고 0주 확인 시 CASH_WAIT, 이후 독립 신규 신호만 진입 검사합니다.",
         "• /auto off: 신호·알림 기록만 수행하며 실제 주문은 하지 않습니다. 기존 세션·잔고·미체결·위험 보호는 유지합니다.",
     ])
     sender = globals().get("send_telegram_message")
@@ -5359,6 +5495,12 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         wait_reason=str(observation.get("reason") or "STR V1.1 신규 신호 대기"),
     )
     entry_key = str((trade_signal.get("entry") or {}).get("signal_key") or "") if isinstance(trade_signal, dict) else ""
+    entry_risk = (
+        evaluate_usa_entry_risk(
+            bars_1m, signal_direction, now_ts=now_ts
+        )
+        if signal_direction in {"BULLISH", "BEARISH"} else None
+    )
     adapter_meta = {
         "new_vertex": bool(pending_event),
         "bootstrap": False,
@@ -5390,6 +5532,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         "soxl_completed_1m_count": len(bars_1m),
         "soxl_completed_1m_age_sec": round(age, 1),
         "trade_signal": trade_signal,
+        "entry_risk": entry_risk,
         "vertex": adapter_meta,
         "steady_trend_reversal_v1": {key: value for key, value in observation.items() if key != "state"},
         "evaluated": str(observation.get("status") or "").upper() != "DUPLICATE_BAR",
@@ -5447,6 +5590,10 @@ def _market_regime_usa_rapid_move_snapshot(now_kst=None):
         "completed_1m_count": len(bars),
         "latest_completed_1m_timestamp": _safe_float(bars[-1].get("timestamp"), 0.0) if bars else 0.0,
         "latest_completed_1m_close": _safe_float(bars[-1].get("close"), 0.0) if bars else 0.0,
+        "entry_risk_by_direction": {
+            "BULLISH": evaluate_usa_entry_risk(bars, "BULLISH", now_ts=now_ts),
+            "BEARISH": evaluate_usa_entry_risk(bars, "BEARISH", now_ts=now_ts),
+        },
     })
     result["priority_hold"] = str(result.get("category") or "").upper() in {
         "RAPID_DOWN", "RAPID_UP", "MIXED"
@@ -5958,6 +6105,11 @@ def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None, allo
         "session": str(rapid.get("session") or get_usa_session(now_kst)),
         "cycle_key": cycle_key,
         "trade_signal": contract,
+        "entry_risk": (
+            (rapid.get("entry_risk_by_direction") or {}).get(event_direction)
+            if signal_ready and not is_exit_only and isinstance(rapid.get("entry_risk_by_direction"), dict)
+            else None
+        ),
         "vertex": vertex,
         "rapid_move": rapid,
         "pending_event": event if signal_ready and not is_exit_only else None,
@@ -6999,135 +7151,9 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
 
     file_logger = globals().get("log_to_file")
 
-    # Audit confirmed strategy actions before any KIS balance,
-    # reconciliation, AUTO, or order-window checks. Worksheet history records
-    # the decision moment, not whether a broker order was eventually submitted.
-    signal_entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
-    signal_entry_direction = str(signal_entry.get("direction") or "").upper().strip()
-    signal_entry_ticker = str(signal_entry.get("ticker") or "").upper().strip()
-    if signal_entry_direction in {"BULLISH", "BEARISH"}:
-        expected_signal_ticker = _market_regime_direction_ticker("USA", signal_entry_direction)
-        if signal_entry_ticker == expected_signal_ticker:
-            signal_setup_key = str(signal_entry.get("signal_key") or source_key)
-            entry_telegram_direction = str(
-                market_state.get("last_vertex_entry_alert_direction") or ""
-            ).upper().strip()
-            entry_sheet_direction = str(
-                market_state.get("last_vertex_entry_sheet_direction") or ""
-            ).upper().strip()
-            entry_telegram_needed = bool(
-                signal_setup_key
-                and str(market_state.get("last_vertex_entry_alert_key") or "") != signal_setup_key
-                and entry_telegram_direction != signal_entry_direction
-            )
-            entry_sheet_needed = bool(
-                signal_setup_key
-                and str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key
-                and entry_sheet_direction != signal_entry_direction
-            )
-            # Record the old-side liquidation before the new-side entry on reversals.
-            previous_signal_direction = str(vertex.get("previous_direction") or "").upper().strip()
-            if (
-                bool(vertex.get("direction_changed"))
-                and previous_signal_direction in {"BULLISH", "BEARISH"}
-                and previous_signal_direction != signal_entry_direction
-            ):
-                switch_signal_key = (
-                    f"{signal_setup_key}:SELL:"
-                    f"{previous_signal_direction}:{signal_entry_direction}"
-                )
-                sell_telegram_direction = str(
-                    market_state.get("last_vertex_unheld_sell_telegram_direction") or ""
-                ).upper().strip()
-                sell_sheet_direction = str(
-                    market_state.get("last_vertex_unheld_sell_sheet_direction") or ""
-                ).upper().strip()
-                sell_telegram_needed = bool(
-                    str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_signal_key
-                    and sell_telegram_direction != signal_entry_direction
-                )
-                sell_sheet_needed = bool(
-                    str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_signal_key
-                    and sell_sheet_direction != signal_entry_direction
-                )
-                if sell_telegram_needed or sell_sheet_needed:
-                    try:
-                        switch_event = make_trade_event(
-                            trade_signal,
-                            action="SELL",
-                            ticker=_market_regime_direction_ticker("USA", previous_signal_direction),
-                            direction=signal_entry_direction,
-                            held_direction=previous_signal_direction,
-                            next_direction=signal_entry_direction,
-                            reason_code="STR_DIRECTION_SWITCH_SELL",
-                            reason=(
-                                f"공식 방향 전환 {previous_signal_direction} → {signal_entry_direction}; "
-                                "실제 보유·주문 여부와 별개로 매도 판단 시점 기록"
-                            ),
-                            signal_key=switch_signal_key,
-                            confirmation="방향 전환의 기존 방향 ETF 매도 신호 — 주문 실행 여부와 별개로 기록",
-                            reference_quote=_market_regime_usa_soxl_reference_quote(),
-                        )
-                        switch_delivery = dispatch_trade_event(
-                            switch_event,
-                            telegram_sender=(globals().get("send_telegram_message") if sell_telegram_needed else None),
-                            sheet_writer=(globals().get("log_to_sheet_col") if sell_sheet_needed else None),
-                            sheet_column=(globals().get("COL_DECI") if sell_sheet_needed else None),
-                        )
-                        if switch_delivery.get("telegram_sent"):
-                            market_state["last_vertex_unheld_sell_telegram_key"] = switch_signal_key
-                            market_state["last_vertex_unheld_sell_telegram_direction"] = signal_entry_direction
-                        if switch_delivery.get("sheet_written"):
-                            market_state["last_vertex_unheld_sell_sheet_key"] = switch_signal_key
-                            market_state["last_vertex_unheld_sell_sheet_direction"] = signal_entry_direction
-                        if switch_delivery.get("telegram_sent") or switch_delivery.get("sheet_written"):
-                            _market_regime_state_save()
-                        for delivery_error in switch_delivery.get("errors") or []:
-                            if callable(file_logger):
-                                file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
-                    except Exception as exc:
-                        if callable(file_logger):
-                            file_logger(
-                                f"⚠️ [TRADE SIGNAL SHEET AUDIT] SELL 기록 예외 "
-                                f"| {type(exc).__name__}: {str(exc)[:160]}"
-                            )
-
-            if entry_telegram_needed or entry_sheet_needed:
-                try:
-                    signal_event = make_trade_event(
-                        trade_signal,
-                        action="BUY",
-                        ticker=signal_entry_ticker,
-                        direction=signal_entry_direction,
-                        reason_code=str(signal_entry.get("reason_code") or "STR_V1_1_ENTRY"),
-                        reason=str(signal_entry.get("reason") or trade_signal.get("reason") or ""),
-                        signal_key=signal_setup_key,
-                        confirmation="확정된 순방향 진입 신호 — AUTO·주문 가능 여부와 무관하게 판단 시점 기록",
-                        reference_quote=_market_regime_usa_soxl_reference_quote(),
-                    )
-                    signal_delivery = dispatch_trade_event(
-                        signal_event,
-                        telegram_sender=(globals().get("send_telegram_message") if entry_telegram_needed else None),
-                        sheet_writer=(globals().get("log_to_sheet_col") if entry_sheet_needed else None),
-                        sheet_column=(globals().get("COL_DECI") if entry_sheet_needed else None),
-                    )
-                    if signal_delivery.get("telegram_sent"):
-                        market_state["last_vertex_entry_alert_key"] = signal_setup_key
-                        market_state["last_vertex_entry_alert_direction"] = signal_entry_direction
-                    if signal_delivery.get("sheet_written"):
-                        market_state["last_vertex_entry_sheet_key"] = signal_setup_key
-                        market_state["last_vertex_entry_sheet_direction"] = signal_entry_direction
-                    if signal_delivery.get("telegram_sent") or signal_delivery.get("sheet_written"):
-                        _market_regime_state_save()
-                    for delivery_error in signal_delivery.get("errors") or []:
-                        if callable(file_logger):
-                            file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
-                except Exception as exc:
-                    if callable(file_logger):
-                        file_logger(
-                            f"⚠️ [TRADE SIGNAL SHEET AUDIT] BUY 기록 예외 "
-                            f"| {type(exc).__name__}: {str(exc)[:160]}"
-                        )
+    # Candidate signals remain diagnostics only here. SELL is recorded only
+    # when a real held position is sent through the exit path; BUY is recorded
+    # only after the shared position-state and loss-prevention gates allow it.
 
     is_new_vertex = bool(vertex.get("new_vertex"))
     is_bootstrap_vertex = bool(vertex.get("bootstrap"))
@@ -7292,6 +7318,20 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         return False
 
     position = (fast_state.get("positions") or {}).get("USA")
+    prior_position_state = default_usa_position_state(market_state.get("usa_position_state"))
+    reconciled_ticker = (
+        str(position.get("ticker") or "").upper().strip()
+        if isinstance(position, dict) else ""
+    )
+    if reconciled_ticker:
+        market_state["usa_position_state"] = usa_reconcile_position(
+            prior_position_state, reconciled_ticker,
+            source_key=source_key, now_timestamp=now_kst.timestamp(),
+        )
+    else:
+        # A missing ledger position alone is NOT proof of CASH_WAIT. The
+        # periodic reconciler must first verify both KIS ETF balances are zero.
+        market_state["usa_position_state"] = prior_position_state
     entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
     entry_direction = str(entry.get("direction") or "").upper().strip()
     entry_ticker = str(entry.get("ticker") or "").upper().strip()
@@ -7346,6 +7386,13 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             position = (fast_state.get("positions") or {}).get("USA")
 
     held_direction = _market_regime_position_direction(position)
+    if isinstance(position, dict):
+        held_ticker_for_state = str(position.get("ticker") or "").upper().strip()
+        if held_ticker_for_state:
+            market_state["usa_position_state"] = usa_reconcile_position(
+                market_state.get("usa_position_state"), held_ticker_for_state,
+                source_key=source_key, now_timestamp=now_kst.timestamp(),
+            )
 
     # AUTO ON startup reconciliation is a three-minute stability window only
     # for an account holding opposite to the current official direction. A
@@ -7373,58 +7420,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             _market_regime_state_save()
             return True
 
-    # A confirmed direction reversal is a SELL action followed by a BUY action,
-    # even in observation mode (AUTO OFF) when no strategy position exists.
-    # Record the intended old-side SELL in TRADING only; AUTO/order gates remain
-    # exclusively in the broker execution path.
-    previous_direction = str(vertex.get("previous_direction") or "").upper().strip()
-    if (
-        not isinstance(position, dict)
-        and bool(vertex.get("direction_changed"))
-        and previous_direction in {"BULLISH", "BEARISH"}
-        and entry_direction in {"BULLISH", "BEARISH"}
-        and previous_direction != entry_direction
-    ):
-        switch_sell_key = (
-            f"{entry.get('signal_key') or source_key}:SELL:"
-            f"{previous_direction}:{entry_direction}"
-        )
-        if (
-            str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key
-            or str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_sell_key
-        ):
-            sell_ticker = _market_regime_direction_ticker("USA", previous_direction)
-            sell_event = make_trade_event(
-                trade_signal,
-                action="SELL",
-                ticker=sell_ticker,
-                direction=entry_direction,
-                held_direction=previous_direction,
-                next_direction=entry_direction,
-                reason_code="STR_DIRECTION_SWITCH_SELL",
-                reason=(
-                    f"공식 방향 전환 {previous_direction} → {entry_direction}; "
-                    "AUTO OFF 또는 보유수량 없음과 무관한 매도 동작 기록"
-                ),
-                signal_key=switch_sell_key,
-                confirmation="방향 전환의 기존 방향 ETF 매도 동작 — 실제 주문 여부와 별개로 기록",
-                reference_quote=_market_regime_usa_soxl_reference_quote(),
-            )
-            sell_delivery = dispatch_trade_event(
-                sell_event,
-                telegram_sender=(globals().get("send_telegram_message") if str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_sell_key else None),
-                sheet_writer=(globals().get("log_to_sheet_col") if str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key else None),
-                sheet_column=(globals().get("COL_DECI") if str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key else None),
-            )
-            if sell_delivery.get("telegram_sent"):
-                market_state["last_vertex_unheld_sell_telegram_key"] = switch_sell_key
-            if sell_delivery.get("sheet_written"):
-                market_state["last_vertex_unheld_sell_sheet_key"] = switch_sell_key
-            if sell_delivery.get("telegram_sent") or sell_delivery.get("sheet_written"):
-                _market_regime_state_save()
-            for delivery_error in sell_delivery.get("errors") or []:
-                if callable(file_logger):
-                    file_logger(f"⚠️ [TRADE ACTION SHEET] {delivery_error}")
+    # No old-side SELL event is recorded for an unheld ticker.
 
     if isinstance(position, dict):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
@@ -7533,12 +7529,17 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         )
         if previous_reason != reason:
             market_state["vertex_exit_requested_reason"] = reason
-            if entry_direction and entry_direction != held_direction:
-                market_state["pending_flip_direction"] = entry_direction
-                market_state["pending_flip_reason"] = reason
-            else:
-                market_state["pending_flip_direction"] = ""
-                market_state["pending_flip_reason"] = ""
+            market_state["usa_position_state"] = usa_prepare_exit(
+                market_state.get("usa_position_state"),
+                held_ticker=str(position.get("ticker") or "").upper().strip(),
+                signal_key=exit_event_key, source_key=source_key,
+                source_time=usa_source_timestamp(source_key),
+                reason=reason, now_timestamp=now_kst.timestamp(),
+            )
+            # A reversal signal requests liquidation only; it never pre-authorizes
+            # the opposite ETF entry. The broker flat reconciliation creates CASH_WAIT.
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
             _market_regime_state_save()
         # Preserve the order path regardless of sheet status. If the SELL alert
         # was already sent but its sheet row was not queued, retry sheet-only.
@@ -7556,14 +7557,11 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                 signal_key=exit_event_key,
                 confirmation=(
                     (
-                        "RAPID 반대 급변 1차 감지 — 기존 ETF 우선 매도, "
-                        "반대 ETF 신규 매수는 다음 완료 1분봉 확인 후"
+                        "RAPID 반대 급변 감지 — 기존 ETF 청산만 요청, 실제 잔고 0주 확인 후 CASH_WAIT"
                     )
                     if strategy_marker == USA_RAPID_MOVE_V1_ID
                     else (
-                        "STR 상승 실패 반전 확정 — SOXL 매도 후 SOXS 순방향 전환"
-                        if event_direction == "BEARISH"
-                        else "STR 상승 추세 눌림·돌파 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                        "STR 방향 반전 — 기존 보유 ETF 청산만 요청, 잔고 0주 확인 후 CASH_WAIT"
                     )
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
@@ -7597,100 +7595,78 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             "USA", str(position.get("ticker") or "").upper().strip(),
             reason, now_kst,
         )
-        # Do not advance the pivot baseline on the SELL leg of a reversal.
-        # The same pivot remains the active signal until SELL -> verified flat
-        # -> target-side BUY is accepted or a matching position is adopted.
+        # Do not advance the pivot baseline on the SELL leg. A separate new
+        # completed-bar event is required after the broker confirms CASH_WAIT.
         _market_regime_state_save()
         return True
 
     if not entry_direction:
-        auto_flip_direction = str(
-            market_state.get("pending_flip_direction") or ""
-        ).upper().strip()
-        auto_flip_reason = str(
-            market_state.get("pending_flip_reason") or ""
-        ).strip()
-        official_direction = str(signal.get("market_direction") or "").upper().strip()
-        if (
-            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
-            and auto_flip_direction in {"BULLISH", "BEARISH"}
-            and official_direction in {"BULLISH", "BEARISH"}
-            and auto_flip_direction != official_direction
-        ):
-            market_state["pending_flip_direction"] = ""
-            market_state["pending_flip_reason"] = ""
-            _market_regime_state_save()
-        if (
-            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
-            and auto_flip_direction in {"BULLISH", "BEARISH"}
-            and official_direction not in {"BULLISH", "BEARISH"}
-        ):
-            # Keep the explicit startup switch while fresh official direction
-            # bars are temporarily unavailable; never buy from DATA_WAIT.
-            market_state["vertex_entry_candidate_direction"] = ""
-            market_state["vertex_entry_candidate_count"] = 0
-            market_state["vertex_entry_candidate_key"] = ""
-            _market_regime_state_save()
-            return False
-        if (
-            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
-            and auto_flip_direction in {"BULLISH", "BEARISH"}
-            and auto_flip_direction == official_direction
-        ):
-            # The startup grace expired, the old ETF is verified flat, and no
-            # fresh entry pivot is required to finish this explicit account switch.
-            auto_flip_result = {
-                "market": "USA",
-                "direction": auto_flip_direction,
-                "status": "READY",
-                "score": 20.0 if auto_flip_direction == "BULLISH" else -20.0,
-                "confidence": 100.0,
-                "data_key": source_key,
-                "bar_key": source_key,
-                "evaluated": True,
-                "duplicate_bar": False,
-                "reason": (
-                    "AUTO ON 계좌 방향 대조 완료 — 반대 ETF 매도 후 "
-                    "KIS 잔고 0주 확인, 목표 ETF 진입"
-                ),
-                "structure_confirmed": True,
-            }
-            _market_regime_apply_direction(
-                "USA", auto_flip_result, now_kst=now_kst
-            )
-            refreshed_market_state = _market_regime_market_state(
-                "USA", session_date
-            ) or {}
-            refreshed_trade_state = _decision_engine_trade_state_load()
-            refreshed_position = (
-                (refreshed_trade_state.get("positions") or {}).get("USA")
-                if isinstance(refreshed_trade_state, dict) else None
-            )
-            refreshed_pending = (
-                (refreshed_trade_state.get("pending_orders") or {}).get("USA")
-                if isinstance(refreshed_trade_state, dict) else None
-            )
-            target_accepted = bool(
-                str(refreshed_market_state.get("last_trade_direction") or "").upper()
-                    == auto_flip_direction
-                or _market_regime_position_direction(refreshed_position)
-                    == auto_flip_direction
-                or isinstance(refreshed_pending, dict)
-            )
-            if target_accepted:
-                refreshed_market_state["last_vertex_entry_direction"] = auto_flip_direction
-                refreshed_market_state["pending_flip_direction"] = ""
-                refreshed_market_state["pending_flip_reason"] = ""
-                persist_vertex_baseline()
-            _market_regime_state_save()
-            return bool(target_accepted)
-
         market_state["vertex_entry_candidate_direction"] = ""
         market_state["vertex_entry_candidate_count"] = 0
         market_state["vertex_entry_candidate_key"] = ""
         _market_regime_state_save()
         return False
 
+    signal_key = str(entry.get("signal_key") or source_key).strip()
+    signal_timestamp = usa_source_timestamp(signal_key) or usa_source_timestamp(source_key)
+    risk = signal.get("entry_risk") if isinstance(signal.get("entry_risk"), dict) else {}
+    position_state = default_usa_position_state(market_state.get("usa_position_state"))
+    can_enter, state_reason = usa_can_enter_after_exit(
+        position_state, entry_direction, signal_key, source_key,
+        signal_timestamp=signal_timestamp,
+    )
+    risk_allowed = (
+        str(risk.get("status") or "").upper() == "ALLOW"
+        and bool(risk.get("allowed"))
+    )
+    if not can_enter or not risk_allowed:
+        market_state["usa_position_state"] = usa_record_entry_rejected(
+            position_state, signal_key
+        )
+        market_state["usa_last_entry_gate_decision"] = {
+            "signal_key": signal_key, "source_key": source_key,
+            "direction": entry_direction,
+            "state": position_state.get("state"),
+            "state_check": state_reason,
+            "risk_status": str(risk.get("status") or "MISSING"),
+            "risk_score": _safe_float(risk.get("risk_score"), 100.0),
+            "risk_reasons": list(risk.get("reasons") or []),
+            "created_at": now_kst.isoformat(timespec="seconds"),
+        }
+        if strategy_marker == USA_RAPID_MOVE_V1_ID:
+            pending_events = market_state.get("usa_rapid_pending_events")
+            if isinstance(pending_events, list):
+                market_state["usa_rapid_pending_events"] = [
+                    item for item in pending_events
+                    if str((item or {}).get("signal_key") or "") != signal_key
+                ]
+            candidate = market_state.get("usa_rapid_reversal_candidate")
+            if isinstance(candidate, dict) and str(candidate.get("signal_key") or "") == signal_key:
+                market_state.pop("usa_rapid_reversal_candidate", None)
+        elif strategy_marker == USA_STEADY_TREND_REVERSAL_V1_ID:
+            pending_events = market_state.get("usa_str_pending_events")
+            if isinstance(pending_events, list):
+                market_state["usa_str_pending_events"] = [
+                    item for item in pending_events
+                    if str((item or {}).get("signal_key") or "") != signal_key
+                ]
+        if callable(file_logger):
+            file_logger(
+                "🛡️ [USA ENTRY LOSS PREVENTION] 진입 후보 소모·주문 차단 " +
+                f"| direction={entry_direction} | state={position_state.get('state')} " +
+                f"| state_check={state_reason} | risk={risk.get('status') or 'MISSING'} " +
+                f"| score={_safe_float(risk.get('risk_score'), 100.0):.0f}/100 " +
+                f"| reasons={','.join(str(item) for item in (risk.get('reasons') or [])[:5])} " +
+                f"| signal={signal_key}"
+            )
+        _market_regime_state_save()
+        return False
+
+    market_state["usa_active_entry_context"] = {
+        "direction": entry_direction, "signal_key": signal_key,
+        "source_key": source_key, "signal_timestamp": signal_timestamp,
+        "entry_risk": dict(risk),
+    }
     trade_result = {
         "market": "USA",
         "direction": entry_direction,
@@ -7701,21 +7677,38 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": str(entry.get("reason") or trade_signal.get("reason") or "STR V1.1 방향 전환 신호"),
-        "direction_source": USA_STEADY_TREND_REVERSAL_V1_ID,
+        "reason": str(
+            entry.get("reason") or trade_signal.get("reason")
+            or (
+                "RAPID V1 급변 후속 확인 신호"
+                if strategy_marker == USA_RAPID_MOVE_V1_ID
+                else "STR V1.1 추세·반전 진입 신호"
+            )
+        ),
+        "direction_source": strategy_marker,
         "structure_confirmed": True,
     }
     before_direction = str(market_state.get("candidate_direction") or "")
     before_count = _safe_float(market_state.get("candidate_count"), 0.0)
-    _market_regime_apply_direction("USA", trade_result, now_kst=now_kst)
+    try:
+        _market_regime_apply_direction("USA", trade_result, now_kst=now_kst)
+    finally:
+        market_state.pop("usa_active_entry_context", None)
 
     refreshed_state = _market_regime_market_state("USA", session_date) or {}
+    refreshed_trade_state = _decision_engine_trade_state_load()
+    refreshed_position = (
+        (refreshed_trade_state.get("positions") or {}).get("USA")
+        if isinstance(refreshed_trade_state, dict) else None
+    )
+    refreshed_pending = (
+        (refreshed_trade_state.get("pending_orders") or {}).get("USA")
+        if isinstance(refreshed_trade_state, dict) else None
+    )
     confirmed = bool(
-        trade_result.get("structure_confirmed")
-        or (before_direction == entry_direction and before_count >= 1.0)
-        or str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction
-        or str(refreshed_state.get("pending_initial_direction") or "").upper() == entry_direction
-        or str(refreshed_state.get("pending_flip_direction") or "").upper() == entry_direction
+        str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction
+        or _market_regime_position_direction(refreshed_position) == entry_direction
+        or isinstance(refreshed_pending, dict)
     )
     setup_key = str(entry.get("signal_key") or source_key)
     last_cycle_entry_direction = str(
@@ -7747,11 +7740,14 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         # event was already sent but the sheet queue failed, retry sheet-only.
         if not signal_already_sent or not sheet_already_written:
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
-            pattern = (
-                "완료 5분봉 상승 추세의 1분 눌림·돌파"
-                if entry_direction == "BULLISH"
-                else "상승 고점 이후 반등 고점 실패"
-            )
+            if strategy_marker == USA_RAPID_MOVE_V1_ID:
+                pattern = "급변 이후 다음 완료 1분봉 후속 확인"
+            else:
+                pattern = (
+                    "완료 5분봉 상승 추세의 1분 눌림·돌파"
+                    if entry_direction == "BULLISH"
+                    else "상승 고점 이후 반등 고점 실패"
+                )
             event = make_trade_event(
                 trade_signal,
                 action="BUY",
@@ -7820,6 +7816,102 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     """Legacy compatibility alias; delegates to the STR-only USA adapter."""
     return _market_regime_apply_usa_strategy_signal(signal, now_kst=now_kst)
 
+
+
+def _market_regime_usa_reconcile_position_state(now_kst=None, source_key=""):
+    """Reconcile HOLD/CASH_WAIT from the order ledger on every USA tick."""
+    now_kst = _as_kst_datetime(now_kst)
+    _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return False
+
+    trade_state = _decision_engine_trade_state_load()
+    if not isinstance(trade_state, dict) or bool(trade_state.get("state_load_error")):
+        return False
+    if isinstance((trade_state.get("pending_orders") or {}).get("USA"), dict):
+        if _decision_engine_reconcile_pending("USA", trade_state) == "WAIT":
+            return False
+        trade_state = _decision_engine_trade_state_load()
+        if (
+            not isinstance(trade_state, dict)
+            or bool(trade_state.get("state_load_error"))
+            or isinstance((trade_state.get("pending_orders") or {}).get("USA"), dict)
+        ):
+            return False
+
+    position = (trade_state.get("positions") or {}).get("USA")
+    ticker = (
+        str(position.get("ticker") or "").upper().strip()
+        if isinstance(position, dict) else ""
+    )
+    previous = default_usa_position_state(market_state.get("usa_position_state"))
+
+    # A ledger-flat transition is not enough by itself. Confirm BOTH leveraged
+    # ETFs are zero in a fresh KIS balance snapshot before declaring CASH_WAIT.
+    if not ticker and previous.get("state") in {HOLD_SOXL, HOLD_SOXS}:
+        holdings = _decision_engine_market_holdings("USA")
+        if holdings is None:
+            return False
+        soxl_qty = _decision_engine_holding_qty("USA", holdings, "SOXL")
+        soxs_qty = _decision_engine_holding_qty("USA", holdings, "SOXS")
+        if soxl_qty > 0 and soxs_qty > 0:
+            previous["broker_balance_conflict"] = {
+                "SOXL": soxl_qty, "SOXS": soxs_qty,
+                "checked_at": now_kst.isoformat(timespec="seconds"),
+            }
+            market_state["usa_position_state"] = previous
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    "USA_POSITION_BOTH_SIDES_BALANCE_CONFLICT",
+                    f"🛑 [USA POSITION] 양쪽 ETF 잔고 동시 확인 — 신규 주문 차단 "
+                    f"| SOXL={soxl_qty} SOXS={soxs_qty} | CASH_WAIT 미확정",
+                    interval_sec=60,
+                )
+            _market_regime_state_save()
+            return False
+        if soxl_qty > 0 or soxs_qty > 0:
+            ticker = "SOXL" if soxl_qty > 0 else "SOXS"
+            previous["broker_balance_conflict"] = {
+                "SOXL": soxl_qty, "SOXS": soxs_qty,
+                "checked_at": now_kst.isoformat(timespec="seconds"),
+            }
+        else:
+            previous["broker_flat_verified_at"] = now_kst.timestamp()
+            previous.pop("broker_balance_conflict", None)
+
+    current = usa_reconcile_position(
+        previous, ticker, source_key=source_key,
+        now_timestamp=now_kst.timestamp(),
+    )
+    market_state["usa_position_state"] = current
+
+    became_cash = (
+        previous.get("state") in {HOLD_SOXL, HOLD_SOXS}
+        and not ticker
+        and not current.get("exit_pending")
+        and _safe_float(current.get("broker_flat_verified_at"), 0.0) > 0.0
+    )
+    if became_cash:
+        market_state["last_trade_direction"] = ""
+        market_state["last_vertex_entry_direction"] = ""
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_POSITION_CASH_WAIT_CONFIRMED",
+                "⏸️ [USA POSITION] KIS/주문 원장 잔고 0주 확인 — CASH_WAIT 진입 "
+                "| 반대 ETF 자동매수 없음 | 다음 완료봉에서 발생한 새 진입 신호만 허용",
+                interval_sec=60,
+            )
+    if current != previous or became_cash:
+        _market_regime_state_save()
+    return True
 
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
@@ -8006,6 +8098,12 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     publish_elapsed = time.perf_counter() - publish_started
 
     apply_started = time.perf_counter()
+    latest_strategy_signal = result.get("usa_strategy_signal")
+    latest_contract = (latest_strategy_signal or {}).get("trade_signal") if isinstance(latest_strategy_signal, dict) else {}
+    _market_regime_usa_reconcile_position_state(
+        now_kst=now_kst,
+        source_key=str((latest_contract or {}).get("source_key") or ""),
+    )
     if (
         session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
         and isinstance(result.get("usa_strategy_signal"), dict)
@@ -8060,7 +8158,7 @@ def usa_market_regime_thread():
         "| AUTO1=/auto 또는 /auto1 RAPID 전용, AUTO2=/auto2 STR 전용 (모두 기본 OFF) "
         "| 공통 KIS 게이트=AUTO1 OR AUTO2 | 둘 다 ON이면 RAPID 우선, 급변 봉은 STR에서 제외 "
         "| RAPID 기준=완료 1/2/3분 ±1.00/1.25/1.50% | STR=완료 5분 추세 + 완료 1분 눌림·돌파/실패 반등 "
-        "| 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
+        "| USA 방향 전환=SELL→실제 잔고 0 확인→CASH_WAIT→새 진입신호 대기 "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
@@ -8177,6 +8275,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_flash_crash_snapshot",
         "_market_regime_apply_usa_flash_crash",
         "_market_regime_notify_usa_rapid_move",
+        "_market_regime_usa_reconcile_position_state",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     # Rebound functions resolve globals from server.py, not this module.
@@ -8205,6 +8304,17 @@ def install_market_regime_runtime(namespace):
         "USA_STEADY_TREND_REVERSAL_V1_ID": USA_STEADY_TREND_REVERSAL_V1_ID,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         "evaluate_usa_rapid_move": evaluate_usa_rapid_move,
+        "evaluate_usa_entry_risk": evaluate_usa_entry_risk,
+        "CASH_WAIT": CASH_WAIT,
+        "HOLD_SOXL": HOLD_SOXL,
+        "HOLD_SOXS": HOLD_SOXS,
+        "default_usa_position_state": default_usa_position_state,
+        "usa_can_enter_after_exit": usa_can_enter_after_exit,
+        "usa_prepare_exit": usa_prepare_exit,
+        "usa_reconcile_position": usa_reconcile_position,
+        "usa_record_entry_pending": usa_record_entry_pending,
+        "usa_record_entry_rejected": usa_record_entry_rejected,
+        "usa_source_timestamp": usa_source_timestamp,
         "dispatch_trade_event": dispatch_trade_event,
         "format_strategy_snapshot": format_strategy_snapshot,
         "is_strategy_signal": is_strategy_signal,

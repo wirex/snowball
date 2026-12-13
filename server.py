@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.13.03
+# Version: 12.13.04
 # 12.13.02: Keep USA RAPID/STR observers active after restart; AUTO1/AUTO2 authorize orders only.
 # 12.13.01: Split USA RAPID/AUTO1 and STR/AUTO2 controls; share the KIS gate when either switch is enabled.
 # 12.12.14: Make STR V1.1 the only official USA SOXL/SOXS direction and trade-signal source; keep KOR VERTEX V3.
@@ -194,7 +194,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.13.03"
+VERSION = "12.13.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

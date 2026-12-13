@@ -45,7 +45,8 @@ class AutoStrategySwitchTests(unittest.TestCase):
         adapter_start = RUNTIME.index("def _market_regime_apply_usa_strategy_signal(")
         adapter_end = RUNTIME.index("\ndef _market_regime_apply_usa_vertex_detection(", adapter_start)
         adapter = RUNTIME[adapter_start:adapter_end]
-        self.assertLess(adapter.index("dispatch_trade_event("), adapter.index("if not strategy_enabled:"))
+        self.assertLess(adapter.index("if not strategy_enabled:"), adapter.index("dispatch_trade_event("))
+        self.assertLess(adapter.index("risk_allowed = ("), adapter.index('action="BUY"'))
         self.assertLess(adapter.index("if not strategy_enabled:"), adapter.index("fast_state = _decision_engine_trade_state_load()"))
         self.assertIn("rapid_reversal_candidate", adapter)
         self.assertIn("adoption_direction", adapter)
