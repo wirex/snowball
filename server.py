@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.13.07
+# Version: 12.13.09
+# 12.13.09: Use the unused TRADING G:H columns for ABCD regime and strategy; keep A:O only.
+# 12.13.08: Initial ABCD TRADING worksheet publisher.
 # 12.13.07: Add read-only Market Regime Detector V1 with A/B/C strategies and combined rapid/strict-sideways D gate.
 # 12.13.05: Unify /auto and deploy SOXL-only STR+PROB USA direction/entry flow.
 # 12.12.14: Make STR V1.1 the only official USA SOXL/SOXS direction and trade-signal source; keep KOR VERTEX V3.
@@ -194,7 +196,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.13.07"
+VERSION = "12.13.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12960,6 +12962,8 @@ from kor_crash_warning_runtime import install_kor_crash_warning_runtime as _inst
 globals().update(_install_kor_crash_warning_runtime(globals()))
 from market_regime_runtime import install_market_regime_runtime as _install_market_regime_runtime
 globals().update(_install_market_regime_runtime(globals()))
+from market_regime_sheet_runtime import install_market_regime_sheet_runtime as _install_market_regime_sheet_runtime
+globals().update(_install_market_regime_sheet_runtime(globals()))
 from adaptive_weight_runtime import install_adaptive_weight_runtime as _install_adaptive_weight_runtime
 globals().update(_install_adaptive_weight_runtime(globals()))
 from position_exit_runtime import install_position_exit_runtime as _install_position_exit_runtime

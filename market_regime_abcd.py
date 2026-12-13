@@ -10,7 +10,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-VERSION = "12.13.07"
+VERSION = "12.13.09"
 REGIME_DETECTOR_ID = "MARKET_REGIME_DETECTOR_V1"
 STRATEGY_A_ID = "A_TREND_FOLLOWING_V1"
 STRATEGY_B_ID = "B_VOLATILITY_EXPANSION_V1"

@@ -280,11 +280,13 @@ class MarketRegimeABCDTests(unittest.TestCase):
         bars = make_trend_bars()
         now = datetime.fromtimestamp(bars[-1]["timestamp"] + 60.0, timezone.utc)
         logs = []
+        sheet_rows = []
         namespace = {
             "_as_kst_datetime": lambda value=None: value or now,
             "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
             "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "SOXX" else [],
             "log_to_file": logs.append,
+            "log_market_regime_abcd_to_sheet": lambda result, now_kst=None: sheet_rows.append((result, now_kst)) or True,
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
@@ -297,6 +299,9 @@ class MarketRegimeABCDTests(unittest.TestCase):
         self.assertTrue(observed["calibration_block"])
         self.assertFalse(observed["entry_allowed"])
         self.assertEqual(len(logs), 1)
+        self.assertEqual(len(sheet_rows), 1)
+        self.assertTrue(sheet_rows[0][0]["observation_only"])
+        self.assertFalse(sheet_rows[0][0]["order_authorized"])
         self.assertFalse(any("order" in line.lower() and "submit" in line.lower() for line in logs))
 
     def test_both_market_workers_call_detector_as_read_only_observer(self):

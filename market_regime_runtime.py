@@ -5112,6 +5112,20 @@ def _market_regime_abcd_observe(mode, now_kst=None):
         if callable(formatter) and callable(logger):
             logger(formatter(result))
         log_keys[mode_value] = log_key
+
+    # ABCD is recorded as a separately labeled OBSERVE_ONLY row in the existing
+    # TRADING worksheet. The sheet writer deduplicates unchanged regime states.
+    sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
+    if callable(sheet_writer):
+        try:
+            sheet_writer(result, now_kst=now_kst)
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"⚠️ [TRADING_SHEET][ABCD] {mode_value} publisher error: "
+                    f"{type(exc).__name__}: {str(exc)[:160]}"
+                )
     return result
 
 def _market_regime_kor_tick(now_kst=None, market=None):
