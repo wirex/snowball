@@ -1,7 +1,7 @@
 """KOR pre-entry risk adapter using completed KODEX 200 OHLC candles."""
 from __future__ import annotations
 
-VERSION = "12.13.09"
+VERSION = "12.14.01"
 ENGINE_ID = "KOR_ENTRY_LOSS_PREVENTION_V1"
 
 
