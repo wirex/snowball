@@ -2831,6 +2831,27 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                         "volume": max(0.0, volume_value),
                     })
                 minute_rows.sort(key=lambda item: item["timestamp"])
+                # Persist KODEX 200 completed minutes so KOR PROB can train
+                # across sessions; retain a rolling history independent of the
+                # short 240-bar live snapshot used by the direction engine.
+                persist_kor_bars = globals().get("_symbol_market_db_upsert_bars")
+                if callable(persist_kor_bars) and minute_rows:
+                    try:
+                        persist_kor_bars(
+                            index_ticker,
+                            1,
+                            minute_rows,
+                            source_exchange="KIS",
+                            source_timezone="Asia/Seoul",
+                            fetched_at=now_ts,
+                            max_rows=20000,
+                            source_session="REGULAR",
+                            cycle_key=now_kst.strftime("%Y%m%d"),
+                        )
+                    except Exception as persist_exc:
+                        result["errors"]["KODEX200_DB"] = (
+                            f"{type(persist_exc).__name__}: {str(persist_exc)[:120]}"
+                        )
                 if len(minute_rows) < 20:
                     raise RuntimeError(
                         f"KODEX 200 완료 1분봉 부족({len(minute_rows)}/20)"
