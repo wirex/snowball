@@ -532,6 +532,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 installed = runtime.install_market_regime_runtime(namespace)
                 namespace.update(installed)
                 namespace["_market_regime_try_buy"] = buy_request
+                namespace["_market_regime_state_save"] = lambda: True
                 flip = installed["_market_regime_flash_flip_action"]
 
                 first = flip(mode, market_state, now, {}, recovering=False)
@@ -544,10 +545,18 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                 state["positions"][mode] = None
                 holdings[sell_ticker] = 0
                 second = flip(mode, market_state, now, {}, recovering=False)
-                self.assertTrue(buy_request.called)
-                self.assertEqual(buy_request.call_args.args[0:2], (mode, buy_direction))
-                self.assertTrue(buy_request.call_args.kwargs["risk_flip"])
-                self.assertIn(buy_ticker, second)
+                if mode == "KOR":
+                    self.assertTrue(buy_request.called)
+                    self.assertEqual(buy_request.call_args.args[0:2], (mode, buy_direction))
+                    self.assertTrue(buy_request.call_args.kwargs["risk_flip"])
+                    self.assertIn(buy_ticker, second)
+                else:
+                    self.assertFalse(buy_request.called)
+                    self.assertIn("CASH_WAIT", second)
+                    self.assertIn("usa_position_state", market_state)
+                    self.assertEqual(
+                        market_state["usa_position_state"]["state"], "CASH_WAIT"
+                    )
 
     def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
         import market_regime_runtime as runtime

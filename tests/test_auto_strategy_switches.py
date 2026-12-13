@@ -34,19 +34,22 @@ class AutoStrategySwitchTests(unittest.TestCase):
         str_start = RUNTIME.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
         str_end = RUNTIME.index("\ndef _market_regime_usa_rapid_move_snapshot(", str_start)
         str_signal = RUNTIME[str_start:str_end]
-        self.assertIn("if not allow_trade_signals:", rapid_signal)
+        self.assertIn("not allow_trade_signals", rapid_signal)
         self.assertIn("if not allow_trade_signals:", str_signal)
         self.assertIn('state.pop("usa_rapid_pending_events", None)', rapid_signal)
         self.assertIn('market_state.pop("usa_str_pending_events", None)', str_signal)
         self.assertIn("observation_only", rapid_signal)
         self.assertIn("observation_only", str_signal)
-        self.assertIn("(new_event if not allow_trade_signals else None)", rapid_signal)
+        self.assertIn("usa_rapid_reversal_candidate", rapid_signal)
         self.assertIn("(new_events[0] if new_events else None)", str_signal)
         adapter_start = RUNTIME.index("def _market_regime_apply_usa_strategy_signal(")
         adapter_end = RUNTIME.index("\ndef _market_regime_apply_usa_vertex_detection(", adapter_start)
         adapter = RUNTIME[adapter_start:adapter_end]
-        self.assertLess(adapter.index("dispatch_trade_event("), adapter.index("if not strategy_enabled:"))
+        self.assertLess(adapter.index("if not strategy_enabled:"), adapter.index("dispatch_trade_event("))
+        self.assertLess(adapter.index("risk_allowed = ("), adapter.index('action="BUY"'))
         self.assertLess(adapter.index("if not strategy_enabled:"), adapter.index("fast_state = _decision_engine_trade_state_load()"))
+        self.assertIn("rapid_reversal_candidate", adapter)
+        self.assertIn("adoption_direction", adapter)
 
     def test_rapid_shock_bootstraps_str_and_blocks_same_bar_replay(self):
         start = RUNTIME.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
@@ -68,6 +71,21 @@ class AutoStrategySwitchTests(unittest.TestCase):
         clearer = RUNTIME[start:end]
         self.assertIn('state.pop("usa_str_pending_events", None)', clearer)
         self.assertIn('state.pop("usa_steady_trend_reversal_v1_state", None)', clearer)
+
+    def test_rapid_opposite_direction_requires_next_completed_bar_before_buy(self):
+        start = RUNTIME.index("def _market_regime_usa_rapid_move_strategy_signal(")
+        end = RUNTIME.index("\ndef _market_regime_usa_rapid_clear_pending_if_accepted(", start)
+        rapid = RUNTIME[start:end]
+        self.assertIn('state["usa_rapid_reversal_candidate"] = candidate', rapid)
+        self.assertIn('"RAPID_REVERSAL_CANDIDATE"', rapid)
+        self.assertIn("candidate_confirmed = (", rapid)
+        self.assertIn("continuation_pct <= -minimum_continuation_pct", rapid)
+        self.assertIn("continuation_pct >= minimum_continuation_pct", rapid)
+        self.assertIn("USA_RAPID_REVERSAL_CONFIRM_MIN_PCT", RUNTIME)
+        self.assertIn("다음 완료 1분봉 종가", rapid)
+        self.assertIn("exit_only_ready", rapid)
+        self.assertIn('state.pop("usa_rapid_reversal_candidate", None)', RUNTIME)
+        self.assertIn("RAPID 반대 급변 1차 감지", RUNTIME)
 
     def test_rapid_signal_contract_uses_a_distinct_strategy_id(self):
         self.assertIn('USA_RAPID_MOVE_V1_ID = "USA_RAPID_MOVE_V1"', RUNTIME)
