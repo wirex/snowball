@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.13.09
-# 12.13.09: Use the unused TRADING G:H columns for ABCD regime and strategy; keep A:O only.
+# Version: 12.14.01
+# 12.14.01: Resolve all runtime files relative to the local project directory.
 # 12.13.08: Initial ABCD TRADING worksheet publisher.
 # 12.13.07: Add read-only Market Regime Detector V1 with A/B/C strategies and combined rapid/strict-sideways D gate.
 # 12.13.05: Unify /auto and deploy SOXL-only STR+PROB USA direction/entry flow.
@@ -196,7 +196,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.13.09"
+VERSION = "12.14.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -443,7 +443,7 @@ print(f"🧪 [TEST] FORCE_TEST_MARKET={FORCE_TEST_MARKET} (기본 OFF)")
 # ==============================================================================
 # 2. Paths & Constants
 # ==============================================================================
-SYS_DIR = "/Users/wirex/src/trading"
+SYS_DIR = os.path.dirname(os.path.abspath(__file__))
 GLOBAL_NEWS_STATE_PATH = os.path.join(SYS_DIR, "global_news_market_state.json")
 GLOBAL_NEWS_LOCAL_STATE_PATH = os.path.join(SYS_DIR, "global_news_local_state.json")
 GLOBAL_NEWS_MONITOR_POLL_SECONDS = 180
@@ -452,7 +452,7 @@ CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
 DAILY_RISK_STATE_PATH = os.path.join(SYS_DIR, "daily_risk_state.json")
 DAILY_RISK_STATE_LOCK = threading.RLock()
-# 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
+# 로그는 현재 프로젝트 로컬 폴더 아래 logs 에 날짜별로 보관
 LOG_DIR = os.path.join(SYS_DIR, "logs")
 # server.log is the active file; completed days are archived as server_YYYYMMDD.log.
 LOG_ACTIVE_FILE = os.path.join(LOG_DIR, "server.log")
@@ -488,7 +488,7 @@ KOR_DECISION_CONTEXT_STATE_LOCK = threading.RLock()
 KOR_DECISION_ENGINE_LOCK = threading.RLock()
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
-BUFFER_FILE = "usa_buffer.json"
+BUFFER_FILE = os.path.join(SYS_DIR, "usa_buffer.json")
 AUTO_MODE_STATE_PATH = os.path.join(SYS_DIR, "auto_mode_state.json")
 AUTO_MODE_RESTORED_ENABLED = False  # 안전 정책: 서버 재시작 시 저장된 ON 상태를 복원하지 않는다.
 

@@ -50,6 +50,8 @@ from pathlib import Path
 from datetime import datetime, timedelta, date
 from zoneinfo import ZoneInfo
 
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+
 import pandas as pd
 import requests
 
@@ -449,7 +451,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="After-hours direction -> KIS US Day Market backtest"
     )
-    parser.add_argument("--config", default="config.json")
+    parser.add_argument("--config", default=str(PROJECT_DIR / "config.json"))
     parser.add_argument("--days", type=int, default=None)
     parser.add_argument(
         "--collect-afterhours", action="store_true",

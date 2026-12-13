@@ -9,13 +9,12 @@ AI Impact Report
 AI가 손실/낙폭을 얼마나 줄였는지 비교하는 프로그램.
 
 기본 데이터 위치:
-    ~/src/trading/kis_csv_data
+    프로젝트 폴더/kis_csv_data
 기본 로그 위치:
-    ~/src/trading/logs
+    프로젝트 폴더/logs
 
 권장 실행:
-    cd ~/src/trading
-    python3 ai_impact_report_v3.py
+    프로젝트 폴더에서 python3 old/ai_impact_report_v3.py 실행
 
 출력:
     kis_csv_data/AI_REPORT/ai_impact_report_YYYYMMDD_HHMMSS.txt
@@ -49,6 +48,8 @@ except ImportError:
     print("❌ pandas가 필요합니다.  python3 -m pip install pandas")
     raise
 
+
+PROJECT_DIR = Path(__file__).resolve().parents[1]
 
 KST = ZoneInfo("Asia/Seoul")
 ET = ZoneInfo("America/New_York")
@@ -911,12 +912,12 @@ def main() -> int:
     parser.add_argument(
         "--data-dir",
         default="",
-        help="kis_csv_data 경로 (기본: ~/src/trading/kis_csv_data)",
+        help="kis_csv_data 경로 (기본: 프로젝트 폴더/kis_csv_data)",
     )
     parser.add_argument(
         "--logs-dir",
         default="",
-        help="server 날짜별 로그 경로 (기본: ~/src/trading/logs)",
+        help="server 날짜별 로그 경로 (기본: 프로젝트 폴더/logs)",
     )
     parser.add_argument("--days", type=int, default=30, help="최신 N일 분석 (기본 30)")
     parser.add_argument("--cost-usa", type=float, default=0.50206, help="USA 왕복 비용 %% (기본 0.50206)")
@@ -931,14 +932,13 @@ def main() -> int:
         data_dir = Path(args.data_dir).expanduser().resolve()
     else:
         candidates = [
-            Path.home() / "src" / "trading" / "kis_csv_data",
-            Path.cwd() / "kis_csv_data",
+            PROJECT_DIR / "kis_csv_data",
         ]
         data_dir = next((p for p in candidates if p.exists()), candidates[0])
 
     if not data_dir.exists():
         print(f"❌ 데이터 폴더를 찾을 수 없습니다: {data_dir}")
-        print("예: python3 ai_impact_report.py --data-dir ~/src/trading/kis_csv_data")
+        print("예: python3 old/ai_impact_report_v3.py --data-dir <프로젝트 폴더>/kis_csv_data")
         return 1
 
     if args.logs_dir:
@@ -948,7 +948,7 @@ def main() -> int:
 
     if not logs_dir.exists():
         print(f"❌ 로그 폴더를 찾을 수 없습니다: {logs_dir}")
-        print("예: python3 ai_impact_report.py --logs-dir ~/src/trading/logs")
+        print("예: python3 old/ai_impact_report_v3.py --logs-dir <프로젝트 폴더>/logs")
         return 1
 
     logs = find_log_files(logs_dir)
@@ -1004,9 +1004,9 @@ def main() -> int:
 
     # 가격 데이터(kis_csv_data)와 분석 결과(reports)를 분리한다.
     # 기본 구조:
-    #   ~/src/trading/logs/
-    #   ~/src/trading/kis_csv_data/
-    #   ~/src/trading/reports/
+    #   프로젝트폴더/logs/
+    #   프로젝트폴더/kis_csv_data/
+    #   프로젝트폴더/reports/
     project_root = data_dir.parent
     out_dir = project_root / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
