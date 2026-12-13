@@ -76,6 +76,8 @@ USA_STR_PROBABILITY_CACHE = {}  # One cached fit per latest completed SOXL 1m ti
 USA_RAPID_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()  # Dormant legacy helper only.
 KOR_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_MAX_BAR_AGE_SEC = 180.0
+KOR_STR_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+KOR_STR_PROBABILITY_CACHE = {}
 
 
 def _market_regime_kor_vertex_reset_for_process_start(market_state, process_start_ts=None):
@@ -4281,6 +4283,317 @@ def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
     }
 
 
+def _market_regime_kor_str_observer_snapshot(domestic, now_kst=None):
+    """Run KOR RAPID -> STR -> KOR PROB/risk as an observation-only pipeline."""
+    from kor_str_engine import ENGINE_ID as KOR_STR_ENGINE_ID, analyze_kor_steady_trend_reversal_v1
+    from kor_str_probability_engine import (
+        ENGINE_ID as KOR_PROB_ENGINE_ID,
+        evaluate_kor_probability_gate,
+        evaluate_kor_str_probabilities,
+    )
+    from kor_entry_loss_prevention import evaluate_kor_entry_risk
+    from kor_rapid_move import ENGINE_ID as KOR_RAPID_ENGINE_ID, evaluate_kor_rapid_move
+
+    now_kst = _as_kst_datetime(now_kst)
+    now_ts = now_kst.timestamp()
+    session_date = now_kst.strftime("%Y%m%d")
+    local_clock = now_kst.time().replace(tzinfo=None)
+    market_state = _market_regime_market_state("KOR", session_date)
+    if not isinstance(market_state, dict):
+        return {
+            "engine": KOR_STR_ENGINE_ID, "status": "DATA_WAIT",
+            "observed_direction": "WAIT", "primary_engine": "NONE",
+            "reason": "KOR 전략 상태 파일 확인 불가 — 관찰 보류",
+        }
+
+    if not (
+        now_kst.weekday() < 5
+        and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+        and dtime(9, 0) <= local_clock < dtime(15, 30)
+    ):
+        return {
+            "engine": KOR_STR_ENGINE_ID, "status": "DATA_WAIT",
+            "observed_direction": "WAIT", "primary_engine": "NONE",
+            "reason": "한국 정규장 외 시간 — KODEX 200 STR 관찰 대기",
+        }
+
+    index_etf = (
+        domestic.get("index_etf")
+        if isinstance(domestic, dict) and isinstance(domestic.get("index_etf"), dict)
+        else {}
+    )
+    reader = globals().get("_symbol_market_db_get_bars")
+    bars = []
+    if callable(reader):
+        try:
+            bars = reader(
+                "069500", 1, max_bars=600,
+                now_ts=now_ts, cycle_key=session_date,
+            )
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(f"⚠️ [KOR STR OBSERVER] KODEX DB 읽기 실패: {type(exc).__name__}")
+    if not bars:
+        bars = index_etf.get("minute_bars") if isinstance(index_etf.get("minute_bars"), list) else []
+
+    selected = {}
+    for row in list(bars or []):
+        if not isinstance(row, dict):
+            continue
+        stamp = _safe_float(row.get("timestamp"), 0.0)
+        close = _safe_float(row.get("close"), 0.0)
+        if stamp > 0.0 and close > 0.0 and stamp + 60.0 <= now_ts:
+            selected[int(stamp)] = dict(row)
+    bars_1m = [selected[key] for key in sorted(selected)][-600:]
+    if not bars_1m:
+        return {
+            "engine": KOR_STR_ENGINE_ID, "status": "DATA_WAIT",
+            "observed_direction": "WAIT", "primary_engine": "NONE",
+            "reason": "KODEX 200 완료 1분봉 없음",
+            "completed_1m_count": 0,
+        }
+
+    latest = bars_1m[-1]
+    latest_ts = _safe_float(latest.get("timestamp"), 0.0)
+    age = max(0.0, now_ts - (latest_ts + 60.0))
+    reported_age = _safe_float(index_etf.get("age_sec"), age)
+    if age > 180.0 or reported_age > 180.0:
+        return {
+            "engine": KOR_STR_ENGINE_ID, "status": "DATA_WAIT",
+            "observed_direction": "WAIT", "primary_engine": "NONE",
+            "reason": f"KODEX 200 완료 1분봉 지연({max(age, reported_age):.0f}s)",
+            "completed_1m_count": len(bars_1m),
+            "completed_1m_age_sec": round(max(age, reported_age), 1),
+        }
+
+    source_key = f"KODEX200:1m:{int(latest_ts)}"
+    process_start = _safe_float(globals().get("KOR_STR_PROCESS_START_TS"), 0.0)
+    saved_start = _safe_float(market_state.get("kor_str_process_start_timestamp"), 0.0)
+    if process_start > 0.0 and (
+        saved_start <= 0.0 or abs(saved_start - process_start) >= 0.5
+    ):
+        market_state.pop("kor_steady_trend_reversal_v1_state", None)
+        market_state.pop("kor_rapid_move_state", None)
+        market_state.pop("kor_str_pending_events", None)
+        market_state["kor_str_process_start_timestamp"] = process_start
+        market_state["last_kor_str_observer_source_key"] = ""
+        if isinstance(globals().get("KOR_STR_PROBABILITY_CACHE"), dict):
+            globals()["KOR_STR_PROBABILITY_CACHE"].clear()
+
+    previous_str_state = market_state.get("kor_steady_trend_reversal_v1_state")
+    previous_str_state = previous_str_state if isinstance(previous_str_state, dict) else {}
+    rapid_state = market_state.get("kor_rapid_move_state")
+    rapid_state = rapid_state if isinstance(rapid_state, dict) else {}
+
+    rapid = evaluate_kor_rapid_move(
+        bars_1m, state=rapid_state, now_ts=now_ts
+    )
+    next_rapid_state = rapid.get("state")
+    if isinstance(next_rapid_state, dict):
+        market_state["kor_rapid_move_state"] = dict(next_rapid_state)
+
+    # Always advance STR's candle watermark, even while RAPID owns priority.
+    # Events observed under a RAPID hold are deliberately consumed, not replayed.
+    observation = analyze_kor_steady_trend_reversal_v1(
+        bars_1m,
+        state=previous_str_state,
+        source_key=source_key,
+        bootstrap=not bool(previous_str_state.get("initialized")),
+    )
+    next_str_state = observation.get("state")
+    if isinstance(next_str_state, dict):
+        next_str_state = dict(next_str_state)
+        market_state["kor_steady_trend_reversal_v1_state"] = next_str_state
+
+    rapid_priority = bool(rapid.get("priority_hold"))
+    rapid_event = rapid.get("event") if isinstance(rapid.get("event"), dict) else None
+    str_events = [
+        dict(item) for item in (observation.get("events") or [])
+        if isinstance(item, dict)
+    ]
+    if not str_events and isinstance(observation.get("event"), dict):
+        str_events = [dict(observation["event"])]
+
+    if rapid_event:
+        # A confirmed shock resets the continuation baseline. A fresh STR
+        # pullback must form after this rapid event.
+        if isinstance(next_str_state, dict):
+            next_str_state["direction"] = str(rapid_event.get("direction") or "WAIT")
+            next_str_state["last_signal_timestamp"] = latest_ts
+            next_str_state["last_signal_key"] = str(rapid_event.get("signal_key") or "")
+            next_str_state["peak_candle"] = None
+            next_str_state["reference_candle"] = None
+            next_str_state["pullback_seen_after_peak"] = False
+            market_state["kor_steady_trend_reversal_v1_state"] = next_str_state
+
+    if rapid_priority:
+        primary_engine = "RAPID"
+        event = rapid_event
+        observed_direction = str(rapid.get("direction") or "WAIT").upper()
+        reason = str(rapid.get("reason") or "RAPID 우선 확인 대기")
+        entry_confirmed = bool(rapid.get("entry_confirmed"))
+    else:
+        primary_engine = "STR"
+        event = str_events[0] if str_events else None
+        observed_direction = str(observation.get("direction") or "WAIT").upper()
+        reason = str(event.get("reason") if event else observation.get("reason") or "STR 신규 신호 대기")
+        entry_confirmed = bool(event)
+
+    if observed_direction not in {"BULLISH", "BEARISH"}:
+        observed_direction = "WAIT"
+
+    # PROB is fitted only from persisted KODEX 200 completed minutes. The
+    # current-day bars above drive STR; multi-session history drives PROB.
+    probability_bars = []
+    if callable(reader):
+        try:
+            probability_bars = reader(
+                "069500", 1, max_bars=20000, now_ts=now_ts, cycle_key=None
+            )
+        except Exception:
+            probability_bars = []
+    probability_selected = {}
+    for row in list(probability_bars or []):
+        if not isinstance(row, dict):
+            continue
+        stamp = _safe_float(row.get("timestamp"), 0.0)
+        close = _safe_float(row.get("close"), 0.0)
+        if stamp > 0.0 and close > 0.0 and stamp + 60.0 <= now_ts:
+            probability_selected[int(stamp)] = dict(row)
+    probability_bars = [probability_selected[key] for key in sorted(probability_selected)]
+
+    cache = globals().get("KOR_STR_PROBABILITY_CACHE")
+    signature = (
+        int(_safe_float(probability_bars[-1].get("timestamp"), 0.0)) if probability_bars else 0,
+        len(probability_bars),
+        int(_safe_float(probability_bars[0].get("timestamp"), 0.0)) if probability_bars else 0,
+    )
+    if (
+        isinstance(cache, dict)
+        and tuple(cache.get("signature") or ()) == signature
+        and isinstance(cache.get("result"), dict)
+    ):
+        probability = dict(cache["result"])
+    else:
+        probability = evaluate_kor_str_probabilities(probability_bars)
+        probability["bar_count"] = len(probability_bars)
+        if isinstance(cache, dict):
+            cache.clear()
+            cache.update({"signature": signature, "result": dict(probability)})
+
+    direction_for_gate = str(event.get("direction") or "").upper() if event else ""
+    probability_gate = (
+        evaluate_kor_probability_gate(probability, direction_for_gate)
+        if entry_confirmed and direction_for_gate in {"BULLISH", "BEARISH"}
+        else {
+            "allowed": False, "status": "WAIT",
+            "reason": "RAPID/STR 신규 진입 신호 대기",
+        }
+    )
+    risk = (
+        evaluate_kor_entry_risk(bars_1m, direction_for_gate, now_ts=now_ts)
+        if entry_confirmed and direction_for_gate in {"BULLISH", "BEARISH"}
+        else {
+            "engine": "KOR_ENTRY_LOSS_PREVENTION_V1",
+            "status": "WAIT", "allowed": False,
+            "risk_score": 100, "reasons": ["NO_CONFIRMED_ENTRY_EVENT"],
+        }
+    )
+    entry_allowed = bool(
+        entry_confirmed
+        and probability_gate.get("allowed")
+        and str(risk.get("status") or "").upper() == "ALLOW"
+        and bool(risk.get("allowed"))
+    )
+
+    ticker = (
+        "069500" if direction_for_gate == "BULLISH"
+        else "114800" if direction_for_gate == "BEARISH"
+        else ""
+    )
+    contract_entry = (
+        {
+            "direction": direction_for_gate,
+            "ticker": ticker,
+            "signal_key": str(event.get("signal_key") or ""),
+            "reason_code": str(event.get("event_type") or primary_engine),
+            "reason": str(event.get("reason") or reason),
+        }
+        if event and direction_for_gate in {"BULLISH", "BEARISH"} else {}
+    )
+    trade_signal = make_strategy_signal(
+        market="KOR",
+        strategy_id=(KOR_RAPID_ENGINE_ID if primary_engine == "RAPID" else KOR_STR_ENGINE_ID),
+        source_key=source_key,
+        status="READY" if entry_confirmed else "WAIT",
+        entry=contract_entry,
+        reason=reason,
+        evidence={
+            "summary": f"KOR {primary_engine} | {observed_direction}",
+            "observations": [{
+                "symbol": "069500",
+                "structure": str((rapid.get("category") if primary_engine == "RAPID" else (event or {}).get("event_type")) or "STR_OBSERVATION"),
+                "price": _safe_float(latest.get("close"), None),
+                "currency": "₩",
+            }],
+            "confirmation": (
+                "RAPID 급변 최초 감지 후 다음 완료 1분봉 후속 확인"
+                if primary_engine == "RAPID"
+                else "완료 5분봉 EMA5/EMA13 추세 + 1분봉 EMA9 눌림/돌파 또는 실패 반등"
+            ),
+            "probability": probability,
+            "probability_gate": probability_gate,
+            "entry_risk": risk,
+        },
+    )
+
+    market_state["last_kor_str_observer_source_key"] = source_key
+    if source_key != str(market_state.get("last_kor_str_observer_logged_key") or ""):
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            probs = probability.get("probabilities") if isinstance(probability.get("probabilities"), dict) else {}
+            logger(
+                "👁️ [KOR] [STR+RAPID+PROB OBSERVER] "
+                f"primary={primary_engine} | STR={observation.get('status')}/{observed_direction} "
+                f"| RAPID={rapid.get('status')}/{rapid.get('category')} "
+                f"| PROB={probability.get('status')} "
+                f"UP={probs.get('up', '-')}% FLAT={probs.get('flat', '-')}% "
+                f"DOWN={probs.get('down', '-')}% "
+                f"| entry_allowed={entry_allowed} "
+                f"| gate={str(probability_gate.get('reason') or '')[:90]} "
+                f"| risk={risk.get('status')}:{risk.get('risk_score', '-')}"
+            )
+        market_state["last_kor_str_observer_logged_key"] = source_key
+        saver = globals().get("_market_regime_state_save")
+        if callable(saver):
+            saver()
+
+    return {
+        "engine": KOR_STR_ENGINE_ID,
+        "rapid_engine": KOR_RAPID_ENGINE_ID,
+        "probability_engine": KOR_PROB_ENGINE_ID,
+        "status": str(observation.get("status") or "WAIT"),
+        "observed_direction": observed_direction,
+        "primary_engine": primary_engine,
+        "rapid": rapid,
+        "str": {key: value for key, value in observation.items() if key != "state"},
+        "event": dict(event) if isinstance(event, dict) else None,
+        "probability": probability,
+        "probability_gate": probability_gate,
+        "entry_risk": risk,
+        "entry_allowed": entry_allowed,
+        "entry_signal_confirmed": entry_confirmed,
+        "source_key": source_key,
+        "completed_1m_count": len(bars_1m),
+        "completed_1m_timestamp": latest_ts,
+        "completed_1m_age_sec": round(age, 1),
+        "reason": reason,
+        "trade_signal": trade_signal,
+        "observation_only": True,
+    }
+
+
 def _market_regime_kor_result(now_kst, market):
     """Score only KIS KOSPI200 futures, Samsung, Hynix and the compact US context."""
     now_ts = now_kst.timestamp()
@@ -4386,6 +4699,31 @@ def _market_regime_kor_result(now_kst, market):
     vertex_signal = _market_regime_kor_vertex_detection_snapshot(
         domestic, now_kst=now_kst
     )
+    # New KOR RAPID -> STR -> PROB/risk pipeline runs in parallel for
+    # observation and historical comparison only. VERTEX remains official
+    # until sufficient real KODEX 200 history has been collected/backtested.
+    try:
+        kor_str_observation = _market_regime_kor_str_observer_snapshot(
+            domestic, now_kst=now_kst
+        )
+    except Exception as observer_exc:
+        # The parallel observer must never impair the official KOR VERTEX path.
+        kor_str_observation = {
+            "engine": "STEADY_TREND_REVERSAL_KOR_V1",
+            "status": "DATA_WAIT",
+            "observed_direction": "WAIT",
+            "primary_engine": "NONE",
+            "reason": f"KOR STR observer error ({type(observer_exc).__name__})",
+        }
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "KOR_STR_OBSERVER_ERROR",
+                "⚠️ [KOR STR OBSERVER] 병렬 관찰 오류 — 공식 VERTEX 경로 유지 "
+                f"| {type(observer_exc).__name__}: {str(observer_exc)[:120]}",
+                interval_sec=180,
+            )
+    result["kor_str_observation"] = kor_str_observation
     direction = str(vertex_signal.get("market_direction") or "WAIT").upper().strip()
     source_key = str(vertex_signal.get("source_key") or "").strip()
     result["composite_reference"] = composite_reference
@@ -8276,6 +8614,8 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
+    namespace.setdefault("KOR_STR_PROCESS_START_TS", KOR_STR_PROCESS_START_TS)
+    namespace.setdefault("KOR_STR_PROBABILITY_CACHE", KOR_STR_PROBABILITY_CACHE)
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
@@ -8293,6 +8633,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_kor_vertex_reset_for_process_start",
         "_market_regime_kor_vertex_filter_process_bars",
         "_market_regime_kor_vertex_detection_snapshot",
+        "_market_regime_kor_str_observer_snapshot",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
         "_market_regime_usa_vertex_direction_result",
@@ -8360,6 +8701,8 @@ def install_market_regime_runtime(namespace):
         "USA_RAPID_MOVE_V1_ID": USA_RAPID_MOVE_V1_ID,
         "KOR_VERTEX_PROCESS_START_TS": KOR_VERTEX_PROCESS_START_TS,
         "KOR_VERTEX_MAX_BAR_AGE_SEC": KOR_VERTEX_MAX_BAR_AGE_SEC,
+        "KOR_STR_PROCESS_START_TS": KOR_STR_PROCESS_START_TS,
+        "KOR_STR_PROBABILITY_CACHE": KOR_STR_PROBABILITY_CACHE,
         "USA_VERTEX_DETECTION_STRATEGY_ID": USA_VERTEX_DETECTION_STRATEGY_ID,
         "USA_VERTEX_COORDINATOR_ID": USA_VERTEX_COORDINATOR_ID,
         "default_usa_vertex_coordinator_state": default_usa_vertex_coordinator_state,
