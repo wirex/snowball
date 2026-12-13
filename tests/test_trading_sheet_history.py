@@ -56,7 +56,6 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     def test_only_confirmed_buy_sell_trade_event_titles_are_accepted(self):
         accepted = (
             "🟢 [USA] [STR V1.1 SIGNAL] BULLISH\n• 알고리즘: STEADY_TREND_REVERSAL_V1\n• SOXL STR 방향: 🟢 매수 방향 (BULLISH)",
-            "🔴 [USA] [RAPID MOVE SIGNAL] BEARISH\n• 알고리즘: USA_RAPID_MOVE_V1\n• SOXL RAPID 방향: 🔴 매수 방향 (BEARISH)",
             "🔴 [USA] [VERTEX DETECTION SIGNAL] BEARISH\n• 알고리즘: VERTEX_DETECTION_V3\n• 구조 확정: SOXL 정피봇 저점 하락",
             "🟢 [USA] [SOXL SIGNAL] BULLISH\n• 알고리즘: VERTEX_DETECTION_V3",
             "🟢 [KOR] [매매] BUY 069500\n• 알고리즘: VERTEX_DETECTION_V3",
@@ -99,9 +98,6 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "🟢 [USA] [STR V1.1 SIGNAL] BULLISH\n"
             "• 알고리즘: STEADY_TREND_REVERSAL_V1\n"
             "• SOXL STR 방향: 🟢 매수 방향 (BULLISH)",
-            "🔴 [USA] [RAPID MOVE SIGNAL] BEARISH\n"
-            "• 알고리즘: USA_RAPID_MOVE_V1\n"
-            "• SOXL RAPID 방향: 🔴 매수 방향 (BEARISH)",
             "🔴 [USA] [VERTEX DETECTION SIGNAL] BEARISH\n"
             "• 알고리즘: VERTEX_DETECTION_V3\n"
             "• 이벤트: 신규 매수 신호 (BUY)",
@@ -183,7 +179,9 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         apply_start = self.runtime.index("def _market_regime_apply_usa_strategy_signal(")
         apply_end = self.runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", apply_start + 1)
         apply_source = self.runtime[apply_start:apply_end]
-        self.assertIn("pending_initial_direction", apply_source)
+        self.assertNotIn("pending_initial_direction", apply_source)
+        self.assertIn("if not entry_direction:", apply_source)
+        self.assertIn('usa_active_entry_context', apply_source)
         self.assertIn("dispatch_trade_event(", apply_source)
         self.assertIn('globals().get("send_telegram_message")', apply_source)
         self.assertIn("last_vertex_entry_alert_key", apply_source)
@@ -192,12 +190,16 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn('telegram_sender=(globals().get("send_telegram_message") if', apply_source)
         self.assertIn("else None)", apply_source)
         self.assertIn("last_vertex_entry_sheet_key", apply_source)
-        audit_start = apply_source.index("# Audit confirmed strategy actions before any KIS balance")
-        reconcile_start = apply_source.index("fast_state = _decision_engine_trade_state_load()", audit_start)
-        self.assertLess(audit_start, reconcile_start)
-        self.assertIn('sheet_column=(globals().get("COL_DECI") if entry_sheet_needed else None)', apply_source[audit_start:reconcile_start])
-        self.assertIn('action="BUY"', apply_source[audit_start:reconcile_start])
-        self.assertIn('action="SELL"', apply_source[audit_start:reconcile_start])
+        self.assertNotIn("# Audit confirmed strategy actions before any KIS balance", apply_source)
+        risk_gate_at = apply_source.index("risk_allowed = (")
+        order_context_at = apply_source.index('market_state["usa_active_entry_context"] = {')
+        buy_action_at = apply_source.index('action="BUY"')
+        self.assertLess(risk_gate_at, order_context_at)
+        self.assertLess(order_context_at, buy_action_at)
+        accepted_check_at = apply_source.index("confirmed = bool(")
+        self.assertLess(accepted_check_at, buy_action_at)
+        self.assertIn('sheet_column=(\n                    globals().get("COL_DECI")\n                    if not sheet_already_written else None\n                )', apply_source)
+        self.assertIn('action="SELL"', apply_source)
         self.assertIn("last_vertex_exit_sheet_key", apply_source)
         self.assertIn("exit_sheet_written", apply_source)
         self.assertIn("sheet-only", apply_source)
@@ -211,21 +213,21 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_auto_toggle_commands_are_audited_but_status_queries_are_not(self):
         self.assertIn("_auto_toggle_command = (", self.telegram_commands)
-        self.assertIn('cmd not in ("/auto", "/at") or _auto_toggle_command', self.telegram_commands)
-        self.assertIn('"/auto1", "/auto2"', self.telegram_commands)
-        self.assertIn('target_key = "AUTO2_ENABLED" if cmd == "/auto2" else "AUTO1_ENABLED"', self.telegram_commands)
+        self.assertIn('cmd != "/auto" or _auto_toggle_command', self.telegram_commands)
+        self.assertIn('cmd in {"/auto1", "/auto2"}', self.telegram_commands)
+        self.assertIn("AUTO / STR+PROB", self.telegram_commands)
         self.assertIn('f"• 동작: {_trade_target} ON 요청"', self.telegram_commands)
         self.assertIn('f"• 동작: {_trade_target} OFF 요청"', self.telegram_commands)
 
     def test_explicit_telegram_trading_commands_are_allowed_as_sheet_rows(self):
         accepted = (
-            "🕹️ [USA] [TRADE COMMAND] /auto on\n• 동작: AUTO1 / RAPID ON 요청",
-            "🕹️ [USA] [TRADE COMMAND] /auto2 on\n• 동작: AUTO2 / STR ON 요청",
-            "🕹️ [KOR] [TRADE COMMAND] /auto off\n• 동작: AUTO1 / RAPID OFF 요청",
-            "🕹️ [USA] [TRADE COMMAND] /at on",
+            "🕹️ [USA] [TRADE COMMAND] /auto on\n• 동작: AUTO / STR+PROB ON 요청",
+            "🕹️ [KOR] [TRADE COMMAND] /auto off\n• 동작: AUTO / STR+PROB OFF 요청",
             "🕹️ [KOR] [TRADE COMMAND] /buy lev",
         )
         rejected = (
+            "🕹️ [USA] [TRADE COMMAND] /auto2 on",
+            "🕹️ [USA] [TRADE COMMAND] /auto1 on",
             "🕹️ [USA] [TRADE COMMAND] /auto",
             "🕹️ [USA] [TRADE COMMAND] /status",
             "🕹️ [AUTO] [TRADE COMMAND] /auto on",

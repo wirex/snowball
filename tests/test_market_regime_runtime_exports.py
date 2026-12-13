@@ -29,6 +29,22 @@ class MarketRegimeRuntimeExportTests(unittest.TestCase):
             "ANY",
         )
 
+    def test_probability_helper_and_cache_are_exported_to_rebound_server_namespace(self):
+        namespace = {}
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+
+        helper_name = "_market_regime_usa_str_probability_snapshot"
+        helper = namespace.get(helper_name)
+        self.assertTrue(callable(helper))
+        self.assertIs(
+            namespace["USA_STR_PROBABILITY_CACHE"],
+            __import__("market_regime_runtime").USA_STR_PROBABILITY_CACHE,
+        )
+        snapshot = namespace["_market_regime_usa_steady_trend_reversal_snapshot"]
+        self.assertIs(snapshot.__globals__, namespace)
+        self.assertIs(snapshot.__globals__[helper_name], helper)
+
     def test_seven_bar_state_logger_is_exported_to_shared_server_namespace(self):
         namespace = {}
         namespace.update(install_market_regime_runtime(namespace))

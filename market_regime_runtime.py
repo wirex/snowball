@@ -18,6 +18,17 @@ from steady_trend_reversal_v1 import (
     ENGINE_ID as USA_STEADY_TREND_REVERSAL_V1_ID,
     analyze_steady_trend_reversal_v1,
 )
+from entry_loss_prevention import evaluate_usa_entry_risk
+from usa_position_state import (
+    CASH_WAIT, HOLD_SOXL, HOLD_SOXS,
+    can_enter_after_exit as usa_can_enter_after_exit,
+    default_usa_position_state,
+    prepare_exit as usa_prepare_exit,
+    reconcile_position as usa_reconcile_position,
+    record_entry_pending as usa_record_entry_pending,
+    record_entry_rejected as usa_record_entry_rejected,
+    source_timestamp as usa_source_timestamp,
+)
 from trade_signal_contract import (
     dispatch_trade_event,
     format_strategy_snapshot,
@@ -55,12 +66,14 @@ USA_TIMING_CONFIRM_BARS = 2
 USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0  # Legacy USA VERTEX snapshot compatibility only.
 USA_STR_SOXL_MAX_BAR_AGE_SEC = 180.0
 USA_RAPID_MOVE_V1_ID = "USA_RAPID_MOVE_V1"
+USA_RAPID_REVERSAL_CONFIRM_MIN_PCT = 0.10  # Next completed 1m bar must continue by at least 0.10%.
 
 # Set once when this runtime module is imported by a new server process.
 # Legacy USA VERTEX compatibility only; active USA STR state has its own process watermark.
 USA_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()  # KOR compatibility/legacy diagnostics only.
 USA_STR_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
-USA_RAPID_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+USA_STR_PROBABILITY_CACHE = {}  # One cached fit per latest completed SOXL 1m timestamp.
+USA_RAPID_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()  # Dormant legacy helper only.
 KOR_VERTEX_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 KOR_VERTEX_MAX_BAR_AGE_SEC = 180.0
 
@@ -1256,6 +1269,32 @@ def _market_regime_usa_str_status_message(result, now_kst=None):
     else:
         progress = "• 현재 상태: 완료 5분봉 추세 필터와 1분봉 확인 조건 대기"
     reason = str(strategy.get("reason") or result.get("reason") or "STR V1.1 확인 대기")
+    probability = strategy.get("probability") if isinstance(strategy.get("probability"), dict) else {}
+    probability_values = (
+        probability.get("probabilities")
+        if isinstance(probability.get("probabilities"), dict) else {}
+    )
+    probability_horizons = probability.get("horizons") if isinstance(probability.get("horizons"), dict) else {}
+    horizon_lines = []
+    for horizon in ("1m", "3m", "5m", "10m"):
+        horizon_result = probability_horizons.get(horizon) if isinstance(probability_horizons.get(horizon), dict) else {}
+        horizon_prob = horizon_result.get("probabilities") if isinstance(horizon_result.get("probabilities"), dict) else {}
+        if horizon_prob:
+            horizon_lines.append(
+                f"{horizon} U{_safe_float(horizon_prob.get('up'), 0.0):.0f}/"
+                f"F{_safe_float(horizon_prob.get('flat'), 0.0):.0f}/"
+                f"D{_safe_float(horizon_prob.get('down'), 0.0):.0f}%"
+            )
+    probability_summary = (
+        " / ".join(horizon_lines)
+        if horizon_lines else
+        f"DATA_WAIT — {str(probability.get('reason') or '학습 표본 대기')}"
+    )
+    probability_gate = (
+        strategy.get("probability_gate")
+        if isinstance(strategy.get("probability_gate"), dict) else {}
+    )
+    probability_gate_status = str(probability_gate.get("status") or "DATA_WAIT")
     age_text = f"{age:.0f}s" if age is not None else "N/A"
     return "\n".join([
         f"{light} [USA] [DIRECTION] [DECISION ENGINE] [STR V1.1] 최종 방향: {label}",
@@ -1266,6 +1305,8 @@ def _market_regime_usa_str_status_message(result, now_kst=None):
         "• 진입 기준: 완료 5분봉 EMA5>EMA13·상승 기울기·효율비 필터 + 완료 1분봉 EMA9 눌림 후 직전 3봉 고점 돌파",
         "• 반전 기준: 상승 고점 이후 눌림을 거친 반등 피봇이 직전 기준 상승봉 고가를 넘지 못하면 BEARISH",
         f"• 6개 ETF 종합 점수는 참고용: {score_text} | 참고 모델 방향: {reference_direction} — 공식 방향 판정에는 미반영",
+        f"• PROB(SOXL 전용) 1/3/5/10분 상승·횡보·하락: {probability_summary}",
+        f"• PROB 신규진입 게이트: {probability_gate_status} — {str(probability_gate.get('reason') or '방향 신호 대기')}",
         f"• 판단 근거: {reason}",
         "• 실제 KIS 주문은 /auto, 거래 세션, 계좌 잔고 대조, 미체결 주문 확인, 위험관리 조건을 모두 통과해야 합니다.",
     ])
@@ -1282,10 +1323,6 @@ def _market_regime_status_message(
     status = str(result.get("status") or "DATA_WAIT").upper()
     if mode == "USA" and str(result.get("direction_source") or "").upper() == USA_STEADY_TREND_REVERSAL_V1_ID:
         return _market_regime_usa_str_status_message(result, now_kst=now_kst)
-    if mode == "USA" and str(result.get("direction_source") or "").upper() == USA_RAPID_MOVE_V1_ID:
-        return _market_regime_usa_rapid_status_message(result, now_kst=now_kst)
-    if mode == "USA" and str(result.get("direction_source") or "").upper() == "USA_AUTO_STRATEGY_DISABLED":
-        return _market_regime_usa_auto_disabled_status_message(result, now_kst=now_kst)
     is_usa_vertex_direction = (
         mode == "USA"
         and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
@@ -2990,9 +3027,37 @@ def _market_regime_publish_status(mode, result, now_kst=None):
 def _market_regime_try_buy(
     mode, direction, reason, now_kst, market_state, signal_key, risk_flip=False
 ):
-    """Submit a normal or explicitly authorized opposite-ETF risk-flip BUY."""
+    """Submit a BUY only after mode-specific final entry authorization."""
     if direction not in ("BULLISH", "BEARISH"):
         return False
+    if str(mode or "").upper().strip() == "USA":
+        context = market_state.get("usa_active_entry_context")
+        context = context if isinstance(context, dict) else {}
+        state = default_usa_position_state(market_state.get("usa_position_state"))
+        context_key = str(context.get("signal_key") or "").strip()
+        context_source = str(context.get("source_key") or "").strip()
+        context_direction = str(context.get("direction") or "").upper().strip()
+        risk = context.get("entry_risk") if isinstance(context.get("entry_risk"), dict) else {}
+        allowed, gate_reason = usa_can_enter_after_exit(
+            state, direction, context_key, context_source,
+            signal_timestamp=context.get("signal_timestamp"),
+        )
+        if (
+            not allowed or context_direction != direction
+            or str(risk.get("status") or "").upper() != "ALLOW"
+            or not bool(risk.get("allowed"))
+        ):
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    "USA_FINAL_ENTRY_GATE_BLOCK",
+                    "🛡️ [USA ENTRY GATE] 신규 진입 최종 차단 " +
+                    f"| direction={direction} | state={state.get('state')} " +
+                    f"| state_check={gate_reason} | risk={risk.get('status') or 'MISSING'} " +
+                    f"| signal={context_key or 'MISSING'}",
+                    interval_sec=30,
+                )
+            return False
     _flash_guard_prefix = "kor" if mode == "KOR" else "usa"
     _flash_active = bool(
         market_state.get(f"{_flash_guard_prefix}_flash_crash_active")
@@ -3057,6 +3122,17 @@ def _market_regime_try_buy(
     accepted_or_pending = bool(submitted or isinstance(position, dict) or isinstance(pending, dict))
     if accepted_or_pending:
         market_state["last_trade_direction"] = direction
+        if str(mode or "").upper().strip() == "USA":
+            context = market_state.get("usa_active_entry_context") or {}
+            usa_state = usa_record_entry_pending(
+                market_state.get("usa_position_state"), direction,
+                str(context.get("signal_key") or signal_key),
+            )
+            usa_state["state"] = HOLD_SOXL if direction == "BULLISH" else HOLD_SOXS
+            usa_state["held_ticker"] = ticker
+            usa_state["requires_fresh_entry"] = False
+            usa_state["exit_pending"] = False
+            market_state["usa_position_state"] = usa_state
         market_state["pending_initial_direction"] = ""
         market_state["pending_flip_direction"] = ""
         market_state["last_trade_at"] = now_kst.isoformat(timespec="seconds")
@@ -3516,7 +3592,56 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         pending_flip = ""
         _market_regime_state_save()
 
-    # An opposite direction is completed only after SELL -> verified flat -> BUY.
+    # USA reversals are SELL -> verified flat -> CASH_WAIT. A new, independent
+    # strategy event must later pass the shared entry-risk gate before another BUY.
+    if pending_flip in ("BULLISH", "BEARISH") and mode == "USA":
+        if isinstance(position, dict):
+            ticker = str(position.get("ticker") or "").upper().strip()
+            market_state["usa_position_state"] = usa_prepare_exit(
+                market_state.get("usa_position_state"),
+                held_ticker=ticker,
+                signal_key=str(result.get("data_key") or source_key),
+                source_key=source_key,
+                source_time=usa_source_timestamp(source_key),
+                reason=str(market_state.get("pending_flip_reason") or "USA_DIRECTION_REVERSAL"),
+                now_timestamp=now_kst.timestamp(),
+            )
+            _decision_engine_process_exit(
+                mode, ticker,
+                str(market_state.get("pending_flip_reason") or "Decision Engine 추세 반전"),
+                now_kst,
+            )
+            _market_regime_state_save()
+            return False
+        reconciler = globals().get("_market_regime_usa_reconcile_position_state")
+        if callable(reconciler):
+            reconciler(now_kst=now_kst, source_key=source_key)
+            refreshed_state = _market_regime_market_state("USA", session_date)
+            if isinstance(refreshed_state, dict):
+                market_state = refreshed_state
+        # The order ledger alone never authorizes CASH_WAIT. The reconciler above
+        # must verify both SOXL and SOXS are zero from a fresh KIS snapshot.
+        if str((market_state.get("usa_position_state") or {}).get("state") or "").upper() != CASH_WAIT:
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
+            market_state["pending_initial_direction"] = ""
+            _market_regime_state_save()
+            return False
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        market_state["last_trade_direction"] = ""
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        log_event_keepalive(
+            "USA_CASH_WAIT_AFTER_EXIT",
+            "⏸️ [USA POSITION] 기존 포지션 청산·잔고 0주 확인 — CASH_WAIT " +
+            "| 반대 ETF 자동매수 금지 | 새로운 독립 진입 신호 대기",
+            interval_sec=60,
+        )
+        _market_regime_state_save()
+        return False
+
     if pending_flip in ("BULLISH", "BEARISH"):
         if isinstance(position, dict):
             ticker = str(position.get("ticker") or "").upper().strip()
@@ -4290,7 +4415,7 @@ def _market_regime_kor_result(now_kst, market):
 
 
 def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recovering=False):
-    """Sell the adverse ETF, verify the real account is flat, then buy its inverse."""
+    """Apply market protection; USA is liquidation-only, KOR keeps its existing pair flow."""
     mode = str(mode or "").upper().strip()
     prefix = "kor" if mode == "KOR" else "usa"
     if mode not in ("KOR", "USA"):
@@ -4386,7 +4511,44 @@ def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recoveri
         )
         return "회복 및 양쪽 잔고 0주 확인 — 3분 후 일반 매매 재개"
 
-    # An old adverse ETF must be fully sold before the inverse ETF can be bought.
+    # USA protective flash-crash handling is liquidation-only. KOR keeps its
+    # existing inverse-pair policy, but USA must wait for a fresh STR/RAPID entry.
+    if mode == "USA":
+        if isinstance(position, dict) and ticker == sell_ticker and held_direction == sell_direction:
+            source_key = str(market_state.get(f"{prefix}_flash_crash_last_source_key") or "FLASH_CRASH")
+            market_state["usa_position_state"] = usa_prepare_exit(
+                market_state.get("usa_position_state"), held_ticker=ticker,
+                signal_key=f"USA_FLASH_EXIT:{market_direction}:{source_key}",
+                source_key=source_key, source_time=usa_source_timestamp(source_key),
+                reason=f"USA_FLASH_CRASH:{market_direction}", now_timestamp=now_kst.timestamp(),
+            )
+            _decision_engine_process_exit(
+                mode, ticker, f"USA_FLASH_CRASH:{market_direction}:{source_key}", now_kst
+            )
+            _market_regime_state_save()
+            return f"{sell_ticker} 청산만 요청 — 실제 잔고 0주 확인 후 CASH_WAIT"
+        if isinstance(position, dict):
+            return f"{ticker or '기존 포지션'} 관리 중 — USA 반대 ETF 자동매수 금지"
+        if sell_qty > 0 or buy_qty > 0:
+            return (
+                f"잔고 상태 확인 필요 — {sell_ticker}={sell_qty}주, {buy_ticker}={buy_qty}주; "
+                "신규 진입 보류"
+            )
+        usa_state = usa_reconcile_position(
+            market_state.get("usa_position_state"), None,
+            source_key=str(market_state.get(f"{prefix}_flash_crash_last_source_key") or ""),
+            now_timestamp=now_kst.timestamp(),
+        )
+        usa_state["broker_flat_verified_at"] = now_kst.timestamp()
+        market_state["usa_position_state"] = usa_state
+        market_state["last_trade_direction"] = ""
+        market_state["last_vertex_entry_direction"] = ""
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        _market_regime_state_save()
+        return "CASH_WAIT — 급변 방어 종료, 새로운 독립 STR/RAPID 진입 신호 대기"
+
+    # An old adverse KOR ETF must be fully sold before the inverse ETF can be bought.
     if isinstance(position, dict):
         if ticker == sell_ticker and held_direction == sell_direction:
             _decision_engine_process_exit(
@@ -4956,7 +5118,7 @@ def _market_regime_notify_usa_rapid_move(rapid_move, now_kst=None):
         "• 처리: 해당 방향 전용 엔진의 급변 신호를 중간 제어 장치가 순서에 맞게 채택했습니다.",
         f"• 중간 제어장치: {USA_VERTEX_COORDINATOR_ID} | 다음 허용 신호: {next_allowed_direction}",
         "• 반대 방향 엔진은 이 급변으로 신호를 만들지 않으며, 다음 신호는 반대 엔진만 허용됩니다.",
-        "• /auto on: 채택된 방향 신호만 기존 SELL→잔고 0 확인→반대 ETF BUY 검증 경로로 전달합니다.",
+        "• USA /auto on: 보유 ETF 청산 후 실제 양쪽 잔고 0주 확인 시 CASH_WAIT, 이후 독립 신규 신호만 진입 검사합니다.",
         "• /auto off: 신호·알림 기록만 수행하며 실제 주문은 하지 않습니다. 기존 세션·잔고·미체결·위험 보호는 유지합니다.",
     ])
     sender = globals().get("send_telegram_message")
@@ -5082,8 +5244,11 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
 
 
 
-def _market_regime_usa_str_make_trade_signal(event, source_key, latest_price=None, wait_reason=""):
-    """Translate one confirmed STR event into SnowBall's platform-neutral trade contract."""
+def _market_regime_usa_str_make_trade_signal(
+    event, source_key, latest_price=None, wait_reason="",
+    probability_result=None, probability_gate=None,
+):
+    """Translate one STR event and its SOXL-only PROB gate into the trade contract."""
     if not isinstance(event, dict):
         reason = str(wait_reason or "STR V1.1 신규 방향 신호 대기")
         return make_strategy_signal(
@@ -5162,15 +5327,88 @@ def _market_regime_usa_str_make_trade_signal(event, source_key, latest_price=Non
         evidence={
             "summary": f"STR V1.1 {previous_direction} → {direction} | {event.get('event_type') or 'CONFIRMED'}",
             "observations": [observation],
-            "confirmation": "완료 5분봉 추세 필터 + 완료 1분봉 눌림/돌파 또는 실패 반등 확인",
+            "confirmation": (
+                "완료 5분봉 추세 필터 + 완료 1분봉 눌림/돌파 또는 실패 반등 확인; "
+                "PROB는 신규 진입만 제한하고 반대 구조 청산에는 적용하지 않음"
+            ),
+            "probability": dict(probability_result) if isinstance(probability_result, dict) else {},
+            "probability_gate": dict(probability_gate) if isinstance(probability_gate, dict) else {
+                "allowed": False, "status": "DATA_WAIT",
+                "reason": "PROB 확률 데이터 없음 — 신규 진입 차단",
+            },
         },
     )
 
 
+def _market_regime_usa_str_probability_snapshot(now_ts=None, bar_reader=None):
+    """Return cached SOXL-only PROB estimates from completed minute bars."""
+    try:
+        reader = bar_reader if callable(bar_reader) else globals().get(
+            "_symbol_market_db_get_bars"
+        )
+        if not callable(reader):
+            raise RuntimeError("SOXL SQLite minute-bar reader unavailable")
+        current_ts = _safe_float(now_ts, time.time())
+        rows = reader(
+            "SOXL", 1, max_bars=6000, now_ts=current_ts, cycle_key=None
+        )
+        selected = {}
+        for row in list(rows or []):
+            if not isinstance(row, dict):
+                continue
+            stamp = _safe_float(row.get("timestamp"), 0.0)
+            close = _safe_float(row.get("close"), 0.0)
+            if stamp <= 0.0 or stamp + 60.0 > current_ts or close <= 0.0:
+                continue
+            selected[int(stamp)] = dict(row)
+        bars = [selected[key] for key in sorted(selected)]
+        latest_timestamp = (
+            _safe_float(bars[-1].get("timestamp"), 0.0) if bars else 0.0
+        )
+        signature = (
+            int(latest_timestamp),
+            len(bars),
+            int(_safe_float(bars[0].get("timestamp"), 0.0)) if bars else 0,
+        )
+        cache = globals().get("USA_STR_PROBABILITY_CACHE")
+        if (
+            isinstance(cache, dict)
+            and tuple(cache.get("signature") or ()) == signature
+            and isinstance(cache.get("result"), dict)
+        ):
+            return dict(cache["result"])
+        from str_probability_engine import evaluate_str_probabilities
+        result = evaluate_str_probabilities(bars)
+        result["source"] = "SOXL_KIS_COMPLETED_1M_ONLY"
+        result["bar_count"] = len(bars)
+        if isinstance(cache, dict):
+            cache.clear()
+            cache.update({
+                "signature": signature,
+                "result": dict(result),
+            })
+        return result
+    except Exception as exc:
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_STR_PROBABILITY_ERROR",
+                f"⚠️ [USA STR+PROB] 계산 실패 | {type(exc).__name__}: {str(exc)[:160]}",
+                interval_sec=180,
+            )
+        return {
+            "engine": "STR_PROBABILITY_V1",
+            "status": "DATA_WAIT",
+            "reason": f"PROB 계산 오류({type(exc).__name__})",
+            "probabilities": {},
+            "horizons": {},
+        }
+
+
 def _market_regime_usa_steady_trend_reversal_snapshot(
-    snapshot, now_kst=None, suppress_signals=False, allow_trade_signals=True
+    snapshot, now_kst=None, allow_trade_signals=True
 ):
-    """Always observe STR V1.1; queue actionable events only while AUTO2 is ON."""
+    """Always observe STR V1.1; only queue executable events while AUTO is ON."""
     now_kst = _as_kst_datetime(now_kst)
     now_ts = now_kst.timestamp()
     session = get_usa_session(now_kst)
@@ -5235,8 +5473,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
 
     previous_state = market_state.get("usa_steady_trend_reversal_v1_state")
     if (
-        suppress_signals
-        or not isinstance(previous_state, dict)
+        not isinstance(previous_state, dict)
         or str(previous_state.get("cycle_key") or "") != str(cycle_key or "")
     ):
         previous_state = {}
@@ -5291,11 +5528,17 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
     if price <= 0:
         return _wait("SOXL 현재가 조회 불가", source_key=source_key, count=len(bars_1m), age=round(age, 1), state_direction=previous_direction)
 
+    # PROB is trained from completed SOXL minutes only. It has no SOXX or
+    # sub-minute lead/latency input and is cached until the next completed bar.
+    probability_result = _market_regime_usa_str_probability_snapshot(
+        now_ts=now_ts, bar_reader=bar_reader
+    )
+
     observation = analyze_steady_trend_reversal_v1(
         bars_1m,
         state=previous_state,
         source_key=source_key,
-        bootstrap=bool(suppress_signals or not previous_state.get("initialized")),
+        bootstrap=bool(not previous_state.get("initialized")),
     )
     next_state = observation.get("state")
     previous_watermark = _safe_float(previous_state.get("last_processed_timestamp"), 0.0)
@@ -5315,10 +5558,17 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         # Observer mode advances STR's model state but discards all actionable queues.
         pending_events = []
         market_state.pop("usa_str_pending_events", None)
+    from str_probability_engine import evaluate_probability_gate
     for event in new_events:
         event_key = str(event.get("signal_key") or "").strip()
+        event_direction = str(event.get("direction") or "").upper().strip()
+        event_with_probability = dict(event)
+        event_with_probability["probability"] = dict(probability_result)
+        event_with_probability["probability_gate"] = evaluate_probability_gate(
+            probability_result, event_direction
+        )
         if allow_trade_signals and event_key and event_key not in pending_keys:
-            pending_events.append(dict(event))
+            pending_events.append(event_with_probability)
             pending_keys.add(event_key)
         if event_key and event_key != str(market_state.get("last_usa_str_snapshot_log_key") or ""):
             logger = globals().get("log_to_file")
@@ -5326,7 +5576,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
                 prefix = (
                     "🧭 [USA] [STR V1.1] [CONFIRMED SIGNAL] "
                     if allow_trade_signals else
-                    "👁️ [USA] [STR V1.1] [OBSERVATION ONLY — AUTO2 OFF] "
+                    "👁️ [USA] [STR V1.1] [OBSERVATION ONLY — AUTO OFF] "
                 )
                 logger(
                     prefix
@@ -5351,13 +5601,32 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
     pending_event = pending_events[0] if allow_trade_signals and pending_events else (new_events[0] if new_events else None)
     signal_direction = str(pending_event.get("direction") or "").upper().strip() if pending_event else ""
     previous_event_direction = str(pending_event.get("previous_direction") or "WAIT").upper().strip() if pending_event else ""
+    from str_probability_engine import evaluate_probability_gate
+    probability_gate = (
+        evaluate_probability_gate(probability_result, signal_direction)
+        if signal_direction in {"BULLISH", "BEARISH"}
+        else {
+            "allowed": False,
+            "status": "WAIT",
+            "direction": signal_direction,
+            "reason": "STR 방향 진입 신호 대기",
+        }
+    )
     trade_signal = _market_regime_usa_str_make_trade_signal(
         pending_event,
         source_key,
         latest_price=_safe_float(latest.get("close"), price),
         wait_reason=str(observation.get("reason") or "STR V1.1 신규 신호 대기"),
+        probability_result=probability_result,
+        probability_gate=probability_gate,
     )
     entry_key = str((trade_signal.get("entry") or {}).get("signal_key") or "") if isinstance(trade_signal, dict) else ""
+    entry_risk = (
+        evaluate_usa_entry_risk(
+            bars_1m, signal_direction, now_ts=now_ts
+        )
+        if signal_direction in {"BULLISH", "BEARISH"} else None
+    )
     adapter_meta = {
         "new_vertex": bool(pending_event),
         "bootstrap": False,
@@ -5389,8 +5658,11 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         "soxl_completed_1m_count": len(bars_1m),
         "soxl_completed_1m_age_sec": round(age, 1),
         "trade_signal": trade_signal,
+        "entry_risk": entry_risk,
         "vertex": adapter_meta,
         "steady_trend_reversal_v1": {key: value for key, value in observation.items() if key != "state"},
+        "probability": probability_result,
+        "probability_gate": probability_gate,
         "evaluated": str(observation.get("status") or "").upper() != "DUPLICATE_BAR",
         "duplicate_bar": str(observation.get("status") or "").upper() == "DUPLICATE_BAR",
         "observation_only": not bool(allow_trade_signals),
@@ -5446,6 +5718,10 @@ def _market_regime_usa_rapid_move_snapshot(now_kst=None):
         "completed_1m_count": len(bars),
         "latest_completed_1m_timestamp": _safe_float(bars[-1].get("timestamp"), 0.0) if bars else 0.0,
         "latest_completed_1m_close": _safe_float(bars[-1].get("close"), 0.0) if bars else 0.0,
+        "entry_risk_by_direction": {
+            "BULLISH": evaluate_usa_entry_risk(bars, "BULLISH", now_ts=now_ts),
+            "BEARISH": evaluate_usa_entry_risk(bars, "BEARISH", now_ts=now_ts),
+        },
     })
     result["priority_hold"] = str(result.get("category") or "").upper() in {
         "RAPID_DOWN", "RAPID_UP", "MIXED"
@@ -5454,13 +5730,14 @@ def _market_regime_usa_rapid_move_snapshot(now_kst=None):
 
 
 def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None, allow_trade_signals=True):
-    """Always observe RAPID; queue a trade contract only while AUTO1 is ON."""
+    """Observe RAPID continuously; require one next completed bar before opposite-side entry."""
     rapid = dict(rapid_move) if isinstance(rapid_move, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
     _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
     state = _market_regime_market_state("USA", session_date)
     if not isinstance(state, dict):
         return None
+
     process_start_ts = _safe_float(globals().get("USA_RAPID_PROCESS_START_TS"), 0.0)
     saved_process_start = _safe_float(state.get("usa_rapid_process_start_timestamp"), 0.0)
     process_restarted = bool(
@@ -5468,153 +5745,519 @@ def _market_regime_usa_rapid_move_strategy_signal(rapid_move, now_kst=None, allo
         and (saved_process_start <= 0.0 or abs(saved_process_start - process_start_ts) >= 0.5)
     )
     if process_restarted:
-        # Never replay a rapid shock first observed before this process started.
+        # A restart must never turn a pre-restart reversal candidate into a delayed order.
         state.pop("usa_rapid_pending_events", None)
+        state.pop("usa_rapid_reversal_candidate", None)
         state["usa_rapid_move_active_direction"] = ""
         state["usa_rapid_move_active_source_key"] = ""
         state["usa_rapid_process_start_timestamp"] = process_start_ts
+
     category = str(rapid.get("category") or "DATA_WAIT").upper().strip()
     cycle_key = str(rapid.get("cycle_key") or "").strip()
     saved_cycle = str(state.get("usa_rapid_cycle_key") or "").strip()
     if cycle_key and saved_cycle and cycle_key != saved_cycle:
         state.pop("usa_rapid_pending_events", None)
+        state.pop("usa_rapid_reversal_candidate", None)
         state["usa_rapid_move_active_direction"] = ""
     if cycle_key:
         state["usa_rapid_cycle_key"] = cycle_key
+
+    changed = bool(process_restarted or (cycle_key and cycle_key != saved_cycle))
     pending = state.get("usa_rapid_pending_events")
-    pending = [dict(x) for x in pending if isinstance(x, dict)] if isinstance(pending, list) else []
-    if not allow_trade_signals:
-        # Keep detector state current, but never retain orders observed while AUTO1 was OFF.
+    pending = [dict(item) for item in pending if isinstance(item, dict)] if isinstance(pending, list) else []
+    if not allow_trade_signals and (pending or state.get("usa_rapid_pending_events") is not None):
+        # AUTO1 OFF cannot retain an executable order.
         pending = []
         state.pop("usa_rapid_pending_events", None)
-    keys = {str(x.get("signal_key") or "") for x in pending}
+        changed = True
+
     active = str(state.get("usa_rapid_move_active_direction") or "").upper()
+    if active not in {"BULLISH", "BEARISH"}:
+        active = ""
     new_event = None
-    if category == "NORMAL":
-        state["usa_rapid_move_active_direction"] = ""
-    elif category in {"RAPID_UP", "RAPID_DOWN"} and bool(rapid.get("confirmed")):
+    confirmed_candidate_event = None
+    exit_only_candidate = None
+    candidate = state.get("usa_rapid_reversal_candidate")
+    if not isinstance(candidate, dict):
+        candidate = None
+
+    current_ts = _safe_float(
+        rapid.get("latest_completed_1m_timestamp") or rapid.get("timestamp"), 0.0
+    )
+    current_close = _safe_float(
+        rapid.get("latest_completed_1m_close") or rapid.get("price"), None
+    )
+
+    # If AUTO1 is switched OFF while a candidate is pending, irrevocably downgrade
+    # that candidate to observation-only. Turning AUTO1 back ON cannot replay it.
+    if candidate is not None and not allow_trade_signals and bool(candidate.get("trade_authorized")):
+        candidate["trade_authorized"] = False
+        state["usa_rapid_reversal_candidate"] = candidate
+        changed = True
+
+    candidate_resolved = False
+    candidate_confirmed = False
+    candidate_cancel_reason = ""
+    if candidate is not None:
+        candidate_ts = _safe_float(candidate.get("timestamp"), 0.0)
+        candidate_close = _safe_float(candidate.get("close"), None)
+        delta_sec = current_ts - candidate_ts if current_ts > 0.0 and candidate_ts > 0.0 else 0.0
+        if delta_sec > 0.0:
+            candidate_resolved = True
+            if 0.0 < delta_sec <= 90.0 and current_close is not None and candidate_close is not None:
+                candidate_direction = str(candidate.get("direction") or "").upper()
+                continuation_pct = (
+                    (current_close / candidate_close - 1.0) * 100.0
+                    if candidate_close else 0.0
+                )
+                minimum_continuation_pct = max(
+                    0.0,
+                    _safe_float(
+                        globals().get("USA_RAPID_REVERSAL_CONFIRM_MIN_PCT"), 0.10
+                    ),
+                )
+                candidate_confirmed = (
+                    continuation_pct <= -minimum_continuation_pct
+                    if candidate_direction == "BEARISH"
+                    else continuation_pct >= minimum_continuation_pct
+                )
+                if candidate_confirmed:
+                    confirmed_candidate_event = dict(candidate)
+                    confirmed_candidate_event.update({
+                        "event_type": "RAPID_MOVE",
+                        "reversal_confirmed": True,
+                        "confirmation_timestamp": current_ts,
+                        "confirmation_close": current_close,
+                        "confirmation_change_pct": continuation_pct,
+                        "confirmation_min_change_pct": minimum_continuation_pct,
+                        "reason": (
+                            f"{candidate.get('reason') or 'RAPID 반대 급변'} | "
+                            f"다음 완료 1분봉 종가 {current_close:.4f}가 "
+                            f"후보봉 종가 {candidate_close:.4f}보다 "
+                            f"{'낮아' if candidate_direction == 'BEARISH' else '높아'} "
+                            "반대 방향 지속 확인"
+                        ),
+                    })
+                else:
+                    candidate_cancel_reason = (
+                        "다음 완료 1분봉 종가가 후보 방향으로 이어지지 않음"
+                    )
+            else:
+                candidate_cancel_reason = (
+                    f"다음 완료 1분봉 데이터 공백/시간 초과(delta={delta_sec:.0f}s)"
+                )
+            state.pop("usa_rapid_reversal_candidate", None)
+            changed = True
+        elif (
+            candidate_ts > 0.0
+            and now_kst.timestamp() - (candidate_ts + 60.0) > 180.0
+        ):
+            candidate_resolved = True
+            candidate_cancel_reason = "반전 확인봉 지연 — 후보 만료"
+            state.pop("usa_rapid_reversal_candidate", None)
+            changed = True
+
+    if candidate_resolved and candidate_confirmed and confirmed_candidate_event is not None:
+        active = str(confirmed_candidate_event.get("direction") or "").upper()
+        state["usa_rapid_move_active_direction"] = active
+        state["usa_rapid_move_active_source_key"] = str(
+            confirmed_candidate_event.get("source_key") or ""
+        )
+        candidate_authorized = bool(confirmed_candidate_event.get("trade_authorized"))
+        if allow_trade_signals and candidate_authorized:
+            signal_key = str(confirmed_candidate_event.get("signal_key") or "")
+            if signal_key == str(state.get("last_usa_rapid_accepted_signal_key") or ""):
+                confirmed_candidate_event = None
+            elif signal_key and signal_key not in {
+                str(item.get("signal_key") or "") for item in pending
+            }:
+                pending.append(dict(confirmed_candidate_event))
+                state["last_usa_rapid_signal_key"] = signal_key
+                state["usa_rapid_pending_events"] = pending[-50:]
+        log_prefix = (
+            "🚨 [USA] [RAPID MOVE] [REVERSAL CONFIRMED] "
+            if allow_trade_signals and candidate_authorized
+            else "👁️ [USA] [RAPID MOVE] [OBSERVATION ONLY — REVERSAL CONFIRMED] "
+        )
+        logger = globals().get("log_to_file")
+        if confirmed_candidate_event is not None and callable(logger):
+            logger(
+                f"{log_prefix}{confirmed_candidate_event.get('direction')} | "
+                f"candidate={confirmed_candidate_event.get('move_pct', 0.0):+.2f}% "
+                f"| next_close={current_close:.4f} | {confirmed_candidate_event.get('reason')}"
+            )
+        changed = True
+    elif candidate_resolved and candidate is not None:
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            logger(
+                "⏸️ [USA] [RAPID MOVE] [REVERSAL CANCELLED] "
+                f"{candidate.get('direction')} | {candidate_cancel_reason} "
+                "| 기존 반대 ETF 매수는 취소하고 다음 급변 신호 대기"
+            )
+        changed = True
+        if category == "NORMAL":
+            active = ""
+            state["usa_rapid_move_active_direction"] = ""
+
+    # Start a new event only when no prior reversal candidate was resolved on this bar.
+    if (
+        not candidate_resolved
+        and candidate is None
+        and category in {"RAPID_UP", "RAPID_DOWN"}
+        and bool(rapid.get("confirmed"))
+    ):
         direction = str(rapid.get("direction") or "").upper()
         if direction in {"BULLISH", "BEARISH"} and direction != active:
             stamp = _safe_float(rapid.get("timestamp") or rapid.get("latest_completed_1m_timestamp"), 0.0)
             key = f"{USA_RAPID_MOVE_V1_ID}:{int(stamp)}:{direction}"
-            previous = str(state.get("last_trade_direction") or state.get("last_confirmed_direction") or "WAIT").upper()
+            previous = active
+            if previous not in {"BULLISH", "BEARISH"}:
+                previous = str(
+                    state.get("last_trade_direction")
+                    or state.get("last_confirmed_direction")
+                    or "WAIT"
+                ).upper()
             if previous not in {"BULLISH", "BEARISH"}:
                 previous = "WAIT"
             ticker = "SOXL" if direction == "BULLISH" else "SOXS"
-            new_event = {
-                "direction": direction, "previous_direction": previous,
-                "signal_key": key, "timestamp": stamp, "entry_ticker": ticker,
+            event = {
+                "direction": direction,
+                "previous_direction": previous,
+                "signal_key": key,
+                "timestamp": stamp,
+                "source_key": str(rapid.get("source_key") or ""),
+                "entry_ticker": ticker,
                 "event_type": "RAPID_MOVE",
                 "reason": str(rapid.get("reason") or "SOXL 급등락 신호 확정"),
                 "horizon_minutes": int(_safe_float(rapid.get("horizon_minutes"), 0.0)),
                 "threshold_pct": _safe_float(rapid.get("threshold_pct"), 0.0),
                 "move_pct": _safe_float(rapid.get("move_pct"), 0.0),
+                "close": current_close,
             }
             state["usa_rapid_move_active_direction"] = direction
             state["usa_rapid_move_active_source_key"] = str(rapid.get("source_key") or "")
             state["last_usa_rapid_observed_signal_key"] = key
-            if allow_trade_signals:
-                if key == str(state.get("last_usa_rapid_accepted_signal_key") or ""):
-                    new_event = None
-                elif key not in keys:
-                    pending.append(new_event)
-                state["last_usa_rapid_signal_key"] = key
+            active = direction
+            changed = True
+
+            candidate = dict(event)
+            candidate.update({
+                "event_type": "RAPID_REVERSAL_CANDIDATE",
+                "trade_authorized": bool(allow_trade_signals),
+                "started_at": now_kst.isoformat(timespec="seconds"),
+            })
+            state["usa_rapid_reversal_candidate"] = candidate
+            if previous in {"BULLISH", "BEARISH"} and previous != direction:
+                # On a true reversal, request the held-side SELL first. The opposite
+                # BUY remains blocked until the next completed 1m close follows through.
+                pending = []
+                state.pop("usa_rapid_pending_events", None)
+                exit_only_candidate = dict(candidate)
+                log_prefix = (
+                    "🚨 [USA] [RAPID MOVE] [REVERSAL CANDIDATE] "
+                    if allow_trade_signals
+                    else "👁️ [USA] [RAPID MOVE] [OBSERVATION ONLY — REVERSAL CANDIDATE] "
+                )
+                detail = "기존 방향 매도 우선, 반대 ETF 매수는 다음 완료 1분봉 확인 후"
+            else:
+                # The first shock is also a candidate, never a chase BUY on its
+                # own. Wait for one contiguous completed bar in the same direction.
+                log_prefix = (
+                    "🚨 [USA] [RAPID MOVE] [ENTRY CANDIDATE] "
+                    if allow_trade_signals
+                    else "👁️ [USA] [RAPID MOVE] [OBSERVATION ONLY — ENTRY CANDIDATE] "
+                )
+                detail = "급변 직후 추격 매수 금지 — 다음 완료 1분봉 지속성 확인 후 진입"
             logger = globals().get("log_to_file")
-            if new_event is not None and callable(logger):
-                prefix = (
-                    "🚨 [USA] [RAPID MOVE] [CONFIRMED SIGNAL] "
-                    if allow_trade_signals else
-                    "👁️ [USA] [RAPID MOVE] [OBSERVATION ONLY — AUTO1 OFF] "
-                )
+            if callable(logger):
                 logger(
-                    f"{prefix}{direction} | {new_event['horizon_minutes']}m "
-                    f"{new_event['move_pct']:+.2f}% | threshold=±{new_event['threshold_pct']:.2f}% "
-                    f"| {new_event['reason']}"
+                    f"{log_prefix}{direction} | previous={previous} "
+                    f"| {event['horizon_minutes']}m {event['move_pct']:+.2f}% "
+                    f"| {detail}"
                 )
+
+    if category == "NORMAL" and candidate is None and not candidate_confirmed:
+        active = ""
+        state["usa_rapid_move_active_direction"] = ""
+        changed = True
+
     pending = pending[-50:]
     if allow_trade_signals:
-        state["usa_rapid_pending_events"] = pending
-    if new_event or category == "NORMAL" or cycle_key != saved_cycle or process_restarted:
+        if pending:
+            state["usa_rapid_pending_events"] = pending
+        else:
+            state.pop("usa_rapid_pending_events", None)
+    elif pending or state.get("usa_rapid_pending_events") is not None:
+        pending = []
+        state.pop("usa_rapid_pending_events", None)
+        changed = True
+
+    if changed:
         _market_regime_state_save()
 
-    event = pending[0] if allow_trade_signals and pending else (new_event if not allow_trade_signals else None)
-    direction = str(event.get("direction") or "").upper() if event else (
-        str(rapid.get("direction") or "").upper()
-        if category in {"RAPID_UP", "RAPID_DOWN"} else "WAIT"
-    )
-    if direction not in {"BULLISH", "BEARISH"}:
+    candidate_waiting = isinstance(state.get("usa_rapid_reversal_candidate"), dict)
+    is_exit_only = exit_only_candidate is not None
+    if is_exit_only:
+        event = exit_only_candidate
+    elif candidate_waiting:
+        event = None
+    elif confirmed_candidate_event is not None:
+        candidate_authorized = bool(confirmed_candidate_event.get("trade_authorized"))
+        event = (
+            pending[0]
+            if allow_trade_signals and candidate_authorized and pending
+            else None
+        )
+    elif new_event is not None:
+        event = pending[0] if allow_trade_signals and pending else (
+            new_event if not allow_trade_signals else None
+        )
+    else:
+        event = pending[0] if allow_trade_signals and pending else None
+
+    category_direction = str(rapid.get("direction") or "").upper()
+    if is_exit_only or candidate_waiting:
         direction = "WAIT"
-    ts = _safe_float(rapid.get("latest_completed_1m_timestamp") or rapid.get("timestamp"), 0.0)
+    elif event:
+        direction = str(event.get("direction") or "").upper()
+    else:
+        direction = (
+            category_direction
+            if category in {"RAPID_UP", "RAPID_DOWN"}
+            else "WAIT"
+        )
+    if direction not in {"BULLISH", "BEARISH", "WAIT"}:
+        direction = "WAIT"
+
+    ts = _safe_float(
+        rapid.get("latest_completed_1m_timestamp") or rapid.get("timestamp"), 0.0
+    )
     source_key = f"RAPID:SOXL:1m:{int(ts)}" if ts > 0 else ""
-    price = _safe_float(rapid.get("latest_completed_1m_close") or rapid.get("price"), None)
-    reason = str(event.get("reason") if event else rapid.get("reason") or "RAPID 신호 대기")
-    key = str(event.get("signal_key") or "") if event else ""
+    price = _safe_float(
+        rapid.get("latest_completed_1m_close") or rapid.get("price"), None
+    )
+    if is_exit_only:
+        reason = (
+            f"{event.get('reason') or 'RAPID 반대 급변'} | "
+            "반전 후보: 기존 보유 ETF 우선 매도, 다음 완료 1분봉 확인 대기"
+        )
+    elif candidate_waiting:
+        waiting_candidate = state.get("usa_rapid_reversal_candidate") or {}
+        reason = (
+            f"{waiting_candidate.get('direction')} 반전 후보 확인 대기 | "
+            "다음 완료 1분봉 종가가 후보 방향으로 이어져야 신규 진입"
+        )
+    elif candidate_resolved and candidate_cancel_reason:
+        reason = f"RAPID 반전 후보 취소 | {candidate_cancel_reason}"
+    else:
+        reason = str(event.get("reason") if event else rapid.get("reason") or "RAPID 신호 대기")
+
     event_direction = str(event.get("direction") or "").upper() if event else ""
     ticker = str(event.get("entry_ticker") or "").upper() if event else ""
     previous = str(event.get("previous_direction") or "WAIT").upper() if event else "WAIT"
-    if event:
-        exits = {
-            "BULLISH": {"triggered": event_direction == "BEARISH",
-                        "signal_direction": event_direction if event_direction == "BEARISH" else "",
-                        "signal_key": key, "reason_code": "RAPID_MOVE_REVERSAL" if event_direction == "BEARISH" else "",
-                        "reason": reason if event_direction == "BEARISH" else ""},
-            "BEARISH": {"triggered": event_direction == "BULLISH",
-                        "signal_direction": event_direction if event_direction == "BULLISH" else "",
-                        "signal_key": key, "reason_code": "RAPID_MOVE_REVERSAL" if event_direction == "BULLISH" else "",
-                        "reason": reason if event_direction == "BULLISH" else ""},
-        }
-        ready = bool(rapid.get("ready") and category not in {"MIXED", "DATA_WAIT"})
-        contract = make_strategy_signal(
-            market="USA", strategy_id=USA_RAPID_MOVE_V1_ID, source_key=source_key,
-            status="READY" if ready else "WAIT",
-            entry={"direction": event_direction if ready else "",
-                   "ticker": ticker if ready else "", "signal_key": key if ready else "",
-                   "reason_code": "RAPID_MOVE", "reason": reason},
-            exit_by_direction=exits, reason=reason,
-            evidence={
-                "summary": f"RAPID MOVE {previous} → {event_direction}",
-                "observations": [{
-                    "symbol": "SOXL", "structure": category, "price": price, "currency": "$",
-                    "levels": {"1m_pct": _safe_float(rapid.get("change_1m_pct"), 0.0),
-                               "2m_pct": _safe_float(rapid.get("change_2m_pct"), 0.0),
-                               "3m_pct": _safe_float(rapid.get("change_3m_pct"), 0.0)},
-                }],
-                "confirmation": (
+    key = str(event.get("signal_key") or "") if event else ""
+    exits = {
+        "BULLISH": {
+            "triggered": event_direction == "BEARISH",
+            "signal_direction": event_direction if event_direction == "BEARISH" else "",
+            "signal_key": key,
+            "reason_code": "RAPID_MOVE_REVERSAL" if event_direction == "BEARISH" else "",
+            "reason": reason if event_direction == "BEARISH" else "",
+        },
+        "BEARISH": {
+            "triggered": event_direction == "BULLISH",
+            "signal_direction": event_direction if event_direction == "BULLISH" else "",
+            "signal_key": key,
+            "reason_code": "RAPID_MOVE_REVERSAL" if event_direction == "BULLISH" else "",
+            "reason": reason if event_direction == "BULLISH" else "",
+        },
+    }
+
+    initial_observation_only = bool(new_event is not None and not allow_trade_signals)
+    actionable_confirmed_event = bool(
+        event is not None
+        and not is_exit_only
+        and not candidate_waiting
+        and (
+            (confirmed_candidate_event is not None and allow_trade_signals
+             and bool(confirmed_candidate_event.get("trade_authorized")))
+            or (confirmed_candidate_event is None and (allow_trade_signals or initial_observation_only))
+        )
+    )
+    exit_only_ready = bool(is_exit_only and rapid.get("ready"))
+    signal_ready = bool(
+        exit_only_ready
+        or (actionable_confirmed_event and rapid.get("ready"))
+    )
+
+    if signal_ready:
+        if is_exit_only:
+            entry = {
+                "direction": "",
+                "ticker": "",
+                "signal_key": "",
+                "reason_code": "RAPID_REVERSAL_CANDIDATE_EXIT",
+                "reason": reason,
+            }
+            confirmation = (
+                "RAPID 반대 급변 1차 감지 — 기존 보유 ETF 매도 우선, "
+                "반대 ETF 신규 매수는 다음 완료 1분봉 확인 후"
+            )
+            summary = f"RAPID REVERSAL CANDIDATE {previous} → {event_direction}"
+            strategy_event_type = "RAPID_REVERSAL_CANDIDATE"
+        else:
+            entry = {
+                "direction": event_direction,
+                "ticker": ticker,
+                "signal_key": key,
+                "reason_code": "RAPID_MOVE",
+                "reason": reason,
+            }
+            if event.get("reversal_confirmed"):
+                confirmation = (
+                    f"반대 방향 급변 후 다음 완료 1분봉 종가 확인 "
+                    f"| 확인 종가={_safe_float(event.get('confirmation_close'), 0.0):.4f}"
+                )
+            else:
+                confirmation = (
                     f"완료 1분봉 {int(_safe_float(event.get('horizon_minutes'), 0.0))}분 "
                     f"{_safe_float(event.get('move_pct'), 0.0):+.2f}% "
                     f"(기준 ±{_safe_float(event.get('threshold_pct'), 0.0):.2f}%)"
-                ),
+                )
+            summary = f"RAPID MOVE {previous} → {event_direction}"
+            strategy_event_type = "RAPID_MOVE"
+        contract = make_strategy_signal(
+            market="USA",
+            strategy_id=USA_RAPID_MOVE_V1_ID,
+            source_key=source_key,
+            status="READY",
+            entry=entry,
+            exit_by_direction=exits,
+            reason=reason,
+            evidence={
+                "summary": summary,
+                "observations": [{
+                    "symbol": "SOXL",
+                    "structure": category,
+                    "price": price,
+                    "currency": "$",
+                    "levels": {
+                        "1m_pct": _safe_float(rapid.get("change_1m_pct"), 0.0),
+                        "2m_pct": _safe_float(rapid.get("change_2m_pct"), 0.0),
+                        "3m_pct": _safe_float(rapid.get("change_3m_pct"), 0.0),
+                    },
+                }],
+                "confirmation": confirmation,
             },
         )
     else:
-        ready = False
         contract = make_strategy_signal(
-            market="USA", strategy_id=USA_RAPID_MOVE_V1_ID, source_key=source_key,
-            status="WAIT", reason=reason,
-            evidence={"summary": reason, "observations": [{
-                "symbol": "SOXL", "structure": category, "price": price, "currency": "$"
-            }], "confirmation": "1m ±1.00% / 2m ±1.25% / 3m ±1.50%"},
+            market="USA",
+            strategy_id=USA_RAPID_MOVE_V1_ID,
+            source_key=source_key,
+            status="WAIT",
+            reason=reason,
+            evidence={
+                "summary": reason,
+                "observations": [{
+                    "symbol": "SOXL",
+                    "structure": category,
+                    "price": price,
+                    "currency": "$",
+                }],
+                "confirmation": (
+                    "반대 급변 다음 완료 1분봉 종가 확인 대기"
+                    if candidate_waiting
+                    else "1m ±1.00% / 2m ±1.25% / 3m ±1.50%"
+                ),
+            },
         )
-    priority_hold = bool(pending or category in {"RAPID_UP", "RAPID_DOWN", "MIXED"})
-    meta = {
-        "new_vertex": bool(event and ready), "bootstrap": False,
-        "direction_changed": bool(event and ready), "previous_direction": previous,
-        "entry_direction": event_direction if ready else "", "direction": direction,
-        "pivot_key": key, "event_type": "RAPID_MOVE" if event else "",
-        "trigger_type": "RAPID_MOVE" if event else "", "diagnostic": reason,
+
+    vertex_direction = event_direction if event else (
+        str((state.get("usa_rapid_reversal_candidate") or {}).get("direction") or "")
+        if candidate_waiting else direction
+    )
+    vertex_previous = (
+        str(event.get("previous_direction") or "WAIT").upper()
+        if event else str(
+            (state.get("usa_rapid_reversal_candidate") or {}).get("previous_direction") or "WAIT"
+        ).upper()
+    )
+    vertex = {
+        "new_vertex": bool(signal_ready and (is_exit_only or event)),
+        "bootstrap": False,
+        "direction_changed": bool(signal_ready and (is_exit_only or event)),
+        "previous_direction": vertex_previous,
+        "entry_direction": event_direction if signal_ready and not is_exit_only else "",
+        "direction": vertex_direction,
+        "pivot_key": key or str(
+            (state.get("usa_rapid_reversal_candidate") or {}).get("signal_key") or ""
+        ),
+        "event_type": (
+            "RAPID_REVERSAL_CANDIDATE"
+            if is_exit_only or candidate_waiting
+            else strategy_event_type if signal_ready else ""
+        ),
+        "trigger_type": (
+            "RAPID_REVERSAL_CANDIDATE"
+            if is_exit_only or candidate_waiting
+            else strategy_event_type if signal_ready else ""
+        ),
+        "diagnostic": reason,
     }
+    observed_event = (
+        dict(event) if event else
+        dict(confirmed_candidate_event) if confirmed_candidate_event else
+        dict(state.get("usa_rapid_reversal_candidate") or {})
+        if candidate_waiting else None
+    )
     return {
-        "ready": bool(ready), "market_direction": direction, "observed_direction": direction,
-        "last_confirmed_direction": direction, "entry_direction": event_direction if ready else "",
+        "ready": bool(signal_ready),
+        "market_direction": direction,
+        "observed_direction": (
+            event_direction if event else
+            str((state.get("usa_rapid_reversal_candidate") or {}).get("direction") or direction)
+            if candidate_waiting else direction
+        ),
+        "last_confirmed_direction": (
+            str((state.get("usa_rapid_reversal_candidate") or {}).get("previous_direction") or "WAIT")
+            if is_exit_only or candidate_waiting
+            else direction
+        ),
+        "entry_direction": event_direction if signal_ready and not is_exit_only else "",
         "data_status": "READY" if rapid.get("ready") else "DATA_WAIT",
-        "status": str(contract.get("status") or "WAIT"), "reason": reason,
-        "source_key": source_key, "session": str(rapid.get("session") or get_usa_session(now_kst)),
-        "cycle_key": cycle_key, "trade_signal": contract, "vertex": meta,
-        "rapid_move": rapid, "pending_event": event, "priority_hold": priority_hold,
-        "evaluated": bool(rapid.get("ready")), "duplicate_bar": False,
-        "observation_only": not bool(allow_trade_signals),
-        "observed_event": dict(new_event) if new_event else None,
+        "status": str(contract.get("status") or "WAIT"),
+        "reason": reason,
+        "source_key": source_key,
+        "session": str(rapid.get("session") or get_usa_session(now_kst)),
+        "cycle_key": cycle_key,
+        "trade_signal": contract,
+        "entry_risk": (
+            (rapid.get("entry_risk_by_direction") or {}).get(event_direction)
+            if signal_ready and not is_exit_only and isinstance(rapid.get("entry_risk_by_direction"), dict)
+            else None
+        ),
+        "vertex": vertex,
+        "rapid_move": rapid,
+        "pending_event": event if signal_ready and not is_exit_only else None,
+        "priority_hold": bool(
+            pending or candidate_waiting or is_exit_only or candidate_confirmed
+            or category in {"RAPID_DOWN", "RAPID_UP", "MIXED"}
+        ),
+        "evaluated": bool(rapid.get("ready")),
+        "duplicate_bar": False,
+        "observation_only": bool(
+            not allow_trade_signals
+            or (
+                confirmed_candidate_event is not None
+                and not bool(confirmed_candidate_event.get("trade_authorized"))
+            )
+        ),
+        "observed_event": observed_event,
+        "reversal_candidate_pending": bool(candidate_waiting or is_exit_only),
     }
+
 
 
 def _market_regime_usa_rapid_clear_pending_if_accepted(signal, now_kst=None):
@@ -5657,18 +6300,13 @@ def _market_regime_usa_clear_strategy_pending(strategy_name, now_kst=None):
     state = _market_regime_market_state("USA", session_date)
     if not isinstance(state, dict):
         return False
-    if strategy in {"RAPID", "AUTO1", USA_RAPID_MOVE_V1_ID}:
-        state.pop("usa_rapid_pending_events", None)
-        state["usa_rapid_move_active_direction"] = ""
-        state["usa_rapid_move_active_source_key"] = ""
-    elif strategy in {"STR", "AUTO2", USA_STEADY_TREND_REVERSAL_V1_ID}:
-        # Re-enable starts with a fresh completed-bar bootstrap; do not replay
-        # candles or pending STR events accumulated while AUTO2 was OFF.
-        state.pop("usa_str_pending_events", None)
-        state.pop("usa_steady_trend_reversal_v1_state", None)
-        state["last_usa_str_snapshot_log_key"] = ""
-    else:
+    if strategy not in {"STR", "AUTO", USA_STEADY_TREND_REVERSAL_V1_ID}:
         return False
+    # Re-enable starts with a fresh completed-bar bootstrap; never replay
+    # structural events accumulated while AUTO was OFF.
+    state.pop("usa_str_pending_events", None)
+    state.pop("usa_steady_trend_reversal_v1_state", None)
+    state["last_usa_str_snapshot_log_key"] = ""
     _market_regime_state_save()
     return True
 
@@ -5707,74 +6345,6 @@ def _market_regime_usa_rapid_direction_result(result, strategy_signal):
         "usa_strategy_signal": strategy,
     })
     return output
-
-
-def _market_regime_usa_disabled_direction_result(result):
-    """Publish WAIT while both USA strategy switches are OFF."""
-    output = dict(result) if isinstance(result, dict) else {}
-    output["composite_reference"] = {
-        "direction": str(output.get("direction") or "NEUTRAL").upper(),
-        "status": str(output.get("status") or "DATA_WAIT").upper(),
-        "score": _safe_float(output.get("score"), None),
-        "confidence": _safe_float(output.get("confidence"), 0.0),
-    }
-    output.update({
-        "direction_source": "USA_AUTO_STRATEGY_DISABLED", "direction": "WAIT",
-        "last_confirmed_direction": "WAIT", "status": "WAIT",
-        "data_status": "AUTO_DISABLED", "confidence": 0.0, "score": None,
-        "data_key": "", "bar_key": "", "evaluated": False, "duplicate_bar": False,
-        "structure_confirmed": False,
-        "reason": "USA RAPID(AUTO1) 및 STR(AUTO2)가 모두 OFF — 알고리즘 매매 신호 비활성",
-        "usa_strategy_signal": None,
-    })
-    return output
-
-
-def _market_regime_usa_rapid_status_message(result, now_kst=None):
-    """Render standalone RAPID direction, data and selection state."""
-    result = result if isinstance(result, dict) else {}
-    now_kst = _as_kst_datetime(now_kst)
-    strategy = result.get("usa_strategy_signal") if isinstance(result.get("usa_strategy_signal"), dict) else {}
-    rapid = strategy.get("rapid_move") if isinstance(strategy.get("rapid_move"), dict) else {}
-    contract = strategy.get("trade_signal") if isinstance(strategy.get("trade_signal"), dict) else {}
-    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
-    direction = str(result.get("direction") or "WAIT").upper()
-    direction = direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
-    label = "BULLISH 🟢 — SOXL 매수 방향" if direction == "BULLISH" else (
-        "BEARISH 🔴 — SOXS 매수 방향" if direction == "BEARISH" else "WAIT ⏳"
-    )
-    category = str(rapid.get("category") or "DATA_WAIT").upper()
-    light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
-    status = str(result.get("status") or "WAIT").upper()
-    reason = str(strategy.get("reason") or result.get("reason") or "급등락 신호 대기")
-    price = _safe_float(rapid.get("price") or rapid.get("latest_completed_1m_close"), None)
-    price_text = f"${price:,.2f}" if price is not None and price > 0 else "N/A"
-    candidate = f"{entry.get('direction')} → {entry.get('ticker')} BUY" if entry.get("direction") else "새 RAPID 신호 대기"
-    return "\n".join([
-        f"{light} [USA] [DIRECTION] [RAPID MOVE] 최종 방향: {label}",
-        f"• 알고리즘: {USA_RAPID_MOVE_V1_ID} | 상태: {status} | 감지: {category}",
-        f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST | SOXL 완료 1분봉: {int(_safe_float(rapid.get('completed_1m_count'), 0.0))}개",
-        f"• SOXL 가격: {price_text} | 주문 후보: {candidate}",
-        f"• 완료봉 변화: 1분 {_safe_float(rapid.get('change_1m_pct'), 0.0):+.2f}% | 2분 {_safe_float(rapid.get('change_2m_pct'), 0.0):+.2f}% | 3분 {_safe_float(rapid.get('change_3m_pct'), 0.0):+.2f}%",
-        "• 급변 기준: 1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50% (3분까지만)",
-        f"• 근거: {reason}",
-        "• /auto 및 /auto1 = RAPID 전용 | /auto2 = STR 전용",
-        "• 두 스위치가 모두 ON이면 RAPID가 먼저 판정하고 해당 급변 봉은 STR에서 제외합니다.",
-        "• 주문은 공통 KIS 게이트(AUTO1 OR AUTO2), 거래시간, 잔고·미체결 및 위험관리 조건을 통과해야 합니다.",
-    ])
-
-
-def _market_regime_usa_auto_disabled_status_message(result, now_kst=None):
-    """Explain why both USA strategy selectors are inactive."""
-    now_kst = _as_kst_datetime(now_kst)
-    return "\n".join([
-        "🟡 [USA] [DIRECTION] [AUTO ORDER GATE] 두 주문 스위치 OFF — OBSERVATION ONLY",
-        f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-        "• AUTO1/RAPID: OFF | /auto on 또는 /auto1 on",
-        "• AUTO2/STR: OFF | /auto2 on",
-        "• 공통 자동 KIS 계좌·주문 게이트: OFF",
-        "• USA RAPID/STR 분석과 확정 신호 기록은 계속 실행하며, AUTO1/AUTO2 OFF로 KIS 자동주문만 차단합니다.",
-    ])
 
 
 def _market_regime_usa_steady_trend_reversal_direction_result(result):
@@ -5829,6 +6399,20 @@ def _market_regime_usa_str_clear_pending_if_accepted(signal, now_kst=None):
     market_state = _market_regime_market_state("USA", session_date)
     if not isinstance(market_state, dict):
         return False
+    blocked_signal_key = str(
+        market_state.get("usa_str_probability_blocked_signal_key") or ""
+    ).strip()
+    if blocked_signal_key and blocked_signal_key == signal_key:
+        pending = market_state.get("usa_str_pending_events")
+        if isinstance(pending, list):
+            market_state["usa_str_pending_events"] = [
+                item for item in pending
+                if str((item or {}).get("signal_key") or "") != signal_key
+            ]
+        market_state["last_usa_str_probability_blocked_signal_key"] = signal_key
+        market_state.pop("usa_str_probability_blocked_signal_key", None)
+        _market_regime_state_save()
+        return True
     fast_state = _decision_engine_trade_state_load()
     if not isinstance(fast_state, dict) or bool(fast_state.get("state_load_error")):
         return False
@@ -6588,8 +7172,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
     # pending orders, and risk state remain owned by the execution layer.
     strategy_marker = str(trade_signal.get("strategy_id") or "").upper().strip()
     strategy_switches = {
-        USA_RAPID_MOVE_V1_ID: "AUTO1_ENABLED",
-        USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO2_ENABLED",
+        USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO_ENABLED",
     }
     required_switch = strategy_switches.get(strategy_marker)
     live_config = globals().get("LIVE_CONFIG")
@@ -6635,135 +7218,9 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
 
     file_logger = globals().get("log_to_file")
 
-    # Audit confirmed strategy actions before any KIS balance,
-    # reconciliation, AUTO, or order-window checks. Worksheet history records
-    # the decision moment, not whether a broker order was eventually submitted.
-    signal_entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
-    signal_entry_direction = str(signal_entry.get("direction") or "").upper().strip()
-    signal_entry_ticker = str(signal_entry.get("ticker") or "").upper().strip()
-    if signal_entry_direction in {"BULLISH", "BEARISH"}:
-        expected_signal_ticker = _market_regime_direction_ticker("USA", signal_entry_direction)
-        if signal_entry_ticker == expected_signal_ticker:
-            signal_setup_key = str(signal_entry.get("signal_key") or source_key)
-            entry_telegram_direction = str(
-                market_state.get("last_vertex_entry_alert_direction") or ""
-            ).upper().strip()
-            entry_sheet_direction = str(
-                market_state.get("last_vertex_entry_sheet_direction") or ""
-            ).upper().strip()
-            entry_telegram_needed = bool(
-                signal_setup_key
-                and str(market_state.get("last_vertex_entry_alert_key") or "") != signal_setup_key
-                and entry_telegram_direction != signal_entry_direction
-            )
-            entry_sheet_needed = bool(
-                signal_setup_key
-                and str(market_state.get("last_vertex_entry_sheet_key") or "") != signal_setup_key
-                and entry_sheet_direction != signal_entry_direction
-            )
-            # Record the old-side liquidation before the new-side entry on reversals.
-            previous_signal_direction = str(vertex.get("previous_direction") or "").upper().strip()
-            if (
-                bool(vertex.get("direction_changed"))
-                and previous_signal_direction in {"BULLISH", "BEARISH"}
-                and previous_signal_direction != signal_entry_direction
-            ):
-                switch_signal_key = (
-                    f"{signal_setup_key}:SELL:"
-                    f"{previous_signal_direction}:{signal_entry_direction}"
-                )
-                sell_telegram_direction = str(
-                    market_state.get("last_vertex_unheld_sell_telegram_direction") or ""
-                ).upper().strip()
-                sell_sheet_direction = str(
-                    market_state.get("last_vertex_unheld_sell_sheet_direction") or ""
-                ).upper().strip()
-                sell_telegram_needed = bool(
-                    str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_signal_key
-                    and sell_telegram_direction != signal_entry_direction
-                )
-                sell_sheet_needed = bool(
-                    str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_signal_key
-                    and sell_sheet_direction != signal_entry_direction
-                )
-                if sell_telegram_needed or sell_sheet_needed:
-                    try:
-                        switch_event = make_trade_event(
-                            trade_signal,
-                            action="SELL",
-                            ticker=_market_regime_direction_ticker("USA", previous_signal_direction),
-                            direction=signal_entry_direction,
-                            held_direction=previous_signal_direction,
-                            next_direction=signal_entry_direction,
-                            reason_code="STR_DIRECTION_SWITCH_SELL",
-                            reason=(
-                                f"공식 방향 전환 {previous_signal_direction} → {signal_entry_direction}; "
-                                "실제 보유·주문 여부와 별개로 매도 판단 시점 기록"
-                            ),
-                            signal_key=switch_signal_key,
-                            confirmation="방향 전환의 기존 방향 ETF 매도 신호 — 주문 실행 여부와 별개로 기록",
-                            reference_quote=_market_regime_usa_soxl_reference_quote(),
-                        )
-                        switch_delivery = dispatch_trade_event(
-                            switch_event,
-                            telegram_sender=(globals().get("send_telegram_message") if sell_telegram_needed else None),
-                            sheet_writer=(globals().get("log_to_sheet_col") if sell_sheet_needed else None),
-                            sheet_column=(globals().get("COL_DECI") if sell_sheet_needed else None),
-                        )
-                        if switch_delivery.get("telegram_sent"):
-                            market_state["last_vertex_unheld_sell_telegram_key"] = switch_signal_key
-                            market_state["last_vertex_unheld_sell_telegram_direction"] = signal_entry_direction
-                        if switch_delivery.get("sheet_written"):
-                            market_state["last_vertex_unheld_sell_sheet_key"] = switch_signal_key
-                            market_state["last_vertex_unheld_sell_sheet_direction"] = signal_entry_direction
-                        if switch_delivery.get("telegram_sent") or switch_delivery.get("sheet_written"):
-                            _market_regime_state_save()
-                        for delivery_error in switch_delivery.get("errors") or []:
-                            if callable(file_logger):
-                                file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
-                    except Exception as exc:
-                        if callable(file_logger):
-                            file_logger(
-                                f"⚠️ [TRADE SIGNAL SHEET AUDIT] SELL 기록 예외 "
-                                f"| {type(exc).__name__}: {str(exc)[:160]}"
-                            )
-
-            if entry_telegram_needed or entry_sheet_needed:
-                try:
-                    signal_event = make_trade_event(
-                        trade_signal,
-                        action="BUY",
-                        ticker=signal_entry_ticker,
-                        direction=signal_entry_direction,
-                        reason_code=str(signal_entry.get("reason_code") or "STR_V1_1_ENTRY"),
-                        reason=str(signal_entry.get("reason") or trade_signal.get("reason") or ""),
-                        signal_key=signal_setup_key,
-                        confirmation="확정된 순방향 진입 신호 — AUTO·주문 가능 여부와 무관하게 판단 시점 기록",
-                        reference_quote=_market_regime_usa_soxl_reference_quote(),
-                    )
-                    signal_delivery = dispatch_trade_event(
-                        signal_event,
-                        telegram_sender=(globals().get("send_telegram_message") if entry_telegram_needed else None),
-                        sheet_writer=(globals().get("log_to_sheet_col") if entry_sheet_needed else None),
-                        sheet_column=(globals().get("COL_DECI") if entry_sheet_needed else None),
-                    )
-                    if signal_delivery.get("telegram_sent"):
-                        market_state["last_vertex_entry_alert_key"] = signal_setup_key
-                        market_state["last_vertex_entry_alert_direction"] = signal_entry_direction
-                    if signal_delivery.get("sheet_written"):
-                        market_state["last_vertex_entry_sheet_key"] = signal_setup_key
-                        market_state["last_vertex_entry_sheet_direction"] = signal_entry_direction
-                    if signal_delivery.get("telegram_sent") or signal_delivery.get("sheet_written"):
-                        _market_regime_state_save()
-                    for delivery_error in signal_delivery.get("errors") or []:
-                        if callable(file_logger):
-                            file_logger(f"⚠️ [TRADE SIGNAL SHEET AUDIT] {delivery_error}")
-                except Exception as exc:
-                    if callable(file_logger):
-                        file_logger(
-                            f"⚠️ [TRADE SIGNAL SHEET AUDIT] BUY 기록 예외 "
-                            f"| {type(exc).__name__}: {str(exc)[:160]}"
-                        )
+    # Candidate signals remain diagnostics only here. SELL is recorded only
+    # when a real held position is sent through the exit path; BUY is recorded
+    # only after the shared position-state and loss-prevention gates allow it.
 
     is_new_vertex = bool(vertex.get("new_vertex"))
     is_bootstrap_vertex = bool(vertex.get("bootstrap"))
@@ -6928,6 +7385,20 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         return False
 
     position = (fast_state.get("positions") or {}).get("USA")
+    prior_position_state = default_usa_position_state(market_state.get("usa_position_state"))
+    reconciled_ticker = (
+        str(position.get("ticker") or "").upper().strip()
+        if isinstance(position, dict) else ""
+    )
+    if reconciled_ticker:
+        market_state["usa_position_state"] = usa_reconcile_position(
+            prior_position_state, reconciled_ticker,
+            source_key=source_key, now_timestamp=now_kst.timestamp(),
+        )
+    else:
+        # A missing ledger position alone is NOT proof of CASH_WAIT. The
+        # periodic reconciler must first verify both KIS ETF balances are zero.
+        market_state["usa_position_state"] = prior_position_state
     entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
     entry_direction = str(entry.get("direction") or "").upper().strip()
     entry_ticker = str(entry.get("ticker") or "").upper().strip()
@@ -6945,11 +7416,20 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             entry_direction = ""
             entry_ticker = ""
 
-    if not isinstance(position, dict) and entry_direction:
+    rapid_reversal_candidate = (
+        str(vertex.get("event_type") or "").upper() == "RAPID_REVERSAL_CANDIDATE"
+    )
+    rapid_candidate_direction = str(vertex.get("direction") or "").upper().strip()
+    adoption_direction = entry_direction or (
+        rapid_candidate_direction
+        if rapid_reversal_candidate and rapid_candidate_direction in {"BULLISH", "BEARISH"}
+        else ""
+    )
+    if not isinstance(position, dict) and adoption_direction:
         adopter = globals().get("_daily_single_trade_adopt_opposite_account_holding")
         if callable(adopter):
             try:
-                adopter("USA", fast_state, entry_direction, now_kst)
+                adopter("USA", fast_state, adoption_direction, now_kst)
             except Exception as exc:
                 if callable(file_logger):
                     file_logger(
@@ -6962,7 +7442,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             adopter = globals().get("_daily_single_trade_adopt_matching_account_holding")
             if callable(adopter):
                 try:
-                    adopter("USA", fast_state, entry_direction, now_kst)
+                    adopter("USA", fast_state, adoption_direction, now_kst)
                 except Exception as exc:
                     if callable(file_logger):
                         file_logger(
@@ -6973,14 +7453,25 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             position = (fast_state.get("positions") or {}).get("USA")
 
     held_direction = _market_regime_position_direction(position)
+    if isinstance(position, dict):
+        held_ticker_for_state = str(position.get("ticker") or "").upper().strip()
+        if held_ticker_for_state:
+            market_state["usa_position_state"] = usa_reconcile_position(
+                market_state.get("usa_position_state"), held_ticker_for_state,
+                source_key=source_key, now_timestamp=now_kst.timestamp(),
+            )
 
     # AUTO ON startup reconciliation is a three-minute stability window only
     # for an account holding opposite to the current official direction. A
     # matching SOXL/SOXS holding is adopted and kept without a duplicate BUY.
     auto_reconcile_pending = LIVE_CONFIG.get("_AUTO_ON_POSITION_RECONCILE_PENDING")
     auto_target_direction = str(
-        signal.get("market_direction") or vertex.get("direction") or entry_direction
+        signal.get("market_direction") or ""
     ).upper().strip()
+    if auto_target_direction not in {"BULLISH", "BEARISH"}:
+        auto_target_direction = str(
+            vertex.get("direction") or entry_direction
+        ).upper().strip()
     if (
         isinstance(auto_reconcile_pending, dict)
         and auto_reconcile_pending.get("USA")
@@ -6996,58 +7487,7 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             _market_regime_state_save()
             return True
 
-    # A confirmed direction reversal is a SELL action followed by a BUY action,
-    # even in observation mode (AUTO OFF) when no strategy position exists.
-    # Record the intended old-side SELL in TRADING only; AUTO/order gates remain
-    # exclusively in the broker execution path.
-    previous_direction = str(vertex.get("previous_direction") or "").upper().strip()
-    if (
-        not isinstance(position, dict)
-        and bool(vertex.get("direction_changed"))
-        and previous_direction in {"BULLISH", "BEARISH"}
-        and entry_direction in {"BULLISH", "BEARISH"}
-        and previous_direction != entry_direction
-    ):
-        switch_sell_key = (
-            f"{entry.get('signal_key') or source_key}:SELL:"
-            f"{previous_direction}:{entry_direction}"
-        )
-        if (
-            str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key
-            or str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_sell_key
-        ):
-            sell_ticker = _market_regime_direction_ticker("USA", previous_direction)
-            sell_event = make_trade_event(
-                trade_signal,
-                action="SELL",
-                ticker=sell_ticker,
-                direction=entry_direction,
-                held_direction=previous_direction,
-                next_direction=entry_direction,
-                reason_code="STR_DIRECTION_SWITCH_SELL",
-                reason=(
-                    f"공식 방향 전환 {previous_direction} → {entry_direction}; "
-                    "AUTO OFF 또는 보유수량 없음과 무관한 매도 동작 기록"
-                ),
-                signal_key=switch_sell_key,
-                confirmation="방향 전환의 기존 방향 ETF 매도 동작 — 실제 주문 여부와 별개로 기록",
-                reference_quote=_market_regime_usa_soxl_reference_quote(),
-            )
-            sell_delivery = dispatch_trade_event(
-                sell_event,
-                telegram_sender=(globals().get("send_telegram_message") if str(market_state.get("last_vertex_unheld_sell_telegram_key") or "") != switch_sell_key else None),
-                sheet_writer=(globals().get("log_to_sheet_col") if str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key else None),
-                sheet_column=(globals().get("COL_DECI") if str(market_state.get("last_vertex_unheld_sell_sheet_key") or "") != switch_sell_key else None),
-            )
-            if sell_delivery.get("telegram_sent"):
-                market_state["last_vertex_unheld_sell_telegram_key"] = switch_sell_key
-            if sell_delivery.get("sheet_written"):
-                market_state["last_vertex_unheld_sell_sheet_key"] = switch_sell_key
-            if sell_delivery.get("telegram_sent") or sell_delivery.get("sheet_written"):
-                _market_regime_state_save()
-            for delivery_error in sell_delivery.get("errors") or []:
-                if callable(file_logger):
-                    file_logger(f"⚠️ [TRADE ACTION SHEET] {delivery_error}")
+    # No old-side SELL event is recorded for an unheld ticker.
 
     if isinstance(position, dict):
         exit_by_direction = trade_signal.get("exit_by_direction") or {}
@@ -7156,12 +7596,17 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         )
         if previous_reason != reason:
             market_state["vertex_exit_requested_reason"] = reason
-            if entry_direction and entry_direction != held_direction:
-                market_state["pending_flip_direction"] = entry_direction
-                market_state["pending_flip_reason"] = reason
-            else:
-                market_state["pending_flip_direction"] = ""
-                market_state["pending_flip_reason"] = ""
+            market_state["usa_position_state"] = usa_prepare_exit(
+                market_state.get("usa_position_state"),
+                held_ticker=str(position.get("ticker") or "").upper().strip(),
+                signal_key=exit_event_key, source_key=source_key,
+                source_time=usa_source_timestamp(source_key),
+                reason=reason, now_timestamp=now_kst.timestamp(),
+            )
+            # A reversal signal requests liquidation only; it never pre-authorizes
+            # the opposite ETF entry. The broker flat reconciliation creates CASH_WAIT.
+            market_state["pending_flip_direction"] = ""
+            market_state["pending_flip_reason"] = ""
             _market_regime_state_save()
         # Preserve the order path regardless of sheet status. If the SELL alert
         # was already sent but its sheet row was not queued, retry sheet-only.
@@ -7178,9 +7623,13 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
                 reason=exit_detail,
                 signal_key=exit_event_key,
                 confirmation=(
-                    "STR 상승 실패 반전 확정 — SOXL 매도 후 SOXS 순방향 전환"
-                    if event_direction == "BEARISH"
-                    else "STR 상승 추세 눌림·돌파 확정 — SOXS 매도 후 SOXL 순방향 전환"
+                    (
+                        "RAPID 반대 급변 감지 — 기존 ETF 청산만 요청, 실제 잔고 0주 확인 후 CASH_WAIT"
+                    )
+                    if strategy_marker == USA_RAPID_MOVE_V1_ID
+                    else (
+                        "STR 방향 반전 — 기존 보유 ETF 청산만 요청, 잔고 0주 확인 후 CASH_WAIT"
+                    )
                 ),
                 reference_quote=_market_regime_usa_soxl_reference_quote(),
             )
@@ -7213,100 +7662,114 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
             "USA", str(position.get("ticker") or "").upper().strip(),
             reason, now_kst,
         )
-        # Do not advance the pivot baseline on the SELL leg of a reversal.
-        # The same pivot remains the active signal until SELL -> verified flat
-        # -> target-side BUY is accepted or a matching position is adopted.
+        # Do not advance the pivot baseline on the SELL leg. A separate new
+        # completed-bar event is required after the broker confirms CASH_WAIT.
         _market_regime_state_save()
         return True
 
     if not entry_direction:
-        auto_flip_direction = str(
-            market_state.get("pending_flip_direction") or ""
-        ).upper().strip()
-        auto_flip_reason = str(
-            market_state.get("pending_flip_reason") or ""
-        ).strip()
-        official_direction = str(signal.get("market_direction") or "").upper().strip()
-        if (
-            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
-            and auto_flip_direction in {"BULLISH", "BEARISH"}
-            and official_direction in {"BULLISH", "BEARISH"}
-            and auto_flip_direction != official_direction
-        ):
-            market_state["pending_flip_direction"] = ""
-            market_state["pending_flip_reason"] = ""
-            _market_regime_state_save()
-        if (
-            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
-            and auto_flip_direction in {"BULLISH", "BEARISH"}
-            and official_direction not in {"BULLISH", "BEARISH"}
-        ):
-            # Keep the explicit startup switch while fresh official direction
-            # bars are temporarily unavailable; never buy from DATA_WAIT.
-            market_state["vertex_entry_candidate_direction"] = ""
-            market_state["vertex_entry_candidate_count"] = 0
-            market_state["vertex_entry_candidate_key"] = ""
-            _market_regime_state_save()
-            return False
-        if (
-            auto_flip_reason == "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"
-            and auto_flip_direction in {"BULLISH", "BEARISH"}
-            and auto_flip_direction == official_direction
-        ):
-            # The startup grace expired, the old ETF is verified flat, and no
-            # fresh entry pivot is required to finish this explicit account switch.
-            auto_flip_result = {
-                "market": "USA",
-                "direction": auto_flip_direction,
-                "status": "READY",
-                "score": 20.0 if auto_flip_direction == "BULLISH" else -20.0,
-                "confidence": 100.0,
-                "data_key": source_key,
-                "bar_key": source_key,
-                "evaluated": True,
-                "duplicate_bar": False,
-                "reason": (
-                    "AUTO ON 계좌 방향 대조 완료 — 반대 ETF 매도 후 "
-                    "KIS 잔고 0주 확인, 목표 ETF 진입"
-                ),
-                "structure_confirmed": True,
-            }
-            _market_regime_apply_direction(
-                "USA", auto_flip_result, now_kst=now_kst
-            )
-            refreshed_market_state = _market_regime_market_state(
-                "USA", session_date
-            ) or {}
-            refreshed_trade_state = _decision_engine_trade_state_load()
-            refreshed_position = (
-                (refreshed_trade_state.get("positions") or {}).get("USA")
-                if isinstance(refreshed_trade_state, dict) else None
-            )
-            refreshed_pending = (
-                (refreshed_trade_state.get("pending_orders") or {}).get("USA")
-                if isinstance(refreshed_trade_state, dict) else None
-            )
-            target_accepted = bool(
-                str(refreshed_market_state.get("last_trade_direction") or "").upper()
-                    == auto_flip_direction
-                or _market_regime_position_direction(refreshed_position)
-                    == auto_flip_direction
-                or isinstance(refreshed_pending, dict)
-            )
-            if target_accepted:
-                refreshed_market_state["last_vertex_entry_direction"] = auto_flip_direction
-                refreshed_market_state["pending_flip_direction"] = ""
-                refreshed_market_state["pending_flip_reason"] = ""
-                persist_vertex_baseline()
-            _market_regime_state_save()
-            return bool(target_accepted)
-
         market_state["vertex_entry_candidate_direction"] = ""
         market_state["vertex_entry_candidate_count"] = 0
         market_state["vertex_entry_candidate_key"] = ""
         _market_regime_state_save()
         return False
 
+    evidence = trade_signal.get("evidence") if isinstance(trade_signal.get("evidence"), dict) else {}
+    probability_gate = (
+        evidence.get("probability_gate")
+        if isinstance(evidence.get("probability_gate"), dict) else {}
+    )
+    if not bool(probability_gate.get("allowed")):
+        gate_reason = str(
+            probability_gate.get("reason")
+            or "PROB 확률 데이터/검증 부족 — 신규 진입 차단"
+        )
+        blocked_signal_key = str(entry.get("signal_key") or source_key).strip()
+        previous_gate = market_state.get("usa_last_probability_entry_gate")
+        previous_gate = previous_gate if isinstance(previous_gate, dict) else {}
+        market_state["usa_last_probability_entry_gate"] = {
+            "direction": entry_direction,
+            "status": str(probability_gate.get("status") or "DATA_WAIT"),
+            "reason": gate_reason,
+            "source_key": source_key,
+            "signal_key": blocked_signal_key,
+            "updated_at": now_kst.isoformat(timespec="seconds"),
+        }
+        market_state["usa_str_probability_blocked_signal_key"] = blocked_signal_key
+        if (
+            callable(file_logger)
+            and str(previous_gate.get("signal_key") or "") != blocked_signal_key
+        ):
+            file_logger(
+                "⏸️ [USA STR+PROB] 신규 진입 차단 "
+                f"| direction={entry_direction} | {gate_reason} "
+                "| 해당 STR 진입 후보는 소모 처리; 새 STR 이벤트 대기 "
+                "| 구조 청산/보호 로직은 PROB와 독립"
+            )
+        _market_regime_state_save()
+        return False
+    market_state.pop("usa_last_probability_entry_gate", None)
+
+    signal_key = str(entry.get("signal_key") or source_key).strip()
+    signal_timestamp = usa_source_timestamp(signal_key) or usa_source_timestamp(source_key)
+    risk = signal.get("entry_risk") if isinstance(signal.get("entry_risk"), dict) else {}
+    position_state = default_usa_position_state(market_state.get("usa_position_state"))
+    can_enter, state_reason = usa_can_enter_after_exit(
+        position_state, entry_direction, signal_key, source_key,
+        signal_timestamp=signal_timestamp,
+    )
+    risk_allowed = (
+        str(risk.get("status") or "").upper() == "ALLOW"
+        and bool(risk.get("allowed"))
+    )
+    if not can_enter or not risk_allowed:
+        market_state["usa_position_state"] = usa_record_entry_rejected(
+            position_state, signal_key
+        )
+        market_state["usa_last_entry_gate_decision"] = {
+            "signal_key": signal_key, "source_key": source_key,
+            "direction": entry_direction,
+            "state": position_state.get("state"),
+            "state_check": state_reason,
+            "risk_status": str(risk.get("status") or "MISSING"),
+            "risk_score": _safe_float(risk.get("risk_score"), 100.0),
+            "risk_reasons": list(risk.get("reasons") or []),
+            "created_at": now_kst.isoformat(timespec="seconds"),
+        }
+        if strategy_marker == USA_RAPID_MOVE_V1_ID:
+            pending_events = market_state.get("usa_rapid_pending_events")
+            if isinstance(pending_events, list):
+                market_state["usa_rapid_pending_events"] = [
+                    item for item in pending_events
+                    if str((item or {}).get("signal_key") or "") != signal_key
+                ]
+            candidate = market_state.get("usa_rapid_reversal_candidate")
+            if isinstance(candidate, dict) and str(candidate.get("signal_key") or "") == signal_key:
+                market_state.pop("usa_rapid_reversal_candidate", None)
+        elif strategy_marker == USA_STEADY_TREND_REVERSAL_V1_ID:
+            pending_events = market_state.get("usa_str_pending_events")
+            if isinstance(pending_events, list):
+                market_state["usa_str_pending_events"] = [
+                    item for item in pending_events
+                    if str((item or {}).get("signal_key") or "") != signal_key
+                ]
+        if callable(file_logger):
+            file_logger(
+                "🛡️ [USA ENTRY LOSS PREVENTION] 진입 후보 소모·주문 차단 " +
+                f"| direction={entry_direction} | state={position_state.get('state')} " +
+                f"| state_check={state_reason} | risk={risk.get('status') or 'MISSING'} " +
+                f"| score={_safe_float(risk.get('risk_score'), 100.0):.0f}/100 " +
+                f"| reasons={','.join(str(item) for item in (risk.get('reasons') or [])[:5])} " +
+                f"| signal={signal_key}"
+            )
+        _market_regime_state_save()
+        return False
+
+    market_state["usa_active_entry_context"] = {
+        "direction": entry_direction, "signal_key": signal_key,
+        "source_key": source_key, "signal_timestamp": signal_timestamp,
+        "entry_risk": dict(risk),
+    }
     trade_result = {
         "market": "USA",
         "direction": entry_direction,
@@ -7317,21 +7780,38 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         "bar_key": source_key,
         "evaluated": True,
         "duplicate_bar": False,
-        "reason": str(entry.get("reason") or trade_signal.get("reason") or "STR V1.1 방향 전환 신호"),
-        "direction_source": USA_STEADY_TREND_REVERSAL_V1_ID,
+        "reason": str(
+            entry.get("reason") or trade_signal.get("reason")
+            or (
+                "RAPID V1 급변 후속 확인 신호"
+                if strategy_marker == USA_RAPID_MOVE_V1_ID
+                else "STR V1.1 추세·반전 진입 신호"
+            )
+        ),
+        "direction_source": strategy_marker,
         "structure_confirmed": True,
     }
     before_direction = str(market_state.get("candidate_direction") or "")
     before_count = _safe_float(market_state.get("candidate_count"), 0.0)
-    _market_regime_apply_direction("USA", trade_result, now_kst=now_kst)
+    try:
+        _market_regime_apply_direction("USA", trade_result, now_kst=now_kst)
+    finally:
+        market_state.pop("usa_active_entry_context", None)
 
     refreshed_state = _market_regime_market_state("USA", session_date) or {}
+    refreshed_trade_state = _decision_engine_trade_state_load()
+    refreshed_position = (
+        (refreshed_trade_state.get("positions") or {}).get("USA")
+        if isinstance(refreshed_trade_state, dict) else None
+    )
+    refreshed_pending = (
+        (refreshed_trade_state.get("pending_orders") or {}).get("USA")
+        if isinstance(refreshed_trade_state, dict) else None
+    )
     confirmed = bool(
-        trade_result.get("structure_confirmed")
-        or (before_direction == entry_direction and before_count >= 1.0)
-        or str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction
-        or str(refreshed_state.get("pending_initial_direction") or "").upper() == entry_direction
-        or str(refreshed_state.get("pending_flip_direction") or "").upper() == entry_direction
+        str(refreshed_state.get("last_trade_direction") or "").upper() == entry_direction
+        or _market_regime_position_direction(refreshed_position) == entry_direction
+        or isinstance(refreshed_pending, dict)
     )
     setup_key = str(entry.get("signal_key") or source_key)
     last_cycle_entry_direction = str(
@@ -7363,11 +7843,14 @@ def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
         # event was already sent but the sheet queue failed, retry sheet-only.
         if not signal_already_sent or not sheet_already_written:
             ticker = entry_ticker or _market_regime_direction_ticker("USA", entry_direction)
-            pattern = (
-                "완료 5분봉 상승 추세의 1분 눌림·돌파"
-                if entry_direction == "BULLISH"
-                else "상승 고점 이후 반등 고점 실패"
-            )
+            if strategy_marker == USA_RAPID_MOVE_V1_ID:
+                pattern = "급변 이후 다음 완료 1분봉 후속 확인"
+            else:
+                pattern = (
+                    "완료 5분봉 상승 추세의 1분 눌림·돌파"
+                    if entry_direction == "BULLISH"
+                    else "상승 고점 이후 반등 고점 실패"
+                )
             event = make_trade_event(
                 trade_signal,
                 action="BUY",
@@ -7437,6 +7920,102 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
     return _market_regime_apply_usa_strategy_signal(signal, now_kst=now_kst)
 
 
+
+def _market_regime_usa_reconcile_position_state(now_kst=None, source_key=""):
+    """Reconcile HOLD/CASH_WAIT from the order ledger on every USA tick."""
+    now_kst = _as_kst_datetime(now_kst)
+    _local_now, _local_clock, session_date = _market_regime_local_clock("USA", now_kst)
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return False
+
+    trade_state = _decision_engine_trade_state_load()
+    if not isinstance(trade_state, dict) or bool(trade_state.get("state_load_error")):
+        return False
+    if isinstance((trade_state.get("pending_orders") or {}).get("USA"), dict):
+        if _decision_engine_reconcile_pending("USA", trade_state) == "WAIT":
+            return False
+        trade_state = _decision_engine_trade_state_load()
+        if (
+            not isinstance(trade_state, dict)
+            or bool(trade_state.get("state_load_error"))
+            or isinstance((trade_state.get("pending_orders") or {}).get("USA"), dict)
+        ):
+            return False
+
+    position = (trade_state.get("positions") or {}).get("USA")
+    ticker = (
+        str(position.get("ticker") or "").upper().strip()
+        if isinstance(position, dict) else ""
+    )
+    previous = default_usa_position_state(market_state.get("usa_position_state"))
+
+    # A ledger-flat transition is not enough by itself. Confirm BOTH leveraged
+    # ETFs are zero in a fresh KIS balance snapshot before declaring CASH_WAIT.
+    if not ticker and previous.get("state") in {HOLD_SOXL, HOLD_SOXS}:
+        holdings = _decision_engine_market_holdings("USA")
+        if holdings is None:
+            return False
+        soxl_qty = _decision_engine_holding_qty("USA", holdings, "SOXL")
+        soxs_qty = _decision_engine_holding_qty("USA", holdings, "SOXS")
+        if soxl_qty > 0 and soxs_qty > 0:
+            previous["broker_balance_conflict"] = {
+                "SOXL": soxl_qty, "SOXS": soxs_qty,
+                "checked_at": now_kst.isoformat(timespec="seconds"),
+            }
+            market_state["usa_position_state"] = previous
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    "USA_POSITION_BOTH_SIDES_BALANCE_CONFLICT",
+                    f"🛑 [USA POSITION] 양쪽 ETF 잔고 동시 확인 — 신규 주문 차단 "
+                    f"| SOXL={soxl_qty} SOXS={soxs_qty} | CASH_WAIT 미확정",
+                    interval_sec=60,
+                )
+            _market_regime_state_save()
+            return False
+        if soxl_qty > 0 or soxs_qty > 0:
+            ticker = "SOXL" if soxl_qty > 0 else "SOXS"
+            previous["broker_balance_conflict"] = {
+                "SOXL": soxl_qty, "SOXS": soxs_qty,
+                "checked_at": now_kst.isoformat(timespec="seconds"),
+            }
+        else:
+            previous["broker_flat_verified_at"] = now_kst.timestamp()
+            previous.pop("broker_balance_conflict", None)
+
+    current = usa_reconcile_position(
+        previous, ticker, source_key=source_key,
+        now_timestamp=now_kst.timestamp(),
+    )
+    market_state["usa_position_state"] = current
+
+    became_cash = (
+        previous.get("state") in {HOLD_SOXL, HOLD_SOXS}
+        and not ticker
+        and not current.get("exit_pending")
+        and _safe_float(current.get("broker_flat_verified_at"), 0.0) > 0.0
+    )
+    if became_cash:
+        market_state["last_trade_direction"] = ""
+        market_state["last_vertex_entry_direction"] = ""
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        market_state["pending_initial_direction"] = ""
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_POSITION_CASH_WAIT_CONFIRMED",
+                "⏸️ [USA POSITION] KIS/주문 원장 잔고 0주 확인 — CASH_WAIT 진입 "
+                "| 반대 ETF 자동매수 없음 | 다음 완료봉에서 발생한 새 진입 신호만 허용",
+                interval_sec=60,
+            )
+    if current != previous or became_cash:
+        _market_regime_state_save()
+    return True
+
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("USA"):
@@ -7484,65 +8063,35 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
 
-    # AUTO1/AUTO2 authorize live KIS orders only; both USA algorithms always observe.
-    # RAPID always has first priority; STR re-bootstraps through the same shock bar.
-    auto1_enabled = bool(LIVE_CONFIG.get("AUTO1_ENABLED", False))
-    auto2_enabled = bool(LIVE_CONFIG.get("AUTO2_ENABLED", False))
-    # Observation is independent from order authorization: both engines always advance.
-    rapid_observation = _market_regime_usa_rapid_move_snapshot(now_kst=now_kst)
-    rapid_strategy_signal = _market_regime_usa_rapid_move_strategy_signal(
-        rapid_observation, now_kst=now_kst, allow_trade_signals=auto1_enabled
-    )
-    rapid_priority = bool(
-        isinstance(rapid_strategy_signal, dict)
-        and rapid_strategy_signal.get("priority_hold")
-    )
+    # USA official direction and entry candidate are owned by STR V1.1.
+    # AUTO controls only executable queues and the shared KIS order gate.
+    auto_enabled = bool(LIVE_CONFIG.get("AUTO_ENABLED", False))
     strategy_observation = _market_regime_usa_steady_trend_reversal_snapshot(
-        snapshot, now_kst=now_kst,
-        suppress_signals=bool(rapid_priority),
-        allow_trade_signals=auto2_enabled,
+        snapshot,
+        now_kst=now_kst,
+        allow_trade_signals=auto_enabled,
     )
-
-    # Order selection follows the enabled switches. With both OFF, publish
-    # an observer result while both trade contracts remain WAIT.
-    if rapid_priority:
-        selected_strategy = rapid_strategy_signal
-        strategy_selector = "RAPID"
-    elif auto2_enabled:
-        selected_strategy = strategy_observation
-        strategy_selector = "STR"
-    elif auto1_enabled:
-        selected_strategy = rapid_strategy_signal
-        strategy_selector = "RAPID"
-    else:
-        selected_strategy = strategy_observation
-        strategy_selector = "STR"
-    result["usa_strategy_signal"] = selected_strategy
-    result["usa_rapid_observation"] = rapid_strategy_signal
+    result["usa_strategy_signal"] = strategy_observation
     result["usa_str_observation"] = strategy_observation
-    result["_usa_strategy_selector"] = strategy_selector
-    result["_usa_strategy_observation_only"] = not (
-        (strategy_selector == "RAPID" and auto1_enabled)
-        or (strategy_selector == "STR" and auto2_enabled)
-    )
-    result["_usa_auto1_enabled"] = auto1_enabled
-    result["_usa_auto2_enabled"] = auto2_enabled
+    result["_usa_strategy_selector"] = "STR"
+    result["_usa_strategy_observation_only"] = not auto_enabled
+    result["_usa_auto_enabled"] = auto_enabled
     observer_logger = globals().get("log_to_file")
     if callable(observer_logger):
-        rapid_data = rapid_strategy_signal if isinstance(rapid_strategy_signal, dict) else {}
         str_data = strategy_observation if isinstance(strategy_observation, dict) else {}
-        rapid_raw = rapid_data.get("rapid_move") if isinstance(rapid_data.get("rapid_move"), dict) else {}
+        probability = str_data.get("probability") if isinstance(str_data.get("probability"), dict) else {}
+        probabilities = probability.get("probabilities") if isinstance(probability.get("probabilities"), dict) else {}
         observer_logger(
-            "👁️ [USA] [STRATEGY OBSERVERS] "
-            f"AUTO1={'ON' if auto1_enabled else 'OFF'} AUTO2={'ON' if auto2_enabled else 'OFF'} "
-            f"| RAPID={rapid_raw.get('category') or 'DATA_WAIT'}/"
-            f"{rapid_data.get('observed_direction') or 'WAIT'} "
+            "👁️ [USA] [STR+PROB OBSERVER] "
+            f"AUTO={'ON' if auto_enabled else 'OFF'} "
             f"| STR={str_data.get('data_status') or 'DATA_WAIT'}/"
             f"{str_data.get('observed_direction') or 'WAIT'} "
-            f"| selected={strategy_selector} "
-            f"| observation_only={result['_usa_strategy_observation_only']} "
-            f"| rapid_reason={str(rapid_data.get('reason') or '')[:100]} "
-            f"| str_reason={str(str_data.get('reason') or '')[:100]}"
+            f"| PROB={probability.get('status') or 'DATA_WAIT'} "
+            f"UP={probabilities.get('up', '-')}% "
+            f"FLAT={probabilities.get('flat', '-')}% "
+            f"DOWN={probabilities.get('down', '-')}% "
+            f"| observation_only={not auto_enabled} "
+            f"| reason={str(str_data.get('reason') or '')[:140]}"
         )
     score_elapsed = time.perf_counter() - score_started
 
@@ -7609,19 +8158,19 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
-    strategy_selector = str(result.get("_usa_strategy_selector") or "DISABLED").upper()
-    if strategy_selector == "STR":
-        result = _market_regime_usa_steady_trend_reversal_direction_result(result)
-    elif strategy_selector == "RAPID":
-        result = _market_regime_usa_rapid_direction_result(result, result.get("usa_strategy_signal"))
-    else:
-        result = _market_regime_usa_disabled_direction_result(result)
+    result = _market_regime_usa_steady_trend_reversal_direction_result(result)
     publish_started = time.perf_counter()
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
     apply_started = time.perf_counter()
+    latest_strategy_signal = result.get("usa_strategy_signal")
+    latest_contract = (latest_strategy_signal or {}).get("trade_signal") if isinstance(latest_strategy_signal, dict) else {}
+    _market_regime_usa_reconcile_position_state(
+        now_kst=now_kst,
+        source_key=str((latest_contract or {}).get("source_key") or ""),
+    )
     if (
         session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
         and isinstance(result.get("usa_strategy_signal"), dict)
@@ -7632,9 +8181,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         active_strategy_signal = result["usa_strategy_signal"]
         strategy_id = str((active_strategy_signal.get("trade_signal") or {}).get("strategy_id") or "").upper()
         _market_regime_apply_usa_strategy_signal(active_strategy_signal, now_kst=now_kst)
-        if strategy_id == USA_RAPID_MOVE_V1_ID:
-            _market_regime_usa_rapid_clear_pending_if_accepted(active_strategy_signal, now_kst=now_kst)
-        elif strategy_id == USA_STEADY_TREND_REVERSAL_V1_ID:
+        if strategy_id == USA_STEADY_TREND_REVERSAL_V1_ID:
             _market_regime_usa_str_clear_pending_if_accepted(active_strategy_signal, now_kst=now_kst)
     apply_elapsed = time.perf_counter() - apply_started
 
@@ -7673,10 +8220,10 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| AUTO1=/auto 또는 /auto1 RAPID 전용, AUTO2=/auto2 STR 전용 (모두 기본 OFF) "
-        "| 공통 KIS 게이트=AUTO1 OR AUTO2 | 둘 다 ON이면 RAPID 우선, 급변 봉은 STR에서 제외 "
-        "| RAPID 기준=완료 1/2/3분 ±1.00/1.25/1.50% | STR=완료 5분 추세 + 완료 1분 눌림·돌파/실패 반등 "
-        "| 반대 보유분 180초 확인 후 SELL→잔고 0 확인→반대 ETF BUY "
+        "| AUTO=/auto 단일 스위치 (기본 OFF) | USA 공식 알고리즘=STR+PROB (SOXL 완료 1분봉 전용) "
+        "| SOXX 1초 선행 가설 미사용 | PROB=SOXL 완료 1분봉 기반 1/3/5/10분 확률 "
+        "| STR=완료 5분 추세 + 완료 1분 눌림·돌파/실패 반등 "
+        "| USA 방향 전환=SELL→실제 잔고 0 확인→CASH_WAIT→새 진입신호 대기 "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
@@ -7728,6 +8275,7 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
     namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
+    namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
     namespace.setdefault("is_market_selected", is_market_selected)
     namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     namespace.setdefault("USA_TIMING_CORE_KEYS", USA_TIMING_CORE_KEYS)
@@ -7760,15 +8308,13 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_direction_change",
         "_market_regime_usa_vertex_seven_bar_state_log",
         "_market_regime_usa_vertex_detection_snapshot",
+        "_market_regime_usa_str_probability_snapshot",
         "_market_regime_usa_steady_trend_reversal_snapshot",
         "_market_regime_usa_rapid_move_snapshot",
         "_market_regime_usa_rapid_move_strategy_signal",
         "_market_regime_usa_rapid_clear_pending_if_accepted",
         "_market_regime_usa_clear_strategy_pending",
         "_market_regime_usa_rapid_direction_result",
-        "_market_regime_usa_disabled_direction_result",
-        "_market_regime_usa_rapid_status_message",
-        "_market_regime_usa_auto_disabled_status_message",
         "_market_regime_usa_steady_trend_reversal_direction_result",
         "_market_regime_usa_str_make_trade_signal",
         "_market_regime_usa_str_clear_pending_if_accepted",
@@ -7793,6 +8339,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_flash_crash_snapshot",
         "_market_regime_apply_usa_flash_crash",
         "_market_regime_notify_usa_rapid_move",
+        "_market_regime_usa_reconcile_position_state",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     # Rebound functions resolve globals from server.py, not this module.
@@ -7821,6 +8368,17 @@ def install_market_regime_runtime(namespace):
         "USA_STEADY_TREND_REVERSAL_V1_ID": USA_STEADY_TREND_REVERSAL_V1_ID,
         "evaluate_kor_flash_crash": evaluate_kor_flash_crash,
         "evaluate_usa_rapid_move": evaluate_usa_rapid_move,
+        "evaluate_usa_entry_risk": evaluate_usa_entry_risk,
+        "CASH_WAIT": CASH_WAIT,
+        "HOLD_SOXL": HOLD_SOXL,
+        "HOLD_SOXS": HOLD_SOXS,
+        "default_usa_position_state": default_usa_position_state,
+        "usa_can_enter_after_exit": usa_can_enter_after_exit,
+        "usa_prepare_exit": usa_prepare_exit,
+        "usa_reconcile_position": usa_reconcile_position,
+        "usa_record_entry_pending": usa_record_entry_pending,
+        "usa_record_entry_rejected": usa_record_entry_rejected,
+        "usa_source_timestamp": usa_source_timestamp,
         "dispatch_trade_event": dispatch_trade_event,
         "format_strategy_snapshot": format_strategy_snapshot,
         "is_strategy_signal": is_strategy_signal,

@@ -48,8 +48,8 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('"usa_steady_trend_reversal_v1_state"', snapshot)
         self.assertIn('"usa_str_pending_events"', snapshot)
         self.assertIn('"last_usa_str_snapshot_log_key"', snapshot)
-        self.assertIn('bootstrap=bool(suppress_signals or not previous_state.get("initialized"))', snapshot)
-        self.assertIn("suppress_signals", snapshot)
+        self.assertIn('bootstrap=bool(not previous_state.get("initialized"))', snapshot)
+        self.assertNotIn("suppress_signals", snapshot)
 
     def test_str_contract_maps_bullish_to_soxl_and_bearish_to_soxs(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -67,8 +67,8 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         start = runtime.index("def _market_regime_apply_usa_strategy_signal(")
         end = runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", start)
         adapter = runtime[start:end]
-        self.assertIn('USA_RAPID_MOVE_V1_ID: "AUTO1_ENABLED"', adapter)
-        self.assertIn('USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO2_ENABLED"', adapter)
+        self.assertIn('USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO_ENABLED"', adapter)
+        self.assertNotIn('AUTO2_ENABLED', adapter)
         self.assertIn("if not strategy_enabled:", adapter)
         self.assertIn("required_switch=", adapter)
         self.assertIn("_decision_engine_reconcile_pending(\"USA\", fast_state)", adapter)

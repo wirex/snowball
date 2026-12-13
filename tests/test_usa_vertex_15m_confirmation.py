@@ -55,8 +55,8 @@ class UsaStrRuntimeTests(unittest.TestCase):
 
     def test_startup_diagnostics_identify_usa_str_and_kor_vertex(self):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("USA AUTO1 RAPID (/auto or /auto1) and AUTO2 STR (/auto2) are independently selectable", server)
-        self.assertIn("USA RAPID uses completed SOXL 1m thresholds", server)
+        self.assertIn("AUTO DIRECTION/ENTRY: one /auto on/off switch", server)
+        self.assertIn("SOXL-only PROB 1/3/5/10-minute probabilities", server)
         self.assertIn("KOR retains VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars", server)
         self.assertIn("KOR retains independent VERTEX V3 split engines", server)
         market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
