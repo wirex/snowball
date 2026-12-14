@@ -57,6 +57,7 @@ class UsaFinalTradeSignalTests(unittest.TestCase):
         self.assertEqual(result["observed_market_direction"], "BULLISH")
         self.assertEqual(result["direction"], "WAIT")
         self.assertEqual(result["final_trade_signal"], "WAIT")
+        self.assertEqual(result["last_confirmed_direction"], "WAIT")
         self.assertEqual(result["status"], "WAIT")
 
     def test_probability_block_keeps_final_signal_wait(self):
