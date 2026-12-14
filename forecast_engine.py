@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.14.10"
+VERSION = "12.14.11"
 # USA STR V1.1 owns official direction and entries; KOR VERTEX V3 remains its separate authority.
 # This scorer supplies six-ETF diagnostic reference context only.
 

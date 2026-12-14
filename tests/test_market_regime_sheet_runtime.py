@@ -104,7 +104,7 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(len(row), 15)
         self.assertEqual(row[0], "2026-12-13 19:55:00")
-        self.assertEqual(row[1], "BULLISH")
+        self.assertEqual(row[1], "WAIT")
         self.assertEqual(row[2], "MARKET_REGIME_DETECTOR_V1")
         self.assertEqual(row[3], "SOXX")
         self.assertEqual(row[4], 65.42)
@@ -121,7 +121,7 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
             calibration_ready=False, calibration={"status": "PROVISIONAL"},
         )
         row = build_market_regime_abcd_sheet_row(result, "2026-12-14 17:16:45")
-        self.assertEqual(row[1], "BULLISH")
+        self.assertEqual(row[1], "WAIT")
         self.assertIn("regime_direction=BULLISH", row[13])
         self.assertIn("entry_allowed=False", row[13])
 

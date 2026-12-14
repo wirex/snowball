@@ -165,7 +165,7 @@ def format_strategy_snapshot(strategy_signal):
         f"📐 [TRADE STRATEGY] {strategy_signal['market']} "
         f"| id={strategy_signal['strategy_id']} "
         f"| status={strategy_signal['status']} "
-        f"| entry={direction}:{ticker} | exit={exit_summary} "
+        f"| entry_candidate={direction}:{ticker} | exit={exit_summary} "
         f"| evidence={detail} | {strategy_signal.get('reason') or '-'}"
         f"{diagnostic_text}"
     )
