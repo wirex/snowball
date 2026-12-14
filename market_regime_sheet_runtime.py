@@ -91,7 +91,10 @@ def market_regime_abcd_sheet_summary(result):
     )
     candidate = str(result.get("candidate_strategy") or "-").upper()
     candidate_direction = str(result.get("candidate_direction") or "WAIT").upper()
-    regime_direction = str(result.get("regime_direction") or "WAIT").upper()
+    regime_direction = str(
+        result.get("direction") or result.get("regime_direction")
+        or result.get("candidate_direction") or "WAIT"
+    ).upper()
     calibration = result.get("calibration") if isinstance(result.get("calibration"), dict) else {}
     calibration_status = str(
         calibration.get("status") or ("FULL" if result.get("calibration_ready") else "PROVISIONAL")
