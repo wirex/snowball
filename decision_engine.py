@@ -7,7 +7,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 from forecast_engine import MIN_DIRECTION_CONFIDENCE
-VERSION = "12.14.17"
+VERSION = "12.14.18"
 # Inclusive direction boundaries: +10 is BULLISH and -10 is BEARISH.
 BULLISH_THRESHOLD = 10.0
 BEARISH_THRESHOLD = -10.0
@@ -203,3 +203,5 @@ def evaluate_decision_minute(
     market_code: str, completed_bar_key: str, **inputs: Any
 ) -> dict[str, Any]:
     return DECISION_ENGINE.evaluate_minute(market_code, completed_bar_key, **inputs)
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
