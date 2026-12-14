@@ -53,6 +53,32 @@ class MarketRegimeABCDTests(unittest.TestCase):
         self.assertTrue(result["entry_allowed"])
         self.assertFalse(result["order_authorized"])
 
+    def test_a_publishes_regime_direction_while_ema_slope_waits_for_entry(self):
+        bars = make_trend_bars()
+        ema_fast = [99.0] * len(bars)
+        ema_slow = [100.0] * len(bars)
+        adx = [18.0] * len(bars)
+
+        # Bearish EMA alignment with a short-term upward pullback.
+        ema_fast[-4:] = [98.0, 98.25, 98.55, 98.9]
+        bearish = evaluate_strategy_a_trend_following(
+            bars, ema_fast=ema_fast, ema_slow=ema_slow, adx=adx,
+        )
+        self.assertTrue(bearish["regime_active"])
+        self.assertEqual(bearish["direction"], "BEARISH")
+        self.assertFalse(bearish["ready"])
+
+        # Bullish EMA alignment with a short-term downward pullback.
+        ema_fast = [101.0] * len(bars)
+        ema_slow = [100.0] * len(bars)
+        ema_fast[-4:] = [102.0, 101.6, 101.3, 101.0]
+        bullish = evaluate_strategy_a_trend_following(
+            bars, ema_fast=ema_fast, ema_slow=ema_slow, adx=adx,
+        )
+        self.assertTrue(bullish["regime_active"])
+        self.assertEqual(bullish["direction"], "BULLISH")
+        self.assertFalse(bullish["ready"])
+
     def test_b_volatility_expansion_is_distinct_from_volume_breakout(self):
         bars = make_trend_bars()
         # Widen the last complete five-minute candle without increasing volume.
@@ -284,14 +310,14 @@ class MarketRegimeABCDTests(unittest.TestCase):
         namespace = {
             "_as_kst_datetime": lambda value=None: value or now,
             "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
-            "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "SOXX" else [],
+            "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "SOXL" else [],
             "log_to_file": logs.append,
             "log_market_regime_abcd_to_sheet": lambda result, now_kst=None: sheet_rows.append((result, now_kst)) or True,
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
         observed = namespace["_market_regime_abcd_observe"]("USA", now_kst=now)
-        self.assertEqual(observed["market_data_symbol"], "SOXX")
+        self.assertEqual(observed["market_data_symbol"], "SOXL")
         self.assertEqual(observed["entry_ticker_by_direction"]["BULLISH"], "SOXL")
         self.assertFalse(observed["order_authorized"])
         self.assertTrue(observed["observation_only"])

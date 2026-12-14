@@ -5034,7 +5034,7 @@ def _market_regime_abcd_observe(mode, now_kst=None):
     elif now_kst is None:
         now_kst = datetime.now(timezone.utc)
     now_ts = _safe_float(now_kst.timestamp(), 0.0)
-    symbol = "069500" if mode_value == "KOR" else "SOXX"
+    symbol = "069500" if mode_value == "KOR" else "SOXL"
     tickers = (
         {"BULLISH": "069500", "BEARISH": "114800"}
         if mode_value == "KOR" else
