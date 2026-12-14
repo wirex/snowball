@@ -9,6 +9,7 @@ from market_regime_abcd import (
     STRATEGY_C_ID,
     STRATEGY_D_ID,
     evaluate_market_regime_abcd,
+    format_market_regime_abcd,
     evaluate_strategy_a_trend_following,
     evaluate_strategy_b_volatility_expansion,
     evaluate_strategy_c_volume_breakout,
@@ -40,6 +41,31 @@ def make_trend_bars(count=2400, start=1760000400.0, volume=1000.0):
 
 
 class MarketRegimeABCDTests(unittest.TestCase):
+    def test_file_log_shows_regime_direction_separately_from_entry_direction(self):
+        result = {
+            "market": "USA",
+            "regime": "VOLUME_CONFIRMED_BREAKOUT",
+            "selected_strategy": "C",
+            "candidate_strategy": "C",
+            "candidate_direction": "BULLISH",
+            "regime_direction": "BULLISH",
+            "direction": "",
+            "entry_signal_ready": True,
+            "entry_signal_confirmed": False,
+            "entry_allowed": False,
+            "rapid": {"active": False},
+            "sideways": {"active": False},
+            "calibration": {"status": "PROVISIONAL"},
+            "reason": "60거래일 기준 보정 데이터 대기",
+        }
+        line = format_market_regime_abcd(result)
+        self.assertIn("| regime_direction=BULLISH", line)
+        self.assertIn("| candidate=C:BULLISH", line)
+        self.assertIn("| entry_direction=WAIT", line)
+        self.assertIn("| entry_allowed=False", line)
+        self.assertIn("| order_authorized=False", line)
+        self.assertNotIn("| direction=WAIT", line)
+
     def test_a_trend_following_detects_confirmed_trend(self):
         bars = make_trend_bars()
         result = evaluate_market_regime_abcd(
