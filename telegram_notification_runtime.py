@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.14.17"
+VERSION = "12.14.18"
 
 from server_runtime_binding import bind_server_function
 
@@ -1800,3 +1800,5 @@ def install_telegram_notification_runtime(namespace):
         "log_event_keepalive",
     )
     return {name: bind_server_function(globals()[name], namespace) for name in names}
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
