@@ -13,4 +13,4 @@
 
 ## Validation
 - Static AST call-graph and cross-module reference inspection performed against the exact main source.
-- Full test suite and compile checks pending.
+- Python 3.14.6: compileall checks passed; full unittest discovery passed 826/826 tests in 42.886s.
