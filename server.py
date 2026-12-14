@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.14.10
-# 12.14.10: Unify ABCD log and worksheet TREND_DIRECTION on detected market direction; keep entry gates separate.
+# Version: 12.14.11
+# 12.14.11: Unify USA final trade signal across runtime, logs and shared direction fields; keep ABCD observe-only.
 # 12.14.09: Log ABCD detected regime direction separately from entry-qualified direction.
 # 12.14.08: Require valid live KIS Bid1/Ask1 for USA BUY; block stale-price fallback.
 # 12.14.07: Discard stale USA Vertex exit latches before AUTO can replay retired-strategy sells.
