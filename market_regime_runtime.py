@@ -1279,7 +1279,7 @@ def _market_regime_usa_str_status_message(result, now_kst=None):
         progress = "• 현재 상태: BEARISH 유지 — 다음 상승 추세·눌림·돌파 대기"
     else:
         progress = "• 현재 상태: 완료 5분봉 추세 필터와 1분봉 확인 조건 대기"
-    reason = str(strategy.get("reason") or result.get("reason") or "STR V1.1 확인 대기")
+    reason = str(result.get("reason") or strategy.get("reason") or "STR V1.1 확인 대기")
     probability = strategy.get("probability") if isinstance(strategy.get("probability"), dict) else {}
     probability_values = (
         probability.get("probabilities")
@@ -6135,7 +6135,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         "final_trade_signal": final_trade_signal,
         "final_signal_ready": final_signal_ready,
         "observed_direction": observed_direction,
-        "last_confirmed_direction": observed_direction,
+        "last_confirmed_direction": final_trade_signal,
         "entry_direction": signal_direction,
         "data_status": str(observation.get("status") or "WAIT").upper(),
         "status": "READY" if observed_direction in {"BULLISH", "BEARISH"} else str(observation.get("status") or "WAIT").upper(),
@@ -6891,7 +6891,7 @@ def _market_regime_usa_steady_trend_reversal_direction_result(result):
     output["composite_reference"] = reference
     output["direction_source"] = USA_STEADY_TREND_REVERSAL_V1_ID
     output["observed_market_direction"] = observed_direction
-    output["last_confirmed_direction"] = observed_direction
+    output["last_confirmed_direction"] = final_signal
     output["data_status"] = data_status
     output["direction"] = final_signal
     output["final_trade_signal"] = final_signal
