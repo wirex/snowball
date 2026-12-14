@@ -35,7 +35,7 @@ _SOURCE_PRIORITY = {
 def _market_settings(market):
     mode = str(market or "").upper().strip()
     if mode == "KOR":
-        return "069500", _KST, dtime(9, 0), dtime(15, 20)
+        return "069500", _KST, dtime(9, 0), dtime(15, 30)
     if mode == "USA":
         return "SOXL", _NY, dtime(9, 30), dtime(16, 0)
     raise ValueError("market must be KOR or USA")
