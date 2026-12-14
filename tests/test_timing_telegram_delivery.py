@@ -113,6 +113,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 "market_regime_abcd": {
                     "selected_strategy": "A",
                     "regime": "TREND",
+                    "entry_allowed": direction in {"BULLISH", "BEARISH"} and status == "READY",
                     "reason": "완료 5분봉 확인 조건 평가",
                 },
             }
@@ -125,13 +126,13 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(notify("KOR", signal("BEARISH", "abcd-4"), now))
 
         self.assertEqual(len(messages), 3)
-        self.assertIn("최종 매매신호: BULLISH", messages[0])
+        self.assertIn("최종 매매신호: A-🟢 BULLISH", messages[0])
         self.assertIn("수동·자동 매매에 동일하게 적용", messages[0])
-        self.assertIn("최종 매매신호: WAIT", messages[1])
+        self.assertIn("최종 매매신호: 🟡WAIT", messages[1])
         self.assertIn("BULLISH → WAIT", messages[1])
         self.assertIn("신규 방향 진입 대기", messages[1])
         self.assertIn("기존 보유 포지션의 청산 판단", messages[1])
-        self.assertIn("최종 매매신호: BEARISH", messages[2])
+        self.assertIn("최종 매매신호: A-🔴 BEARISH", messages[2])
         self.assertIn("방향 매핑/매수 대상: 114800", messages[2])
         self.assertEqual(
             state["notifications"]["KOR"]["last_abcd_notified_direction"],
@@ -156,7 +157,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         self.assertTrue(notify("KOR", first_wait, now))
         self.assertEqual(len(messages), 1)
-        self.assertIn("최종 매매신호: WAIT", messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertIn("초기 평가 → WAIT", messages[0])
         self.assertEqual(
             state["notifications"]["KOR"]["last_abcd_notified_direction"],
@@ -173,7 +174,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "duplicate_bar": False,
             "data_key": "valid-bar-1",
-            "market_regime_abcd": {"selected_strategy": "B", "regime": "VOL_EXPANSION"},
+            "market_regime_abcd": {
+                "selected_strategy": "B", "regime": "VOL_EXPANSION",
+                "entry_allowed": True,
+            },
         }
         feed_wait = {
             "direction_source": "MARKET_REGIME_DETECTOR_V1",
@@ -195,8 +199,33 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(notify("USA", feed_wait, now))
         self.assertFalse(notify("USA", feed_wait, now))
         self.assertEqual(len(messages), 2)
-        self.assertIn("최종 매매신호: WAIT", messages[1])
+        self.assertIn("최종 매매신호: 🟡WAIT", messages[1])
         self.assertIn("KIS 분봉 데이터 수신 중단", messages[1])
+        self.assertEqual(
+            state["notifications"]["USA"]["last_abcd_notified_direction"],
+            "WAIT",
+        )
+
+    def test_unapproved_d_directional_candidate_is_published_as_wait(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        result = {
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction": "BULLISH",
+            "final_trade_signal": "BULLISH",
+            "status": "READY",
+            "evaluated": True,
+            "duplicate_bar": False,
+            "data_key": "unapproved-d-candidate",
+            "market_regime_abcd": {
+                "selected_strategy": "D",
+                "regime": "RAPID_RISK",
+                "entry_allowed": False,
+            },
+        }
+        self.assertTrue(notify("USA", result, now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
+        self.assertNotIn("BULLISH", messages[0])
         self.assertEqual(
             state["notifications"]["USA"]["last_abcd_notified_direction"],
             "WAIT",
@@ -773,8 +802,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         notice = installed["_market_regime_startup_direction_notice"]
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("최종 매매신호: WAIT", messages[0])
+        self.assertIn("[USA] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, set())
 
@@ -866,7 +895,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # KOR retains its existing persisted restart snapshot behavior.
         self.assertTrue(notice("KOR", None, now_kst=fixed_now))
-        self.assertIn("최종 매매신호: WAIT", messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertIn("MARKET_REGIME_DETECTOR_V1", messages[0])
         self.assertNotIn("2026-12-09T15:16:00+09:00", messages[0])
         self.assertNotIn("-42.76/100", messages[0])
@@ -875,7 +904,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # USA must not present a saved BEARISH snapshot as the current direction.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("최종 매매신호: WAIT", messages[1])
+        self.assertIn("최종 매매신호: 🟡WAIT", messages[1])
         self.assertNotIn("현재 방향: BEARISH", messages[1])
         self.assertNotIn("저장된 마지막 확정 방향", messages[1])
         # The one-shot WAIT startup notice consumes the startup slot. Later

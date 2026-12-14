@@ -72,6 +72,35 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
             "market_regime_abcd": {"strategy_switch_confirm_bars": 2, "latest_5m_timestamp": 1800000000},
         }
 
+    def test_official_status_message_formats_only_confirmed_abcd_entries(self):
+        builder = self.installed["_market_regime_status_message"]
+        cases = (
+            ("A", "BULLISH", "READY", True, "A-🟢 BULLISH"),
+            ("B", "BEARISH", "READY", True, "B-🔴 BEARISH"),
+            ("D", "WAIT", "WAIT", False, "🟡WAIT"),
+            # A directional-looking but unapproved D result must remain WAIT.
+            ("D", "BULLISH", "READY", False, "🟡WAIT"),
+        )
+        for strategy, direction, status, entry_allowed, expected in cases:
+            with self.subTest(strategy=strategy, direction=direction):
+                result = {
+                    "direction": direction,
+                    "final_trade_signal": direction,
+                    "direction_source": ABCD_ID,
+                    "status": status,
+                    "market_regime_abcd": {
+                        "selected_strategy": strategy,
+                        "regime": "TREND" if strategy != "D" else "SIDEWAYS",
+                        "entry_allowed": entry_allowed,
+                    },
+                }
+                message = builder(
+                    "USA", result, now_kst=self.now,
+                    include_quality_diagnostics=False,
+                )
+                self.assertIn(f"최종 매매신호: {expected}", message)
+                self.assertIn(f"공식 방향: {expected}", message)
+
     def test_abcd_confirmed_direction_persists_with_its_two_sample_proof(self):
         result = self.usa_result("BEARISH")
         self.assertTrue(self.record("USA", result, self.now))
@@ -119,7 +148,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertEqual(len(self.messages), 1)
         self.assertIn("MARKET_REGIME_DETECTOR_V1", self.messages[0])
-        self.assertIn("최종 매매신호: WAIT", self.messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
     def test_startup_does_not_restore_a_saved_vertex_direction(self):
@@ -136,7 +165,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertIn("재시작 후 ABCD 방향 재계산 대기", self.messages[0])
         self.assertIn("MARKET_REGIME_DETECTOR_V1", self.messages[0])
-        self.assertIn("최종 매매신호: WAIT", self.messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
     def test_startup_message_ignores_legacy_ready_result_until_fresh_abcd_evaluation(self):
@@ -149,7 +178,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
         self.assertIn("MARKET_REGIME_DETECTOR_V1", self.messages[0])
-        self.assertIn("최종 매매신호: WAIT", self.messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn("현재 방향: BULLISH", self.messages[0])
         self.assertNotIn("STR legacy result", self.messages[0])
 

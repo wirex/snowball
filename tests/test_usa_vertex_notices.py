@@ -82,7 +82,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
         self.assertIn("MARKET_REGIME_DETECTOR_V1", startup)
-        self.assertIn("최종 매매신호: WAIT", startup)
+        self.assertIn("최종 매매신호: 🟡WAIT", startup)
         self.assertIn("pending.discard(mode)", startup)
 
         timing_start = source.index("def _market_regime_notify_direction_change(")
@@ -97,7 +97,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
         self.assertIn("MARKET_REGIME_DETECTOR_V1 (A/B/C/D)", startup)
-        self.assertIn("최종 매매신호: WAIT", startup)
+        self.assertIn("최종 매매신호: 🟡WAIT", startup)
         self.assertIn("이전 STR/VERTEX 저장 방향은 공식 신호로 복원하지 않습니다.", startup)
         self.assertNotIn("완료 5분봉 상승 추세", startup)
         self.assertNotIn("새로 확정된 역피봇 고점", startup)
