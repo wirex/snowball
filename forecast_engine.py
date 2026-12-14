@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.14.17"
+VERSION = "12.14.18"
 # Forecast scores are diagnostic inputs only; Market Regime ABCD owns official KOR/USA direction.
 # This scorer supplies six-ETF diagnostic reference context only.
 
@@ -84,7 +84,8 @@ _MOMENTUM_COMPONENTS = (
     ("change_5m_pct", 0.50, 0.35),
     ("change_15m_pct", 0.30, 0.75),
 )
-_INVERSE_FACTORS = frozenset({"VIXY", "USO", "UUP"})
+MARKET_DIRECTION_INVERSE_ETF_KEYS = frozenset({"VIXY", "USO", "UUP"})
+_INVERSE_FACTORS = MARKET_DIRECTION_INVERSE_ETF_KEYS
 
 
 def _number(value, default=None):
