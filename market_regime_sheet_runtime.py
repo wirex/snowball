@@ -6,7 +6,7 @@ from threading import Lock, Thread
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.14.02"
+VERSION = "12.14.03"
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.
