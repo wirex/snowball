@@ -45,9 +45,15 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             price = float(fetch_current_price(target_symbol, mode=mode) or 0)
         except Exception:
             price = 0.0
-        if price <= 0:
+        if price <= 0 and mode != "USA":
             log_to_all(COL_SUMM, f"❌ [BUY] {target_symbol} 현재가 조회 실패 ({attempt}차) → 매수 중단")
             break
+        if price <= 0 and mode == "USA":
+            # 미국 매수는 last trade를 주문가로 사용하지 않는다. 유효한 Ask1만 허용한다.
+            log_to_file(
+                f"⚠️ [USA BUY QUOTE] {target_symbol} 현재가(last) 조회 불가 "
+                "| 실시간 양방향 호가 검증으로만 주문가 결정"
+            )
 
         order_price = price
         passive_limit = False
@@ -56,20 +62,33 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         try:
             if mode == "USA":
                 bid, ask = fetch_usa_bid_ask(target_symbol)
-                if is_manual:
-                    # 수동 주문은 기존 호가 기준 체결 방식을 유지한다.
-                    if ask and ask > 0:
-                        order_price = float(ask)
-                else:
-                    if not (bid > 0 and ask > bid):
-                        log_to_file(
-                            f"🛑 [SLIPPAGE GUARD] USA {target_symbol} 유효한 양방향 호가 없음 "
-                            "→ 자동 신규매수 보류"
-                        )
-                        break
+                try:
+                    bid = float(bid or 0.0)
+                    ask = float(ask or 0.0)
+                except (TypeError, ValueError):
+                    bid, ask = 0.0, 0.0
 
-                    midpoint = (float(bid) + float(ask)) / 2.0
-                    spread_pct = ((float(ask) - float(bid)) / midpoint) * 100.0
+                # 수동/자동 모두 양방향 실시간 호가가 없으면 매수 금지.
+                # 특히 Ask1 누락 시 last trade(오래된 가격)로 대체하던 경로를 제거한다.
+                if not (bid > 0 and ask > bid):
+                    log_to_file(
+                        f"🛑 [USA BUY QUOTE BLOCK] {target_symbol} 유효한 실시간 Bid1/Ask1 없음 "
+                        f"| last={price:.2f} bid1={bid:.2f} ask1={ask:.2f} "
+                        "| 이전 현재가/매도 가격으로 대체하지 않고 주문 중단"
+                    )
+                    break
+
+                midpoint = (bid + ask) / 2.0
+                spread_pct = ((ask - bid) / midpoint) * 100.0
+                if is_manual:
+                    # 수동 BUY도 직전 KIS Ask1을 사용한다. last trade는 참고 로그일 뿐 주문가가 아니다.
+                    order_price = ask
+                    log_to_file(
+                        f"💹 [USA BUY QUOTE] {target_symbol} MANUAL "
+                        f"| last={price:.2f} bid1={bid:.2f} ask1={ask:.2f} "
+                        f"| order=ASK1:{order_price:.2f} | spread={spread_pct:.4f}%"
+                    )
+                else:
                     try:
                         max_spread_pct = max(
                             0.0,
@@ -81,45 +100,48 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
                     if spread_pct > max_spread_pct:
                         log_to_file(
                             f"🛑 [SLIPPAGE GUARD] USA {target_symbol} 신규매수 보류 "
-                            f"| bid={float(bid):.2f} ask={float(ask):.2f} "
+                            f"| bid={bid:.2f} ask={ask:.2f} "
                             f"| spread={spread_pct:.4f}% > max={max_spread_pct:.4f}%"
                         )
                         break
 
-                    # 최소 2센트 스프레드일 때만 중간호가를 사용한다.
-                    # 매수 지정가는 매도 1호가보다 낮게 설정하고, 가격을 추격하지 않는다.
-                    order_price = float(ask)
+                    # 자동 매수는 좁은 스프레드일 때만 Ask1 아래의 midpoint 지정가를 허용한다.
+                    order_price = ask
                     if (
                         bool(LIVE_CONFIG.get("USA_ENTRY_MIDPOINT_LIMIT_ENABLED", True))
-                        and (float(ask) - float(bid)) >= 0.02
+                        and (ask - bid) >= 0.02
                     ):
                         midpoint_limit = int(midpoint * 100.0 + 1e-8) / 100.0
-                        midpoint_limit = min(midpoint_limit, float(ask) - 0.01)
-                        if float(bid) <= midpoint_limit < float(ask):
+                        midpoint_limit = min(midpoint_limit, ask - 0.01)
+                        if bid <= midpoint_limit < ask:
                             order_price = midpoint_limit
                             passive_limit = True
-                            passive_reference_ask = float(ask)
+                            passive_reference_ask = ask
                             passive_spread_pct = spread_pct
                             log_to_file(
                                 f"🎯 [SLIPPAGE GUARD] USA {target_symbol} midpoint limit "
-                                f"| bid={float(bid):.2f} ask={float(ask):.2f} "
+                                f"| last={price:.2f} bid={bid:.2f} ask={ask:.2f} "
                                 f"| limit={order_price:.2f} "
-                                f"| saving_vs_ask={float(ask)-order_price:.2f}/share "
+                                f"| saving_vs_ask={ask-order_price:.2f}/share "
                                 f"| spread={spread_pct:.4f}%"
                             )
                     if not passive_limit:
                         log_to_file(
-                            f"ℹ️ [SLIPPAGE GUARD] USA {target_symbol} narrow spread "
-                            f"| bid={float(bid):.2f} ask={float(ask):.2f} "
-                            f"| spread={spread_pct:.4f}% → Ask1 limit"
+                            f"ℹ️ [SLIPPAGE GUARD] USA {target_symbol} Ask1 limit "
+                            f"| last={price:.2f} bid={bid:.2f} ask={ask:.2f} "
+                            f"| order={order_price:.2f} | spread={spread_pct:.4f}%"
                         )
             else:
                 _, ask = fetch_kor_bid_ask(target_symbol)
                 if ask and ask > 0:
                     order_price = float(ask)
         except Exception as e:
-            log_to_file(f"⚠️ [BUY] {target_symbol} 호가 조회 실패, 현재가 기준 사용: {e}")
-            if mode == "USA" and not is_manual:
+            log_to_file(f"⚠️ [BUY] {target_symbol} 호가 조회 실패: {e}")
+            if mode == "USA":
+                log_to_file(
+                    f"🛑 [USA BUY QUOTE BLOCK] {target_symbol} 호가 조회 예외 "
+                    "| stale last fallback 금지 — 주문 중단"
+                )
                 break
 
         try:
@@ -184,7 +206,6 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
 
     update_trading_status(state="READY" if bought_any else "WAIT", ticker=target_symbol, side="BUY", attempt=max_attempts if bought_any else 0, filled_qty=accumulated_bought_qty, force=True)
     return bought_any
-
 def execute_decision(
     signal: str,
     df=None,
