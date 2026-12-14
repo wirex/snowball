@@ -5706,6 +5706,12 @@ def _market_regime_usa_vertex_seven_bar_state_log(bars):
 
 
 
+def _market_regime_usa_str_event_diagnostic(pending_event, observation):
+    """Return the pending event reason or the observation reason during WAIT."""
+    event = pending_event if isinstance(pending_event, dict) else {}
+    observed = observation if isinstance(observation, dict) else {}
+    return str(event.get("reason") or observed.get("reason") or "")
+
 def _market_regime_usa_str_make_trade_signal(
     event, source_key, latest_price=None, wait_reason="",
     probability_result=None, probability_gate=None,
@@ -6099,7 +6105,7 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         "pivot_key": entry_key,
         "event_type": str(pending_event.get("event_type") or "") if pending_event else "",
         "trigger_type": str(pending_event.get("event_type") or "") if pending_event else "",
-        "diagnostic": str(pending_event.get("reason") or observation.get("reason") or ""),
+        "diagnostic": _market_regime_usa_str_event_diagnostic(pending_event, observation),
     }
     return {
         "ready": observed_direction in {"BULLISH", "BEARISH"},
@@ -8787,6 +8793,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_vertex_seven_bar_state_log",
         "_market_regime_usa_vertex_detection_snapshot",
         "_market_regime_usa_str_probability_snapshot",
+        "_market_regime_usa_str_event_diagnostic",
         "_market_regime_usa_steady_trend_reversal_snapshot",
         "_market_regime_usa_rapid_move_snapshot",
         "_market_regime_usa_rapid_move_strategy_signal",
