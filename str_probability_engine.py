@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.14.17"
+VERSION = "12.14.18"
 
 HORIZONS = (1, 3, 5, 10)
 HORIZON_NOISE_BANDS_PCT = {1: 0.05, 3: 0.10, 5: 0.15, 10: 0.20}
@@ -468,3 +468,5 @@ def evaluate_probability_gate(probability_result, direction):
         "medium_horizon_probability_pct": round(medium_average, 2),
         "reason": "PROB 방향 확률 확인" if not reasons else " / ".join(reasons),
     }
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
