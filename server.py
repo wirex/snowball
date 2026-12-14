@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.14.12
-# 12.14.12: Publish the canonical final trade signal to the ABCD worksheet observer row.
+# Version: 12.14.13
+# 12.14.13: Make Market Regime ABCD the sole official KOR/USA direction and trade signal source.
 # 12.14.09: Log ABCD detected regime direction separately from entry-qualified direction.
 # 12.14.08: Require valid live KIS Bid1/Ask1 for USA BUY; block stale-price fallback.
 # 12.14.07: Discard stale USA Vertex exit latches before AUTO can replay retired-strategy sells.
@@ -19,7 +19,7 @@ are installed from focused runtime modules.
 # 12.13.08: Initial ABCD TRADING worksheet publisher.
 # 12.13.07: Add read-only Market Regime Detector V1 with A/B/C strategies and combined rapid/strict-sideways D gate.
 # 12.13.05: Unify /auto and deploy SOXL-only STR+PROB USA direction/entry flow.
-# 12.12.14: Make STR V1.1 the only official USA SOXL/SOXS direction and trade-signal source; keep KOR VERTEX V3.
+# 12.12.14 (RETIRED IN 12.14.13): STR V1.1 was the USA direction source; KOR used VERTEX V3.
 # 12.12.09: Apply the shared V3 split-pivot engines and direction coordinator to KOR KODEX 200 as well as USA SOXL.
 # 12.12.02: Align USA startup direction notices with V3 inverse-high/standard-low rules.
 # 12.12.01: Replace V3 five-close bearish logic with confirmed lower standard-pivot-low comparison.
@@ -205,7 +205,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.14.12"
+VERSION = "12.14.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

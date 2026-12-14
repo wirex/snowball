@@ -161,16 +161,23 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             namespace,
         )
 
-    def test_kor_market_regime_tick_runs_guard_before_publish_and_direction(self):
+    def test_kor_market_regime_tick_routes_abcd_before_publish_and_direction(self):
         now = datetime(2026, 12, 6, 9, 5, 0)
-        result = {"direction": "BULLISH", "status": "READY"}
+        result = {"direction": "WAIT", "status": "WAIT"}
         calls = []
         overrides = {
             "_as_kst_datetime": lambda value=None: value or now,
             "_market_regime_mode_selected": lambda _mode: True,
             "_market_regime_engine_window_active": lambda _mode, _now=None: True,
             "_market_regime_kor_result": lambda _now, _market: result,
-            "_market_regime_apply_kor_flash_crash": lambda _result, now_kst=None: calls.append("guard"),
+            "_market_regime_abcd_observe": lambda *args, **kwargs: {
+                "market": "KOR", "ready": False, "direction": "WAIT",
+                "final_trade_signal": "WAIT", "entry_allowed": False,
+            },
+            "_market_regime_abcd_direction_result": lambda value: (
+                value.update({"direction_source": "MARKET_REGIME_DETECTOR_V1"}) or value
+            ),
+            "_market_regime_apply_kor_flash_crash": lambda _result, now_kst=None: calls.append("legacy_guard"),
             "_market_regime_publish_status": lambda _mode, _result, now_kst=None: calls.append("publish"),
             "_market_regime_apply_direction": lambda _mode, _result, now_kst=None: calls.append("direction"),
         }
@@ -182,7 +189,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         actual = namespace["_market_regime_kor_tick"](now_kst=now, market={})
 
         self.assertIs(actual, result)
-        self.assertEqual(calls, ["guard", "publish", "direction"])
+        self.assertEqual(actual["direction_source"], "MARKET_REGIME_DETECTOR_V1")
+        self.assertEqual(actual["direction"], "WAIT")
+        self.assertEqual(calls, ["publish", "direction"])
 
     def test_usa_factor_rows_show_raw_market_and_weighted_contribution_compactly(self):
         def safe_float(value, default=None):

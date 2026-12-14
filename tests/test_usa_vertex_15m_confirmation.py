@@ -7,24 +7,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class UsaStrRuntimeTests(unittest.TestCase):
-    def test_usa_official_tick_uses_str_and_never_usa_vertex(self):
+    def test_usa_official_tick_uses_abcd_and_never_uses_str_trade_contract(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_tick(")
         end = runtime.index("\ndef usa_market_regime_thread(", start)
         tick = runtime[start:end]
+        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
         self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
-        self.assertIn("_market_regime_usa_steady_trend_reversal_direction_result(", tick)
-        self.assertIn('result.get("usa_strategy_signal")', tick)
-        self.assertIn("_market_regime_apply_usa_strategy_signal(", tick)
-        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
-        self.assertNotIn("_market_regime_usa_vertex_direction_result(", tick)
-
-        strategy = (ROOT / "steady_trend_reversal_v1.py").read_text(encoding="utf-8")
-        self.assertIn('ENGINE_ID = "STEADY_TREND_REVERSAL_V1"', strategy)
-        self.assertIn("TREND_FAST_EMA = 5", strategy)
-        self.assertIn("TREND_SLOW_EMA = 13", strategy)
-        self.assertIn("ENTRY_EMA_PERIOD = 9", strategy)
-        self.assertIn("ENTRY_BREAKOUT_LOOKBACK = 3", strategy)
+        self.assertIn("allow_trade_signals=False", tick)
+        self.assertIn('result["usa_strategy_signal"] = None', tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', tick)
+        self.assertNotIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
 
     def test_str_stale_feed_fails_closed_and_never_creates_ready_order_contract(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")

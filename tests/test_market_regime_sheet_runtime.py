@@ -77,7 +77,7 @@ def sample_result(**overrides):
         "regime": "TRENDING",
         "regime_direction": "BULLISH",
         "direction": "BULLISH",
-        "final_trade_signal": "WAIT",
+        "final_trade_signal": "BULLISH",
         "ready": True,
         "entry_signal_ready": True,
         "entry_signal_confirmed": True,
@@ -89,15 +89,15 @@ def sample_result(**overrides):
         "risk_type": "",
         "reason": "완료 5분봉 진입 조건 확인",
         "source_key": "202612131955",
-        "observation_only": True,
-        "order_authorized": False,
+        "observation_only": False,
+        "signal_authority": "OFFICIAL",
     }
     result.update(overrides)
     return result
 
 
 class MarketRegimeSheetRuntimeTests(unittest.TestCase):
-    def test_observer_row_preserves_existing_columns_and_marks_observe_only(self):
+    def test_official_row_preserves_existing_columns_and_uses_canonical_signal(self):
         row = build_market_regime_abcd_sheet_row(
             sample_result(),
             "2026-12-13 19:55:00",
@@ -105,20 +105,21 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(len(row), 15)
         self.assertEqual(row[0], "2026-12-13 19:55:00")
-        self.assertEqual(row[1], "WAIT")
+        self.assertEqual(row[1], "BULLISH")
         self.assertEqual(row[2], "MARKET_REGIME_DETECTOR_V1")
         self.assertEqual(row[3], "SOXX")
         self.assertEqual(row[4], 65.42)
         self.assertEqual(row[5], "USA")
         self.assertEqual(row[6:8], ["TRENDING", "A_TREND_FOLLOWING_V1"])
         self.assertEqual(row[8:12], ["", "", "", ""])
-        self.assertEqual(row[12], "OBSERVE_ONLY")
+        self.assertEqual(row[12], "READY")
         self.assertEqual(row[13], "ABCD summary")
         self.assertEqual(row[14], "")
 
     def test_provisional_observed_regime_does_not_override_final_signal(self):
         result = sample_result(
-            direction="", regime_direction="BULLISH", entry_allowed=False,
+            direction="WAIT", final_trade_signal="WAIT",
+            regime_direction="BULLISH", entry_allowed=False,
             calibration_ready=False, calibration={"status": "PROVISIONAL"},
         )
         row = build_market_regime_abcd_sheet_row(result, "2026-12-14 17:16:45")
@@ -141,7 +142,8 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         result = sample_result(
             selected_strategy="D",
             candidate_strategy="A",
-            direction="",
+            direction="WAIT",
+            final_trade_signal="WAIT",
             regime="RAPID_RISK",
             regime_direction="",
             calibration_ready=False,
@@ -157,7 +159,7 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         self.assertEqual(market_regime_abcd_block_reason(result), "RAPID_MOVE")
         row = build_market_regime_abcd_sheet_row(result, "2026-12-13 19:55:00")
         self.assertEqual(row[1], "WAIT")
-        self.assertEqual(row[12], "OBSERVE_ONLY")
+        self.assertEqual(row[12], "WAIT")
         self.assertEqual(row[6], "RAPID_RISK")
         self.assertEqual(row[7], "D_NO_TRADE_V1")
         self.assertIn("signal=BLOCKED", row[13])
@@ -188,9 +190,9 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         self.assertEqual(worksheet.col_count, 15)
         self.assertEqual(worksheet.header[6:8], list(REGIME_SHEET_HEADERS))
         self.assertEqual(len(worksheet.rows), 1)
-        self.assertEqual(worksheet.rows[0][12], "OBSERVE_ONLY")
+        self.assertEqual(worksheet.rows[0][12], "READY")
         self.assertIn("signal=READY", worksheet.rows[0][13])
-        self.assertIn("OBSERVE_ONLY", worksheet.rows[0][13])
+        self.assertIn("AUTHORITY=OFFICIAL", worksheet.rows[0][13])
         self.assertEqual(worksheet.rows[0][2], "MARKET_REGIME_DETECTOR_V1")
         self.assertEqual(logs, [])
 

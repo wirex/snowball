@@ -533,25 +533,22 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertIn("minimum_bars = 6", usa)
         self.assertIn("if count < 6:", kor)
 
-    def test_kor_official_direction_uses_kodeX_vertex_v3_not_composite_score(self):
+    def test_kor_official_direction_uses_abcd_not_vertex(self):
         from pathlib import Path
-
         root = Path(__file__).resolve().parents[1]
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
-        kor_start = runtime.index("def _market_regime_kor_result(")
-        kor_end = runtime.index("def _market_regime_flash_flip_action(", kor_start)
-        kor_result = runtime[kor_start:kor_end]
-        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
-        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
-        self.assertIn("KODEX200:1m:", runtime)
-        self.assertIn("KOR_VERTEX_PROCESS_START_TS", runtime)
-        self.assertIn("KOR_VERTEX_BULLISH_ENABLED", runtime)
-        self.assertIn("KOR_VERTEX_BEARISH_ENABLED", runtime)
-        self.assertIn("1분 ±1.00% / 2분 ±1.25% / 3분 ±1.50%", runtime)
-        self.assertIn('mode not in ("KOR", "USA")', runtime)
+        kor_start = runtime.index("def _market_regime_kor_tick(")
+        kor_end = runtime.index("def _market_regime_usa_flash_crash_snapshot(", kor_start)
+        kor_tick = runtime[kor_start:kor_end]
+        self.assertIn("_market_regime_abcd_observe", kor_tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", kor_tick)
+        self.assertIn('_market_regime_apply_direction("KOR", result', kor_tick)
+        self.assertIn("MARKET_REGIME_ABCD_ID", runtime)
         recorder_start = runtime.index("def _market_regime_record_confirmed_direction(")
         recorder_end = runtime.index("def _market_regime_market_state(", recorder_start)
-        self.assertIn('direction_source != "VERTEX_DETECTION_V3"', runtime[recorder_start:recorder_end])
+        self.assertIn("direction_source != MARKET_REGIME_ABCD_ID", runtime[recorder_start:recorder_end])
+        self.assertNotIn('direction_source != "VERTEX_DETECTION_V3"', runtime[recorder_start:recorder_end])
+
 
 if __name__ == "__main__":
     unittest.main()

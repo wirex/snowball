@@ -44,17 +44,17 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
             self.assertTrue(callable(installed.get(name)), name)
         self.assertEqual(installed["USA_STEADY_TREND_REVERSAL_V1_ID"], STR_ID)
 
-    def test_usa_tick_uses_str_and_never_calls_usa_vertex_snapshot(self):
+    def test_usa_tick_uses_abcd_and_keeps_str_as_diagnostic_only(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_tick(")
         end = runtime.index("\ndef usa_market_regime_thread(", start)
         tick = runtime[start:end]
-        self.assertIn('_market_regime_usa_steady_trend_reversal_snapshot(', tick)
-        self.assertIn('_market_regime_usa_steady_trend_reversal_direction_result(', tick)
-        self.assertIn('result.get("usa_strategy_signal")', tick)
-        self.assertIn('_market_regime_usa_str_clear_pending_if_accepted(', tick)
-        self.assertNotIn('_market_regime_usa_vertex_detection_snapshot(', tick)
-        self.assertNotIn('_market_regime_usa_vertex_direction_result(', tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
+        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
+        self.assertIn("allow_trade_signals=False", tick)
+        self.assertIn('result["usa_strategy_signal"] = None', tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', tick)
+        self.assertNotIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
 
     def test_str_snapshot_uses_completed_soxl_bars_and_persists_pending_events(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -102,14 +102,20 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn("SELL", adapter)
         self.assertIn("BUY", adapter)
 
-    def test_kor_keeps_vertex_v3_as_its_separate_authority(self):
+    def test_kor_and_usa_share_abcd_official_direction_authority(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = runtime.index("def _market_regime_kor_result(")
-        end = runtime.index("\ndef _market_regime_flash_flip_action(", start)
-        kor_result = runtime[start:end]
-        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
-        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
-        self.assertIn('direction_source != "VERTEX_DETECTION_V3"', runtime)
+        kor_start = runtime.index("def _market_regime_kor_tick(")
+        kor_end = runtime.index("def _market_regime_usa_flash_crash_snapshot(", kor_start)
+        kor_tick = runtime[kor_start:kor_end]
+        usa_start = runtime.index("def _market_regime_usa_tick(")
+        usa_end = runtime.index("def usa_market_regime_thread(", usa_start)
+        usa_tick = runtime[usa_start:usa_end]
+        self.assertIn("_market_regime_abcd_observe", kor_tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", kor_tick)
+        self.assertIn('_market_regime_apply_direction("KOR", result', kor_tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", usa_tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', usa_tick)
+        self.assertIn("MARKET_REGIME_ABCD_ID", runtime)
 
 
 if __name__ == "__main__":

@@ -63,7 +63,8 @@ class MarketRegimeABCDTests(unittest.TestCase):
         self.assertNotIn("| regime_direction=BULLISH", line)
         self.assertIn("| candidate=C:BULLISH", line)
         self.assertIn("| entry_allowed=False", line)
-        self.assertIn("| order_authorized=False", line)
+        self.assertIn("| final_signal=WAIT", line)
+        self.assertIn("| authority=OFFICIAL", line)
         self.assertNotIn("| entry_direction=WAIT", line)
 
     def test_a_trend_following_detects_confirmed_trend(self):
@@ -75,9 +76,12 @@ class MarketRegimeABCDTests(unittest.TestCase):
         self.assertEqual(result["candidate_strategy"], "A")
         self.assertEqual(result["selected_strategy"], "A")
         self.assertEqual(result["strategy_id"], STRATEGY_A_ID)
+        self.assertEqual(result["regime_direction"], "BULLISH")
         self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["final_trade_signal"], "BULLISH")
         self.assertTrue(result["entry_allowed"])
-        self.assertFalse(result["order_authorized"])
+        self.assertFalse(result["observation_only"])
+        self.assertEqual(result["signal_authority"], "OFFICIAL")
 
     def test_a_publishes_regime_direction_while_ema_slope_waits_for_entry(self):
         bars = make_trend_bars()
@@ -328,7 +332,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         aggregate = _aggregate_completed_5m(bars)
         self.assertEqual(len(aggregate), 1)
 
-    def test_runtime_observer_is_read_only_and_maps_market_tickers(self):
+    def test_runtime_evaluator_is_official_and_maps_market_tickers(self):
         bars = make_trend_bars()
         now = datetime.fromtimestamp(bars[-1]["timestamp"] + 60.0, timezone.utc)
         logs = []
@@ -342,28 +346,109 @@ class MarketRegimeABCDTests(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
-        observed = namespace["_market_regime_abcd_observe"]("USA", now_kst=now)
-        self.assertEqual(observed["market_data_symbol"], "SOXL")
-        self.assertEqual(observed["entry_ticker_by_direction"]["BULLISH"], "SOXL")
-        self.assertFalse(observed["order_authorized"])
-        self.assertTrue(observed["observation_only"])
-        self.assertFalse(observed["calibration_ready"])
-        self.assertTrue(observed["calibration_block"])
-        self.assertFalse(observed["entry_allowed"])
+        official = namespace["_market_regime_abcd_observe"]("USA", now_kst=now)
+        self.assertEqual(official["market_data_symbol"], "SOXL")
+        self.assertEqual(official["entry_ticker_by_direction"]["BULLISH"], "SOXL")
+        self.assertEqual(official["signal_authority"], "OFFICIAL")
+        self.assertFalse(official["observation_only"])
+        self.assertFalse(official["calibration_ready"])
+        self.assertTrue(official["calibration_block"])
+        self.assertFalse(official["entry_allowed"])
+        self.assertEqual(official["direction"], "WAIT")
+        self.assertEqual(official["final_trade_signal"], "WAIT")
+        self.assertEqual(official["regime_direction"], "BULLISH")
         self.assertEqual(len(logs), 1)
         self.assertEqual(len(sheet_rows), 1)
-        self.assertTrue(sheet_rows[0][0]["observation_only"])
-        self.assertFalse(sheet_rows[0][0]["order_authorized"])
+        self.assertFalse(sheet_rows[0][0]["observation_only"])
+        self.assertEqual(sheet_rows[0][0]["final_trade_signal"], "WAIT")
         self.assertFalse(any("order" in line.lower() and "submit" in line.lower() for line in logs))
 
-    def test_both_market_workers_call_detector_as_read_only_observer(self):
+    def test_official_adapter_unifies_all_direction_fields(self):
+        namespace = {"LIVE_CONFIG": {}}
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        result = {
+            "market": "USA",
+            "market_regime_abcd": {
+                "market": "USA",
+                "ready": True,
+                "entry_allowed": True,
+                "direction": "BULLISH",
+                "final_trade_signal": "BULLISH",
+                "regime_direction": "BULLISH",
+                "source_key": "USA:1760000400",
+                "reason": "A trend confirmed",
+            },
+        }
+        final = namespace["_market_regime_abcd_direction_result"](result)
+        self.assertEqual(final["direction_source"], "MARKET_REGIME_DETECTOR_V1")
+        self.assertEqual(final["direction"], "BULLISH")
+        self.assertEqual(final["market_direction"], "BULLISH")
+        self.assertEqual(final["final_trade_signal"], "BULLISH")
+        self.assertEqual(final["entry_direction"], "BULLISH")
+        self.assertEqual(final["status"], "READY")
+        self.assertEqual(namespace["LIVE_CONFIG"]["TREND_DIRECTION"], "BULLISH")
+        self.assertEqual(namespace["LIVE_CONFIG"]["FINAL_SIGNAL_DIRECTION"], "BULLISH")
+
+        result["market_regime_abcd"]["entry_allowed"] = False
+        final = namespace["_market_regime_abcd_direction_result"](result)
+        self.assertEqual(final["direction"], "WAIT")
+        self.assertEqual(final["final_trade_signal"], "WAIT")
+        self.assertEqual(final["entry_direction"], "WAIT")
+        self.assertEqual(final["status"], "WAIT")
+        self.assertEqual(namespace["LIVE_CONFIG"]["TREND_DIRECTION"], "WAIT")
+
+    def test_usa_abcd_confirmed_direction_is_blocked_by_entry_loss_prevention(self):
+        bars = make_trend_bars()
+        now = datetime.fromtimestamp(bars[-1]["timestamp"] + 60.0, timezone.utc)
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or now,
+            "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
+            "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "SOXL" else [],
+            "log_to_file": lambda message: None,
+            "evaluate_market_regime_abcd": lambda *args, **kwargs: {
+                "market": "USA", "ready": True, "status": "READY",
+                "selected_strategy": "A", "strategy_id": STRATEGY_A_ID,
+                "regime": "TRENDING", "candidate_strategy": "A",
+                "candidate_direction": "BULLISH", "regime_direction": "BULLISH",
+                "direction": "BULLISH", "final_trade_signal": "BULLISH",
+                "entry_signal_ready": True, "entry_signal_confirmed": True,
+                "entry_allowed": True, "calibration_ready": True,
+                "calibration_block": False, "source_key": "USA:1760000400",
+                "state": {},
+                "rapid": {"active": False}, "sideways": {"active": False},
+                "calibration": {"status": "FULL"},
+                "reason": "A trend confirmed",
+            },
+            "evaluate_usa_entry_risk": lambda *args, **kwargs: {
+                "status": "BLOCK", "allowed": False,
+                "reasons": ["LOSS_PREVENTION"],
+            },
+        }
+        namespace.update(install_market_regime_runtime(namespace))
+        namespace["evaluate_usa_entry_risk"] = lambda *args, **kwargs: {
+            "status": "BLOCK", "allowed": False,
+            "reasons": ["LOSS_PREVENTION"],
+        }
+        official = namespace["_market_regime_abcd_observe"]("USA", now_kst=now)
+        self.assertFalse(official["entry_allowed"])
+        self.assertEqual(official["entry_risk"]["status"], "BLOCK")
+        self.assertEqual(official["direction"], "WAIT")
+        self.assertEqual(official["final_trade_signal"], "WAIT")
+        self.assertEqual(official["regime_direction"], "BULLISH")
+
+    def test_both_market_workers_route_official_direction_to_common_engine(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         kor_tick = source[source.index("def _market_regime_kor_tick("):source.index("def _market_regime_usa_flash_crash_snapshot(")]
         usa_tick = source[source.index("def _market_regime_usa_tick("):source.index("def usa_market_regime_thread(")]
-        self.assertIn('observer("KOR"', kor_tick)
-        self.assertIn('abcd_observer("USA"', usa_tick)
-        self.assertIn('"observation_only": True', source)
-        self.assertIn('"order_authorized": False', source)
+        self.assertIn('abcd_observer(', kor_tick)
+        self.assertIn('_market_regime_abcd_direction_result(result)', kor_tick)
+        self.assertIn('_market_regime_apply_direction("KOR", result', kor_tick)
+        self.assertIn('abcd_evaluator(', usa_tick)
+        self.assertIn('_market_regime_abcd_direction_result(result)', usa_tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', usa_tick)
+        self.assertIn('result["usa_strategy_signal"] = None', usa_tick)
+        self.assertNotIn('_market_regime_apply_usa_strategy_signal(active_strategy_signal', usa_tick)
 
 
 if __name__ == "__main__":

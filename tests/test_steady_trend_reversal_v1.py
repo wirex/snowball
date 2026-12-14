@@ -301,14 +301,14 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         self.assertIn("analyze_steady_trend_reversal_v1(", source)
         self.assertIn('"usa_strategy_signal"', usa_tick)
         self.assertIn("_market_regime_usa_str_make_trade_signal(", source)
-        self.assertIn("_market_regime_apply_usa_strategy_signal(", usa_tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", usa_tick)
         self.assertIn('USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO_ENABLED"', source)
         self.assertNotIn('AUTO2_ENABLED', source)
         self.assertIn("if not strategy_enabled:", source)
         self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
         kor_start = source.index("def _market_regime_kor_result(")
         kor_end = source.index("\ndef _market_regime_flash_flip_action(", kor_start)
-        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", source[kor_start:kor_end])
+        self.assertIn("_market_regime_abcd_observe", source)
         self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', source[kor_start:kor_end])
 
 

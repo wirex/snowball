@@ -72,19 +72,20 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn('clearer("STR")', command)
         self.assertNotIn("다른 전략이 ON", command)
 
-    def test_usa_tick_runs_only_str_and_queues_trade_signals_only_when_auto_is_on(self):
+    def test_usa_tick_routes_only_the_canonical_abcd_signal(self):
         tick = _block(
             RUNTIME,
             "def _market_regime_usa_tick(",
             "\ndef usa_market_regime_thread(",
         )
-        self.assertIn('LIVE_CONFIG.get("AUTO_ENABLED", False)', tick)
-        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
-        self.assertIn("allow_trade_signals=auto_enabled", tick)
-        self.assertIn("_market_regime_usa_steady_trend_reversal_direction_result(result)", tick)
-        self.assertNotIn("_market_regime_usa_rapid_move_snapshot(", tick)
-        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", tick)
-        self.assertNotIn("rapid_priority", tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
+        self.assertIn('result["usa_strategy_signal"] = None', tick)
+        self.assertIn("allow_trade_signals=False", tick)
+        self.assertIn("MARKET_REGIME_ABCD", tick)
+        self.assertIn('session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}', tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', tick)
+        self.assertNotIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
+        self.assertNotIn("_market_regime_usa_steady_trend_reversal_direction_result(result)", tick)
 
     def test_trade_adapter_has_one_strategy_switch_and_probability_entry_gate(self):
         adapter = _block(
@@ -103,7 +104,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.14.12")
+        self.assertEqual(version, "12.14.13")
         for name in ("decision_engine.py", "forecast_engine.py", "str_probability_engine.py"):
             self.assertIn(f'VERSION = "{version}"', (ROOT / name).read_text(encoding="utf-8"))
 

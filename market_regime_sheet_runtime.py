@@ -6,7 +6,7 @@ from threading import Lock, Thread
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.14.12"
+VERSION = "12.14.13"
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.
@@ -31,6 +31,14 @@ def market_regime_abcd_signal_state(result):
         return "NO_SETUP"
     if not bool(result.get("calibration_ready")):
         return "CALIBRATING"
+    entry_risk = result.get("entry_risk") if isinstance(result.get("entry_risk"), dict) else {}
+    if (
+        bool(result.get("entry_signal_confirmed"))
+        and entry_risk
+        and not bool(entry_risk.get("allowed"))
+        and str(entry_risk.get("status") or "").upper() not in {"", "NOT_EVALUATED"}
+    ):
+        return "ENTRY_RISK_BLOCKED"
     if bool(result.get("entry_allowed")):
         return "READY"
     if bool(result.get("entry_signal_ready")):
@@ -50,6 +58,14 @@ def market_regime_abcd_block_reason(result):
         return "STRICT_SIDEWAYS"
     if not bool(result.get("calibration_ready")):
         return "CALIBRATION"
+    entry_risk = result.get("entry_risk") if isinstance(result.get("entry_risk"), dict) else {}
+    if (
+        bool(result.get("entry_signal_confirmed"))
+        and entry_risk
+        and not bool(entry_risk.get("allowed"))
+        and str(entry_risk.get("status") or "").upper() not in {"", "NOT_EVALUATED"}
+    ):
+        return "USA_ENTRY_LOSS_PREVENTION"
     if bool(result.get("entry_signal_ready")) and not bool(result.get("entry_signal_confirmed")):
         return "CONFIRMATION_PENDING"
     if str(result.get("selected_strategy") or "D").upper().strip() == "D":
@@ -93,7 +109,8 @@ def market_regime_abcd_sheet_summary(result):
     candidate = str(result.get("candidate_strategy") or "-").upper()
     candidate_direction = str(result.get("candidate_direction") or "WAIT").upper()
     regime_direction = str(
-        result.get("direction") or result.get("regime_direction") or "WAIT"
+        result.get("regime_direction") or result.get("candidate_direction")
+        or result.get("direction") or "WAIT"
     ).upper()
     calibration = result.get("calibration") if isinstance(result.get("calibration"), dict) else {}
     calibration_status = str(
@@ -102,7 +119,7 @@ def market_regime_abcd_sheet_summary(result):
     rapid = result.get("rapid") if isinstance(result.get("rapid"), dict) else {}
     sideways = result.get("sideways") if isinstance(result.get("sideways"), dict) else {}
     return (
-        f"[MARKET REGIME ABCD] {market} | OBSERVE_ONLY "
+        f"[MARKET REGIME ABCD] {market} | AUTHORITY=OFFICIAL "
         f"| final_signal={str(result.get('final_trade_signal') or 'WAIT').upper()} "
         f"| strategy={strategy_id} | observed_direction={regime_direction} "
         f"| candidate={candidate}:{candidate_direction} "
@@ -119,7 +136,7 @@ def build_market_regime_abcd_sheet_row(result, timestamp_text, summary_text=""):
     """Build one A:O observer row; column B mirrors the canonical final trade signal."""
     market = str(result.get("market") or "").upper().strip()
     symbol = str(result.get("market_data_symbol") or ("069500" if market == "KOR" else "SOXX"))
-    # Column B is the single canonical trade signal; ABCD trend stays diagnostic-only.
+    # Column B is the single official trade signal; regime direction stays diagnostic-only.
     direction = str(result.get("final_trade_signal") or "WAIT").upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
         direction = "WAIT"
@@ -149,8 +166,8 @@ def build_market_regime_abcd_sheet_row(result, timestamp_text, summary_text=""):
         result.get("strategy_id")
         or REGIME_STRATEGY_IDS.get(selected_strategy, REGIME_STRATEGY_IDS["D"])
     )
-    # I:L remain empty; M is explicitly not a BUY/SELL decision; O is reserved.
-    row[12] = "OBSERVE_ONLY"
+    # I:L remain empty; M shows entry readiness while B carries the one canonical direction.
+    row[12] = "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT"
     row[13] = str(summary_text or market_regime_abcd_sheet_summary(result))
     return row
 
