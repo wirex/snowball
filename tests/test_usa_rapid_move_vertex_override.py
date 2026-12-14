@@ -130,18 +130,18 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
             activated["state"]["last_rapid_source_key"], rapid["source_key"]
         )
 
-    def test_runtime_uses_only_str_plus_prob_as_official_usa_strategy(self):
+    def test_runtime_uses_abcd_as_official_usa_strategy_and_keeps_rapid_str_diagnostic(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
         start = runtime_source.index("def _market_regime_usa_tick(")
         end = runtime_source.index("\ndef usa_market_regime_thread(", start)
         tick = runtime_source[start:end]
+        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
         self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
-        self.assertIn("allow_trade_signals=auto_enabled", tick)
-        self.assertIn("[STR+PROB OBSERVER]", tick)
-        self.assertNotIn("_market_regime_usa_rapid_move_snapshot(", tick)
+        self.assertIn("allow_trade_signals=False", tick)
+        self.assertIn("[STR+PROB DIAGNOSTIC ONLY]", tick)
         self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", tick)
-        self.assertNotIn("rapid_priority", tick)
         self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
+        self.assertIn("D 위험", runtime_source)
 
     def test_seven_bar_state_log_emits_kst_ohlc_candle_and_close_states(self):
         rows = [

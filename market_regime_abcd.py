@@ -10,7 +10,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-VERSION = "12.14.12"
+VERSION = "12.14.14"
 REGIME_DETECTOR_ID = "MARKET_REGIME_DETECTOR_V1"
 STRATEGY_A_ID = "A_TREND_FOLLOWING_V1"
 STRATEGY_B_ID = "B_VOLATILITY_EXPANSION_V1"
@@ -387,7 +387,9 @@ def _empty_result(market, status, reason, bars_count=0):
         "regime": "DATA_WAIT" if status == "DATA_WAIT" else "NO_TRADE",
         "selected_strategy": "D",
         "strategy_id": STRATEGY_D_ID,
-        "direction": "",
+        "direction": "WAIT",
+        "final_trade_signal": "WAIT",
+        "signal_authority": "OFFICIAL",
         "entry_allowed": False,
         "risk_block": True,
         "risk_type": "DATA_WAIT",
@@ -723,6 +725,11 @@ def evaluate_market_regime_abcd(
         and not rapid_active and not sideways_active
         and full_calibration_ready
     )
+    final_trade_signal = (
+        str(regime_direction).upper()
+        if entry_allowed and str(regime_direction).upper() in {"BULLISH", "BEARISH"}
+        else "WAIT"
+    )
     if selected_strategy == "D" and isinstance(d_result, dict):
         reason = d_result.get("reason") or "D NO TRADE"
     elif entry_allowed:
@@ -748,7 +755,9 @@ def evaluate_market_regime_abcd(
         "selected_strategy": selected_strategy,
         "strategy_id": selected_id,
         "regime_direction": regime_direction,
-        "direction": regime_direction,  # Canonical detected direction; entry_allowed is a separate gate.
+        "direction": final_trade_signal,
+        "final_trade_signal": final_trade_signal,
+        "signal_authority": "OFFICIAL",
         "entry_signal_ready": signal_ready,
         "entry_signal_confirmed": signal_confirmed,
         "entry_allowed": entry_allowed,
@@ -799,8 +808,7 @@ def evaluate_market_regime_abcd(
             "C_RANGE_LOOKBACK_5M": BREAKOUT_RANGE_LOOKBACK,
             "C_VOLUME_VS_PRIOR20_MEAN": BREAKOUT_VOLUME_MULTIPLE,
         },
-        "observation_only": True,
-        "order_authorized": False,
+        "observation_only": False,
     }
 
 
@@ -813,12 +821,16 @@ def format_market_regime_abcd(result):
     calibration = result.get("calibration") if isinstance(result.get("calibration"), dict) else {}
     selected = str(result.get("selected_strategy") or "D").upper().strip()
     regime_direction = str(
-        result.get("direction") or result.get("regime_direction") or ""
+        result.get("regime_direction") or result.get("candidate_direction") or ""
     ).upper().strip()
     if regime_direction not in {"BULLISH", "BEARISH"}:
         regime_direction = "WAIT"
+    final_signal = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper().strip()
+    if final_signal not in {"BULLISH", "BEARISH"}:
+        final_signal = "WAIT"
     return (
         f"[MARKET REGIME ABCD] {result.get('market', '-')} "
+        f"| final_signal={final_signal} "
         f"| regime={result.get('regime', 'DATA_WAIT')} "
         f"| selected={selected} "
         f"| observed_direction={regime_direction} "
@@ -829,5 +841,5 @@ def format_market_regime_abcd(result):
         f"| D_rapid={bool(rapid.get('active'))} D_sideways={bool(sideways.get('active'))} "
         f"| calibration={calibration.get('status', 'WAIT')} "
         f"| ADX={sideways.get('adx14', '-')} gap={sideways.get('ema_gap_pct', '-')}% "
-        f"| order_authorized=False | reason={str(result.get('reason') or '-')[:180]}"
+        f"| authority=OFFICIAL | reason={str(result.get('reason') or '-')[:180]}"
     )

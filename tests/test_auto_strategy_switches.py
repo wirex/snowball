@@ -13,15 +13,15 @@ def _block(source, start, end):
 
 
 class AutoStrategySwitchTests(unittest.TestCase):
-    def test_usa_tick_no_longer_calls_rapid_strategy_or_priority_path(self):
+    def test_usa_tick_uses_abcd_as_only_official_direction(self):
         tick = _block(RUNTIME, "def _market_regime_usa_tick(", "\ndef usa_market_regime_thread(")
-        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
-        self.assertIn("_market_regime_usa_steady_trend_reversal_direction_result(result)", tick)
-        self.assertIn('LIVE_CONFIG.get("AUTO_ENABLED", False)', tick)
-        self.assertNotIn("_market_regime_usa_rapid_move_snapshot(", tick)
-        self.assertNotIn("_market_regime_usa_rapid_move_strategy_signal(", tick)
-        self.assertNotIn("rapid_priority", tick)
-        self.assertNotIn("RAPID", tick)
+        self.assertIn("_market_regime_abcd_observe", tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
+        self.assertIn('result["usa_strategy_signal"] = None', tick)
+        self.assertIn("allow_trade_signals=False", tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', tick)
+        self.assertNotIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
+        self.assertNotIn("_market_regime_usa_steady_trend_reversal_direction_result(result)", tick)
 
     def test_str_observer_runs_when_auto_off_but_only_auto_on_queues_events(self):
         str_snapshot = _block(

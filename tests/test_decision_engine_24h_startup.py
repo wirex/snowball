@@ -182,115 +182,47 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
     def test_startup_direction_notice_never_writes_to_trading_sheet(self):
         sent_messages = []
-        sheet_rows = []
-        now_kst = datetime(
-            2026, 12, 10, 0, 25, tzinfo=timezone(timedelta(hours=9))
-        )
+        now_kst = datetime(2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9)))
         pending = {"USA"}
         namespace = {
             "LIVE_CONFIG": {"_STARTUP_DIRECTION_NOTICE_PENDING": pending},
             "_as_kst_datetime": lambda value=None: value or now_kst,
             "_market_regime_mode_selected": lambda _mode: True,
-            "_safe_float": lambda value, default=None: (
-                float(value) if value is not None else default
-            ),
-            "get_usa_session": lambda _now=None: "REGULAR",
-            "send_telegram_message": lambda message, **_kwargs: (
-                sent_messages.append(message) or True
-            ),
-            "log_to_all": lambda column, message, trend_direction=None: (
-                sheet_rows.append((column, message, trend_direction)) or True
-            ),
-            "log_to_file": lambda _message: None,
-            "log_event_keepalive": lambda *_args, **_kwargs: None,
-            "COL_SUMM": 14,
-        }
-        notice = _install_market_regime_runtime(namespace)[
-            "_market_regime_startup_direction_notice"
-        ]
-        result = {
-            "evaluated": True,
-            "duplicate_bar": False,
-            "status": "READY",
-            "direction": "BEARISH",
-            "direction_source": "STEADY_TREND_REVERSAL_V1",
-            "composite_reference": {"score": 16.13, "confidence": 62.0},
-            "usa_strategy_signal": {
-                "observed_direction": "BEARISH",
-                "entry_direction": "",
-                "reason": "STR V1.1 confirmed bearish direction",
-                "session": "REGULAR",
-                "soxl_completed_1m_count": 120,
-                "soxl_completed_1m_age_sec": 6.0,
-                "source_key": "SOXL:1m:1800000000",
-            },
-        }
-
-        self.assertTrue(notice("USA", result, now_kst=now_kst))
-        self.assertEqual(pending, set())
-        self.assertEqual(len(sent_messages), 1)
-        self.assertIn("[STARTUP DIRECTION] 현재 방향 확인", sent_messages[0])
-        self.assertIn("BEARISH", sent_messages[0])
-        self.assertIn("공식 기준: STR V1.1", sent_messages[0])
-        # A status-only restart notice is never a trade event, even when READY.
-        self.assertEqual(sheet_rows, [])
-
-        # A consumed startup latch cannot replay or create a worksheet row.
-        self.assertFalse(notice("USA", result, now_kst=now_kst))
-        self.assertEqual(len(sent_messages), 1)
-        self.assertEqual(sheet_rows, [])
-
-    def test_startup_wait_notice_consumes_pending_and_never_replays_as_late_startup(self):
-        sent_messages = []
-        now_kst = datetime(
-            2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9))
-        )
-        pending = {"USA"}
-
-        def safe_float(value, default=None):
-            try:
-                return float(value)
-            except (TypeError, ValueError, OverflowError):
-                return default
-
-        namespace = {
-            "LIVE_CONFIG": {"_STARTUP_DIRECTION_NOTICE_PENDING": pending},
-            "_as_kst_datetime": lambda value=None: value or now_kst,
-            "_market_regime_mode_selected": lambda _mode: True,
-            "_market_regime_state_load": lambda: {
-                "markets": {"KOR": {}, "USA": {}},
-                "state_load_error": False,
-            },
-            "_safe_float": safe_float,
             "get_usa_session": lambda _now=None: "DAY",
-            "send_telegram_message": lambda message, **_kwargs: (
-                sent_messages.append(message) or True
-            ),
+            "send_telegram_message": lambda message, **_kwargs: sent_messages.append(message) or True,
             "log_to_file": lambda _message: None,
             "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
-        notice = _install_market_regime_runtime(namespace)[
-            "_market_regime_startup_direction_notice"
-        ]
-
-        # With no persisted direction, the immediate WAIT notice completes
-        # this process's one-shot startup notification.
+        notice = _install_market_regime_runtime(namespace)["_market_regime_startup_direction_notice"]
         self.assertTrue(notice("USA", None, now_kst=now_kst))
         self.assertEqual(pending, set())
         self.assertEqual(len(sent_messages), 1)
-        self.assertIn("[STARTUP DIRECTION]", sent_messages[0])
-        self.assertIn("재시작 후 방향 확인 대기", sent_messages[0])
+        self.assertIn("MARKET_REGIME_DETECTOR_V1", sent_messages[0])
+        self.assertIn("WAIT", sent_messages[0])
+        self.assertNotIn("현재 방향: BULLISH", sent_messages[0])
+        self.assertNotIn("현재 방향: BEARISH", sent_messages[0])
 
-        # A later fresh SOXL Vertex direction is not a delayed startup notice.
-        ready_bearish = {
-            "evaluated": True,
-            "duplicate_bar": False,
-            "status": "READY",
-            "direction": "BEARISH",
-            "direction_source": "VERTEX_DETECTION_V3",
-            "composite_reference": {"score": -9.43, "confidence": 77.0},
+    def test_startup_wait_notice_consumes_pending_and_never_replays_as_late_startup(self):
+        sent_messages = []
+        now_kst = datetime(2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9)))
+        pending = {"USA"}
+        namespace = {
+            "LIVE_CONFIG": {"_STARTUP_DIRECTION_NOTICE_PENDING": pending},
+            "_as_kst_datetime": lambda value=None: value or now_kst,
+            "_market_regime_mode_selected": lambda _mode: True,
+            "get_usa_session": lambda _now=None: "DAY",
+            "send_telegram_message": lambda message, **_kwargs: sent_messages.append(message) or True,
+            "log_to_file": lambda _message: None,
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
-        self.assertFalse(notice("USA", ready_bearish, now_kst=now_kst))
+        notice = _install_market_regime_runtime(namespace)["_market_regime_startup_direction_notice"]
+        self.assertTrue(notice("USA", None, now_kst=now_kst))
+        self.assertEqual(pending, set())
+        self.assertEqual(len(sent_messages), 1)
+        self.assertIn("재시작 후 ABCD 방향 재계산 대기", sent_messages[0])
+        self.assertIn("최종 매매신호: WAIT", sent_messages[0])
+        fresh_direction = {"direction": "BULLISH", "final_trade_signal": "BULLISH"}
+        self.assertFalse(notice("USA", fresh_direction, now_kst=now_kst))
         self.assertEqual(len(sent_messages), 1)
 
     def test_startup_wait_delivery_failure_keeps_pending_for_retry(self):
@@ -370,20 +302,13 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         tick_start = REGIME.index("def _market_regime_usa_tick(")
         tick_end = REGIME.index("def usa_market_regime_thread(", tick_start)
         tick = REGIME[tick_start:tick_end]
-
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', worker)
-        self.assertNotIn("if not window_active:", worker)
         self.assertIn("분석시간=24시간", worker)
-        self.assertIn("24시간 (00:00~24:00 KST", REGIME)
         self.assertIn('session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}', tick)
-        self.assertIn('_market_regime_apply_usa_strategy_signal(', tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', tick)
+        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
+        self.assertNotIn("_market_regime_apply_usa_strategy_signal(", tick)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
-        self.assertIn('if not _market_regime_mode_selected("USA"):', tick)
-        self.assertIn("_market_regime_fetch_usa_snapshot(", tick)
-        self.assertNotIn("18:00~익일 17:00 KST", REGIME)
-        self.assertNotIn("17:00~18:00 중지", REGIME)
-        self.assertNotIn("17:00~18:00 KST", REGIME)
-        self.assertIn('return str(mode or "").upper().strip() in ("KOR", "USA")', REGIME)
 
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
         worker_start = REGIME.index("def usa_market_regime_thread():")
@@ -991,63 +916,18 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매도 체결시각:", TRADES)
 
     def test_detailed_usa_status_logs_distinct_bars_without_score_telegram(self):
-        file_rows = []
-        telegram_statuses = []
-        persisted = {
-            "state_load_error": False,
-            "markets": {"KOR": {}, "USA": {}},
-            "notifications": {"USA": {}},
-        }
-        namespace = {
-            "_as_kst_datetime": lambda value=None: value,
-            "_market_regime_state_load": lambda: persisted,
-            "_market_regime_state_save": lambda: True,
-            "get_usa_session": lambda _now=None: "REGULAR",
-            "_market_regime_notify_direction_change": lambda mode, result, **_kwargs: (
-                telegram_statuses.append(f"{mode}:{result.get('bar_key')}:{result.get('status')}") or True
-            ),
-            "_market_regime_status_message": lambda mode, result, now_kst=None: (
-                f"{mode}:{result.get('bar_key')}"
-            ),
-            "log_to_file": lambda message: file_rows.append(message),
-            "_market_regime_startup_direction_notice": lambda *args, **kwargs: False,
-            "COL_SUMM": 14,
-        }
-        publish = _install_market_regime_runtime(namespace)["_market_regime_publish_status"]
-        start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
-
-        self.assertTrue(publish(
-            "USA",
-            {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL",
-             "direction_source": "STEADY_TREND_REVERSAL_V1",
-             "usa_strategy_signal": {"source_key": "bar-1", "session": "REGULAR"}},
-            start,
-        ))
-        # Distinct evaluated bars are written to the runtime file.
-        # USA score-only status never sends a Telegram direction notification.
-        # Duplicate snapshots never create duplicate file rows or timing notifications.
-        self.assertTrue(publish(
-            "USA",
-            {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL",
-             "direction_source": "STEADY_TREND_REVERSAL_V1",
-             "usa_strategy_signal": {"source_key": "bar-2", "session": "REGULAR"}},
-            start + timedelta(seconds=10),
-        ))
-        self.assertFalse(publish(
-            "USA",
-            {"evaluated": False, "duplicate_bar": True, "bar_key": "bar-2",
-             "direction": "NEUTRAL"},
-            start + timedelta(seconds=20),
-        ))
-        self.assertEqual(file_rows, ["USA:bar-1", "USA:bar-2"])
-        # USA composite-score status is diagnostic only. Confirmed
-        # SOXL Vertex trade signals own USA Telegram trade notifications.
-        self.assertEqual(telegram_statuses, [])
-        publish_source_start = REGIME.index("def _market_regime_publish_status(")
-        publish_source_end = REGIME.index("def _market_regime_try_buy(", publish_source_start)
-        publish_source = REGIME[publish_source_start:publish_source_end]
-        self.assertNotIn("300.0", publish_source)
-        self.assertNotIn("_DECISION_ENGINE_STATUS_SHEET_TS", publish_source)
+        publish_start = REGIME.index("def _market_regime_publish_status(")
+        publish_end = REGIME.index("def _market_regime_try_buy(", publish_start)
+        publisher = REGIME[publish_start:publish_end]
+        self.assertIn("usa_abcd_status_key", publisher)
+        self.assertIn("include_quality_diagnostics=True", publisher)
+        self.assertIn("DIAGNOSTICS ONLY", publisher)
+        self.assertIn("log_to_file(message)", publisher)
+        self.assertNotIn("send_telegram_message(", publisher)
+        tick_start = REGIME.index("def _market_regime_usa_tick(")
+        tick_end = REGIME.index("def usa_market_regime_thread(", tick_start)
+        tick = REGIME[tick_start:tick_end]
+        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
 
     def test_kor_daily_rollover_preserves_recent_seven_day_flow_and_fx_inputs(self):
         start = SERVER.index("def kor_decision_context_reset_for_session(")

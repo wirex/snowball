@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.14.12"
-# USA STR V1.1 owns official direction and entries; KOR VERTEX V3 remains its separate authority.
+VERSION = "12.14.14"
+# Forecast scores are diagnostic inputs only; Market Regime ABCD owns official KOR/USA direction.
 # This scorer supplies six-ETF diagnostic reference context only.
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10

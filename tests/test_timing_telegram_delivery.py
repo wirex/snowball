@@ -98,6 +98,121 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         return notify, messages, state, fixed_now
 
+    def test_abcd_wait_transition_is_notified_for_manual_trading_with_auto_off(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+
+        def signal(direction, key, status="READY"):
+            return {
+                "direction_source": "MARKET_REGIME_DETECTOR_V1",
+                "direction": direction,
+                "final_trade_signal": direction,
+                "status": status,
+                "evaluated": True,
+                "duplicate_bar": False,
+                "data_key": key,
+                "market_regime_abcd": {
+                    "selected_strategy": "A",
+                    "regime": "TREND",
+                    "reason": "완료 5분봉 확인 조건 평가",
+                },
+            }
+
+        # The harness has no AUTO setting: official notifications are still
+        # delivered because manual users trade from this same signal stream.
+        self.assertTrue(notify("KOR", signal("BULLISH", "abcd-1"), now))
+        self.assertTrue(notify("KOR", signal("WAIT", "abcd-2", "WAIT"), now))
+        self.assertFalse(notify("KOR", signal("WAIT", "abcd-3", "WAIT"), now))
+        self.assertTrue(notify("KOR", signal("BEARISH", "abcd-4"), now))
+
+        self.assertEqual(len(messages), 3)
+        self.assertIn("최종 매매신호: BULLISH", messages[0])
+        self.assertIn("수동·자동 매매에 동일하게 적용", messages[0])
+        self.assertIn("최종 매매신호: WAIT", messages[1])
+        self.assertIn("BULLISH → WAIT", messages[1])
+        self.assertIn("신규 방향 진입 대기", messages[1])
+        self.assertIn("기존 보유 포지션의 청산 판단", messages[1])
+        self.assertIn("최종 매매신호: BEARISH", messages[2])
+        self.assertIn("방향 매핑/매수 대상: 114800", messages[2])
+        self.assertEqual(
+            state["notifications"]["KOR"]["last_abcd_notified_direction"],
+            "BEARISH",
+        )
+
+    def test_initial_abcd_wait_is_sent_when_no_startup_wait_notice_was_sent(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        first_wait = {
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction": "WAIT",
+            "final_trade_signal": "WAIT",
+            "status": "WAIT",
+            "evaluated": True,
+            "duplicate_bar": False,
+            "data_key": "first-wait-bar",
+            "market_regime_abcd": {
+                "selected_strategy": "D",
+                "regime": "SIDEWAYS",
+                "reason": "신규 진입 조건 없음",
+            },
+        }
+        self.assertTrue(notify("KOR", first_wait, now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("최종 매매신호: WAIT", messages[0])
+        self.assertIn("초기 평가 → WAIT", messages[0])
+        self.assertEqual(
+            state["notifications"]["KOR"]["last_abcd_notified_direction"],
+            "WAIT",
+        )
+
+    def test_abcd_feed_loss_emits_wait_even_without_a_bar_key(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        bullish = {
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction": "BULLISH",
+            "final_trade_signal": "BULLISH",
+            "status": "READY",
+            "evaluated": True,
+            "duplicate_bar": False,
+            "data_key": "valid-bar-1",
+            "market_regime_abcd": {"selected_strategy": "B", "regime": "VOL_EXPANSION"},
+        }
+        feed_wait = {
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction": "WAIT",
+            "final_trade_signal": "WAIT",
+            "status": "DATA_WAIT",
+            "evaluated": False,
+            "duplicate_bar": False,
+            "data_key": "",
+            "reason": "KIS 분봉 데이터 수신 중단",
+            "market_regime_abcd": {
+                "selected_strategy": "D",
+                "regime": "DATA_WAIT",
+                "reason": "KIS 분봉 데이터 수신 중단",
+            },
+        }
+
+        self.assertTrue(notify("USA", bullish, now))
+        self.assertTrue(notify("USA", feed_wait, now))
+        self.assertFalse(notify("USA", feed_wait, now))
+        self.assertEqual(len(messages), 2)
+        self.assertIn("최종 매매신호: WAIT", messages[1])
+        self.assertIn("KIS 분봉 데이터 수신 중단", messages[1])
+        self.assertEqual(
+            state["notifications"]["USA"]["last_abcd_notified_direction"],
+            "WAIT",
+        )
+
+    def test_telegram_filter_explicitly_allows_abcd_bull_bear_and_wait_signals(self):
+        source = (Path(__file__).resolve().parents[1] / "telegram_notification_runtime.py").read_text(
+            encoding="utf-8"
+        )
+        send_start = source.index("def send_telegram_message(")
+        send = source[send_start:]
+        self.assertIn("_telegram_abcd_direction = (", send)
+        self.assertIn('"[MARKET REGIME ABCD]" in str(msg)', send)
+        self.assertIn('("BULLISH", "BEARISH", "WAIT")', send)
+        self.assertIn("or _telegram_abcd_direction", send)
+
     def test_neutral_score_whipsaw_never_emits_timing_alerts(self):
         notify, messages, state, now = self._timing_notifier_harness()
         scores = (4.83, -0.98, 6.89, 0.96, 2.00, -4.20, -8.10)
@@ -451,7 +566,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "state_load_error": False,
             "markets": {"USA": {}},
             "notifications": {
-                "USA": {"usa_str_status_key": "SOXL:1m:1796783520"}
+                "USA": {"usa_abcd_status_key": "SOXL:1m:1796783520"}
             },
         }
 
@@ -502,7 +617,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         result = {
             "evaluated": True,
             "direction": "WAIT",
-            "direction_source": "STEADY_TREND_REVERSAL_V1",
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "data_key": "SOXL:1m:1796783520",
             "status": "WAIT",
             "usa_strategy_signal": {
                 "source_key": "SOXL:1m:1796783520",
@@ -516,9 +632,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         # still appear, including the full ETF quality section.
         self.assertFalse(publish("USA", result, now_kst=fixed_now))
         self.assertEqual(len(file_logs), 1)
-        self.assertIn("[REFERENCE DIAGNOSTICS]", file_logs[0])
+        self.assertIn("[DIAGNOSTICS ONLY]", file_logs[0])
         self.assertIn("REFERENCE DIAGNOSTICS", file_logs[0])
-        self.assertIn("파일 로그 전용", file_logs[0])
+        self.assertIn("공식 ABCD 방향과 주문에 미반영", file_logs[0])
         self.assertEqual(diagnostic_calls[0][0:2], ("USA", True))
         self.assertEqual(sheet_rows, [])
 
@@ -572,7 +688,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         inverse_end = sender.index("# USA NY 20:00", inverse_start)
         inverse_filter = sender[inverse_start:inverse_end]
         self.assertIn("_telegram_usa_startup_restore = bool(", sender)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 STR V1.1 최종 상태 복원", regime)
+        self.assertIn("MARKET_REGIME_DETECTOR_V1", regime)
         self.assertIn("and not _telegram_usa_startup_restore", inverse_filter)
         self.assertIn("과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.", sender)
 
@@ -658,7 +774,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
         self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("현재 방향: WAIT", messages[0])
+        self.assertIn("최종 매매신호: WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, set())
 
@@ -750,16 +866,16 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # KOR retains its existing persisted restart snapshot behavior.
         self.assertTrue(notice("KOR", None, now_kst=fixed_now))
-        self.assertIn("BEARISH (하락)", messages[0])
-        self.assertIn("마지막 방향 복원", messages[0])
-        self.assertIn("2026-12-09T15:16:00+09:00", messages[0])
-        self.assertIn("-42.76/100", messages[0])
+        self.assertIn("최종 매매신호: WAIT", messages[0])
+        self.assertIn("MARKET_REGIME_DETECTOR_V1", messages[0])
+        self.assertNotIn("2026-12-09T15:16:00+09:00", messages[0])
+        self.assertNotIn("-42.76/100", messages[0])
         self.assertEqual(sheet_rows, [])  # KOR startup notices are also excluded.
         self.assertEqual(pending, {"USA"})
 
         # USA must not present a saved BEARISH snapshot as the current direction.
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("재시작 후 방향 확인 대기", messages[1])
+        self.assertIn("최종 매매신호: WAIT", messages[1])
         self.assertNotIn("현재 방향: BEARISH", messages[1])
         self.assertNotIn("저장된 마지막 확정 방향", messages[1])
         # The one-shot WAIT startup notice consumes the startup slot. Later
@@ -828,31 +944,33 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BEARISH",
-            "direction_source": "STEADY_TREND_REVERSAL_V1",
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
             "score": -100.0,
             "confidence": 100.0,
-            "bar_key": "SOXL:1m:1796846400",
+            "bar_key": "USA:1796846400",
+            "duplicate_bar": False,
+            "market_regime_abcd": {"strategy_switch_confirm_bars": 2, "latest_5m_timestamp": 1796846400},
             "composite_reference": {"score": -9.43, "confidence": 77.0},
         }
 
         self.assertTrue(record("USA", result, now_kst=fixed_now))
-        self.assertEqual(result["usa_direction_confirmation_count"], 0)
+        self.assertEqual(result["usa_direction_confirmation_count"], 2)
         self.assertTrue(result["usa_direction_confirmed"])
         saved = persisted["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
         self.assertEqual(saved["last_confirmed_score"], -100.0)
-        self.assertEqual(saved["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
+        self.assertEqual(saved["last_confirmed_direction_source"], "MARKET_REGIME_DETECTOR_V1")
         self.assertEqual(saved["last_confirmed_at"], "2026-12-09T20:06:00+09:00")
-        self.assertNotIn("last_confirmed_sample_count", saved)
-        self.assertNotIn("last_confirmed_sample_bucket", saved)
+        self.assertEqual(saved["last_confirmed_sample_count"], 2)
+        self.assertEqual(saved["last_confirmed_sample_bucket"], 1796846400.0)
 
         rolled = installed["_market_regime_market_state"]("USA", "20261209")
         self.assertEqual(rolled["last_direction"], "WAIT")
         self.assertEqual(rolled["last_confirmed_direction"], "BEARISH")
         self.assertEqual(rolled["last_confirmed_score"], -100.0)
-        self.assertEqual(rolled["last_confirmed_direction_source"], "STEADY_TREND_REVERSAL_V1")
-        self.assertNotIn("last_confirmed_sample_count", rolled)
-        self.assertNotIn("last_confirmed_sample_bucket", rolled)
+        self.assertEqual(rolled["last_confirmed_direction_source"], "MARKET_REGIME_DETECTOR_V1")
+        self.assertEqual(rolled["last_confirmed_sample_count"], 2)
+        self.assertEqual(rolled["last_confirmed_sample_bucket"], 1796846400.0)
 
     def test_startup_direction_is_attempted_before_duplicate_usa_status_return(self):
         fixed_now = datetime(
@@ -862,7 +980,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         persisted = {
             "state_load_error": False,
             "markets": {"USA": {}},
-            "notifications": {"USA": {"usa_str_status_key": "same-structure-key"}},
+            "notifications": {"USA": {"usa_abcd_status_key": "same-structure-key"}},
         }
         namespace = {
             "__builtins__": __builtins__,
@@ -870,6 +988,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "_as_kst_datetime": lambda value=None: value or fixed_now,
             "_market_regime_state_load": lambda: persisted,
             "_market_regime_state_save": lambda: True,
+            "_market_regime_notify_direction_change": lambda *args, **kwargs: False,
             "_market_regime_record_confirmed_direction": (
                 lambda mode, result, now_kst=None: False
             ),
@@ -886,6 +1005,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+        namespace["_market_regime_notify_direction_change"] = lambda *args, **kwargs: False
         namespace["_market_regime_state_load"] = lambda: persisted
         namespace["_market_regime_state_save"] = lambda: True
         namespace["_market_regime_record_confirmed_direction"] = (
@@ -901,8 +1021,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "evaluated": True,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "STEADY_TREND_REVERSAL_V1",
-            "composite_reference": {"score": 12.5, "confidence": 82.0},
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "data_key": "same-structure-key",
+            "market_regime_abcd": {"source_key": "same-structure-key"},
             "usa_strategy_signal": {
                 "source_key": "same-structure-key",
                 "session": "DAY",

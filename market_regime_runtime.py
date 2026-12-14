@@ -1,6 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
+VERSION = "12.14.14"
+
 from datetime import datetime, timedelta, timezone
 from threading import RLock
 
@@ -38,6 +40,7 @@ from trade_signal_contract import (
 )
 from market_regime_abcd import (
     VERSION as MARKET_REGIME_ABCD_VERSION,
+    REGIME_DETECTOR_ID as MARKET_REGIME_ABCD_ID,
     RAPID_LOOKBACK_BARS as MARKET_REGIME_ABCD_LOOKBACK_BARS,
     evaluate_market_regime_abcd,
     format_market_regime_abcd,
@@ -66,7 +69,8 @@ USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# USA official direction is STR V1.1; KOR retains its separate VERTEX V3 engine.
+# KOR and USA official direction are both owned by Market Regime ABCD V1.
+# Legacy STR/VERTEX calculations remain diagnostics and cannot authorize direction or orders.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -470,47 +474,24 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist KOR VERTEX and only completed-confirmed USA STR directions."""
+    """Persist only the single canonical Market Regime ABCD direction."""
     mode = str(mode or "").upper().strip()
-    if mode not in ("KOR", "USA"):
+    if mode not in {"KOR", "USA"}:
         return False
-
     result = result if isinstance(result, dict) else {}
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
-
+    direction_source = str(result.get("direction_source") or "").upper().strip()
     status = str(result.get("status") or "").upper().strip()
-    direction = str(result.get("direction") or "").upper().strip()
-    reference = (
-        result.get("composite_reference")
-        if isinstance(result.get("composite_reference"), dict) else {}
-    )
-
-    if mode == "USA":
-        confidence = _safe_float(result.get("confidence"), 0.0)
-        score = _safe_float(result.get("score"), None)
-        direction_source = str(result.get("direction_source") or "").upper().strip()
-        result["usa_direction_confirmation_count"] = 0
-        result["usa_direction_confirmed"] = False
-        # STR itself confirms its entries using completed 5m trend context and
-        # completed 1m structure; do not add the retired two-5m-sample gate.
-        if (
-            direction_source != USA_STEADY_TREND_REVERSAL_V1_ID
-            or status != "READY"
-            or direction not in ("BULLISH", "BEARISH")
-            or confidence < 60.0
-        ):
-            return False
-        result["usa_direction_confirmed"] = True
-        sample_bucket = None
-    else:
-        direction_source = str(result.get("direction_source") or "").upper().strip()
-        if direction_source != "VERTEX_DETECTION_V3":
-            return False
-        if direction not in ("BULLISH", "BEARISH") or status != "READY":
-            return False
-        score = _safe_float(result.get("score"), None)
-        confidence = _safe_float(result.get("confidence"), 0.0)
+    direction = str(
+        result.get("final_trade_signal") or result.get("direction") or "WAIT"
+    ).upper().strip()
+    if (
+        direction_source != MARKET_REGIME_ABCD_ID
+        or status != "READY"
+        or direction not in {"BULLISH", "BEARISH"}
+    ):
+        return False
 
     state = _market_regime_state_load()
     if not isinstance(state, dict) or bool(state.get("state_load_error")):
@@ -522,95 +503,35 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     if not isinstance(market, dict):
         market = {}
         markets[mode] = market
-
-    if mode == "USA" and direction_source == "VERTEX_DETECTION_V3":
-        previous_bucket_value = _safe_float(
-            market.get("direction_candidate_last_5m_bucket"), None
-        )
-        previous_bucket = (
-            int(previous_bucket_value)
-            if previous_bucket_value is not None else None
-        )
-        previous_candidate = str(
-            market.get("direction_candidate") or ""
-        ).upper().strip()
-        try:
-            previous_count = max(
-                0, int(market.get("direction_candidate_count") or 0)
-            )
-        except (TypeError, ValueError, OverflowError):
-            previous_count = 0
-
-        if previous_bucket is not None and sample_bucket <= previous_bucket:
-            # Repeated 1m refreshes inside the same completed 5m bucket are
-            # not additional confirmation samples.
-            already_confirmed = bool(
-                eligible
-                and direction == str(market.get("last_confirmed_direction") or "").upper()
-                and int(_safe_float(market.get("last_confirmed_sample_count"), 0) or 0)
-                    >= int(USA_TIMING_CONFIRM_BARS)
-                and _safe_float(market.get("last_confirmed_sample_bucket"), None)
-                    == float(sample_bucket)
-                and _safe_float(market.get("last_confirmed_confidence"), 0.0)
-                    >= 60.0
-            )
-            result["usa_direction_confirmation_count"] = (
-                int(USA_TIMING_CONFIRM_BARS) if already_confirmed
-                else min(previous_count, int(USA_TIMING_CONFIRM_BARS))
-            )
-            result["usa_direction_confirmed"] = already_confirmed
-            return False
-
-        consecutive = (
-            previous_bucket is not None
-            and sample_bucket == previous_bucket + 1
-        )
-        if eligible:
-            candidate_count = (
-                previous_count + 1
-                if previous_candidate == direction and consecutive
-                else 1
-            )
-            candidate_count = min(int(USA_TIMING_CONFIRM_BARS), candidate_count)
-            candidate_direction = direction
-        else:
-            candidate_count = 0
-            candidate_direction = ""
-
-        market.update({
-            "direction_candidate": candidate_direction,
-            "direction_candidate_count": candidate_count,
-            "direction_candidate_last_5m_bucket": sample_bucket,
-        })
-        result["usa_direction_confirmation_count"] = candidate_count
-        result["usa_direction_confirmed"] = bool(
-            eligible and candidate_count >= int(USA_TIMING_CONFIRM_BARS)
-        )
-        if not result["usa_direction_confirmed"]:
-            _market_regime_state_save()
-            return False
-
     now_kst = _as_kst_datetime(now_kst)
-    vertex_signal = result.get("vertex_detection")
-    vertex_signal = vertex_signal if isinstance(vertex_signal, dict) else {}
-    update = {
+    score = _safe_float(result.get("score"), None)
+    confidence = _safe_float(result.get("confidence"), 0.0)
+    market.update({
         "last_confirmed_direction": direction,
         "last_confirmed_status": status,
         "last_confirmed_score": score,
         "last_confirmed_confidence": confidence,
         "last_confirmed_at": now_kst.isoformat(timespec="seconds"),
-        "last_confirmed_direction_source": direction_source,
+        "last_confirmed_direction_source": MARKET_REGIME_ABCD_ID,
         "last_confirmed_source_key": str(
-            result.get("data_key") or result.get("bar_key") or vertex_signal.get("source_key") or ""
+            result.get("data_key") or result.get("bar_key") or ""
         ),
-    }
-    if mode == "USA" and sample_bucket is not None:
-        update.update({
-            "last_confirmed_sample_count": int(USA_TIMING_CONFIRM_BARS),
-            "last_confirmed_sample_bucket": int(sample_bucket),
-        })
-    market.update(update)
+        "last_confirmed_sample_count": int(
+            (result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars")
+            or 2
+        ),
+        "last_confirmed_sample_bucket": _safe_float(
+            (result.get("market_regime_abcd") or {}).get("latest_5m_timestamp"),
+            None,
+        ),
+    })
+    result["usa_direction_confirmed"] = mode == "USA"
+    result["usa_direction_confirmation_count"] = int(
+        (result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars")
+        or 2
+    ) if mode == "USA" else 0
     return bool(_market_regime_state_save())
+
 
 def _market_regime_market_state(mode, session_date):
     state = _market_regime_state_load()
@@ -737,14 +658,14 @@ def _market_regime_market_state(mode, session_date):
         previous_direction_source = str(
             market.get("last_confirmed_direction_source") or ""
         ).upper().strip()
-        if mode == "USA" and previous_direction_source != USA_STEADY_TREND_REVERSAL_V1_ID:
-            # Never promote a retired VERTEX direction or its trade-cycle guard into STR state.
+        if mode == "USA" and previous_direction_source != MARKET_REGIME_ABCD_ID:
+            # Never promote a legacy STR/Vertex direction into the ABCD direction state.
             previous_direction = ""
             previous_vertex_entry_direction = ""
             previous_vertex_alert_state = {}
             previous_vertex_state = {}
-        if mode == "KOR" and previous_direction_source != "VERTEX_DETECTION_V3":
-            # Never promote a legacy KOR composite score into V3 startup state.
+        if mode == "KOR" and previous_direction_source != MARKET_REGIME_ABCD_ID:
+            # Never promote a legacy score/Vertex direction into the ABCD direction state.
             previous_direction = ""
         previous_usa_str_state = {}
         for state_key in (
@@ -776,7 +697,7 @@ def _market_regime_market_state(mode, session_date):
                     market.get("last_confirmed_at") or ""
                 ),
                 "last_confirmed_direction_source": str(
-                    market.get("last_confirmed_direction_source") or "VERTEX_DETECTION_V3"
+                    market.get("last_confirmed_direction_source") or MARKET_REGIME_ABCD_ID
                 ),
                 "last_confirmed_source_key": str(
                     market.get("last_confirmed_source_key") or ""
@@ -1245,7 +1166,7 @@ def _market_regime_usa_vertex_direction_result(result):
 
 
 def _market_regime_usa_str_status_message(result, now_kst=None):
-    """Render STR V1.1 as the sole official USA direction and strategy explanation."""
+    """Render legacy STR diagnostics; the live ABCD path uses the shared status formatter."""
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
     direction = str(result.get("direction") or "WAIT").upper().strip()
@@ -1331,8 +1252,55 @@ def _market_regime_status_message(
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
-    direction = str(result.get("direction") or "NEUTRAL").upper()
+    direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
+    if (
+        str(result.get("direction_source") or "").upper() == MARKET_REGIME_ABCD_ID
+        and not include_quality_diagnostics
+    ):
+        now_kst = _as_kst_datetime(now_kst)
+        abcd = result.get("market_regime_abcd") if isinstance(result.get("market_regime_abcd"), dict) else {}
+        strategy = str(abcd.get("selected_strategy") or "D").upper()
+        strategy_names = {
+            "A": "A 추세 추종", "B": "B 변동성 확대",
+            "C": "C 거래량 돌파", "D": "D 신규 진입 금지",
+        }
+        observed = str(abcd.get("regime_direction") or abcd.get("candidate_direction") or "WAIT").upper()
+        if observed not in {"BULLISH", "BEARISH"}:
+            observed = "WAIT"
+        final_signal = direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
+        rapid = abcd.get("rapid") if isinstance(abcd.get("rapid"), dict) else {}
+        sideways = abcd.get("sideways") if isinstance(abcd.get("sideways"), dict) else {}
+        calibration = abcd.get("calibration") if isinstance(abcd.get("calibration"), dict) else {}
+        entry_risk = abcd.get("entry_risk") if isinstance(abcd.get("entry_risk"), dict) else {}
+        reason = str(abcd.get("reason") or result.get("reason") or "ABCD 방향 대기")
+        session = get_usa_session(now_kst) if mode == "USA" else (
+            "REGULAR" if now_kst.weekday() < 5
+            and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+            and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
+            else "CLOSED"
+        )
+        light = "🟢" if final_signal == "BULLISH" else "🔴" if final_signal == "BEARISH" else "⚪"
+        mapped_ticker = (
+            "069500" if mode == "KOR" and final_signal == "BULLISH"
+            else "114800" if mode == "KOR" and final_signal == "BEARISH"
+            else "SOXL" if mode == "USA" and final_signal == "BULLISH"
+            else "SOXS" if mode == "USA" and final_signal == "BEARISH"
+            else "WAIT"
+        )
+        lines = [
+            f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [MARKET REGIME ABCD] 최종 매매신호: {final_signal}",
+            f"• 공식 방향: {final_signal} | 판정 상태: {status} | 선택 전략: {strategy} ({strategy_names.get(strategy, strategy)})",
+            f"• 시장 레짐: {abcd.get('regime') or 'DATA_WAIT'} | 관측 방향: {observed} | 대상: {mapped_ticker}",
+            f"• 진입 확인: ready={bool(abcd.get('entry_signal_ready'))} confirmed={bool(abcd.get('entry_signal_confirmed'))} allowed={bool(abcd.get('entry_allowed'))}",
+            f"• 보정: {calibration.get('status') or 'WAIT'} | 1m/3m 표본={min(int(calibration.get('rapid_1m_samples') or 0), int(calibration.get('rapid_3m_samples') or 0))}",
+            f"• D 위험 차단: rapid={bool(rapid.get('active'))} sideways={bool(sideways.get('active'))}",
+            f"• USA 진입 손실방지: {entry_risk.get('status') or 'N/A'}" if mode == "USA" else "• KOR 진입 위험: 공통 주문·계좌 위험 게이트 적용",
+            f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST | 세션: {session}",
+            f"• 판정 근거: {reason}",
+            "• 공식 방향·워크시트·자동매매는 모두 이 최종 신호 하나를 사용합니다. 실제 주문은 /auto·세션·계좌·주문·위험 게이트를 별도 통과해야 합니다.",
+        ]
+        return "\n".join(lines)
     if mode == "USA" and str(result.get("direction_source") or "").upper() == USA_STEADY_TREND_REVERSAL_V1_ID:
         return _market_regime_usa_str_status_message(result, now_kst=now_kst)
     is_usa_vertex_direction = (
@@ -2119,15 +2087,26 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
 
 
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Send KOR timing as before; require two consecutive completed 5m bars for USA."""
+    """Publish canonical ABCD signal transitions for manual and automatic users."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
         return False
-    if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
+    direction_source = str(result.get("direction_source") or "").upper().strip()
+    is_abcd_signal = direction_source == MARKET_REGIME_ABCD_ID
+    if bool(result.get("duplicate_bar")):
+        return False
+    if result.get("evaluated") is False and not is_abcd_signal:
         return False
 
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    now_kst = _as_kst_datetime(now_kst)
     source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
+    if not source_key and is_abcd_signal:
+        # A missing feed is itself an actionable WAIT transition for manual
+        # users. Use a minute-scoped key so it alerts once while data is absent.
+        source_key = f"ABCD_WAIT:{mode}:{now_kst:%Y%m%d%H%M}"
+        status = "DATA_WAIT"
     if not source_key:
         return False
 
@@ -2144,14 +2123,104 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     # The one-minute FAST path must not bypass USA completed-5m confirmation.
     fast_sent, suppress_main_alert = False, False
 
-    if source_key == str(previous.get("telegram_last_source_key") or ""):
+    if (
+        source_key == str(previous.get("telegram_last_source_key") or "")
+        and not is_abcd_signal
+    ):
         return False
 
-    status = str(result.get("status") or "DATA_WAIT").upper().strip()
     direction = str(result.get("direction") or "WAIT").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
     score = _safe_float(result.get("score"), None)
-    now_kst = _as_kst_datetime(now_kst)
+
+    # ABCD has already completed its own distinct-5m confirmation. Do not
+    # impose the retired score/ETF timing thresholds or a second counter here.
+    if is_abcd_signal:
+        final_signal = str(
+            result.get("final_trade_signal") or result.get("direction") or "WAIT"
+        ).upper().strip()
+        if status != "READY" or final_signal not in {"BULLISH", "BEARISH"}:
+            final_signal = "WAIT"
+        last_notified = str(
+            previous.get("last_abcd_notified_direction") or ""
+        ).upper().strip()
+        previous["telegram_last_source_key"] = source_key
+
+        if final_signal == "WAIT":
+            previous["telegram_candidate_direction"] = ""
+            previous["telegram_candidate_count"] = 0
+            startup_wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
+            startup_wait_sent = (
+                isinstance(startup_wait_sent, set) and mode in startup_wait_sent
+            )
+            if last_notified == "WAIT" or (
+                last_notified not in {"BULLISH", "BEARISH"} and startup_wait_sent
+            ):
+                # A startup notice or a prior WAIT transition already covered
+                # this state. Repeated WAIT samples must not create alert noise.
+                previous["last_abcd_notified_direction"] = "WAIT"
+                notifications[mode] = previous
+                _market_regime_state_save()
+                return False
+        elif last_notified == final_signal:
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
+
+        abcd = result.get("market_regime_abcd") if isinstance(result.get("market_regime_abcd"), dict) else {}
+        strategy = str(abcd.get("selected_strategy") or "D").upper()
+        regime = str(abcd.get("regime") or "DATA_WAIT")
+        reason = str(abcd.get("reason") or result.get("reason") or "ABCD 확정 방향")
+        if final_signal == "WAIT":
+            message = chr(10).join([
+                f"⚪ [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: WAIT",
+                f"• 신호 변화: {last_notified or '초기 평가'} → WAIT",
+                f"• 공식 전략: {strategy} | 시장 레짐: {regime}",
+                "• 수동 매매 판단: 신규 방향 진입 대기",
+                "• 기존 보유 포지션의 청산 판단은 이 WAIT 신호와 별도로 관리합니다.",
+                f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                f"• 판단 근거: {reason}",
+                "• 이 공식 신호는 /auto ON/OFF와 무관하게 수동·자동 매매에 동일하게 적용됩니다.",
+            ])
+        else:
+            ticker = _market_regime_direction_ticker(mode, final_signal)
+            light = "🟢" if final_signal == "BULLISH" else "🔴"
+            message = chr(10).join([
+                f"{light} [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: {final_signal}",
+                f"• 공식 전략: {strategy} | 시장 레짐: {regime}",
+                f"• 방향 매핑/매수 대상: {ticker or '-'} | 완료 5분봉 2회 및 보정 조건 통과",
+                f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                f"• 판단 근거: {reason}",
+                "• 이 공식 신호는 /auto ON/OFF와 무관하게 수동·자동 매매에 동일하게 적용됩니다.",
+                "• 자동주문은 /auto ON 및 세션·잔고·미체결·위험관리 게이트를 통과해야 실행됩니다.",
+            ])
+        try:
+            sent = bool(send_telegram_message(message, apply_direction_light=False))
+        except Exception as exc:
+            sent = False
+            log_event_keepalive(
+                f"MARKET_REGIME_ABCD_TELEGRAM_ERROR_{mode}",
+                f"⚠️ [{mode}] ABCD 매매신호 알림 전송 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}",
+                interval_sec=60,
+            )
+        if sent:
+            previous["last_abcd_notified_direction"] = final_signal
+            previous["last_abcd_notified_source_key"] = source_key
+            if final_signal in {"BULLISH", "BEARISH"}:
+                previous["last_timing_direction"] = final_signal
+                previous["last_timing_action"] = "BUY" if final_signal == "BULLISH" else "SELL"
+                previous["last_timing_source_key"] = source_key
+                previous["last_timing_at"] = now_kst.isoformat(timespec="seconds")
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"✅ [{mode}] ABCD 최종 매매신호 알림 전송 "
+                    f"| final_signal={final_signal} | strategy={strategy} | source={source_key}"
+                )
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return sent
 
     is_usa_vertex_direction = (
         mode == "USA"
@@ -2677,19 +2746,27 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Send one startup notice and restore the last saved USA STR V1.1 status when available."""
+    """Announce WAIT after restart; only a fresh ABCD evaluation may restore direction."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
-    if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending:
-        return False
-    if not _market_regime_mode_selected(mode):
+    if (
+        mode not in {"KOR", "USA"}
+        or not isinstance(pending, set)
+        or mode not in pending
+        or not _market_regime_mode_selected(mode)
+    ):
         return False
 
     now_kst = _as_kst_datetime(now_kst)
-    result = result if isinstance(result, dict) else {}
-    status = str(result.get("status") or "INITIALIZING").upper().strip()
-    direction = str(result.get("direction") or "WAIT").upper().strip()
-    source = str(result.get("direction_source") or "").upper().strip()
+    wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
+    if not isinstance(wait_sent, set):
+        wait_sent = set()
+        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+    if mode in wait_sent:
+        pending.discard(mode)
+        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        return False
+
     session = get_usa_session(now_kst) if mode == "USA" else (
         "REGULAR"
         if now_kst.weekday() < 5
@@ -2697,208 +2774,20 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
         else "CLOSED"
     )
-
-    # USA restores only the last full status produced by the currently active STR V1.1 engine.
-    if mode == "USA":
-        try:
-            state = _market_regime_state_load()
-            messages = (
-                state.get("last_status_messages")
-                if isinstance(state, dict) and not bool(state.get("state_load_error"))
-                else {}
-            )
-            saved = messages.get("USA") if isinstance(messages, dict) else {}
-            saved = saved if isinstance(saved, dict) else {}
-            saved_message = str(saved.get("message") or "").strip()
-            saved_at = str(saved.get("created_at") or "").strip()
-            if not saved_message:
-                reader = globals().get(
-                    "_market_regime_read_last_usa_status_message_from_log"
-                )
-                recovered = reader() if callable(reader) else None
-                if isinstance(recovered, dict):
-                    saved = recovered
-                    saved_message = str(saved.get("message") or "").strip()
-                    saved_at = str(saved.get("created_at") or "").strip()
-
-            first_line = saved_message.splitlines()[0] if saved_message else ""
-            saved_source = str(saved.get("direction_source") or "").upper().strip()
-            if (
-                saved_message
-                and "[USA] [DIRECTION] [DECISION ENGINE]" in first_line
-                and "[STR V1.1]" in first_line
-                and saved_source == USA_STEADY_TREND_REVERSAL_V1_ID
-                and "SOXL" in saved_message
-            ):
-                # A saved status may predate the V3 standard-pivot-low bearish
-                # rule. Remove obsolete BEARISH explanations before replaying
-                # the historical status, then state the current rule explicitly.
-                saved_message_lines = []
-                for saved_line in saved_message.splitlines():
-                    compact_line = "".join(saved_line.split())
-                    stale_bearish_criteria = (
-                        "BEARISH" in saved_line
-                        and "정피봇저점" not in compact_line
-                        and (
-                            "종가" in saved_line
-                            or "기준선" in saved_line
-                            or "역피봇고점하락" in compact_line
-                        )
-                    )
-                    if not stale_bearish_criteria:
-                        saved_message_lines.append(saved_line)
-                saved_message = "\n".join(saved_message_lines).strip()
-                restore_message = "\n".join([
-                    "🧾 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 이전 STR V1.1 최종 상태 복원",
-                    f"• 원본 평가 시각: {saved_at or '기록 없음'} KST",
-                    "• 아래 본문은 SOXL STR V1.1의 마지막 공식 방향 상태입니다.",
-                    "• 과거 상태 복원 전용이며 신규 매수·매도 주문 지시가 아닙니다.",
-                    saved_message,
-                    "• 현재 공식 기준: 완료 5분봉 상승 추세 + 1분봉 눌림·돌파 / 실패 반등 확인",
-                ])
-                if len(restore_message) > 3900:
-                    restore_message = restore_message[:3750].rstrip() + "\n• Telegram 길이 제한으로 후반부 참고 내용은 생략했습니다."
-                try:
-                    sent = bool(send_telegram_message(
-                        restore_message, apply_direction_light=False
-                    ))
-                except Exception as exc:
-                    log_event_keepalive(
-                        "STARTUP_USA_VERTEX_STATUS_RESTORE_ERROR",
-                        "⚠️ [USA] 이전 Vertex Detection 상태 복원 전송 실패 "
-                        f"| {type(exc).__name__}: {str(exc)[:140]}",
-                        interval_sec=60,
-                    )
-                    return False
-                if not sent:
-                    log_to_file(
-                        "⚠️ [USA] 이전 Vertex Detection 상태 복원 미전송 — 시작 알림 대기"
-                    )
-                    return False
-                if bool(saved.get("recovered_from_log")):
-                    try:
-                        state = _market_regime_state_load()
-                        if isinstance(state, dict) and not bool(state.get("state_load_error")):
-                            saved_messages = state.setdefault("last_status_messages", {})
-                            if not isinstance(saved_messages, dict):
-                                saved_messages = {}
-                                state["last_status_messages"] = saved_messages
-                            saved_messages["USA"] = {
-                                key: value for key, value in saved.items()
-                                if key != "recovered_from_log"
-                            }
-                            _market_regime_state_save()
-                    except Exception as exc:
-                        log_to_file(
-                            "⚠️ [USA] 로그에서 복원한 Vertex 상태 저장 실패 "
-                            f"| {type(exc).__name__}: {str(exc)[:120]}"
-                        )
-                pending.discard("USA")
-                LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
-                log_to_file(
-                    "✅ [USA] 이전 Vertex Detection 최종 상태 복원 전송 완료 "
-                    f"| evaluated_at={saved_at or 'UNKNOWN'}"
-                )
-                return True
-        except Exception as exc:
-            log_to_file(
-                "⚠️ [USA] 이전 Vertex Detection 상태 복원 조회 실패 "
-                f"| {type(exc).__name__}: {str(exc)[:140]}"
-            )
-
-    # KOR retains the existing saved confirmed-direction restoration.
-    restored = False
-    restored_at = ""
-    saved_score = _safe_float(result.get("score"), None)
-    saved_confidence = _safe_float(result.get("confidence"), 0.0)
-    if mode == "USA":
-        reference = (
-            result.get("composite_reference")
-            if isinstance(result.get("composite_reference"), dict) else {}
-        )
-        saved_score = _safe_float(reference.get("score"), saved_score)
-        saved_confidence = _safe_float(reference.get("confidence"), saved_confidence)
-    if mode == "KOR" and direction not in {"BULLISH", "BEARISH"}:
-        try:
-            state = _market_regime_state_load()
-            markets = state.get("markets") if isinstance(state, dict) else {}
-            saved_market = markets.get("KOR") if isinstance(markets, dict) else {}
-            saved_market = saved_market if isinstance(saved_market, dict) else {}
-            saved_direction = str(
-                saved_market.get("last_confirmed_direction")
-                or saved_market.get("last_direction")
-                or ""
-            ).upper().strip()
-            if saved_direction in {"BULLISH", "BEARISH"}:
-                direction = saved_direction
-                status = str(saved_market.get("last_confirmed_status") or "RESTORED")
-                saved_score = _safe_float(saved_market.get("last_confirmed_score"), None)
-                saved_confidence = _safe_float(
-                    saved_market.get("last_confirmed_confidence"), 0.0
-                )
-                restored_at = str(saved_market.get("last_confirmed_at") or "")
-                restored = True
-        except Exception as exc:
-            log_to_file(
-                f"⚠️ [KOR] 마지막 확정 방향 복원 조회 실패 | {type(exc).__name__}: {str(exc)[:120]}"
-            )
-
-    has_current_direction = bool(
-        result.get("evaluated")
-        and not result.get("duplicate_bar")
-        and status == "READY"
-        and direction in {"BULLISH", "BEARISH"}
-        and (mode != "USA" or source == USA_STEADY_TREND_REVERSAL_V1_ID)
+    guidance = (
+        "• 공식 방향 엔진: MARKET_REGIME_DETECTOR_V1 (A/B/C/D)\n"
+        "• A/B/C의 확정 진입 조건, 보정 데이터, 완료 5분봉 2회 확인을 모두 통과해야 BULLISH/BEARISH가 됩니다.\n"
+        "• D 위험/횡보, 데이터 부족, 보정 대기 또는 진입 조건 미충족은 WAIT입니다.\n"
     )
-    if mode == "USA" and not has_current_direction:
-        direction = "WAIT"
-    elif mode == "KOR" and not has_current_direction and not restored:
-        direction = "WAIT"
-
-    wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
-    if not isinstance(wait_sent, set):
-        wait_sent = set()
-        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
-    if direction not in {"BULLISH", "BEARISH"}:
-        if mode in wait_sent:
-            return False
-        guidance = (
-            "• 공식 방향: STR V1.1 완료 5분봉 추세 필터 + SOXL 완료 1분봉 진입·반전 조건\n"
-            "• BULLISH: 상승 추세에서 1분봉 눌림 후 직전 3봉 고점 돌파\n"
-            "• BEARISH: 상승 고점 이후 반등 피봇이 기준 상승봉 고가를 넘지 못함\n"
-            if mode == "USA"
-            else "• 첫 유효한 상승·하락 방향이 계산되면 별도 알림을 전송합니다.\n"
-        )
-        message = (
-            f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 방향 확인 대기\n"
-            "• 현재 방향: WAIT\n"
-            f"• 판정 상태: {status}\n"
-            f"{guidance}"
-            f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
-            "• 상태 안내 전용이며 신규 매수·매도 주문 지시가 아닙니다."
-        )
-    else:
-        light = "🟢" if direction == "BULLISH" else "🔴"
-        label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
-        score_text = f"{saved_score:+.2f}/100" if saved_score is not None else "N/A"
-        confidence_text = f"{saved_confidence:.0f}%" if saved_confidence > 0 else "N/A"
-        restore_text = f"\n• 저장 시각: {restored_at}" if restored and restored_at else ""
-        guidance = (
-            "• 공식 기준: STR V1.1 — 완료 5분봉 추세 + 완료 1분봉 눌림·돌파 / 실패 반등\n"
-            "• BULLISH는 SOXL, BEARISH는 SOXS 방향이며 실제 주문은 별도 AUTO·잔고·위험 게이트를 통과해야 합니다.\n"
-            "• 이 알림은 현재 방향 상태 확인이며 신규 주문 지시가 아닙니다."
-            if mode == "USA"
-            else "• 이 알림은 마지막 확정 방향 복원이며 신규 주문 지시가 아닙니다."
-        )
-        message = (
-            f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
-            f"{'마지막 방향 복원' if restored else '현재 방향 확인'}\n"
-            f"• 현재 방향: {label}\n"
-            f"• {('6개 ETF 참고 점수' if mode == 'USA' else '종합 점수')}: {score_text} | 합의도: {confidence_text}\n"
-            f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
-            f"{guidance}{restore_text}"
-        )
-
+    message = (
+        f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 ABCD 방향 재계산 대기\n"
+        "• 최종 매매신호: WAIT\n"
+        f"{guidance}"
+        f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
+        "• 이전 STR/VERTEX 저장 방향은 공식 신호로 복원하지 않습니다.\n"
+        "• WAIT는 수동·자동 공통 공식 매매신호입니다. 신규 방향 진입은 대기합니다.\n"
+        "• /auto OFF여도 신호 기준은 동일하며, /auto는 자동주문 실행 여부만 제어합니다."
+    )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:
@@ -2911,43 +2800,50 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         return False
     if not sent:
         return False
-    if direction not in {"BULLISH", "BEARISH"}:
-        wait_sent.add(mode)
-        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+    # The startup WAIT message is the initial signal for manual and automatic
+    # users alike. Persist it as the notification baseline so the first fresh
+    # WAIT evaluation does not send the same notice a second time.
+    try:
+        state = _market_regime_state_load()
+        if isinstance(state, dict) and not bool(state.get("state_load_error")):
+            notifications = state.setdefault("notifications", {})
+            if isinstance(notifications, dict):
+                market_notice = notifications.setdefault(mode, {})
+                if isinstance(market_notice, dict):
+                    market_notice["last_abcd_notified_direction"] = "WAIT"
+                    _market_regime_state_save()
+    except Exception as exc:
+        log_event_keepalive(
+            f"STARTUP_DIRECTION_STATE_ERROR_{mode}",
+            f"⚠️ [{mode}] 시작 WAIT 기준 상태 저장 실패 | {type(exc).__name__}: {str(exc)[:120]}",
+            interval_sec=300,
+        )
+    wait_sent.add(mode)
     pending.discard(mode)
+    LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
     log_to_file(
-        f"✅ [{mode}] 재시작 방향 상태 알림 전송 | direction={direction} "
-        f"| source={'RESTORED' if restored else 'CURRENT'}"
+        f"✅ [{mode}] 재시작 후 ABCD 공식 방향 WAIT 안내 전송 "
+        "| 이전 STR/VERTEX 방향 복원 안 함"
     )
     return True
 
+
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Publish KOR status and persist the latest full USA STR status."""
+    """Publish the one canonical ABCD direction and persist the latest status."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
 
-    if mode in ("KOR", "USA"):
+    if mode in {"KOR", "USA"}:
         _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
-
-    if mode == "USA":
-        if bool(result.get("duplicate_bar")):
-            return False
-    elif mode == "KOR":
         _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    if mode == "USA":
-        strategy_signal = (
-            result.get("usa_strategy_signal")
-            if isinstance(result.get("usa_strategy_signal"), dict) else {}
-        )
-        strategy_source_key = str(strategy_signal.get("source_key") or "").strip()
-        session = str(strategy_signal.get("session") or get_usa_session(now_kst))
-        wait_reason = str(strategy_signal.get("reason") or "STR V1.1 완료봉 데이터 대기")
+    if mode == "USA" and bool(result.get("duplicate_bar")):
+        return False
 
-        # Six-ETF scores and route quality remain diagnostics only.
+    if mode == "USA":
         live_config = globals().get("LIVE_CONFIG")
         file_logger = globals().get("log_to_file")
         status_builder = globals().get("_market_regime_status_message")
@@ -2955,27 +2851,35 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             diagnostic_bucket = now_kst.replace(
                 minute=(now_kst.minute // 5) * 5, second=0, microsecond=0
             ).strftime("%Y%m%d%H%M")
-            previous_bucket = str(live_config.get("_USA_STR_REFERENCE_DIAGNOSTIC_BUCKET") or "")
+            previous_bucket = str(live_config.get("_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET") or "")
             if diagnostic_bucket != previous_bucket:
                 try:
-                    diagnostic_message = status_builder("USA", result, now_kst=now_kst, include_quality_diagnostics=True)
-                    file_logger(
-                        "📚 [USA] [STR V1.1] [REFERENCE DIAGNOSTICS] "
-                        "6개 ETF 참고 정보 — 파일 로그 전용\n" + str(diagnostic_message or "")
+                    diagnostic_message = status_builder(
+                        "USA", result, now_kst=now_kst,
+                        include_quality_diagnostics=True,
                     )
-                    live_config["_USA_STR_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
+                    file_logger(
+                        "[USA] [MARKET CONTEXT] [DIAGNOSTICS ONLY] "
+                        "6개 ETF 참고 정보 — 공식 ABCD 방향과 주문에 미반영\n"
+                        + str(diagnostic_message or "")
+                    )
+                    live_config["_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
                 except Exception as exc:
                     event_logger = globals().get("log_event_keepalive")
                     if callable(event_logger):
                         event_logger(
-                            "USA_STR_REFERENCE_LOG_ERROR",
-                            f"⚠️ [USA STR] 참고 진단 파일 기록 실패: {type(exc).__name__}: {str(exc)[:120]}",
+                            "USA_ABCD_REFERENCE_LOG_ERROR",
+                            "USA 참고 진단 파일 기록 실패: %s: %s" % (
+                                type(exc).__name__, str(exc)[:120]
+                            ),
                             interval_sec=300,
                         )
 
+        abcd = result.get("market_regime_abcd") if isinstance(result.get("market_regime_abcd"), dict) else {}
+        session = get_usa_session(now_kst)
+        wait_reason = str(abcd.get("reason") or result.get("reason") or "MARKET REGIME ABCD 방향 대기")
         status_key = (
-            strategy_source_key
-            or str(result.get("bar_key") or result.get("data_key") or "").strip()
+            str(result.get("data_key") or result.get("bar_key") or abcd.get("source_key") or "").strip()
             or f"WAIT:{session}:{wait_reason.split('(')[0]}"
         )
         state = _market_regime_state_load()
@@ -2987,10 +2891,9 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             state["notifications"] = notifications
         previous = notifications.get("USA")
         previous = previous if isinstance(previous, dict) else {}
-        if str(previous.get("usa_str_status_key") or "") == status_key:
+        if str(previous.get("usa_abcd_status_key") or "") == status_key:
             return False
-        previous["usa_str_status_key"] = status_key
-        previous.pop("usa_vertex_status_key", None)
+        previous["usa_abcd_status_key"] = status_key
         notifications["USA"] = previous
         _market_regime_state_save()
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
@@ -3005,36 +2908,33 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 if not isinstance(saved_messages, dict):
                     saved_messages = {}
                     state["last_status_messages"] = saved_messages
-                strategy_signal = (
-                    result.get("usa_strategy_signal")
-                    if isinstance(result.get("usa_strategy_signal"), dict) else {}
-                )
                 saved_messages["USA"] = {
                     "message": str(message or ""),
                     "created_at": now_kst.isoformat(timespec="seconds"),
-                    "direction": str(result.get("direction") or "WAIT").upper(),
+                    "direction": str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper(),
                     "status": str(result.get("status") or "DATA_WAIT").upper(),
-                    "source_key": str(strategy_signal.get("source_key") or ""),
+                    "source_key": str(result.get("data_key") or result.get("bar_key") or ""),
                     "direction_source": str(result.get("direction_source") or ""),
                 }
                 if not _market_regime_state_save():
                     log_event_keepalive(
                         "USA_LAST_STATUS_SNAPSHOT_SAVE_FAILED",
-                        "⚠️ [USA] 마지막 STR V1.1 상태 메시지 저장 실패",
+                        "⚠️ [USA] 마지막 ABCD 공식 상태 메시지 저장 실패",
                         interval_sec=300,
                     )
         except Exception as exc:
             log_event_keepalive(
                 "USA_LAST_STATUS_SNAPSHOT_SAVE_ERROR",
-                "⚠️ [USA] 마지막 STR V1.1 상태 메시지 저장 오류 "
+                "⚠️ [USA] 마지막 ABCD 공식 상태 메시지 저장 오류 "
                 f"| {type(exc).__name__}: {str(exc)[:120]}",
                 interval_sec=300,
             )
 
-    # Full status/diagnostic snapshots are file-only. Trade-event dispatchers
-    # remain the only path that writes actionable signals to the worksheet.
+    # Canonical direction/status diagnostics are file logged. The common trade
+    # adapter owns actionable BUY/SELL rows and broker execution.
     log_to_file(message)
     return True
+
 
 def _market_regime_try_buy(
     mode, direction, reason, now_kst, market_state, signal_key, risk_flip=False
@@ -3501,6 +3401,25 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     market_state = _market_regime_market_state(mode, session_date)
     if market_state is None:
         return False
+    if mode == "KOR" and str(result.get("direction_source") or "").upper() == MARKET_REGIME_ABCD_ID:
+        # Retire the previous Vertex-era KOR flash-flip latch. ABCD D now owns
+        # rapid/sideways no-entry decisions; stale legacy latches must not
+        # independently block or reverse the canonical direction.
+        legacy_flash_active = bool(market_state.get("kor_flash_crash_active"))
+        for key, value in {
+            "kor_flash_crash_active": False,
+            "kor_flash_crash_direction": "",
+            "kor_flash_crash_started_at": 0.0,
+            "kor_flash_crash_reason": "",
+            "kor_flash_crash_cooldown_until": 0.0,
+        }.items():
+            market_state[key] = value
+        if legacy_flash_active:
+            log_event_keepalive(
+                "KOR_LEGACY_FLASH_DIRECTION_RETIRED",
+                "ℹ️ [KOR] 기존 Vertex 급변 방향/매수 차단 래치 해제 — Market Regime ABCD D가 신규 진입 위험을 통합 판단",
+                interval_sec=86400,
+            )
     if not source_key:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
@@ -3585,12 +3504,15 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         (
             mode == "USA"
             and str(result.get("direction_source") or "") in {
-                USA_STEADY_TREND_REVERSAL_V1_ID, USA_RAPID_MOVE_V1_ID
+                MARKET_REGIME_ABCD_ID, USA_STEADY_TREND_REVERSAL_V1_ID,
+                USA_RAPID_MOVE_V1_ID,
             }
         )
         or (
             mode == "KOR"
-            and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
+            and str(result.get("direction_source") or "") in {
+                MARKET_REGIME_ABCD_ID, "VERTEX_DETECTION_V3",
+            }
         )
     ) and bool(result.get("structure_confirmed"))
 
@@ -3854,7 +3776,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 market_state["candidate_count"] = 1
             _market_regime_state_save()
 
-            if int(market_state.get("candidate_count") or 0) < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES:
+            if (
+                not structure_immediate
+                and int(market_state.get("candidate_count") or 0)
+                    < MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+            ):
                 return False
 
             market_state["pending_flip_direction"] = target
@@ -4709,15 +4635,15 @@ def _market_regime_kor_result(now_kst, market):
     vertex_signal = _market_regime_kor_vertex_detection_snapshot(
         domestic, now_kst=now_kst
     )
-    # New KOR RAPID -> STR -> PROB/risk pipeline runs in parallel for
-    # observation and historical comparison only. VERTEX remains official
-    # until sufficient real KODEX 200 history has been collected/backtested.
+    # Legacy KOR Vertex and STR snapshots remain diagnostic only. The
+    # official direction is overwritten by Market Regime ABCD after this
+    # reference calculation returns.
     try:
         kor_str_observation = _market_regime_kor_str_observer_snapshot(
             domestic, now_kst=now_kst
         )
     except Exception as observer_exc:
-        # The parallel observer must never impair the official KOR VERTEX path.
+        # The diagnostic observer must never impair the official ABCD path.
         kor_str_observation = {
             "engine": "STEADY_TREND_REVERSAL_KOR_V1",
             "status": "DATA_WAIT",
@@ -5025,12 +4951,15 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
 
 
 def _market_regime_abcd_observe(
-    mode, now_kst=None, final_trade_signal="WAIT", publish_to_sheet=True
+    mode, now_kst=None, publish_to_sheet=True
 ):
-    """Run ABCD as an observer and publish only the canonical trade signal in column B."""
+    """Evaluate ABCD as the official direction source for both markets."""
     mode_value = str(mode or "").upper().strip()
     if mode_value not in {"KOR", "USA"}:
-        return {"ready": False, "status": "DATA_WAIT", "reason": "지원하지 않는 시장"}
+        return {
+            "ready": False, "status": "DATA_WAIT", "direction": "WAIT",
+            "final_trade_signal": "WAIT", "reason": "지원하지 않는 시장",
+        }
     normalizer = globals().get("_as_kst_datetime")
     if callable(normalizer):
         now_kst = normalizer(now_kst)
@@ -5062,37 +4991,116 @@ def _market_regime_abcd_observe(
         read_error = "KIS 심볼 분봉 DB 조회기 미설치"
     evaluator = globals().get("evaluate_market_regime_abcd")
     if not callable(evaluator):
-        result = {"ready": False, "status": "DATA_WAIT", "reason": "ABCD detector 미설치"}
+        result = {
+            "ready": False, "status": "DATA_WAIT", "direction": "WAIT",
+            "final_trade_signal": "WAIT", "reason": "ABCD detector 미설치",
+            "selected_strategy": "D", "strategy_id": "D_NO_TRADE_V1",
+        }
     else:
         result = evaluator(
             raw_bars, mode_value, now_ts=now_ts, previous_state=previous_state,
         )
+    result = dict(result) if isinstance(result, dict) else {
+        "ready": False, "status": "DATA_WAIT", "direction": "WAIT",
+        "final_trade_signal": "WAIT", "reason": "ABCD detector 반환값 오류",
+    }
     if read_error:
-        result = dict(result)
-        result["ready"] = False
-        result["status"] = "DATA_WAIT"
-        result["selected_strategy"] = "D"
-        result["strategy_id"] = "D_NO_TRADE_V1"
-        result["direction"] = ""
-        result["entry_allowed"] = False
-        result["risk_block"] = True
-        result["risk_type"] = "DATA_WAIT"
-        result["reason"] = read_error
+        result.update({
+            "ready": False,
+            "status": "DATA_WAIT",
+            "selected_strategy": "D",
+            "strategy_id": "D_NO_TRADE_V1",
+            "direction": "WAIT",
+            "final_trade_signal": "WAIT",
+            "entry_allowed": False,
+            "risk_block": True,
+            "risk_type": "DATA_WAIT",
+            "reason": read_error,
+        })
+
+    regime_direction = str(
+        result.get("regime_direction") or result.get("candidate_direction")
+        or result.get("direction") or ""
+    ).upper().strip()
+    if regime_direction not in {"BULLISH", "BEARISH"}:
+        regime_direction = ""
+
+    # USA keeps the existing independent entry-loss-prevention filter.
+    # It is a risk gate on the ABCD signal, not a competing direction engine.
+    if mode_value == "USA":
+        entry_risk = {
+            "status": "NOT_EVALUATED",
+            "allowed": False,
+            "reasons": ["ABCD_ENTRY_SIGNAL_NOT_READY"],
+        }
+        if bool(result.get("entry_allowed")) and regime_direction:
+            risk_evaluator = globals().get("evaluate_usa_entry_risk")
+            if callable(risk_evaluator):
+                try:
+                    evaluated_risk = risk_evaluator(
+                        raw_bars, regime_direction, now_ts=now_ts,
+                    )
+                    if isinstance(evaluated_risk, dict):
+                        entry_risk = dict(evaluated_risk)
+                    else:
+                        entry_risk = {
+                            "status": "WAIT", "allowed": False,
+                            "reasons": ["INVALID_ENTRY_RISK_RESULT"],
+                        }
+                except Exception as exc:
+                    entry_risk = {
+                        "status": "WAIT", "allowed": False,
+                        "reasons": [f"ENTRY_RISK_ERROR:{type(exc).__name__}"],
+                    }
+            else:
+                entry_risk = {
+                    "status": "WAIT", "allowed": False,
+                    "reasons": ["USA_ENTRY_RISK_EVALUATOR_MISSING"],
+                }
+        entry_risk_allowed = bool(
+            str(entry_risk.get("status") or "").upper() == "ALLOW"
+            and entry_risk.get("allowed")
+        )
+        result["entry_risk"] = entry_risk
+        result["entry_risk_allowed"] = entry_risk_allowed
+        if bool(result.get("entry_allowed")) and not entry_risk_allowed:
+            risk_reasons = entry_risk.get("reasons")
+            risk_reason = ", ".join(
+                str(item) for item in (risk_reasons or [])[:4]
+            ) or str(entry_risk.get("status") or "USA_ENTRY_RISK_WAIT")
+            result["entry_allowed"] = False
+            result["reason"] = (
+                f"ABCD 방향 {regime_direction} 확인 — USA 진입 손실방지 차단: "
+                f"{risk_reason}"
+            )
+
+    # The worksheet and the outer Decision Engine must share the same
+    # fail-closed final signal, including the requirement for a real source bar.
+    abcd_source_key = str(result.get("source_key") or "").strip()
+    entry_allowed = bool(
+        result.get("ready")
+        and abcd_source_key
+        and result.get("entry_allowed")
+        and regime_direction in {"BULLISH", "BEARISH"}
+        and not read_error
+    )
+    final_trade_signal = regime_direction if entry_allowed else "WAIT"
+    result["regime_direction"] = regime_direction or "WAIT"
+    result["direction"] = final_trade_signal
+    result["final_trade_signal"] = final_trade_signal
+    result["signal_authority"] = "OFFICIAL"
+    result["observation_only"] = False
+    result["entry_allowed"] = entry_allowed
+
     next_state = result.get("state")
     if isinstance(next_state, dict):
         state_store[mode_value] = dict(next_state)
-    result = dict(result)
+
     result.update({
+        "market": mode_value,
         "market_data_symbol": symbol,
         "entry_ticker_by_direction": tickers,
-        "entry_ticker": tickers.get(str(result.get("direction") or "").upper(), ""),
-        "final_trade_signal": (
-            str(final_trade_signal or "WAIT").upper().strip()
-            if str(final_trade_signal or "WAIT").upper().strip() in {"BULLISH", "BEARISH"}
-            else "WAIT"
-        ),
-        "observation_only": True,
-        "order_authorized": False,
+        "entry_ticker": tickers.get(final_trade_signal, ""),
     })
     log_keys = globals().get("MARKET_REGIME_ABCD_LOG_KEYS")
     if not isinstance(log_keys, dict):
@@ -5103,16 +5111,19 @@ def _market_regime_abcd_observe(
     if rapid.get("active") and rapid_events:
         last_event = rapid_events[-1]
         log_key = (
-            f"RAPID:{last_event.get('timestamp')}:{last_event.get('horizon_minutes')}"
+            f"RAPID:{last_event.get('timestamp')}:{last_event.get('horizon_minutes')}:"
+            f"{final_trade_signal}"
         )
     elif sideways.get("active"):
-        log_key = f"SIDEWAYS:{result.get('latest_5m_timestamp')}"
+        log_key = f"SIDEWAYS:{result.get('latest_5m_timestamp')}:{final_trade_signal}"
     else:
         log_key = (
             f"{result.get('source_key') or result.get('status') or 'DATA_WAIT'}:"
             f"{result.get('selected_strategy', 'D')}:"
+            f"{final_trade_signal}:"
             f"{bool(result.get('entry_signal_ready'))}:"
-            f"{bool(result.get('entry_allowed'))}"
+            f"{bool(result.get('entry_allowed'))}:"
+            f"{str((result.get('entry_risk') or {}).get('status') or '')}"
         )
     if log_keys.get(mode_value) != log_key:
         formatter = globals().get("format_market_regime_abcd")
@@ -5121,8 +5132,6 @@ def _market_regime_abcd_observe(
             logger(formatter(result))
         log_keys[mode_value] = log_key
 
-    # ABCD is recorded as a separately labeled OBSERVE_ONLY row in the existing
-    # TRADING worksheet. The sheet writer deduplicates unchanged regime states.
     sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
     if publish_to_sheet and callable(sheet_writer):
         try:
@@ -5136,8 +5145,83 @@ def _market_regime_abcd_observe(
                 )
     return result
 
+
+def _market_regime_abcd_direction_result(result):
+    """Replace every official market-direction field with the one ABCD final signal."""
+    output = dict(result) if isinstance(result, dict) else {}
+    abcd = output.get("market_regime_abcd")
+    abcd = dict(abcd) if isinstance(abcd, dict) else {}
+    market = str(output.get("market") or abcd.get("market") or "").upper().strip()
+    final_signal = str(
+        abcd.get("final_trade_signal") or abcd.get("direction") or "WAIT"
+    ).upper().strip()
+    if (
+        market not in {"KOR", "USA"}
+        or not bool(abcd.get("ready"))
+        or not bool(abcd.get("entry_allowed"))
+        or final_signal not in {"BULLISH", "BEARISH"}
+    ):
+        final_signal = "WAIT"
+
+    source_key = str(abcd.get("source_key") or "").strip()
+    observed_direction = str(
+        abcd.get("regime_direction") or abcd.get("candidate_direction") or "WAIT"
+    ).upper().strip()
+    if observed_direction not in {"BULLISH", "BEARISH"}:
+        observed_direction = "WAIT"
+    data_ready = bool(abcd.get("ready")) and bool(source_key)
+    if not data_ready:
+        final_signal = "WAIT"
+    status = (
+        "DATA_WAIT" if not data_ready
+        else "READY" if final_signal in {"BULLISH", "BEARISH"}
+        else "WAIT"
+    )
+    reason = str(abcd.get("reason") or "MARKET REGIME ABCD 신호 대기")
+    if final_signal == "WAIT" and observed_direction in {"BULLISH", "BEARISH"}:
+        reason = (
+            f"관측 방향={observed_direction}, 최종 매매신호=WAIT — {reason}"
+        )
+
+    output.update({
+        "market": market,
+        "direction_source": MARKET_REGIME_ABCD_ID,
+        "observed_market_direction": observed_direction,
+        "last_confirmed_direction": final_signal,
+        "direction": final_signal,
+        "market_direction": final_signal,
+        "final_trade_signal": final_signal,
+        "entry_direction": final_signal,
+        "entry_allowed": final_signal in {"BULLISH", "BEARISH"},
+        "status": status,
+        "data_status": "READY" if data_ready else "DATA_WAIT",
+        "confidence": 100.0 if final_signal in {"BULLISH", "BEARISH"} else 0.0,
+        "score": (
+            100.0 if final_signal == "BULLISH"
+            else -100.0 if final_signal == "BEARISH"
+            else None
+        ),
+        "data_key": source_key,
+        "bar_key": source_key,
+        "evaluated": data_ready,
+        "duplicate_bar": False,
+        "structure_confirmed": final_signal in {"BULLISH", "BEARISH"},
+        "reason": reason,
+        "market_regime_abcd": abcd,
+        "signal_authority": "OFFICIAL",
+    })
+    abcd["final_trade_signal"] = final_signal
+    abcd["direction"] = final_signal
+    abcd["signal_authority"] = "OFFICIAL"
+    config = globals().get("LIVE_CONFIG")
+    if isinstance(config, dict):
+        config["TREND_DIRECTION"] = final_signal
+        config["FINAL_SIGNAL_DIRECTION"] = final_signal
+    return output
+
+
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Score and publish KOR after applying its bidirectional rapid-move guard."""
+    """Publish and route the canonical ABCD direction; D owns rapid/sideways entry blocks."""
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("KOR"):
         return None
@@ -5145,14 +5229,17 @@ def _market_regime_kor_tick(now_kst=None, market=None):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
     if isinstance(result, dict):
-        observer = globals().get("_market_regime_abcd_observe")
-        if callable(observer):
+        abcd_observer = globals().get("_market_regime_abcd_observe")
+        if callable(abcd_observer):
             try:
-                result["market_regime_abcd"] = observer("KOR", now_kst=now_kst, final_trade_signal=result.get("direction") or "WAIT")
+                result["market_regime_abcd"] = abcd_observer(
+                    "KOR", now_kst=now_kst, publish_to_sheet=True,
+                )
             except Exception as exc:
                 logger = globals().get("log_to_file")
                 if callable(logger):
-                    logger(f"[MARKET REGIME ABCD] KOR observer error: {type(exc).__name__}: {str(exc)[:120]}")
+                    logger(f"[MARKET REGIME ABCD] KOR official evaluation error: {type(exc).__name__}: {str(exc)[:120]}")
+        result = _market_regime_abcd_direction_result(result)
     warning = result.pop("_kor_crash_warning", None) if isinstance(result, dict) else None
     publisher = globals().get("_kor_crash_warning_publish")
     if isinstance(warning, dict) and callable(publisher):
@@ -5167,8 +5254,8 @@ def _market_regime_kor_tick(now_kst=None, market=None):
                     f"| {type(exc).__name__}: {str(exc)[:120]}",
                     interval_sec=300,
                 )
-    if str(result.get("direction_source") or "") != "VERTEX_DETECTION_V3":
-        _market_regime_apply_kor_flash_crash(result, now_kst=now_kst)
+    # The ABCD D gate is the single rapid/sideways no-trade authority.
+    # Legacy KOR crash/Vertex calculations remain diagnostic-only.
     _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
     return result
@@ -7705,7 +7792,7 @@ def _market_regime_usa_vertex_is_direction_reversal(vertex):
 
 
 def _market_regime_apply_usa_strategy_signal(signal, now_kst=None):
-    """Protected execution adapter for official USA STR V1.1 contracts; retains broker and risk gates."""
+    """Legacy STR execution adapter retained for compatibility; not called by the official USA route."""
     now_kst = _as_kst_datetime(now_kst)
     signal = signal if isinstance(signal, dict) else {}
     if not _market_regime_mode_selected("USA"):
@@ -8610,14 +8697,19 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
-    abcd_observer = globals().get("_market_regime_abcd_observe")
-    if callable(abcd_observer):
+    abcd_evaluator = globals().get("_market_regime_abcd_observe")
+    if callable(abcd_evaluator):
         try:
-            result["market_regime_abcd"] = abcd_observer("USA", now_kst=now_kst, publish_to_sheet=False)
+            result["market_regime_abcd"] = abcd_evaluator(
+                "USA", now_kst=now_kst, publish_to_sheet=False,
+            )
         except Exception as exc:
             logger = globals().get("log_to_file")
             if callable(logger):
-                logger(f"[MARKET REGIME ABCD] USA observer error: {type(exc).__name__}: {str(exc)[:120]}")
+                logger(
+                    f"[MARKET REGIME ABCD] USA official evaluation error: "
+                    f"{type(exc).__name__}: {str(exc)[:120]}"
+                )
     timing_5m_alignment = _market_regime_usa_timing_5m_alignment(
         snapshot, now_ts=now_kst.timestamp()
     )
@@ -8633,34 +8725,30 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
 
-    # USA official direction and entry candidate are owned by STR V1.1.
-    # AUTO controls only executable queues and the shared KIS order gate.
-    auto_enabled = bool(LIVE_CONFIG.get("AUTO_ENABLED", False))
+    # STR/PROB remains an isolated diagnostic only. It cannot create a trade
+    # contract or feed the official direction/order path.
     strategy_observation = _market_regime_usa_steady_trend_reversal_snapshot(
         snapshot,
         now_kst=now_kst,
-        allow_trade_signals=auto_enabled,
+        allow_trade_signals=False,
     )
-    result["usa_strategy_signal"] = strategy_observation
+    result["usa_strategy_signal"] = None
     result["usa_str_observation"] = strategy_observation
-    result["_usa_strategy_selector"] = "STR"
-    result["_usa_strategy_observation_only"] = not auto_enabled
-    result["_usa_auto_enabled"] = auto_enabled
+    result["_usa_strategy_selector"] = "MARKET_REGIME_ABCD"
+    result["_usa_strategy_observation_only"] = True
     observer_logger = globals().get("log_to_file")
     if callable(observer_logger):
         str_data = strategy_observation if isinstance(strategy_observation, dict) else {}
         probability = str_data.get("probability") if isinstance(str_data.get("probability"), dict) else {}
         probabilities = probability.get("probabilities") if isinstance(probability.get("probabilities"), dict) else {}
         observer_logger(
-            "👁️ [USA] [STR+PROB OBSERVER] "
-            f"AUTO={'ON' if auto_enabled else 'OFF'} "
-            f"| FINAL_SIGNAL={str_data.get('final_trade_signal') or 'WAIT'} "
+            "👁️ [USA] [STR+PROB DIAGNOSTIC ONLY] "
             f"| OBSERVED_TREND={str_data.get('observed_direction') or 'WAIT'} "
             f"| PROB={probability.get('status') or 'DATA_WAIT'} "
             f"UP={probabilities.get('up', '-')}% "
             f"FLAT={probabilities.get('flat', '-')}% "
             f"DOWN={probabilities.get('down', '-')}% "
-            f"| observation_only={not auto_enabled} "
+            f"| OFFICIAL_DIRECTION=MARKET_REGIME_ABCD "
             f"| reason={str(str_data.get('reason') or '')[:140]}"
         )
     score_elapsed = time.perf_counter() - score_started
@@ -8728,47 +8816,69 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
-    result = _market_regime_usa_steady_trend_reversal_direction_result(result)
+    result = _market_regime_abcd_direction_result(result)
     abcd_result = result.get("market_regime_abcd")
-    if isinstance(abcd_result, dict):
-        abcd_result["final_trade_signal"] = str(
-            result.get("final_trade_signal") or "WAIT"
-        ).upper()
-        sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
-        if callable(sheet_writer):
-            try:
-                sheet_writer(abcd_result, now_kst=now_kst)
-            except Exception as exc:
-                logger = globals().get("log_to_file")
-                if callable(logger):
-                    logger(
-                        "⚠️ [TRADING_SHEET][ABCD] USA final-signal publisher error: "
-                        f"{type(exc).__name__}: {str(exc)[:160]}"
-                    )
+    sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
+    if isinstance(abcd_result, dict) and callable(sheet_writer):
+        try:
+            sheet_writer(abcd_result, now_kst=now_kst)
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    "⚠️ [TRADING_SHEET][ABCD] USA official-signal publisher error: "
+                    f"{type(exc).__name__}: {str(exc)[:160]}"
+                )
     publish_started = time.perf_counter()
+    # USA flash-crash remains a warning/new-entry guard; it never changes
+    # ABCD's official BULLISH/BEARISH/WAIT signal or orders by itself.
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
     apply_started = time.perf_counter()
-    latest_strategy_signal = result.get("usa_strategy_signal")
-    latest_contract = (latest_strategy_signal or {}).get("trade_signal") if isinstance(latest_strategy_signal, dict) else {}
+    abcd_source_key = str(
+        (abcd_result or {}).get("source_key") if isinstance(abcd_result, dict)
+        else result.get("data_key") or ""
+    ).strip()
     _market_regime_usa_reconcile_position_state(
         now_kst=now_kst,
-        source_key=str((latest_contract or {}).get("source_key") or ""),
+        source_key=abcd_source_key,
     )
-    if (
-        session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
-        and isinstance(result.get("usa_strategy_signal"), dict)
-        and is_strategy_signal(result["usa_strategy_signal"].get("trade_signal"))
-        and str(result["usa_strategy_signal"].get("trade_signal", {}).get("status") or "").upper() == "READY"
-        and not bool(result["usa_strategy_signal"].get("duplicate_bar"))
-    ):
-        active_strategy_signal = result["usa_strategy_signal"]
-        strategy_id = str((active_strategy_signal.get("trade_signal") or {}).get("strategy_id") or "").upper()
-        _market_regime_apply_usa_strategy_signal(active_strategy_signal, now_kst=now_kst)
-        if strategy_id == USA_STEADY_TREND_REVERSAL_V1_ID:
-            _market_regime_usa_str_clear_pending_if_accepted(active_strategy_signal, now_kst=now_kst)
+    # Route the same canonical ABCD signal used by logs/sheets into the common
+    # position/entry/flip engine. Existing KIS, AUTO, session, balance and risk
+    # gates remain downstream and unchanged.
+    market_date = _market_regime_local_clock("USA", now_kst)[2]
+    usa_market_state = _market_regime_market_state("USA", market_date)
+    if isinstance(usa_market_state, dict):
+        final_direction = str(result.get("final_trade_signal") or "WAIT").upper().strip()
+        usa_market_state.pop("usa_active_entry_context", None)
+        if final_direction in {"BULLISH", "BEARISH"} and isinstance(abcd_result, dict):
+            risk = abcd_result.get("entry_risk")
+            risk = dict(risk) if isinstance(risk, dict) else {
+                "status": "WAIT", "allowed": False,
+                "reasons": ["ABCD_USA_ENTRY_RISK_MISSING"],
+            }
+            signal_key = (
+                f"{abcd_source_key}:{str(abcd_result.get('selected_strategy') or 'D')}:"
+                f"{final_direction}"
+            )
+            signal_timestamp = _safe_float(
+                abcd_result.get("latest_1m_timestamp"), 0.0
+            ) or usa_source_timestamp(abcd_source_key)
+            usa_market_state["usa_active_entry_context"] = {
+                "direction": final_direction,
+                "signal_key": signal_key,
+                "source_key": abcd_source_key,
+                "signal_timestamp": signal_timestamp,
+                "entry_risk": risk,
+            }
+        try:
+            if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
+                _market_regime_apply_direction("USA", result, now_kst=now_kst)
+        finally:
+            usa_market_state.pop("usa_active_entry_context", None)
+            _market_regime_state_save()
     apply_elapsed = time.perf_counter() - apply_started
 
     input_ages = []
@@ -8806,9 +8916,9 @@ def usa_market_regime_thread():
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
         "| 추세필터=완료 5분봉 구조 "
-        "| AUTO=/auto 단일 스위치 (기본 OFF) | USA 공식 알고리즘=STR+PROB (SOXL 완료 1분봉 전용) "
-        "| SOXX 1초 선행 가설 미사용 | PROB=SOXL 완료 1분봉 기반 1/3/5/10분 확률 "
-        "| STR=완료 5분 추세 + 완료 1분 눌림·돌파/실패 반등 "
+        "| AUTO=/auto 단일 스위치 (기본 OFF) | USA 공식 방향=MARKET_REGIME_ABCD_V1 "
+        "| ABCD=A 추세/B 변동성/C 거래량 돌파/D 급변·횡보 NO TRADE "
+        "| STR+PROB 및 Vertex=진단 전용, 공식 방향·주문 연결 안 함 "
         "| USA 방향 전환=SELL→실제 잔고 0 확인→CASH_WAIT→새 진입신호 대기 "
         "| 6개 ETF 점수=참고용 진단 "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
@@ -8864,6 +8974,7 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
     namespace.setdefault("KOR_STR_PROCESS_START_TS", KOR_STR_PROCESS_START_TS)
     namespace.setdefault("KOR_STR_PROBABILITY_CACHE", KOR_STR_PROBABILITY_CACHE)
+    namespace.setdefault("MARKET_REGIME_ABCD_ID", MARKET_REGIME_ABCD_ID)
     namespace.setdefault("MARKET_REGIME_ABCD_STATE", {"KOR": {}, "USA": {}})
     namespace.setdefault("MARKET_REGIME_ABCD_LOG_KEYS", {"KOR": "", "USA": ""})
     namespace.setdefault("evaluate_market_regime_abcd", evaluate_market_regime_abcd)
@@ -8931,7 +9042,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_flash_flip_action",
         "_market_regime_apply_kor_flash_crash",
         "_market_regime_kor_tick",
-        "_market_regime_abcd_observe",
+        "_market_regime_abcd_observe", "_market_regime_abcd_direction_result",
         "_market_regime_usa_flash_crash_snapshot",
         "_market_regime_apply_usa_flash_crash",
         "_market_regime_notify_usa_rapid_move",
@@ -8958,6 +9069,7 @@ def install_market_regime_runtime(namespace):
         "KOR_VERTEX_MAX_BAR_AGE_SEC": KOR_VERTEX_MAX_BAR_AGE_SEC,
         "KOR_STR_PROCESS_START_TS": KOR_STR_PROCESS_START_TS,
         "KOR_STR_PROBABILITY_CACHE": KOR_STR_PROBABILITY_CACHE,
+        "MARKET_REGIME_ABCD_ID": MARKET_REGIME_ABCD_ID,
         "MARKET_REGIME_ABCD_VERSION": MARKET_REGIME_ABCD_VERSION,
         "MARKET_REGIME_ABCD_LOOKBACK_BARS": MARKET_REGIME_ABCD_LOOKBACK_BARS,
         "MARKET_REGIME_ABCD_STATE": namespace["MARKET_REGIME_ABCD_STATE"],
