@@ -213,6 +213,32 @@ class MarketDataRuntimeTests(unittest.TestCase):
             self.namespace["MARKET_DATA_RUNTIME"]["USA"],
         )
 
+    def test_cache_never_fetches_when_fetch_is_disallowed_even_without_cache(self):
+        fetch = self.installed["_market_data_cached_snapshot"]
+        calls = []
+
+        def fetcher(now_ts):
+            calls.append(now_ts)
+            return {"generated_at": now_ts}
+
+        missing = fetch(
+            "USA", "snapshot", "fetched_at", 55.0, fetcher,
+            force=True, allow_fetch=False, now_ts=1000.0,
+        )
+        self.assertIsNone(missing)
+        self.assertEqual(calls, [])
+
+        cached = fetch(
+            "USA", "snapshot", "fetched_at", 55.0, fetcher,
+            now_ts=1000.0,
+        )
+        paused = fetch(
+            "USA", "snapshot", "fetched_at", 55.0, fetcher,
+            force=True, allow_fetch=False, now_ts=2000.0,
+        )
+        self.assertIs(paused, cached)
+        self.assertEqual(calls, [1000.0])
+
     def test_symbol_db_upgrades_early_preview_schema_before_creating_cycle_index(self):
         db_path = os.path.join(
             self.db_tempdir.name, "symbols", "QQQ.sqlite3"
@@ -2105,6 +2131,112 @@ class MarketDataRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(soxl_row["last"], 42.5)
         self.assertEqual(soxl_row["symbol_db"]["fetch_status"], "READY")
+
+
+    def test_shared_usa_snapshot_gates_kis_fetch_by_live_session(self):
+        now_ts = datetime(
+            2026, 12, 14, 9, 20, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        cache_calls = []
+        db_reads = []
+        refresh_calls = []
+        pause_logs = []
+
+        def fake_cached_snapshot(
+            mode, snapshot_key, fetched_at_key, ttl_sec, fetcher,
+            force=False, allow_fetch=True, now_ts=None,
+        ):
+            cache_calls.append({
+                "mode": mode,
+                "force": force,
+                "allow_fetch": allow_fetch,
+                "now_ts": now_ts,
+            })
+            return {"cached": True}
+
+        def fake_db_reader(now_ts=None):
+            db_reads.append(now_ts)
+            return {"source": "existing SQLite DB", "read_at": now_ts}
+
+        self.namespace.update({
+            "_market_data_cached_snapshot": fake_cached_snapshot,
+            "_market_regime_read_usa_symbol_db_snapshot": fake_db_reader,
+            "_refresh_usa_symbol_market_db": (
+                lambda now_ts=None: refresh_calls.append(now_ts)
+            ),
+            "log_event_keepalive": (
+                lambda key, message, interval_sec=60: pause_logs.append(
+                    (key, message, interval_sec)
+                )
+            ),
+        })
+
+        for session, expected_fetch in (
+            ("CLOSED", False),
+            ("GAP", False),
+            ("REGULAR", True),
+            ("DAY", True),
+            ("PREMARKET", True),
+            ("AFTER", True),
+        ):
+            with self.subTest(session=session):
+                self.namespace["usa_session_from_kst"] = (
+                    lambda _now, value=session: value
+                )
+                cache_calls.clear()
+                db_reads.clear()
+                pause_logs.clear()
+
+                result = self.installed[
+                    "_market_regime_fetch_shared_usa_snapshot"
+                ](
+                    force=True,
+                    allow_fetch=True,
+                    now_ts=now_ts,
+                )
+
+                self.assertEqual(len(cache_calls), 1)
+                self.assertEqual(
+                    cache_calls[0]["allow_fetch"],
+                    expected_fetch,
+                )
+                self.assertEqual(db_reads, [now_ts])
+                self.assertEqual(result["source"], "existing SQLite DB")
+                if expected_fetch:
+                    self.assertEqual(pause_logs, [])
+                else:
+                    self.assertEqual(len(pause_logs), 1)
+                    self.assertIn(session, pause_logs[0][0])
+
+        self.assertEqual(refresh_calls, [])
+
+    def test_shared_usa_snapshot_unknown_session_fails_closed(self):
+        now_ts = datetime(
+            2026, 12, 14, 9, 20, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        cache_calls = []
+        self.namespace.update({
+            "usa_session_from_kst": lambda _now: "UNRECOGNIZED",
+            "_market_data_cached_snapshot": (
+                lambda *args, **kwargs: cache_calls.append(
+                    kwargs.get("allow_fetch")
+                )
+            ),
+            "_market_regime_read_usa_symbol_db_snapshot": (
+                lambda now_ts=None: {"source": "existing SQLite DB"}
+            ),
+        })
+
+        result = self.installed[
+            "_market_regime_fetch_shared_usa_snapshot"
+        ](
+            force=True,
+            allow_fetch=True,
+            now_ts=now_ts,
+        )
+
+        self.assertEqual(cache_calls, [False])
+        self.assertEqual(result["source"], "existing SQLite DB")
 
 
 if __name__ == "__main__":
