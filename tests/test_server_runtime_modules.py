@@ -2,6 +2,7 @@
 import unittest
 from datetime import datetime
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 from server_runtime_binding import bind_server_function
 from state_persistence_runtime import install_state_persistence_runtime
@@ -19,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_boot_and_session_notifications_reach_both_channels(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         server_version_line = next(
             line for line in source.splitlines() if line.startswith('VERSION = "')
         )
@@ -39,7 +40,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("channels=FILE", notice)
 
     def test_sheet_filter_does_not_discard_whitelisted_operational_rows(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         start = source.index("def log_to_sheet_col(")
         end = source.find("\ndef ", start + 1)
         if end < 0:
@@ -53,7 +54,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertNotIn("MODE|BOOT|SYSTEM|SESSION", sheet_logger)
 
     def test_log_output_has_exactly_one_trailing_newline(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         self.assertIn(
             'msg = str(format_direction_labels(msg)).rstrip("\\r\\n")',
             source,
@@ -99,7 +100,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         for function in installed.values():
             self.assertIs(function.__globals__, namespace)
 
-        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        server_source = load_server_runtime_source()
         self.assertIn("from engine_state_runtime import install_engine_state_runtime", server_source)
         self.assertNotIn("def save_engine_state(", server_source)
         self.assertNotIn("def apply_saved_engine_state(", server_source)
@@ -110,7 +111,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(installed["handle_telegram_command"].__name__, "handle_telegram_command")
 
     def test_server_retires_legacy_multi_strategy_data_loop(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         self.assertNotIn("from runtime_loop import", source)
         self.assertNotIn('t_data = threading.Thread(target=data_thread', source)
         self.assertNotIn("t_data.start()", source)
@@ -254,7 +255,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(installed["_kis_market_regime_float"]({"close": "1,234.50"}, ["close"]), 1234.5)
 
     def test_usa_current_price_uses_session_specific_exchange_codes(self):
-        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        server_source = load_server_runtime_source()
         self.assertIn("def _usa_kis_quote_exchange_code(ticker, session):", server_source)
         self.assertIn("_usa_kis_exchange_routes_for_symbol(ticker, session)", server_source)
         start = server_source.index("def fetch_current_price(")
@@ -264,7 +265,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', fetch_current_price_source)
 
     def test_kis_token_is_persisted_securely_and_403_diagnostics_are_detailed(self):
-        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        server_source = load_server_runtime_source()
         token_store_source = (ROOT / "kis_token_store.py").read_text(encoding="utf-8")
         self.assertIn("def _restore_kis_access_token_from_disk(", server_source)
         self.assertIn("load_kis_cached_access_token(", server_source)
@@ -276,7 +277,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn(".kis_auth/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
 
     def test_simple_decision_engine_uses_only_requested_market_inputs(self):
-        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        server_source = load_server_runtime_source()
         runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
         forecast_source = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")

@@ -2,11 +2,12 @@ import ast
 import unittest
 from datetime import datetime
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "server.py"
+SERVER_SOURCE = load_server_runtime_source()
 
 
 class FakeClock:
@@ -19,7 +20,7 @@ class FakeClock:
 class SessionNoticeSeparationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = SERVER.read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         tree = ast.parse(source)
         function = next(
             node for node in tree.body

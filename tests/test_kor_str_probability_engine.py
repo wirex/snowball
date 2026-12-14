@@ -12,7 +12,7 @@ class KorProbabilityAndRiskTests(unittest.TestCase):
     def test_probability_model_fails_closed_with_insufficient_kor_bars(self):
         result = evaluate_kor_str_probabilities([])
         self.assertEqual(result["engine"], ENGINE_ID)
-        self.assertEqual(result["version"], "12.14.04")
+        self.assertEqual(result["version"], "12.14.05")
         self.assertEqual(result["status"], "DATA_WAIT")
 
     def test_probability_gate_rejects_unready_estimate(self):

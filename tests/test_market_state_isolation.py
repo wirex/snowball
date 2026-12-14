@@ -1,9 +1,10 @@
 import ast
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 
-SERVER = Path(__file__).resolve().parents[1] / "server.py"
+SERVER_SOURCE = load_server_runtime_source()
 
 
 def _function(tree, name):
@@ -17,7 +18,7 @@ def _function(tree, name):
 class MarketStateIsolationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SERVER.read_text(encoding="utf-8")
+        cls.source = SERVER_SOURCE
         cls.tree = ast.parse(cls.source)
         cls.functions = {
             node.name: ast.get_source_segment(cls.source, node)

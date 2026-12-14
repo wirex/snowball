@@ -1,9 +1,10 @@
 import ast
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "server.py"
+SERVER_SOURCE = load_server_runtime_source()
 README = ROOT / "README.md"
 
 def _functions(source):
@@ -13,7 +14,7 @@ def _functions(source):
 class DirectionSheetQuoteTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SERVER.read_text(encoding="utf-8")
+        cls.source = SERVER_SOURCE
         cls.functions = _functions(cls.source)
         cls.readme = README.read_text(encoding="utf-8")
 

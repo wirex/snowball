@@ -1,9 +1,10 @@
 """AUTO OFF blocks background KIS work while preserving explicit manual orders."""
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+SERVER = load_server_runtime_source()
 ACCOUNT = (ROOT / "account_runtime.py").read_text(encoding="utf-8")
 ORDER = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 COMMANDS = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")

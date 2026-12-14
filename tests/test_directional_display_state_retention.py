@@ -2,10 +2,11 @@ import ast
 import re
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "server.py"
+SERVER_SOURCE = load_server_runtime_source()
 README = ROOT / "README.md"
 ENGINE_STATE_RUNTIME = ROOT / "engine_state_runtime.py"
 
@@ -22,7 +23,7 @@ def _functions(source):
 class DirectionalDisplayStateRetentionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SERVER.read_text(encoding="utf-8")
+        cls.source = SERVER_SOURCE
         cls.functions = _functions(cls.source)
         cls.engine_state_source = ENGINE_STATE_RUNTIME.read_text(encoding="utf-8")
         cls.engine_state_functions = _functions(cls.engine_state_source)

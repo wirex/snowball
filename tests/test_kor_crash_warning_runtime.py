@@ -2,6 +2,7 @@
 import unittest
 from datetime import datetime
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 from zoneinfo import ZoneInfo
 
 from kor_crash_warning_runtime import install_kor_crash_warning_runtime
@@ -194,7 +195,7 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
 
     def test_runtime_wiring_is_isolated_and_versions_are_aligned(self):
         root = Path(__file__).resolve().parents[1]
-        server = (root / "server.py").read_text(encoding="utf-8")
+        server = load_server_runtime_source()
         decision = (root / "decision_engine.py").read_text(encoding="utf-8")
         forecast = (root / "forecast_engine.py").read_text(encoding="utf-8")
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")

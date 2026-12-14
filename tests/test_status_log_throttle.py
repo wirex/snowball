@@ -1,11 +1,12 @@
 import ast
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "server.py"
+SERVER_SOURCE = load_server_runtime_source()
 
 
 class _Clock:
@@ -29,7 +30,7 @@ def _function(source, name):
 class TradingStatusLogThrottleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SERVER.read_text(encoding="utf-8")
+        cls.source = SERVER_SOURCE
 
     def _status_function(self):
         clock = _Clock()

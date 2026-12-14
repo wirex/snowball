@@ -1,6 +1,7 @@
 import ast
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 from types import SimpleNamespace
 
 
@@ -29,8 +30,8 @@ class FakeResponse:
 
 class TestTelegramRetry(unittest.TestCase):
     def _load_helper(self, outcomes):
-        server_path = Path(__file__).resolve().parents[1] / "server.py"
-        tree = ast.parse(server_path.read_text(encoding="utf-8"))
+        source = load_server_runtime_source()
+        tree = ast.parse(source)
         helper_node = next(
             node for node in tree.body
             if isinstance(node, ast.FunctionDef)
@@ -61,7 +62,7 @@ class TestTelegramRetry(unittest.TestCase):
             "log_to_file": logs.append,
         }
         module = ast.Module(body=[helper_node], type_ignores=[])
-        exec(compile(ast.fix_missing_locations(module), str(server_path), "exec"), namespace)
+        exec(compile(ast.fix_missing_locations(module), "server.py", "exec"), namespace)
         return namespace["_telegram_post_with_retry"], calls, delays, logs
 
     def test_connection_reset_retries_and_succeeds(self):

@@ -1,6 +1,7 @@
 import ast
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class RetiredAccumulationIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.server = load_server_runtime_source()
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         cls.order = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
         tree = ast.parse(cls.server)

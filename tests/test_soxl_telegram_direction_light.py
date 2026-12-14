@@ -2,6 +2,7 @@ import ast
 import re
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class TestTelegramDirectionLight(unittest.TestCase):
 
     def _inverse_telegram_filter(self):
-        server = (ROOT / "server.py").read_text(encoding="utf-8")
+        server = load_server_runtime_source()
         tree = ast.parse(server)
         function = next(
             node for node in tree.body
@@ -53,7 +54,7 @@ class TestTelegramDirectionLight(unittest.TestCase):
 
 
     def test_global_telegram_direction_light_can_be_disabled_per_message(self):
-        server = (ROOT / "server.py").read_text(encoding="utf-8")
+        server = load_server_runtime_source()
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         contract = (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8")
         self.assertIn("def send_telegram_message(", server)
@@ -64,7 +65,7 @@ class TestTelegramDirectionLight(unittest.TestCase):
         self.assertIn("telegram_sender(message, apply_direction_light=False)", contract)
 
     def test_all_outgoing_titles_move_signal_lights_before_market_labels(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         self.assertIn("normalize_telegram_market_title", source)
         self.assertIn("move_telegram_title_lights_to_front", source)
         self.assertIn("if apply_direction_light:", source)
