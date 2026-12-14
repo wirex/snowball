@@ -76,29 +76,35 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertTrue(notify(self._signal(), {}))
         self.assertEqual(messages, [])
 
-    def test_usa_startup_and_direction_only_updates_use_abcd_canonical_signal(self):
+    def test_usa_startup_uses_six_etf_score_and_only_one_official_signal(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
-        self.assertIn("MARKET_REGIME_DETECTOR_V1", startup)
+        self.assertIn("USA_ETF_SCORE_V1", startup)
+        self.assertIn("SOXX 40%", startup)
+        self.assertIn("VIXY 25%", startup)
+        self.assertIn("QQQ 20%", startup)
+        self.assertIn("IEF 5%", startup)
+        self.assertIn("UUP 5%", startup)
+        self.assertIn("BEARISH=SOXS 매수", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
         self.assertIn("pending.discard(mode)", startup)
 
         timing_start = source.index("def _market_regime_notify_direction_change(")
         timing_end = source.find("\ndef ", timing_start + 1)
         timing = source[timing_start:timing_end]
-        self.assertIn("MARKET_REGIME_ABCD_ID", timing)
+        self.assertIn("USA_ETF_SCORE_V1", timing)
         self.assertIn("send_telegram_message(message", timing)
 
-    def test_startup_direction_notice_uses_abcd_wait_until_fresh_evaluation(self):
+    def test_startup_direction_notice_uses_score_wait_until_fresh_evaluation(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
-        self.assertIn("MARKET_REGIME_DETECTOR_V1 (A/B/C/D)", startup)
+        self.assertIn("USA_ETF_SCORE_V1", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
-        self.assertIn("이전 STR/VERTEX 저장 방향은 공식 신호로 복원하지 않습니다.", startup)
+        self.assertIn("이전 방향/피봇 스냅샷은 공식 신호로 복원하지 않습니다.", startup)
         self.assertNotIn("완료 5분봉 상승 추세", startup)
         self.assertNotIn("새로 확정된 역피봇 고점", startup)
 

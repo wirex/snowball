@@ -161,22 +161,15 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             namespace,
         )
 
-    def test_kor_market_regime_tick_routes_abcd_before_publish_and_direction(self):
+    def test_kor_vertex_tick_publishes_the_precomputed_official_direction(self):
         now = datetime(2026, 12, 6, 9, 5, 0)
-        result = {"direction": "WAIT", "status": "WAIT"}
+        result = {"direction": "WAIT", "status": "WAIT", "direction_source": "VERTEX_DETECTION_V3"}
         calls = []
         overrides = {
             "_as_kst_datetime": lambda value=None: value or now,
             "_market_regime_mode_selected": lambda _mode: True,
             "_market_regime_engine_window_active": lambda _mode, _now=None: True,
             "_market_regime_kor_result": lambda _now, _market: result,
-            "_market_regime_abcd_observe": lambda *args, **kwargs: {
-                "market": "KOR", "ready": False, "direction": "WAIT",
-                "final_trade_signal": "WAIT", "entry_allowed": False,
-            },
-            "_market_regime_abcd_direction_result": lambda value: (
-                value.update({"direction_source": "MARKET_REGIME_DETECTOR_V1"}) or value
-            ),
             "_market_regime_apply_kor_flash_crash": lambda _result, now_kst=None: calls.append("legacy_guard"),
             "_market_regime_publish_status": lambda _mode, _result, now_kst=None: calls.append("publish"),
             "_market_regime_apply_direction": lambda _mode, _result, now_kst=None: calls.append("direction"),
@@ -189,7 +182,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         actual = namespace["_market_regime_kor_tick"](now_kst=now, market={})
 
         self.assertIs(actual, result)
-        self.assertEqual(actual["direction_source"], "MARKET_REGIME_DETECTOR_V1")
+        self.assertEqual(actual["direction_source"], "VERTEX_DETECTION_V3")
         self.assertEqual(actual["direction"], "WAIT")
         self.assertEqual(calls, ["publish", "direction"])
 
@@ -335,12 +328,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('from forecast_engine import (', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS,', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS = {', forecast_source)
-        self.assertIn('"QQQ": 25.0', forecast_source)
-        self.assertIn('"SOXX": 35.0', forecast_source)
-        self.assertIn('"VIXY": 15.0', forecast_source)
+        self.assertIn('"SOXX": 40.0', forecast_source)
+        self.assertIn('"VIXY": 25.0', forecast_source)
+        self.assertIn('"QQQ": 20.0', forecast_source)
         self.assertIn('"USO": 5.0', forecast_source)
-        self.assertIn('"IEF": 10.0', forecast_source)
-        self.assertIn('"UUP": 10.0', forecast_source)
+        self.assertIn('"IEF": 5.0', forecast_source)
+        self.assertIn('"UUP": 5.0', forecast_source)
         self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
         self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)

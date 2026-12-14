@@ -1,4 +1,4 @@
-"""Market Regime ABCD canonical direction persistence and restart WAIT."""
+"""Official USA six-ETF score direction persistence and restart WAIT."""
 import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -14,10 +14,10 @@ def safe_float(value, default=None):
         return default
 
 
-ABCD_ID = "MARKET_REGIME_DETECTOR_V1"
+SCORE_ID = "USA_ETF_SCORE_V1"
 
 
-class UsaStrDirectionPersistenceTests(unittest.TestCase):
+class UsaScoreDirectionPersistenceTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 10, 17, 50, tzinfo=ZoneInfo("Asia/Seoul"))
         self.state = {
@@ -59,7 +59,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         self.record = self.installed["_market_regime_record_confirmed_direction"]
         self.startup_notice = self.installed["_market_regime_startup_direction_notice"]
 
-    def usa_result(self, direction="BEARISH", source=ABCD_ID):
+    def usa_result(self, direction="BEARISH", source=SCORE_ID):
         return {
             "evaluated": True,
             "duplicate_bar": False,
@@ -72,48 +72,75 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
             "market_regime_abcd": {"strategy_switch_confirm_bars": 2, "latest_5m_timestamp": 1800000000},
         }
 
-    def test_official_status_message_formats_only_confirmed_abcd_entries(self):
+    def test_status_message_displays_the_same_score_direction_and_target(self):
         builder = self.installed["_market_regime_status_message"]
-        cases = (
-            ("A", "BULLISH", "READY", True, "A-🟢 BULLISH"),
-            ("B", "BEARISH", "READY", True, "B-🔴 BEARISH"),
-            ("D", "WAIT", "WAIT", False, "🟡WAIT"),
-            # A directional-looking but unapproved D result must remain WAIT.
-            ("D", "BULLISH", "READY", False, "🟡WAIT"),
-        )
-        for strategy, direction, status, entry_allowed, expected in cases:
-            with self.subTest(strategy=strategy, direction=direction):
+        for direction, status, expected in (
+            ("BULLISH", "READY", "최종 방향: BULLISH 🟢"),
+            ("BEARISH", "READY", "최종 방향: BEARISH 🔴"),
+            ("WAIT", "WAIT", "최종 방향: WAIT ⏳"),
+        ):
+            with self.subTest(direction=direction):
                 result = {
+                    "market": "USA",
                     "direction": direction,
+                    "market_direction": direction,
                     "final_trade_signal": direction,
-                    "direction_source": ABCD_ID,
+                    "direction_source": "USA_ETF_SCORE_V1",
                     "status": status,
-                    "market_regime_abcd": {
-                        "selected_strategy": strategy,
-                        "regime": "TREND" if strategy != "D" else "SIDEWAYS",
-                        "entry_allowed": entry_allowed,
+                    "confidence": 100.0 if status == "READY" else 0.0,
+                    "score": 100.0 if direction == "BULLISH" else -100.0 if direction == "BEARISH" else None,
+                    "data_key": "SOXL:1m:1800000000",
+                    "composite_reference": {
+                        "direction": "NEUTRAL", "status": "DATA_WAIT",
+                        "score": None, "confidence": 0.0,
+                    },
+                    "vertex_detection": {
+                        "market_direction": direction,
+                        "last_confirmed_direction": direction,
+                        "entry_direction": "",
+                        "vertex": {
+                            "direction": direction,
+                            "last_confirmed_direction": direction,
+                            "previous_direction": direction,
+                            "reason": "완료 1분봉 구조 확인 대기",
+                            "minimum_direction_change_pct": 0.15,
+                            "min_pivot_reversal_pct": 0.18,
+                        },
+                        "soxl_completed_1m_count": 50,
+                        "soxl_completed_bar_timestamp": 1800000000,
+                        "reason": "SOXL Vertex test",
                     },
                 }
-                message = builder(
-                    "USA", result, now_kst=self.now,
-                    include_quality_diagnostics=False,
-                )
-                self.assertIn(f"최종 매매신호: {expected}", message)
-                self.assertIn(f"공식 방향: {expected}", message)
+                message = builder("USA", result, now_kst=self.now)
+                self.assertIn("BULLISH 🟢" if direction == "BULLISH" else "BEARISH 🔴" if direction == "BEARISH" else "WAIT", message)
+                if direction == "BULLISH":
+                    self.assertIn("SOXL BUY", message)
+                elif direction == "BEARISH":
+                    self.assertIn("SOXS BUY", message)
+                self.assertNotIn("VERTEX", message)
+                self.assertNotIn("MARKET REGIME ABCD", message)
 
-    def test_abcd_confirmed_direction_persists_with_its_two_sample_proof(self):
+    def test_score_confirmed_direction_persists_with_one_scored_sample(self):
         result = self.usa_result("BEARISH")
         self.assertTrue(self.record("USA", result, self.now))
         saved = self.state["markets"]["USA"]
         self.assertEqual(saved["last_confirmed_direction"], "BEARISH")
-        self.assertEqual(saved["last_confirmed_direction_source"], ABCD_ID)
+        self.assertEqual(saved["last_confirmed_direction_source"], SCORE_ID)
         self.assertEqual(saved["last_confirmed_source_key"], "USA:1800000000")
-        self.assertEqual(saved["last_confirmed_sample_count"], 2)
+        self.assertEqual(saved["last_confirmed_sample_count"], 1)
+        self.assertIsNone(saved["last_confirmed_sample_bucket"])
         self.assertTrue(result["usa_direction_confirmed"])
-        self.assertEqual(result["usa_direction_confirmation_count"], 2)
+        self.assertEqual(result["usa_direction_confirmation_count"], 1)
 
-    def test_legacy_str_vertex_or_unrecognized_direction_cannot_be_persisted(self):
-        for source in ("VERTEX_DETECTION_V3", "STEADY_TREND_REVERSAL_V1", "SOXX_STRUCTURE", ""):
+    def test_only_usa_score_can_persist_as_official_direction(self):
+        score = self.usa_result("BULLISH", source=SCORE_ID)
+        self.assertTrue(self.record("USA", score, self.now))
+        self.assertEqual(
+            self.state["markets"]["USA"]["last_confirmed_direction_source"],
+            SCORE_ID,
+        )
+        self.state["markets"]["USA"].clear()
+        for source in ("VERTEX_DETECTION_V3", "STEADY_TREND_REVERSAL_V1", "MARKET_REGIME_DETECTOR_V1", "SOXX_STRUCTURE", ""):
             with self.subTest(source=source):
                 result = self.usa_result("BULLISH", source=source)
                 self.assertFalse(self.record("USA", result, self.now))
@@ -147,7 +174,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("MARKET_REGIME_DETECTOR_V1", self.messages[0])
+        self.assertIn("USA_ETF_SCORE_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -163,12 +190,12 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
             }
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
-        self.assertIn("재시작 후 ABCD 방향 재계산 대기", self.messages[0])
-        self.assertIn("MARKET_REGIME_DETECTOR_V1", self.messages[0])
+        self.assertIn("재시작 후 공식 방향 재계산 대기", self.messages[0])
+        self.assertIn("USA_ETF_SCORE_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
-    def test_startup_message_ignores_legacy_ready_result_until_fresh_abcd_evaluation(self):
+    def test_startup_message_ignores_legacy_ready_result_until_fresh_score_evaluation(self):
         result = self.usa_result("BULLISH", source="STEADY_TREND_REVERSAL_V1")
         result["usa_strategy_signal"] = {
             "observed_direction": "BULLISH",
@@ -177,7 +204,7 @@ class UsaStrDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("MARKET_REGIME_DETECTOR_V1", self.messages[0])
+        self.assertIn("USA_ETF_SCORE_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn("현재 방향: BULLISH", self.messages[0])
         self.assertNotIn("STR legacy result", self.messages[0])

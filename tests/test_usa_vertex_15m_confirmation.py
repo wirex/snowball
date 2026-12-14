@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class UsaStrRuntimeTests(unittest.TestCase):
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_usa_official_tick_uses_abcd_and_never_uses_str_trade_contract(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_tick(")
@@ -46,6 +47,7 @@ class UsaStrRuntimeTests(unittest.TestCase):
         self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
         self.assertNotIn("analyze_steady_trend_reversal_v1(", kor_result)
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_startup_diagnostics_identify_usa_str_and_kor_vertex(self):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
         self.assertIn("AUTO DIRECTION/ENTRY: one /auto on/off switch", server)

@@ -577,6 +577,7 @@ def fetch_usa_bid_ask(ticker):
     except Exception as e:
         log_to_file(f"❌ [BIDASK] {ticker} 호가 조회 예외: {e} | EXCD={excd}")
         return 0.0, 0.0
+
 def _format_usa_gap_data_context():
     """Show the last KIS sample as stale context, never as a live GAP quote."""
     now_kst = _as_kst_datetime()

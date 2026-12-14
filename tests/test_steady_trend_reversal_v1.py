@@ -292,6 +292,7 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         self.assertIsNone(result["event"])
         self.assertEqual(result["events"], [])
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_runtime_routes_official_str_contract_and_keeps_kor_vertex_separate(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "market_regime_runtime.py").read_text(encoding="utf-8")

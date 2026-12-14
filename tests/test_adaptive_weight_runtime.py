@@ -172,8 +172,8 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
     def valid_candidate(self):
         return {
             "etf_weights": {
-                "QQQ": 26.0, "SOXX": 36.0, "VIXY": 14.0,
-                "USO": 6.0, "IEF": 9.0, "UUP": 9.0,
+                "SOXX": 42.0, "VIXY": 24.0, "QQQ": 21.0,
+                "USO": 4.0, "IEF": 4.0, "UUP": 5.0,
             },
             "trend_momentum_weights": {"trend": 55.0, "momentum": 45.0},
             "momentum_horizon_weights": {"1m": 25.0, "5m": 45.0, "15m": 30.0},
@@ -190,17 +190,17 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
             self.valid_candidate()
         )
         self.assertEqual(error, "")
-        self.assertEqual(candidate["etf_weights"]["SOXX"], 36.0)
+        self.assertEqual(candidate["etf_weights"]["SOXX"], 42.0)
         self.assertEqual(candidate["trend_momentum_weights"]["momentum"], 45.0)
 
     def test_candidate_over_daily_etf_limit_is_rejected(self):
         candidate = self.valid_candidate()
-        candidate["etf_weights"]["SOXX"] = 39.0
-        candidate["etf_weights"]["QQQ"] = 25.0
-        candidate["etf_weights"]["VIXY"] = 15.0
+        candidate["etf_weights"]["SOXX"] = 44.0
+        candidate["etf_weights"]["VIXY"] = 25.0
+        candidate["etf_weights"]["QQQ"] = 20.0
         candidate["etf_weights"]["USO"] = 5.0
-        candidate["etf_weights"]["IEF"] = 10.0
-        candidate["etf_weights"]["UUP"] = 6.0
+        candidate["etf_weights"]["IEF"] = 5.0
+        candidate["etf_weights"]["UUP"] = 1.0
         accepted, error = self.installed["_adaptive_weights_validate_profile"](candidate)
         self.assertIsNone(accepted)
         self.assertIn("기준 대비 시간별 후보 변경 한도 초과", error)

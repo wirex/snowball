@@ -206,6 +206,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
 
     update_trading_status(state="READY" if bought_any else "WAIT", ticker=target_symbol, side="BUY", attempt=max_attempts if bought_any else 0, filled_qty=accumulated_bought_qty, force=True)
     return bought_any
+
 def execute_decision(
     signal: str,
     df=None,

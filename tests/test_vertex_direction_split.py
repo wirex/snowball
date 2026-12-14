@@ -518,8 +518,8 @@ class IndependentVertexEngineTests(unittest.TestCase):
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn('"KOR_VERTEX_REVERSAL_PERCENT": 0.18', server)
         self.assertIn('"KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15', server)
-        self.assertIn('"USA_VERTEX_REVERSAL_PERCENT": 0.25', server)
-        self.assertIn('"USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.20', server)
+        self.assertIn('"USA_VERTEX_REVERSAL_PERCENT": 0.18', server)
+        self.assertIn('"USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15', server)
         kor_start = runtime.index("def _market_regime_kor_vertex_detection_snapshot(")
         kor_end = runtime.index("\ndef _market_regime_kor_result(", kor_start)
         kor = runtime[kor_start:kor_end]
@@ -528,26 +528,25 @@ class IndependentVertexEngineTests(unittest.TestCase):
         usa = runtime[usa_start:usa_end]
         self.assertIn('live_config.get("KOR_VERTEX_REVERSAL_PERCENT"), 0.18', kor)
         self.assertIn('live_config.get("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.15', kor)
-        self.assertIn('live_config.get("USA_VERTEX_REVERSAL_PERCENT"', usa)
-        self.assertIn('live_config.get("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.20', usa)
+        self.assertIn('live_config.get("KOR_VERTEX_REVERSAL_PERCENT"), 0.18', usa)
+        self.assertIn('live_config.get("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.15', usa)
         self.assertIn("minimum_bars = 6", usa)
         self.assertIn("if count < 6:", kor)
 
-    def test_kor_official_direction_uses_abcd_not_vertex(self):
+    def test_kor_official_direction_uses_vertex_not_abcd(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
         kor_start = runtime.index("def _market_regime_kor_tick(")
         kor_end = runtime.index("def _market_regime_usa_flash_crash_snapshot(", kor_start)
         kor_tick = runtime[kor_start:kor_end]
-        self.assertIn("_market_regime_abcd_observe", kor_tick)
-        self.assertIn("_market_regime_abcd_direction_result(result)", kor_tick)
+        self.assertIn("_market_regime_kor_result(now_kst, market)", kor_tick)
+        self.assertNotIn("_market_regime_abcd_observe(", kor_tick)
+        self.assertNotIn("_market_regime_abcd_direction_result(result)", kor_tick)
         self.assertIn('_market_regime_apply_direction("KOR", result', kor_tick)
-        self.assertIn("MARKET_REGIME_ABCD_ID", runtime)
         recorder_start = runtime.index("def _market_regime_record_confirmed_direction(")
         recorder_end = runtime.index("def _market_regime_market_state(", recorder_start)
-        self.assertIn("direction_source != MARKET_REGIME_ABCD_ID", runtime[recorder_start:recorder_end])
-        self.assertNotIn('direction_source != "VERTEX_DETECTION_V3"', runtime[recorder_start:recorder_end])
+        self.assertIn('"VERTEX_DETECTION_V3"', runtime[recorder_start:recorder_end])
 
 
 if __name__ == "__main__":
