@@ -77,6 +77,7 @@ def sample_result(**overrides):
         "regime": "TRENDING",
         "regime_direction": "BULLISH",
         "direction": "BULLISH",
+        "final_trade_signal": "WAIT",
         "ready": True,
         "entry_signal_ready": True,
         "entry_signal_confirmed": True,
@@ -115,15 +116,26 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         self.assertEqual(row[13], "ABCD summary")
         self.assertEqual(row[14], "")
 
-    def test_provisional_regime_direction_is_shared_with_log_direction(self):
+    def test_provisional_observed_regime_does_not_override_final_signal(self):
         result = sample_result(
             direction="", regime_direction="BULLISH", entry_allowed=False,
             calibration_ready=False, calibration={"status": "PROVISIONAL"},
         )
         row = build_market_regime_abcd_sheet_row(result, "2026-12-14 17:16:45")
         self.assertEqual(row[1], "WAIT")
-        self.assertIn("regime_direction=BULLISH", row[13])
+        self.assertIn("observed_direction=BULLISH", row[13])
         self.assertIn("entry_allowed=False", row[13])
+
+    def test_observer_row_uses_final_trade_signal_not_observed_regime(self):
+        result = sample_result(
+            direction="BULLISH",
+            regime_direction="BULLISH",
+            final_trade_signal="BEARISH",
+        )
+        row = build_market_regime_abcd_sheet_row(result, "2026-12-14 18:00:00")
+        self.assertEqual(row[1], "BEARISH")
+        self.assertIn("final_signal=BEARISH", row[13])
+        self.assertIn("observed_direction=BULLISH", row[13])
 
     def test_rapid_d_is_marked_blocked_and_not_as_a_trade(self):
         result = sample_result(

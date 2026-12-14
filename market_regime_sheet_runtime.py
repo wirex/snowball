@@ -6,7 +6,7 @@ from threading import Lock, Thread
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.14.11"
+VERSION = "12.14.12"
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.
@@ -64,6 +64,7 @@ def market_regime_abcd_sheet_signature(result):
     sideways = result.get("sideways") if isinstance(result.get("sideways"), dict) else {}
     parts = (
         str(result.get("market") or "").upper().strip(),
+        str(result.get("final_trade_signal") or "WAIT").upper().strip(),
         str(result.get("detector_id") or "MARKET_REGIME_DETECTOR_V1"),
         str(result.get("selected_strategy") or "D").upper().strip(),
         str(result.get("regime") or ""),
@@ -102,7 +103,8 @@ def market_regime_abcd_sheet_summary(result):
     sideways = result.get("sideways") if isinstance(result.get("sideways"), dict) else {}
     return (
         f"[MARKET REGIME ABCD] {market} | OBSERVE_ONLY "
-        f"| strategy={strategy_id} | regime_direction={regime_direction} "
+        f"| final_signal={str(result.get('final_trade_signal') or 'WAIT').upper()} "
+        f"| strategy={strategy_id} | observed_direction={regime_direction} "
         f"| candidate={candidate}:{candidate_direction} "
         f"| signal={market_regime_abcd_signal_state(result)} "
         f"| block={market_regime_abcd_block_reason(result) or '-'} "
@@ -114,11 +116,13 @@ def market_regime_abcd_sheet_summary(result):
 
 
 def build_market_regime_abcd_sheet_row(result, timestamp_text, summary_text=""):
-    """Build one A:O row, using only the existing unused G/H columns for ABCD."""
+    """Build one A:O observer row; column B mirrors the canonical final trade signal."""
     market = str(result.get("market") or "").upper().strip()
     symbol = str(result.get("market_data_symbol") or ("069500" if market == "KOR" else "SOXX"))
-    # ABCD is observation-only; its trend must never occupy the trade-signal column.
-    direction = "WAIT"
+    # Column B is the single canonical trade signal; ABCD trend stays diagnostic-only.
+    direction = str(result.get("final_trade_signal") or "WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"}:
+        direction = "WAIT"
     regime_direction = str(
         result.get("regime_direction") or result.get("candidate_direction") or "WAIT"
     ).upper().strip()
