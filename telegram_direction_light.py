@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-VERSION = "12.14.17"
+VERSION = "12.14.18"
 
 
 _DIRECTION_LIGHTS = {
@@ -589,3 +589,5 @@ def move_telegram_title_lights_to_front(message: Any) -> str:
         )
 
     return "\n".join(lines)
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
