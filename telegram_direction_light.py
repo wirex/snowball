@@ -589,5 +589,3 @@ def move_telegram_title_lights_to_front(message: Any) -> str:
         )
 
     return "\n".join(lines)
-
-[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
