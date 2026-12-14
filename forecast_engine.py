@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.14.17"
+VERSION = "12.14.18"
 # Forecast scores are diagnostic inputs only; Market Regime ABCD owns official KOR/USA direction.
 # This scorer supplies six-ETF diagnostic reference context only.
 
@@ -84,7 +84,8 @@ _MOMENTUM_COMPONENTS = (
     ("change_5m_pct", 0.50, 0.35),
     ("change_15m_pct", 0.30, 0.75),
 )
-_INVERSE_FACTORS = frozenset({"VIXY", "USO", "UUP"})
+MARKET_DIRECTION_INVERSE_ETF_KEYS = frozenset({"VIXY", "USO", "UUP"})
+_INVERSE_FACTORS = MARKET_DIRECTION_INVERSE_ETF_KEYS
 
 
 def _number(value, default=None):
@@ -2617,3 +2618,5 @@ def score_market_forecast(market, snapshot, now_ts=None):
         # diagnostic only and must not zero the QQQ/SOXX contribution.
         return score_usa_decision(snapshot, now_ts=now_ts)
     raise ValueError("market must be 'KOR' or 'USA'")
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
