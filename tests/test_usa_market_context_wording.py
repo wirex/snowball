@@ -2,7 +2,10 @@
 import unittest
 from pathlib import Path
 
-from market_regime_runtime import install_market_regime_runtime
+from market_regime_runtime import (
+    _market_regime_usa_str_event_diagnostic,
+    install_market_regime_runtime,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,6 +13,22 @@ STR_ID = "STEADY_TREND_REVERSAL_V1"
 
 
 class UsaStrOfficialRuntimeTests(unittest.TestCase):
+    def test_str_diagnostic_handles_missing_pending_event_during_wait(self):
+        observation = {"reason": "STR V1.1 방향 진입 신호 대기"}
+        self.assertEqual(
+            _market_regime_usa_str_event_diagnostic(None, observation),
+            observation["reason"],
+        )
+        self.assertEqual(
+            _market_regime_usa_str_event_diagnostic({}, observation),
+            observation["reason"],
+        )
+        self.assertEqual(
+            _market_regime_usa_str_event_diagnostic(
+                {"reason": "STR V1.1 confirmed signal"}, observation
+            ),
+            "STR V1.1 confirmed signal",
+        )
     def test_str_is_installed_as_official_usa_runtime(self):
         installed = install_market_regime_runtime({})
         for name in (
