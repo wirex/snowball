@@ -1,11 +1,12 @@
 **12.14.08:** Require valid live KIS Bid1/Ask1 for every USA BUY, manual or automatic. The `inquire-asking-price` request uses listing exchange code (AMS/NAS/NYS), TR_ID `HHDFS76200100`, and `output2.pbid1/pask1`; daytime-only BAA/BAQ/BAY codes are not sent to this endpoint. Orders use Ask1 (or the guarded automatic midpoint); missing/invalid quotes block orders instead of falling back to stale last-trade or previous exit prices. Logs include last, Bid1, Ask1, order source, and limit.
 
+**12.14.12:** The ABCD observer row in TRADING now writes the same canonical `final_trade_signal` as the USA STR status and shared direction fields. Observed ABCD regime direction remains in SUMMARY as diagnostic-only context; signature deduplication includes the final signal so signal changes are not lost.
 **12.14.11:** USA now publishes one canonical final trade signal: BULLISH/BEARISH only when a fresh STR entry event passes both SOXL PROB and entry-loss-prevention gates; otherwise WAIT. `TREND_DIRECTION` and `FINAL_SIGNAL_DIRECTION` share that value. Observed trend and ABCD are diagnostic-only; ABCD observer rows keep `TREND_DIRECTION=WAIT`. AUTO remains OFF unless explicitly enabled.
 **12.14.10:** Market Regime ABCD now publishes one canonical detected `direction` (BULLISH/BEARISH/WAIT) to both the file log and TRADING `TREND_DIRECTION`. Entry confirmation, calibration, and `entry_allowed` remain separate diagnostic fields. ABCD remains observation-only and never authorizes orders.
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.14.11
+## Current production architecture — 12.14.12
 
 **12.14.05:** Modularize server.py by moving logging/Telegram/Google Sheets, KIS transport/quotes, trade risk gates, position guards, and session management into dedicated runtime modules. Functions are rebound into the same shared namespace; trading rules, order execution, and persisted state formats are preserved.
 
