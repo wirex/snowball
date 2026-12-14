@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.14.08
+# Version: 12.14.09
+# 12.14.09: Log ABCD detected regime direction separately from entry-qualified direction.
 # 12.14.08: Require valid live KIS Bid1/Ask1 for USA BUY; block stale-price fallback.
 # 12.14.07: Discard stale USA Vertex exit latches before AUTO can replay retired-strategy sells.
 # 12.14.06: Use SOXL for USA Market Regime ABCD; publish active trend direction separately from observe-only entry gates.
@@ -203,7 +204,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.14.08"
+VERSION = "12.14.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

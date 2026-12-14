@@ -10,7 +10,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-VERSION = "12.14.06"
+VERSION = "12.14.09"
 REGIME_DETECTOR_ID = "MARKET_REGIME_DETECTOR_V1"
 STRATEGY_A_ID = "A_TREND_FOLLOWING_V1"
 STRATEGY_B_ID = "B_VOLATILITY_EXPANSION_V1"
@@ -805,19 +805,35 @@ def evaluate_market_regime_abcd(
 
 
 def format_market_regime_abcd(result):
-    """Compact file-log formatter for the observation-only ABCD detector."""
+    """Compact file-log formatter; separate detected regime direction from entry permission."""
     if not isinstance(result, dict):
         return "[MARKET REGIME ABCD] DATA_WAIT | invalid result"
     rapid = result.get("rapid") if isinstance(result.get("rapid"), dict) else {}
     sideways = result.get("sideways") if isinstance(result.get("sideways"), dict) else {}
+    calibration = result.get("calibration") if isinstance(result.get("calibration"), dict) else {}
+    selected = str(result.get("selected_strategy") or "D").upper().strip()
+    regime_direction = str(
+        result.get("regime_direction")
+        or result.get("candidate_direction")
+        or ""
+    ).upper().strip()
+    if regime_direction not in {"BULLISH", "BEARISH"}:
+        regime_direction = "WAIT"
+    entry_direction = str(result.get("direction") or "").upper().strip()
+    if entry_direction not in {"BULLISH", "BEARISH"} or not bool(result.get("entry_allowed")):
+        entry_direction = "WAIT"
     return (
         f"[MARKET REGIME ABCD] {result.get('market', '-')} "
         f"| regime={result.get('regime', 'DATA_WAIT')} "
-        f"| selected={result.get('selected_strategy', 'D')} "
+        f"| selected={selected} "
+        f"| regime_direction={regime_direction} "
         f"| candidate={result.get('candidate_strategy', '-')}:{result.get('candidate_direction', '-')} "
-        f"| direction={result.get('direction') or 'WAIT'} "
+        f"| entry_direction={entry_direction} "
+        f"| signal_ready={bool(result.get('entry_signal_ready'))} "
+        f"| signal_confirmed={bool(result.get('entry_signal_confirmed'))} "
+        f"| entry_allowed={bool(result.get('entry_allowed'))} "
         f"| D_rapid={bool(rapid.get('active'))} D_sideways={bool(sideways.get('active'))} "
-        f"| calibration={result.get('calibration', {}).get('status', 'WAIT')} "
+        f"| calibration={calibration.get('status', 'WAIT')} "
         f"| ADX={sideways.get('adx14', '-')} gap={sideways.get('ema_gap_pct', '-')}% "
         f"| order_authorized=False | reason={str(result.get('reason') or '-')[:180]}"
     )
