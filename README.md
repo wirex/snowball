@@ -1,4 +1,4 @@
-**12.14.17:** Separate the two ETF traffic lights: the first uses the actual latest price versus the previous regular-session close (up=green, down=red, exactly equal=yellow; unavailable reference=yellow); the second uses the displayed inverse-adjusted market-contribution score (positive=green, negative=red, rounded zero/missing=yellow). The same behavior is used in USA detail and KOR embedded U.S.-ETF context. Scoring, weights, signal decisions, and order behavior are unchanged.
+**12.14.18:** Align the first ETF traffic light with the factor scorer market-impact orientation. Price changes are inverted for the configured inverse risk factors VIXY, USO, and UUP; IEF keeps its direct price direction. The second light continues to follow the inverse-adjusted contribution score. Applied to USA detail and KOR embedded U.S.-ETF context. No score, weight, direction threshold, strategy, or order behavior changes.
 
 **12.14.16:** Extend the common display formatter so all human-readable BULLISH/BEARISH/WAIT labels carry their matching lights: `🟢 BULLISH`, `🔴 BEARISH`, and `🟡WAIT`. The same formatter is used by terminal/file logs and Telegram; the ABCD worksheet SUMMARY is formatted too. Canonical machine values such as TRADING column B and decision enums remain plain text so automated trading and integrations continue to consume stable values. No signal, strategy, risk, or order rule changes.
 
@@ -14,7 +14,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.14.17
+## Current production architecture — 12.14.18
 
 **Single official direction authority:** Market Regime Detector V1 (MARKET_REGIME_DETECTOR_V1) is the only official KOR and USA direction source. Its A/B/C/D strategy selection owns both market-regime selection and the final direction. The canonical direction and final trade signal are always one of BULLISH, BEARISH, or WAIT. The observed regime direction is diagnostic context only and must never be routed to orders.
 
@@ -694,3 +694,5 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 - KOSPI200 futures: **40 points**; Samsung Electronics: **20 points**; SK hynix: **20 points**; U.S. ETF context: **20 points**.
 - The 20-point U.S. context group uses the same six-ETF trend mix as the USA scorer: QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8% within that group. Raw U.S. semiconductor indexes, Nasdaq futures, spot VIX, yield series, and dollar index symbols are not inputs.
 - Domestic KOSPI200 futures, Korean stock trends, investor flow, and USD/KRW remain domestic inputs. This ETF-only change applies to U.S. market context; it does not replace domestic futures with U.S. ETFs.
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
