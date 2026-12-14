@@ -6,7 +6,7 @@ from threading import Lock, Thread
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.14.05"
+VERSION = "12.14.10"
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.
@@ -115,7 +115,10 @@ def build_market_regime_abcd_sheet_row(result, timestamp_text, summary_text=""):
     """Build one A:O row, using only the existing unused G/H columns for ABCD."""
     market = str(result.get("market") or "").upper().strip()
     symbol = str(result.get("market_data_symbol") or ("069500" if market == "KOR" else "SOXX"))
-    direction = str(result.get("direction") or "").upper().strip()
+    direction = str(
+        result.get("direction") or result.get("regime_direction")
+        or result.get("candidate_direction") or ""
+    ).upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
         direction = "WAIT"
     regime_direction = str(
