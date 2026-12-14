@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-VERSION = "12.14.04"
+VERSION = "12.14.05"
 ENGINE_ID = "STEADY_TREND_REVERSAL_KOR_V1"
 LONG_TICKER = "069500"
 INVERSE_TICKER = "114800"

@@ -3,12 +3,11 @@ import ast
 import re
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 
 def _load_vertex_notice_filter():
-    source = (Path(__file__).resolve().parents[1] / "server.py").read_text(
-        encoding="utf-8"
-    )
+    source = load_server_runtime_source()
     tree = ast.parse(source, filename="server.py")
     function = next(
         node for node in tree.body

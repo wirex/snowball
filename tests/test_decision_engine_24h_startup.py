@@ -1,6 +1,7 @@
 """Regression tests for scheduled KOR/USA Decision Engine windows and startup notices."""
 from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 import unittest
 
 from market_regime_runtime import install_market_regime_runtime
@@ -8,7 +9,7 @@ from market_data_runtime import install_market_data_runtime
 from trading_time_policy import get_trade_allowed_windows
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+SERVER = load_server_runtime_source()
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 FORECAST = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")

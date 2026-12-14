@@ -2,6 +2,7 @@ import ast
 import unittest
 from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 from market_regime_runtime import install_market_regime_runtime
 from trading_time_policy import get_trade_allowed_windows
@@ -547,8 +548,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(sheet_rows, [])
 
     def test_telegram_gate_does_not_allow_session_or_full_status_messages(self):
-        path = Path(__file__).resolve().parents[1] / "server.py"
-        source = path.read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         start = source.index("def send_telegram_message(")
         gate_start = source.index("    if not (", start)
         gate_end = source.index("    # 11.30.02:", gate_start)
@@ -562,9 +562,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("_telegram_decision_status", gate)
 
     def test_usa_full_startup_restore_is_allowed_through_telegram_inverse_filter(self):
-        path = Path(__file__).resolve().parents[1] / "server.py"
         regime_path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
-        source = path.read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         regime = regime_path.read_text(encoding="utf-8")
         start = source.index("def send_telegram_message(")
         end = source.index("def kis_request(", start)
@@ -588,8 +587,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn('"created_at": now_kst.isoformat(timespec="seconds")', publisher)
 
     def test_standard_strategy_trade_event_passes_telegram_and_inverse_etf_filters(self):
-        path = Path(__file__).resolve().parents[1] / "server.py"
-        source = path.read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         start = source.index("def send_telegram_message(")
         end = source.index("def kis_request(", start)
         sender = source[start:end]
@@ -601,8 +599,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("_filter_inverse_etf_telegram_message(msg)", sender)
 
     def test_timing_bypasses_regular_open_warmup_and_usa_gap_quiet(self):
-        path = Path(__file__).resolve().parents[1] / "server.py"
-        source = path.read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         start = source.index("def send_telegram_message(")
         warmup_start = source.index(
             "if (\n        is_market_opening_warmup_active(_opening_warmup_mode)",
@@ -945,8 +942,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"], {"KOR"})
 
     def test_session_notices_are_file_logged_only(self):
-        path = Path(__file__).resolve().parents[1] / "server.py"
-        source = path.read_text(encoding="utf-8")
+        source = load_server_runtime_source()
         start = source.index("def notify_market_session_boundaries():")
         end = source.index("def is_usa_open_warmup_active", start)
         notice = source[start:end]

@@ -1,12 +1,13 @@
 """Regression coverage for the independent /rg USA account range guard."""
 
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (
-    (ROOT / "server.py").read_text(encoding="utf-8")
+    load_server_runtime_source()
     + (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
 )
 

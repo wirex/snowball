@@ -1,6 +1,7 @@
 import re
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.server = load_server_runtime_source()
         cls.decision_engine = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
         cls.forecast_engine = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         cls.trade_contract = (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8")

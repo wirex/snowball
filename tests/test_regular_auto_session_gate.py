@@ -3,6 +3,7 @@ import ast
 import unittest
 from datetime import datetime, time as dtime, timedelta
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 from zoneinfo import ZoneInfo
 
 from trading_time_policy import (
@@ -13,7 +14,7 @@ from trading_time_policy import (
 from usa_market_time import usa_session_from_kst
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER_SOURCE = (ROOT / "server.py").read_text(encoding="utf-8")
+SERVER_SOURCE = load_server_runtime_source()
 ORDER_SOURCE = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 KST = ZoneInfo("Asia/Seoul")
 NEW_YORK = ZoneInfo("America/New_York")

@@ -1,17 +1,18 @@
 import ast
 import unittest
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "server.py"
+SERVER_SOURCE = load_server_runtime_source()
 ENGINE_STATE_RUNTIME = ROOT / "engine_state_runtime.py"
 
 
 class TwoDayEngineResetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SERVER.read_text(encoding="utf-8")
+        cls.source = SERVER_SOURCE
         cls.tree = ast.parse(cls.source)
         cls.functions = {
             node.name: ast.get_source_segment(cls.source, node)

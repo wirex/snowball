@@ -1,9 +1,10 @@
 """Wiring tests for one fail-closed AUTO switch and USA STR+PROB."""
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+SERVER = load_server_runtime_source()
 TELEGRAM = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
 RUNTIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 
@@ -102,7 +103,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.14.04")
+        self.assertEqual(version, "12.14.05")
         for name in ("decision_engine.py", "forecast_engine.py", "str_probability_engine.py"):
             self.assertIn(f'VERSION = "{version}"', (ROOT / name).read_text(encoding="utf-8"))
 

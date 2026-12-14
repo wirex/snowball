@@ -1,5 +1,6 @@
 """Regression tests for retired settings and orphaned USA event gating."""
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,7 @@ RETIRED_SETTINGS = (
 class RetiredRiskSettingCleanupTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.server = load_server_runtime_source()
         cls.orders = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
         cls.telegram = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
         cls.runtime = "\n".join((cls.server, cls.orders, cls.telegram))

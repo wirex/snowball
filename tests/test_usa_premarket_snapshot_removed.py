@@ -1,15 +1,14 @@
 """Regression checks for the retired premarket snapshot / Yahoo context collectors."""
 
 from pathlib import Path
+from server_runtime_source import load_server_runtime_source
 import unittest
 
 
 class TestPremarketSnapshotCollectorsRemoved(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = (
-            Path(__file__).resolve().parents[1] / "server.py"
-        ).read_text(encoding="utf-8")
+        cls.source = load_server_runtime_source()
 
     def test_premarket_snapshot_collectors_and_history_are_removed(self):
         for marker in (
