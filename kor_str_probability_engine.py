@@ -1,7 +1,7 @@
 """KODEX 200-only wrapper around the shared chronological STR probability model."""
 from __future__ import annotations
 
-VERSION = "12.14.03"
+VERSION = "12.14.04"
 ENGINE_ID = "KOR_STR_PROBABILITY_V1"
 
 
