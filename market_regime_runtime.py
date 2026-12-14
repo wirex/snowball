@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.14.13"
+VERSION = "12.14.14"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -2087,15 +2087,26 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
 
 
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Send KOR timing as before; require two consecutive completed 5m bars for USA."""
+    """Publish canonical ABCD signal transitions for manual and automatic users."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
         return False
-    if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
+    direction_source = str(result.get("direction_source") or "").upper().strip()
+    is_abcd_signal = direction_source == MARKET_REGIME_ABCD_ID
+    if bool(result.get("duplicate_bar")):
+        return False
+    if result.get("evaluated") is False and not is_abcd_signal:
         return False
 
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    now_kst = _as_kst_datetime(now_kst)
     source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
+    if not source_key and is_abcd_signal:
+        # A missing feed is itself an actionable WAIT transition for manual
+        # users. Use a minute-scoped key so it alerts once while data is absent.
+        source_key = f"ABCD_WAIT:{mode}:{now_kst:%Y%m%d%H%M}"
+        status = "DATA_WAIT"
     if not source_key:
         return False
 
@@ -2112,36 +2123,46 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     # The one-minute FAST path must not bypass USA completed-5m confirmation.
     fast_sent, suppress_main_alert = False, False
 
-    if source_key == str(previous.get("telegram_last_source_key") or ""):
+    if (
+        source_key == str(previous.get("telegram_last_source_key") or "")
+        and not is_abcd_signal
+    ):
         return False
 
-    status = str(result.get("status") or "DATA_WAIT").upper().strip()
     direction = str(result.get("direction") or "WAIT").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
     score = _safe_float(result.get("score"), None)
-    now_kst = _as_kst_datetime(now_kst)
 
     # ABCD has already completed its own distinct-5m confirmation. Do not
     # impose the retired score/ETF timing thresholds or a second counter here.
-    if str(result.get("direction_source") or "").upper().strip() == MARKET_REGIME_ABCD_ID:
+    if is_abcd_signal:
         final_signal = str(
             result.get("final_trade_signal") or result.get("direction") or "WAIT"
         ).upper().strip()
         if status != "READY" or final_signal not in {"BULLISH", "BEARISH"}:
-            previous.update({
-                "telegram_last_source_key": source_key,
-                "telegram_candidate_direction": "",
-                "telegram_candidate_count": 0,
-                "last_abcd_notified_direction": "WAIT",
-            })
-            notifications[mode] = previous
-            _market_regime_state_save()
-            return False
+            final_signal = "WAIT"
         last_notified = str(
             previous.get("last_abcd_notified_direction") or ""
         ).upper().strip()
         previous["telegram_last_source_key"] = source_key
-        if last_notified == final_signal:
+
+        if final_signal == "WAIT":
+            previous["telegram_candidate_direction"] = ""
+            previous["telegram_candidate_count"] = 0
+            startup_wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
+            startup_wait_sent = (
+                isinstance(startup_wait_sent, set) and mode in startup_wait_sent
+            )
+            if last_notified == "WAIT" or (
+                last_notified not in {"BULLISH", "BEARISH"} and startup_wait_sent
+            ):
+                # A startup notice or a prior WAIT transition already covered
+                # this state. Repeated WAIT samples must not create alert noise.
+                previous["last_abcd_notified_direction"] = "WAIT"
+                notifications[mode] = previous
+                _market_regime_state_save()
+                return False
+        elif last_notified == final_signal:
             notifications[mode] = previous
             _market_regime_state_save()
             return False
@@ -2150,37 +2171,51 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         strategy = str(abcd.get("selected_strategy") or "D").upper()
         regime = str(abcd.get("regime") or "DATA_WAIT")
         reason = str(abcd.get("reason") or result.get("reason") or "ABCD 확정 방향")
-        ticker = _market_regime_direction_ticker(mode, final_signal)
-        light = "🟢" if final_signal == "BULLISH" else "🔴"
-        message = chr(10).join([
-            f"{light} [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: {final_signal}",
-            f"• 공식 전략: {strategy} | 시장 레짐: {regime}",
-            f"• 방향 매핑: {ticker or '-'} | 완료 5분봉 2회 및 보정 조건 통과",
-            f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-            f"• 판단 근거: {reason}",
-            "• 실제 주문은 /auto, 세션, 계좌 잔고, 미체결 및 위험관리 게이트를 별도로 통과해야 합니다.",
-        ])
+        if final_signal == "WAIT":
+            message = chr(10).join([
+                f"⚪ [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: WAIT",
+                f"• 신호 변화: {last_notified or '초기 평가'} → WAIT",
+                f"• 공식 전략: {strategy} | 시장 레짐: {regime}",
+                "• 수동 매매 판단: 신규 방향 진입 대기",
+                "• 기존 보유 포지션의 청산 판단은 이 WAIT 신호와 별도로 관리합니다.",
+                f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                f"• 판단 근거: {reason}",
+                "• 이 공식 신호는 /auto ON/OFF와 무관하게 수동·자동 매매에 동일하게 적용됩니다.",
+            ])
+        else:
+            ticker = _market_regime_direction_ticker(mode, final_signal)
+            light = "🟢" if final_signal == "BULLISH" else "🔴"
+            message = chr(10).join([
+                f"{light} [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: {final_signal}",
+                f"• 공식 전략: {strategy} | 시장 레짐: {regime}",
+                f"• 방향 매핑/매수 대상: {ticker or '-'} | 완료 5분봉 2회 및 보정 조건 통과",
+                f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                f"• 판단 근거: {reason}",
+                "• 이 공식 신호는 /auto ON/OFF와 무관하게 수동·자동 매매에 동일하게 적용됩니다.",
+                "• 자동주문은 /auto ON 및 세션·잔고·미체결·위험관리 게이트를 통과해야 실행됩니다.",
+            ])
         try:
             sent = bool(send_telegram_message(message, apply_direction_light=False))
         except Exception as exc:
             sent = False
             log_event_keepalive(
                 f"MARKET_REGIME_ABCD_TELEGRAM_ERROR_{mode}",
-                f"⚠️ [{mode}] ABCD 방향 알림 전송 실패 "
+                f"⚠️ [{mode}] ABCD 매매신호 알림 전송 실패 "
                 f"| {type(exc).__name__}: {str(exc)[:120]}",
                 interval_sec=60,
             )
         if sent:
             previous["last_abcd_notified_direction"] = final_signal
             previous["last_abcd_notified_source_key"] = source_key
-            previous["last_timing_direction"] = final_signal
-            previous["last_timing_action"] = "BUY" if final_signal == "BULLISH" else "SELL"
-            previous["last_timing_source_key"] = source_key
-            previous["last_timing_at"] = now_kst.isoformat(timespec="seconds")
+            if final_signal in {"BULLISH", "BEARISH"}:
+                previous["last_timing_direction"] = final_signal
+                previous["last_timing_action"] = "BUY" if final_signal == "BULLISH" else "SELL"
+                previous["last_timing_source_key"] = source_key
+                previous["last_timing_at"] = now_kst.isoformat(timespec="seconds")
             logger = globals().get("log_to_file")
             if callable(logger):
                 logger(
-                    f"✅ [{mode}] ABCD 최종 방향 알림 전송 "
+                    f"✅ [{mode}] ABCD 최종 매매신호 알림 전송 "
                     f"| final_signal={final_signal} | strategy={strategy} | source={source_key}"
                 )
         notifications[mode] = previous
@@ -2750,7 +2785,8 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         f"{guidance}"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
         "• 이전 STR/VERTEX 저장 방향은 공식 신호로 복원하지 않습니다.\n"
-        "• 상태 안내 전용이며 신규 매수·매도 주문 지시가 아닙니다."
+        "• WAIT는 수동·자동 공통 공식 매매신호입니다. 신규 방향 진입은 대기합니다.\n"
+        "• /auto OFF여도 신호 기준은 동일하며, /auto는 자동주문 실행 여부만 제어합니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -2764,6 +2800,24 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         return False
     if not sent:
         return False
+    # The startup WAIT message is the initial signal for manual and automatic
+    # users alike. Persist it as the notification baseline so the first fresh
+    # WAIT evaluation does not send the same notice a second time.
+    try:
+        state = _market_regime_state_load()
+        if isinstance(state, dict) and not bool(state.get("state_load_error")):
+            notifications = state.setdefault("notifications", {})
+            if isinstance(notifications, dict):
+                market_notice = notifications.setdefault(mode, {})
+                if isinstance(market_notice, dict):
+                    market_notice["last_abcd_notified_direction"] = "WAIT"
+                    _market_regime_state_save()
+    except Exception as exc:
+        log_event_keepalive(
+            f"STARTUP_DIRECTION_STATE_ERROR_{mode}",
+            f"⚠️ [{mode}] 시작 WAIT 기준 상태 저장 실패 | {type(exc).__name__}: {str(exc)[:120]}",
+            interval_sec=300,
+        )
     wait_sent.add(mode)
     pending.discard(mode)
     LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
@@ -5020,8 +5074,13 @@ def _market_regime_abcd_observe(
                 f"{risk_reason}"
             )
 
+    # The worksheet and the outer Decision Engine must share the same
+    # fail-closed final signal, including the requirement for a real source bar.
+    abcd_source_key = str(result.get("source_key") or "").strip()
     entry_allowed = bool(
-        result.get("entry_allowed")
+        result.get("ready")
+        and abcd_source_key
+        and result.get("entry_allowed")
         and regime_direction in {"BULLISH", "BEARISH"}
         and not read_error
     )

@@ -369,10 +369,21 @@ def send_telegram_message(
         "[DECISION ENGINE]" in str(msg)
         and "[DIRECTION]" in str(msg)
     )
-    _telegram_market_timing = (
-        "[매매 타이밍]" in str(msg)
+    _telegram_abcd_direction = (
+        "[MARKET REGIME ABCD]" in str(msg)
         and "[DIRECTION]" in str(msg)
-        and "[DECISION ENGINE]" in str(msg)
+        and any(
+            f"최종 매매신호: {_abcd_signal}" in str(msg)
+            for _abcd_signal in ("BULLISH", "BEARISH", "WAIT")
+        )
+    )
+    _telegram_market_timing = (
+        (
+            "[매매 타이밍]" in str(msg)
+            and "[DIRECTION]" in str(msg)
+            and "[DECISION ENGINE]" in str(msg)
+        )
+        or _telegram_abcd_direction
     )
     _telegram_startup_direction = (
         "[STARTUP DIRECTION]" in str(msg)

@@ -98,6 +98,121 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         return notify, messages, state, fixed_now
 
+    def test_abcd_wait_transition_is_notified_for_manual_trading_with_auto_off(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+
+        def signal(direction, key, status="READY"):
+            return {
+                "direction_source": "MARKET_REGIME_DETECTOR_V1",
+                "direction": direction,
+                "final_trade_signal": direction,
+                "status": status,
+                "evaluated": True,
+                "duplicate_bar": False,
+                "data_key": key,
+                "market_regime_abcd": {
+                    "selected_strategy": "A",
+                    "regime": "TREND",
+                    "reason": "완료 5분봉 확인 조건 평가",
+                },
+            }
+
+        # The harness has no AUTO setting: official notifications are still
+        # delivered because manual users trade from this same signal stream.
+        self.assertTrue(notify("KOR", signal("BULLISH", "abcd-1"), now))
+        self.assertTrue(notify("KOR", signal("WAIT", "abcd-2", "WAIT"), now))
+        self.assertFalse(notify("KOR", signal("WAIT", "abcd-3", "WAIT"), now))
+        self.assertTrue(notify("KOR", signal("BEARISH", "abcd-4"), now))
+
+        self.assertEqual(len(messages), 3)
+        self.assertIn("최종 매매신호: BULLISH", messages[0])
+        self.assertIn("수동·자동 매매에 동일하게 적용", messages[0])
+        self.assertIn("최종 매매신호: WAIT", messages[1])
+        self.assertIn("BULLISH → WAIT", messages[1])
+        self.assertIn("신규 방향 진입 대기", messages[1])
+        self.assertIn("기존 보유 포지션의 청산 판단", messages[1])
+        self.assertIn("최종 매매신호: BEARISH", messages[2])
+        self.assertIn("방향 매핑/매수 대상: 114800", messages[2])
+        self.assertEqual(
+            state["notifications"]["KOR"]["last_abcd_notified_direction"],
+            "BEARISH",
+        )
+
+    def test_initial_abcd_wait_is_sent_when_no_startup_wait_notice_was_sent(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        first_wait = {
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction": "WAIT",
+            "final_trade_signal": "WAIT",
+            "status": "WAIT",
+            "evaluated": True,
+            "duplicate_bar": False,
+            "data_key": "first-wait-bar",
+            "market_regime_abcd": {
+                "selected_strategy": "D",
+                "regime": "SIDEWAYS",
+                "reason": "신규 진입 조건 없음",
+            },
+        }
+        self.assertTrue(notify("KOR", first_wait, now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("최종 매매신호: WAIT", messages[0])
+        self.assertIn("초기 평가 → WAIT", messages[0])
+        self.assertEqual(
+            state["notifications"]["KOR"]["last_abcd_notified_direction"],
+            "WAIT",
+        )
+
+    def test_abcd_feed_loss_emits_wait_even_without_a_bar_key(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        bullish = {
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction": "BULLISH",
+            "final_trade_signal": "BULLISH",
+            "status": "READY",
+            "evaluated": True,
+            "duplicate_bar": False,
+            "data_key": "valid-bar-1",
+            "market_regime_abcd": {"selected_strategy": "B", "regime": "VOL_EXPANSION"},
+        }
+        feed_wait = {
+            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction": "WAIT",
+            "final_trade_signal": "WAIT",
+            "status": "DATA_WAIT",
+            "evaluated": False,
+            "duplicate_bar": False,
+            "data_key": "",
+            "reason": "KIS 분봉 데이터 수신 중단",
+            "market_regime_abcd": {
+                "selected_strategy": "D",
+                "regime": "DATA_WAIT",
+                "reason": "KIS 분봉 데이터 수신 중단",
+            },
+        }
+
+        self.assertTrue(notify("USA", bullish, now))
+        self.assertTrue(notify("USA", feed_wait, now))
+        self.assertFalse(notify("USA", feed_wait, now))
+        self.assertEqual(len(messages), 2)
+        self.assertIn("최종 매매신호: WAIT", messages[1])
+        self.assertIn("KIS 분봉 데이터 수신 중단", messages[1])
+        self.assertEqual(
+            state["notifications"]["USA"]["last_abcd_notified_direction"],
+            "WAIT",
+        )
+
+    def test_telegram_filter_explicitly_allows_abcd_bull_bear_and_wait_signals(self):
+        source = (Path(__file__).resolve().parents[1] / "telegram_notification_runtime.py").read_text(
+            encoding="utf-8"
+        )
+        send_start = source.index("def send_telegram_message(")
+        send = source[send_start:]
+        self.assertIn("_telegram_abcd_direction = (", send)
+        self.assertIn('"[MARKET REGIME ABCD]" in str(msg)', send)
+        self.assertIn('("BULLISH", "BEARISH", "WAIT")', send)
+        self.assertIn("or _telegram_abcd_direction", send)
+
     def test_neutral_score_whipsaw_never_emits_timing_alerts(self):
         notify, messages, state, now = self._timing_notifier_harness()
         scores = (4.83, -0.98, 6.89, 0.96, 2.00, -4.20, -8.10)

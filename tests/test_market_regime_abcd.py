@@ -363,6 +363,52 @@ class MarketRegimeABCDTests(unittest.TestCase):
         self.assertEqual(sheet_rows[0][0]["final_trade_signal"], "WAIT")
         self.assertFalse(any("order" in line.lower() and "submit" in line.lower() for line in logs))
 
+    def test_sheet_and_official_signal_both_fail_closed_without_source_bar(self):
+        bars = make_trend_bars()
+        now = datetime.fromtimestamp(bars[-1]["timestamp"] + 60.0, timezone.utc)
+        sheet_rows = []
+        fake_result = {
+            "market": "KOR",
+            "ready": True,
+            "status": "READY",
+            "selected_strategy": "A",
+            "strategy_id": STRATEGY_A_ID,
+            "regime": "TRENDING",
+            "candidate_strategy": "A",
+            "candidate_direction": "BULLISH",
+            "regime_direction": "BULLISH",
+            "direction": "BULLISH",
+            "final_trade_signal": "BULLISH",
+            "entry_signal_ready": True,
+            "entry_signal_confirmed": True,
+            "entry_allowed": True,
+            "calibration_ready": True,
+            "calibration_block": False,
+            "source_key": "",
+            "state": {},
+            "rapid": {"active": False},
+            "sideways": {"active": False},
+            "calibration": {"status": "FULL"},
+            "reason": "A trend candidate",
+        }
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or now,
+            "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
+            "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "069500" else [],
+            "evaluate_market_regime_abcd": lambda *args, **kwargs: dict(fake_result),
+            "log_market_regime_abcd_to_sheet": lambda result, now_kst=None: sheet_rows.append(dict(result)) or True,
+            "log_to_file": lambda _message: None,
+        }
+        namespace.update(install_market_regime_runtime(namespace))
+        official = namespace["_market_regime_abcd_observe"]("KOR", now_kst=now)
+
+        self.assertFalse(official["entry_allowed"])
+        self.assertEqual(official["direction"], "WAIT")
+        self.assertEqual(official["final_trade_signal"], "WAIT")
+        self.assertEqual(len(sheet_rows), 1)
+        self.assertEqual(sheet_rows[0]["final_trade_signal"], "WAIT")
+        self.assertFalse(sheet_rows[0]["entry_allowed"])
+
     def test_official_adapter_unifies_all_direction_fields(self):
         namespace = {"LIVE_CONFIG": {}}
         installed = install_market_regime_runtime(namespace)

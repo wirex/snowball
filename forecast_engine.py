@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.14.13"
+VERSION = "12.14.14"
 # Forecast scores are diagnostic inputs only; Market Regime ABCD owns official KOR/USA direction.
 # This scorer supplies six-ETF diagnostic reference context only.
 
