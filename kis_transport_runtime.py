@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.14.05"
+VERSION = "12.14.08"
 
 from server_runtime_binding import bind_server_function
 
@@ -525,34 +525,58 @@ def fetch_kor_bid_ask(ticker):
         return 0.0, 0.0
 
 def fetch_usa_bid_ask(ticker):
-    """미국주식 매수1·매도1 호가. (bid, ask). 실패 시 (0, 0)."""
+    """미국주식 현재가 1호가. KIS inquire-asking-price의 output2를 사용한다."""
     ticker = str(ticker).upper().strip()
     if not ticker:
         return 0.0, 0.0
 
-    usa_session = get_usa_session()
+    # inquire-asking-price는 정규 거래소 코드(NYS/NAS/AMS)를 사용한다.
+    # 주간거래 전용 코드(BAY/BAQ/BAA)는 price/candle API용이므로 여기서 사용하지 않는다.
     _ticker_exchange = _usa_exchange_for_ticker(ticker)
-    if _ticker_exchange == "AMEX":
-        excd = "BAA" if usa_session == "DAY" else "AMS"
-    else:
-        excd = {"NYSE": "NYS", "NASD": "NAS"}.get(_ticker_exchange, "NAS")
+    excd = {"NYSE": "NYS", "NASD": "NAS", "AMEX": "AMS"}.get(_ticker_exchange)
+    if not excd:
+        log_to_file(
+            f"❌ [BIDASK] 거래소 코드 확인 실패 {ticker} | listing={_ticker_exchange}"
+        )
+        return 0.0, 0.0
+
     url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/inquire-asking-price"
-    headers = build_headers("HHDFS00000300")
+    # KIS 공식 TR_ID: 해외주식 현재가 1호가.
+    headers = build_headers("HHDFS76200100")
     params = {"AUTH": "", "EXCD": excd, "SYMB": ticker}
 
     try:
         res = kis_request("GET", url, headers=headers, params=params, timeout=5).json()
         if res.get("rt_cd") != "0":
-            log_to_file(f"❌ [BIDASK] 호가 조회 실패 {ticker}: {res.get('msg1')}")
+            log_to_file(
+                f"❌ [BIDASK] 호가 조회 실패 {ticker}: "
+                f"rt_cd={res.get('rt_cd')} msg={res.get('msg1')} EXCD={excd}"
+            )
             return 0.0, 0.0
-        o = res.get("output1") or {}
-        bid = float(o.get("bidp1", 0) or 0)
-        ask = float(o.get("askp1", 0) or 0)
+
+        # KIS inquire-asking-price의 1~10호가는 output2에 pbid1/pask1로 제공된다.
+        levels = res.get("output2") or {}
+        if isinstance(levels, list):
+            levels = levels[0] if levels and isinstance(levels[0], dict) else {}
+        if not isinstance(levels, dict):
+            levels = {}
+        try:
+            bid = float(str(levels.get("pbid1") or "0").replace(",", "").strip() or 0)
+            ask = float(str(levels.get("pask1") or "0").replace(",", "").strip() or 0)
+        except (TypeError, ValueError):
+            bid, ask = 0.0, 0.0
+
+        if not (bid > 0 and ask > bid):
+            log_to_file(
+                f"⚠️ [BIDASK] 유효한 1호가 없음 {ticker} | EXCD={excd} "
+                f"| output2_fields={','.join(levels.keys()) or '-'} "
+                f"| bid1={bid:.4f} ask1={ask:.4f}"
+            )
+            return 0.0, 0.0
         return bid, ask
     except Exception as e:
-        log_to_file(f"❌ [BIDASK] {ticker} 호가 조회 예외: {e}")
+        log_to_file(f"❌ [BIDASK] {ticker} 호가 조회 예외: {e} | EXCD={excd}")
         return 0.0, 0.0
-
 def _format_usa_gap_data_context():
     """Show the last KIS sample as stale context, never as a live GAP quote."""
     now_kst = _as_kst_datetime()
