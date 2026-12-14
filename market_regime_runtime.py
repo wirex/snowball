@@ -6043,14 +6043,17 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
             logger = globals().get("log_to_file")
             if callable(logger):
                 prefix = (
-                    "🧭 [USA] [STR V1.1] [CONFIRMED SIGNAL] "
+                    "🧭 [USA] [STR V1.1] [ENTRY CANDIDATE] "
                     if allow_trade_signals else
-                    "👁️ [USA] [STR V1.1] [OBSERVATION ONLY — AUTO OFF] "
+                    "👁️ [USA] [STR V1.1] [ENTRY CANDIDATE — AUTO OFF] "
                 )
+                event_gate = event_with_probability.get("probability_gate") or {}
                 logger(
                     prefix
-                    + f"{event.get('direction')} | type={event.get('event_type')} | "
-                    + f"candidate={event.get('entry_ticker')} BUY / {event.get('exit_ticker')} SELL | "
+                    + f"candidate={event.get('direction')}:{event.get('entry_ticker')} | "
+                    + f"type={event.get('event_type')} | "
+                    + f"PROB={event_gate.get('status', 'DATA_WAIT')} "
+                    + f"| final signal is resolved after PROB/risk gates | "
                     + f"{event.get('reason')}"
                 )
             market_state["last_usa_str_snapshot_log_key"] = event_key
@@ -6108,9 +6111,29 @@ def _market_regime_usa_steady_trend_reversal_snapshot(
         "trigger_type": str(pending_event.get("event_type") or "") if pending_event else "",
         "diagnostic": _market_regime_usa_str_event_diagnostic(pending_event, observation),
     }
+    contract_entry = trade_signal.get("entry") if isinstance(trade_signal.get("entry"), dict) else {}
+    contract_evidence = trade_signal.get("evidence") if isinstance(trade_signal.get("evidence"), dict) else {}
+    contract_probability_gate = (
+        contract_evidence.get("probability_gate")
+        if isinstance(contract_evidence.get("probability_gate"), dict) else {}
+    )
+    final_signal_ready = bool(
+        str(trade_signal.get("status") or "").upper() == "READY"
+        and str(contract_entry.get("direction") or "").upper() in {"BULLISH", "BEARISH"}
+        and bool(contract_probability_gate.get("allowed"))
+        and isinstance(entry_risk, dict)
+        and str(entry_risk.get("status") or "").upper() == "ALLOW"
+        and bool(entry_risk.get("allowed"))
+    )
+    final_trade_signal = (
+        str(contract_entry.get("direction") or "").upper()
+        if final_signal_ready else "WAIT"
+    )
     return {
-        "ready": observed_direction in {"BULLISH", "BEARISH"},
-        "market_direction": signal_direction or observed_direction,
+        "ready": final_signal_ready,
+        "market_direction": final_trade_signal,
+        "final_trade_signal": final_trade_signal,
+        "final_signal_ready": final_signal_ready,
         "observed_direction": observed_direction,
         "last_confirmed_direction": observed_direction,
         "entry_direction": signal_direction,
@@ -8624,8 +8647,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         observer_logger(
             "👁️ [USA] [STR+PROB OBSERVER] "
             f"AUTO={'ON' if auto_enabled else 'OFF'} "
-            f"| STR={str_data.get('data_status') or 'DATA_WAIT'}/"
-            f"{str_data.get('observed_direction') or 'WAIT'} "
+            f"| FINAL_SIGNAL={str_data.get('final_trade_signal') or 'WAIT'} "
+            f"| OBSERVED_TREND={str_data.get('observed_direction') or 'WAIT'} "
             f"| PROB={probability.get('status') or 'DATA_WAIT'} "
             f"UP={probabilities.get('up', '-')}% "
             f"FLAT={probabilities.get('flat', '-')}% "
