@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.14.10"
+VERSION = "12.14.11"
 
 HORIZONS = (1, 3, 5, 10)
 HORIZON_NOISE_BANDS_PCT = {1: 0.05, 3: 0.10, 5: 0.15, 10: 0.20}
