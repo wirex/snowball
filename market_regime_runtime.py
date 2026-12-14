@@ -5024,8 +5024,10 @@ def _market_regime_apply_kor_flash_crash(result, now_kst=None):
 
 
 
-def _market_regime_abcd_observe(mode, now_kst=None):
-    """Run the new ABCD detector as a read-only observer on stored KIS 1m bars."""
+def _market_regime_abcd_observe(
+    mode, now_kst=None, final_trade_signal="WAIT", publish_to_sheet=True
+):
+    """Run ABCD as an observer and publish only the canonical trade signal in column B."""
     mode_value = str(mode or "").upper().strip()
     if mode_value not in {"KOR", "USA"}:
         return {"ready": False, "status": "DATA_WAIT", "reason": "지원하지 않는 시장"}
@@ -5084,6 +5086,11 @@ def _market_regime_abcd_observe(mode, now_kst=None):
         "market_data_symbol": symbol,
         "entry_ticker_by_direction": tickers,
         "entry_ticker": tickers.get(str(result.get("direction") or "").upper(), ""),
+        "final_trade_signal": (
+            str(final_trade_signal or "WAIT").upper().strip()
+            if str(final_trade_signal or "WAIT").upper().strip() in {"BULLISH", "BEARISH"}
+            else "WAIT"
+        ),
         "observation_only": True,
         "order_authorized": False,
     })
@@ -5117,7 +5124,7 @@ def _market_regime_abcd_observe(mode, now_kst=None):
     # ABCD is recorded as a separately labeled OBSERVE_ONLY row in the existing
     # TRADING worksheet. The sheet writer deduplicates unchanged regime states.
     sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
-    if callable(sheet_writer):
+    if publish_to_sheet and callable(sheet_writer):
         try:
             sheet_writer(result, now_kst=now_kst)
         except Exception as exc:
@@ -5141,7 +5148,10 @@ def _market_regime_kor_tick(now_kst=None, market=None):
         observer = globals().get("_market_regime_abcd_observe")
         if callable(observer):
             try:
-                result["market_regime_abcd"] = observer("KOR", now_kst=now_kst)
+                result["market_regime_abcd"] = observer(
+                    "KOR", now_kst=now_kst,
+                    final_trade_signal=result.get("direction") or "WAIT",
+                )
             except Exception as exc:
                 logger = globals().get("log_to_file")
                 if callable(logger):
@@ -8606,7 +8616,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     abcd_observer = globals().get("_market_regime_abcd_observe")
     if callable(abcd_observer):
         try:
-            result["market_regime_abcd"] = abcd_observer("USA", now_kst=now_kst)
+            result["market_regime_abcd"] = abcd_observer(
+                "USA", now_kst=now_kst, publish_to_sheet=False
+            )
         except Exception as exc:
             logger = globals().get("log_to_file")
             if callable(logger):
@@ -8722,6 +8734,22 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     shadow_elapsed = time.perf_counter() - shadow_started
 
     result = _market_regime_usa_steady_trend_reversal_direction_result(result)
+    abcd_result = result.get("market_regime_abcd")
+    if isinstance(abcd_result, dict):
+        abcd_result["final_trade_signal"] = str(
+            result.get("final_trade_signal") or "WAIT"
+        ).upper()
+        sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
+        if callable(sheet_writer):
+            try:
+                sheet_writer(abcd_result, now_kst=now_kst)
+            except Exception as exc:
+                logger = globals().get("log_to_file")
+                if callable(logger):
+                    logger(
+                        "⚠️ [TRADING_SHEET][ABCD] USA final-signal publisher error: "
+                        f"{type(exc).__name__}: {str(exc)[:160]}"
+                    )
     publish_started = time.perf_counter()
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
