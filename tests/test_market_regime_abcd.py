@@ -59,12 +59,12 @@ class MarketRegimeABCDTests(unittest.TestCase):
             "reason": "60거래일 기준 보정 데이터 대기",
         }
         line = format_market_regime_abcd(result)
+        self.assertIn("| direction=BULLISH", line)
         self.assertIn("| regime_direction=BULLISH", line)
         self.assertIn("| candidate=C:BULLISH", line)
-        self.assertIn("| entry_direction=WAIT", line)
         self.assertIn("| entry_allowed=False", line)
         self.assertIn("| order_authorized=False", line)
-        self.assertNotIn("| direction=WAIT", line)
+        self.assertNotIn("| entry_direction=WAIT", line)
 
     def test_a_trend_following_detects_confirmed_trend(self):
         bars = make_trend_bars()
