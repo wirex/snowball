@@ -759,12 +759,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("OVERNIGHT_SAFETY_EXIT", exit_manager)
         self.assertIn('saved_reason.startswith(("EOD_", "OVERNIGHT_"))', exit_manager)
 
-        close_start = SERVER.index("def check_market_time():")
-        close_end = SERVER.find("\ndef ", close_start + 10)
-        close_router = SERVER[close_start:close_end]
-        self.assertNotIn("close_all_positions_at_market_close", close_router)
-        self.assertIn('return "0900" <= kst_str < "1530"', close_router)
-        self.assertNotIn("15:20", close_router)
+        # The old check_market_time router and virtual-observation portfolio were unreachable.
+        self.assertNotIn("def check_market_time():", SERVER)
+        self.assertNotIn("def record_usa_observation_virtual_signal(", SERVER)
+        self.assertNotIn("def format_kor_observation_virtual_daily_summary(", SERVER)
+        self.assertNotIn("def format_usa_observation_virtual_daily_summary(", SERVER)
         self.assertIn("def _market_close_liquidation_tick(", SERVER)
         self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", SERVER)
         self.assertIn("CLOSE+10", SERVER)  # KOR and USA use the shared close-window supervisor.
