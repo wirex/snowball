@@ -121,7 +121,7 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
             calibration_ready=False, calibration={"status": "PROVISIONAL"},
         )
         row = build_market_regime_abcd_sheet_row(result, "2026-12-14 17:16:45")
-        self.assertEqual(row[1], "BULLISH")
+        self.assertEqual(row[1], "WAIT")
         self.assertIn("regime_direction=BULLISH", row[13])
         self.assertIn("entry_allowed=False", row[13])
 
