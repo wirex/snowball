@@ -92,8 +92,7 @@ def market_regime_abcd_sheet_summary(result):
     candidate = str(result.get("candidate_strategy") or "-").upper()
     candidate_direction = str(result.get("candidate_direction") or "WAIT").upper()
     regime_direction = str(
-        result.get("direction") or result.get("regime_direction")
-        or result.get("candidate_direction") or "WAIT"
+        result.get("direction") or result.get("regime_direction") or "WAIT"
     ).upper()
     calibration = result.get("calibration") if isinstance(result.get("calibration"), dict) else {}
     calibration_status = str(
@@ -119,8 +118,7 @@ def build_market_regime_abcd_sheet_row(result, timestamp_text, summary_text=""):
     market = str(result.get("market") or "").upper().strip()
     symbol = str(result.get("market_data_symbol") or ("069500" if market == "KOR" else "SOXX"))
     direction = str(
-        result.get("direction") or result.get("regime_direction")
-        or result.get("candidate_direction") or ""
+        result.get("direction") or result.get("regime_direction") or ""
     ).upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
         direction = "WAIT"
