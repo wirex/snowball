@@ -1,6 +1,7 @@
 import math
+import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from market_regime_abcd import (
@@ -40,6 +41,46 @@ def make_trend_bars(count=2400, start=1760000400.0, volume=1000.0):
     return bars
 
 
+def isolated_calibration_database(test_case):
+    temporary = tempfile.TemporaryDirectory(prefix="snowball-calibration-test-")
+    test_case.addCleanup(temporary.cleanup)
+    return str(Path(temporary.name) / "calibration.sqlite3")
+
+
+def make_regular_session_history(session_count=60, bars_per_session=380):
+    from zoneinfo import ZoneInfo
+
+    ny = ZoneInfo("America/New_York")
+    current_date = datetime(2026, 9, 16).date()
+    sessions = []
+    while len(sessions) < session_count:
+        if current_date.weekday() < 5:
+            sessions.append(current_date)
+        current_date += timedelta(days=1)
+
+    bars = []
+    previous = 100.0
+    index = 0
+    for session_date in sessions:
+        start = datetime(
+            session_date.year, session_date.month, session_date.day,
+            9, 30, tzinfo=ny,
+        ).timestamp()
+        for minute in range(bars_per_session):
+            close = 100.0 + index * 0.002
+            bars.append({
+                "timestamp": start + minute * 60.0,
+                "open": previous,
+                "high": max(previous, close) + 0.001,
+                "low": min(previous, close) - 0.001,
+                "close": close,
+                "volume": 1000.0,
+            })
+            previous = close
+            index += 1
+    return bars
+
+
 class MarketRegimeABCDTests(unittest.TestCase):
     def test_file_log_shows_regime_direction_separately_from_entry_direction(self):
         result = {
@@ -71,7 +112,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         bars = make_trend_bars()
         result = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
-            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertEqual(result["candidate_strategy"], "A")
         self.assertEqual(result["selected_strategy"], "A")
@@ -129,7 +170,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
             item["volume"] = 5000.0
         result = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
-            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertEqual(result["candidate_strategy"], "C")
         self.assertEqual(result["selected_strategy"], "C")
@@ -162,7 +203,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
             item["volume"] = 5000.0
         result = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
-            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertTrue(result["strategies"]["A"]["ready"])
         self.assertTrue(result["strategies"]["B"]["ready"])
@@ -180,7 +221,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         })
         result = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
-            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertTrue(result["rapid"]["active"])
         self.assertTrue(result["risk_block"])
@@ -205,7 +246,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
             previous = close
         result = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
-            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+            confirm_bars=1, minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertTrue(result["sideways"]["active"])
         self.assertLess(result["sideways"]["adx14"], 15.0)
@@ -227,7 +268,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         first = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
             confirm_bars=2, minimum_full_calibration_bars=600,
-            minimum_full_calibration_gaps=100,
+            minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertEqual(first["candidate_strategy"], "A")
         self.assertEqual(first["selected_strategy"], "A")
@@ -246,7 +287,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         second = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
             previous_state=first["state"], confirm_bars=2,
-            minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100,
+            minimum_full_calibration_bars=600, minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertEqual(second["selected_strategy"], "A")
         self.assertEqual(second["direction"], "BULLISH")
@@ -257,7 +298,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         provisional = evaluate_market_regime_abcd(
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
             confirm_bars=2, minimum_full_calibration_bars=30000,
-            minimum_full_calibration_gaps=100,
+            minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertEqual(provisional["selected_strategy"], "A")
         self.assertFalse(provisional["calibration_ready"])
@@ -270,7 +311,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
             previous_state=provisional["state"], confirm_bars=2,
             minimum_full_calibration_bars=600,
-            minimum_full_calibration_gaps=100,
+            minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertTrue(calibrated_first["calibration_ready"])
         self.assertTrue(calibrated_first["entry_signal_ready"])
@@ -290,7 +331,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
             previous_state=calibrated_first["state"], confirm_bars=2,
             minimum_full_calibration_bars=600,
-            minimum_full_calibration_gaps=100,
+            minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertFalse(calibrated_second["entry_signal_confirmed"])
         self.assertFalse(calibrated_second["entry_allowed"])
@@ -308,10 +349,45 @@ class MarketRegimeABCDTests(unittest.TestCase):
             bars, "USA", now_ts=bars[-1]["timestamp"] + 60.0,
             previous_state=calibrated_second["state"], confirm_bars=2,
             minimum_full_calibration_bars=600,
-            minimum_full_calibration_gaps=100,
+            minimum_full_calibration_gaps=100, minimum_full_calibration_sessions=1,
         )
         self.assertTrue(calibrated_third["entry_signal_confirmed"])
         self.assertTrue(calibrated_third["entry_allowed"])
+
+    def test_historical_calibration_is_separate_from_live_signal_bars(self):
+        history = make_regular_session_history()
+        live_bars = history[-380:]
+        now_ts = live_bars[-1]["timestamp"] + 60.0
+        result = evaluate_market_regime_abcd(
+            live_bars, "USA", now_ts=now_ts, confirm_bars=1,
+            calibration_bars=history,
+        )
+        self.assertTrue(result["calibration_ready"], result["calibration"])
+        self.assertEqual(result["calibration"]["session_count"], 60)
+        self.assertGreaterEqual(result["calibration"]["rapid_1m_samples"], 22500)
+        self.assertGreaterEqual(result["calibration"]["rapid_3m_samples"], 22500)
+        self.assertGreaterEqual(result["calibration"]["ema_gap_samples"], 3500)
+        # The A/B/C decision receives the 380 live bars, never the 60-session history.
+        self.assertEqual(result["completed_1m_bars"], len(live_bars))
+        self.assertEqual(result["candidate_strategy"], "A")
+        self.assertEqual(result["candidate_direction"], "BULLISH")
+
+    def test_stale_historical_calibration_cannot_open_the_entry_gate(self):
+        history = make_regular_session_history()
+        live_start = history[-1]["timestamp"] + 8 * 24 * 60 * 60
+        live_bars = [
+            {**bar, "timestamp": live_start + offset * 60.0}
+            for offset, bar in enumerate(history[-380:])
+        ]
+        now_ts = live_bars[-1]["timestamp"] + 60.0
+        result = evaluate_market_regime_abcd(
+            live_bars, "USA", now_ts=now_ts, confirm_bars=1,
+            calibration_bars=history,
+        )
+        self.assertFalse(result["calibration_ready"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertIn("최신 보정봉 지연", result["reason"])
 
     def test_kor_1530_auction_print_is_excluded(self):
         from zoneinfo import ZoneInfo
@@ -338,6 +414,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         logs = []
         sheet_rows = []
         namespace = {
+            "MARKET_REGIME_CALIBRATION_DB_PATH": isolated_calibration_database(self),
             "_as_kst_datetime": lambda value=None: value or now,
             "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
             "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "SOXL" else [],
@@ -392,6 +469,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
             "reason": "A trend candidate",
         }
         namespace = {
+            "MARKET_REGIME_CALIBRATION_DB_PATH": isolated_calibration_database(self),
             "_as_kst_datetime": lambda value=None: value or now,
             "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
             "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "069500" else [],
@@ -448,6 +526,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         bars = make_trend_bars()
         now = datetime.fromtimestamp(bars[-1]["timestamp"] + 60.0, timezone.utc)
         namespace = {
+            "MARKET_REGIME_CALIBRATION_DB_PATH": isolated_calibration_database(self),
             "_as_kst_datetime": lambda value=None: value or now,
             "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
             "_symbol_market_db_get_bars": lambda symbol, interval, **kwargs: bars if symbol == "SOXL" else [],

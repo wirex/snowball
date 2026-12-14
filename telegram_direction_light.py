@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-VERSION = "12.14.18"
+VERSION = "12.14.19"
 
 
 _DIRECTION_LIGHTS = {
