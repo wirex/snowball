@@ -1405,9 +1405,15 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
 
         # Official direction rows identify the authority that actually produced the signal.
         if is_direction_row:
-            if _sheet_event_market_code == "USA" and "USA_ETF_SCORE_V1" in upper:
+            if (
+                re.search(r"\[\s*USA\b", text, flags=re.IGNORECASE)
+                and "USA_ETF_SCORE_V1" in upper
+            ):
                 return "USA_ETF_SCORE_V1"
-            if _sheet_event_market_code == "KOR" and "VERTEX_DETECTION_V3" in upper:
+            if (
+                re.search(r"\[\s*KOR\b", text, flags=re.IGNORECASE)
+                and "VERTEX_DETECTION_V3" in upper
+            ):
                 return "VERTEX_DETECTION_V3"
             return "DECISION_ENGINE"
 
