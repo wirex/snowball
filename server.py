@@ -5,8 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.14.14
-# 12.14.14: Publish ABCD BULLISH/BEARISH/WAIT transitions to Telegram for manual and automatic trading; align no-data WAIT with TRADING.
+# Version: 12.14.17
+# 12.14.17: Separate ETF price-change lights from market-contribution score lights in USA/KOR context displays; scoring and trading unchanged.
+# 12.14.16: Apply shared green/red/yellow lights to every displayed BULLISH/BEARISH/WAIT label; keep canonical machine signals unchanged.
 # 12.14.13: Make Market Regime ABCD the sole official KOR/USA direction and trade signal source.
 # 12.14.09: Log ABCD detected regime direction separately from entry-qualified direction.
 # 12.14.08: Require valid live KIS Bid1/Ask1 for USA BUY; block stale-price fallback.
@@ -206,7 +207,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.14.14"
+VERSION = "12.14.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

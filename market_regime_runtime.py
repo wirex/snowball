@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.14.14"
+VERSION = "12.14.17"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -1254,6 +1254,15 @@ def _market_regime_status_message(
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
+
+    def _price_direction_light(current_price, previous_close):
+        """Color the first ETF light strictly from price vs previous close."""
+        if current_price is None or previous_close is None or previous_close <= 0.0:
+            return "🟡"
+        delta = current_price - previous_close
+        if abs(delta) <= 1e-9:
+            return "🟡"
+        return "🟢" if delta > 0.0 else "🔴"
     if (
         str(result.get("direction_source") or "").upper() == MARKET_REGIME_ABCD_ID
         and not include_quality_diagnostics
@@ -1269,6 +1278,13 @@ def _market_regime_status_message(
         if observed not in {"BULLISH", "BEARISH"}:
             observed = "WAIT"
         final_signal = direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
+        if not (
+            status == "READY"
+            and strategy in {"A", "B", "C"}
+            and bool(abcd.get("entry_allowed"))
+            and final_signal in {"BULLISH", "BEARISH"}
+        ):
+            final_signal = "WAIT"
         rapid = abcd.get("rapid") if isinstance(abcd.get("rapid"), dict) else {}
         sideways = abcd.get("sideways") if isinstance(abcd.get("sideways"), dict) else {}
         calibration = abcd.get("calibration") if isinstance(abcd.get("calibration"), dict) else {}
@@ -1280,7 +1296,12 @@ def _market_regime_status_message(
             and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
             else "CLOSED"
         )
-        light = "🟢" if final_signal == "BULLISH" else "🔴" if final_signal == "BEARISH" else "⚪"
+        light = "🟢" if final_signal == "BULLISH" else "🔴" if final_signal == "BEARISH" else "🟡"
+        signal_display = (
+            f"{strategy}-{light} {final_signal}"
+            if final_signal in {"BULLISH", "BEARISH"}
+            else "🟡WAIT"
+        )
         mapped_ticker = (
             "069500" if mode == "KOR" and final_signal == "BULLISH"
             else "114800" if mode == "KOR" and final_signal == "BEARISH"
@@ -1289,8 +1310,8 @@ def _market_regime_status_message(
             else "WAIT"
         )
         lines = [
-            f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [MARKET REGIME ABCD] 최종 매매신호: {final_signal}",
-            f"• 공식 방향: {final_signal} | 판정 상태: {status} | 선택 전략: {strategy} ({strategy_names.get(strategy, strategy)})",
+            f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [MARKET REGIME ABCD] 최종 매매신호: {signal_display}",
+            f"• 공식 방향: {signal_display} | 판정 상태: {status} | 선택 전략: {strategy} ({strategy_names.get(strategy, strategy)})",
             f"• 시장 레짐: {abcd.get('regime') or 'DATA_WAIT'} | 관측 방향: {observed} | 대상: {mapped_ticker}",
             f"• 진입 확인: ready={bool(abcd.get('entry_signal_ready'))} confirmed={bool(abcd.get('entry_signal_confirmed'))} allowed={bool(abcd.get('entry_allowed'))}",
             f"• 보정: {calibration.get('status') or 'WAIT'} | 1m/3m 표본={min(int(calibration.get('rapid_1m_samples') or 0), int(calibration.get('rapid_3m_samples') or 0))}",
@@ -1498,6 +1519,8 @@ def _market_regime_status_message(
             "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
             "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
         ]
+        if mode == "USA":
+            lines.append("• ETF 신호등: 첫째=전일 종가 대비 가격 방향 | 둘째=시장기여 점수 방향")
 
     if is_kor_vertex_direction:
         return "\n".join(lines)
@@ -1635,11 +1658,9 @@ def _market_regime_status_message(
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             raw_signal_score = _safe_float(row.get("raw_signal_score"), value)
-            # component_scores are already normalized into market contribution:
-            # positive helps broad risk assets, negative is adverse. Raw quote changes
-            # shown below are informational only and never determine the traffic light.
-            # Match the traffic light to the one-decimal contribution shown
-            # in the message. Tiny signed values rendered as +0.0/-0.0 are neutral.
+            # The second light follows the displayed inverse-adjusted market
+            # contribution score; the first light follows the actual price change
+            # against the previous regular-session close.
             displayed_contribution = (
                 _safe_float(f"{value:.1f}", None)
                 if value is not None else None
@@ -1672,6 +1693,7 @@ def _market_regime_status_message(
             )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
+            price_light = _price_direction_light(price, previous_close)
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
             if price is None:
                 price_suffix = ""
@@ -1697,7 +1719,7 @@ def _market_regime_status_message(
                     f"{previous_date} ${previous_close:,.2f})"
                 )
             lines.append(
-                f"  - {contribution_light} {names[key]}: {suffix}{price_suffix}"
+                f"  - {price_light} {names[key]}: {contribution_light} {suffix}{price_suffix}"
             )
         us_scores = factors
         us_weights = weights
@@ -1706,6 +1728,7 @@ def _market_regime_status_message(
 
     if mode == "KOR" and us_scores:
         lines.append("• 미국시장 세부 항목")
+        lines.append("  - ETF 신호등: 첫째=전일 종가 대비 가격 방향 | 둘째=시장기여 점수 방향")
         names = {
             "QQQ": "QQQ 나스닥 ETF", "SOXX": "SOXX 반도체 ETF",
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
@@ -1747,6 +1770,7 @@ def _market_regime_status_message(
             )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
+            price_light = _price_direction_light(price, previous_close)
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
             if price is None:
                 price_suffix = ""
@@ -1772,7 +1796,7 @@ def _market_regime_status_message(
                     f"{previous_date} ${previous_close:,.2f})"
                 )
             lines.append(
-                f"  - {contribution_light} {names[key]}: {suffix}{price_suffix}"
+                f"  - {price_light} {names[key]}: {contribution_light} {suffix}{price_suffix}"
             )
             if key == "SOXX":
                 lines.append("  - VIXY는 역방향 보정")
@@ -2139,7 +2163,14 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         final_signal = str(
             result.get("final_trade_signal") or result.get("direction") or "WAIT"
         ).upper().strip()
-        if status != "READY" or final_signal not in {"BULLISH", "BEARISH"}:
+        abcd = result.get("market_regime_abcd") if isinstance(result.get("market_regime_abcd"), dict) else {}
+        strategy = str(abcd.get("selected_strategy") or "D").upper()
+        if (
+            status != "READY"
+            or final_signal not in {"BULLISH", "BEARISH"}
+            or strategy not in {"A", "B", "C"}
+            or not bool(abcd.get("entry_allowed"))
+        ):
             final_signal = "WAIT"
         last_notified = str(
             previous.get("last_abcd_notified_direction") or ""
@@ -2167,13 +2198,11 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-        abcd = result.get("market_regime_abcd") if isinstance(result.get("market_regime_abcd"), dict) else {}
-        strategy = str(abcd.get("selected_strategy") or "D").upper()
         regime = str(abcd.get("regime") or "DATA_WAIT")
         reason = str(abcd.get("reason") or result.get("reason") or "ABCD 확정 방향")
         if final_signal == "WAIT":
             message = chr(10).join([
-                f"⚪ [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: WAIT",
+                f"🟡 [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: 🟡WAIT",
                 f"• 신호 변화: {last_notified or '초기 평가'} → WAIT",
                 f"• 공식 전략: {strategy} | 시장 레짐: {regime}",
                 "• 수동 매매 판단: 신규 방향 진입 대기",
@@ -2186,7 +2215,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             ticker = _market_regime_direction_ticker(mode, final_signal)
             light = "🟢" if final_signal == "BULLISH" else "🔴"
             message = chr(10).join([
-                f"{light} [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: {final_signal}",
+                f"{light} [{mode}] [DIRECTION] [MARKET REGIME ABCD] 최종 매매신호: {strategy}-{light} {final_signal}",
                 f"• 공식 전략: {strategy} | 시장 레짐: {regime}",
                 f"• 방향 매핑/매수 대상: {ticker or '-'} | 완료 5분봉 2회 및 보정 조건 통과",
                 f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
@@ -2776,16 +2805,16 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
     guidance = (
         "• 공식 방향 엔진: MARKET_REGIME_DETECTOR_V1 (A/B/C/D)\n"
-        "• A/B/C의 확정 진입 조건, 보정 데이터, 완료 5분봉 2회 확인을 모두 통과해야 BULLISH/BEARISH가 됩니다.\n"
-        "• D 위험/횡보, 데이터 부족, 보정 대기 또는 진입 조건 미충족은 WAIT입니다.\n"
+        "• A/B/C의 확정 진입 조건, 보정 데이터, 완료 5분봉 2회 확인을 모두 통과해야 🟢 BULLISH/🔴 BEARISH가 됩니다.\n"
+        "• D 위험/횡보, 데이터 부족, 보정 대기 또는 진입 조건 미충족은 🟡WAIT입니다.\n"
     )
     message = (
-        f"🧭 [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 ABCD 방향 재계산 대기\n"
-        "• 최종 매매신호: WAIT\n"
+        f"[{mode}] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 ABCD 방향 재계산 대기\n"
+        "• 최종 매매신호: 🟡WAIT\n"
         f"{guidance}"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
         "• 이전 STR/VERTEX 저장 방향은 공식 신호로 복원하지 않습니다.\n"
-        "• WAIT는 수동·자동 공통 공식 매매신호입니다. 신규 방향 진입은 대기합니다.\n"
+        "• 🟡WAIT는 수동·자동 공통 공식 매매신호입니다. 신규 방향 진입은 대기합니다.\n"
         "• /auto OFF여도 신호 기준은 동일하며, /auto는 자동주문 실행 여부만 제어합니다."
     )
     try:
@@ -2823,7 +2852,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
     log_to_file(
-        f"✅ [{mode}] 재시작 후 ABCD 공식 방향 WAIT 안내 전송 "
+        f"✅ [{mode}] 재시작 후 ABCD 공식 방향 🟡WAIT 안내 전송 "
         "| 이전 STR/VERTEX 방향 복원 안 함"
     )
     return True
