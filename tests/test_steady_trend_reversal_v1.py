@@ -213,21 +213,93 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
             },
         }
 
-    def test_rebound_that_fails_to_exceed_reference_green_candle_high_is_bearish(self):
+
+    def test_lower_high_waits_for_completed_1m_breakdown_before_bearish(self):
+        bars, peak_index = self._bearish_fixture(101.0)
+        state = self._active_bullish_state(bars, peak_index)
+        pending = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:failed-rebound-pending"
+        )
+        self.assertEqual(pending["direction"], "BULLISH")
+        self.assertIsNone(pending["event"])
+        self.assertTrue(pending["bearish_confirmation_pending"])
+        self.assertEqual(
+            pending["state"]["pending_bearish_confirmation"]["pullback_low"],
+            98.8,
+        )
+
+        # A later completed red candle must close below the pullback low.
+        bars.append(make_bar(len(bars), 100.0, 100.2, 98.5, 98.6))
+        confirmed = analyze_steady_trend_reversal_v1(
+            bars, state=pending["state"], source_key="SOXL:failed-rebound-confirmed"
+        )
+        self.assertEqual(confirmed["status"], "SIGNAL")
+        self.assertEqual(confirmed["direction"], "BEARISH")
+        self.assertEqual(confirmed["event"]["direction"], "BEARISH")
+        self.assertEqual(
+            confirmed["event"]["event_type"], "FAILED_REBOUND_LOWER_HIGH"
+        )
+        self.assertEqual(
+            confirmed["event"]["bearish_confirmation"]["pullback_low"], 98.8
+        )
+        self.assertEqual(
+            confirmed["event"]["bearish_confirmation"]["confirmation_close"], 98.6
+        )
+        self.assertFalse(confirmed["bearish_confirmation_pending"])
+
+    def test_lower_high_candidate_expires_without_support_breakdown(self):
         bars, peak_index = self._bearish_fixture(101.0)
         state = self._active_bullish_state(bars, peak_index)
         result = analyze_steady_trend_reversal_v1(
-            bars, state=state, source_key="SOXL:failed-rebound"
+            bars, state=state, source_key="SOXL:failed-rebound-expiry"
         )
-        self.assertEqual(result["status"], "SIGNAL")
-        self.assertEqual(len(result["events"]), 1)
-        self.assertEqual(result["events"][0]["direction"], "BEARISH")
-        self.assertEqual(result["event"]["direction"], "BEARISH")
-        self.assertEqual(result["event"]["event_type"], "FAILED_REBOUND_LOWER_HIGH")
-        self.assertEqual(result["event"]["entry_ticker"], "SOXS")
-        self.assertEqual(result["event"]["exit_ticker"], "SOXL")
-        self.assertEqual(result["event"]["reference_candle"]["high"], 102.0)
-        self.assertEqual(result["event"]["rebound_candle"]["high"], 101.0)
+        self.assertTrue(result["bearish_confirmation_pending"])
+        for offset in range(3):
+            next_index = len(bars)
+            bars.append(make_bar(next_index, 99.5, 100.0, 99.2, 99.7))
+            result = analyze_steady_trend_reversal_v1(
+                bars, state=result["state"], source_key=f"SOXL:failed-rebound-expiry-{offset}"
+            )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["bearish_confirmation_pending"])
+        self.assertIsNone(result["state"]["pending_bearish_confirmation"])
+        self.assertIn("후보 취소", result["reason"])
+
+    def test_rapid_up_move_suppresses_lower_high_candidate(self):
+        bars, peak_index = self._bearish_fixture(101.0)
+        # Keep the rebound pivot below its reference, while the right-hand
+        # completed candle jumps more than the shared +1.00% 1m threshold.
+        bars[-2] = make_bar(
+            len(bars) - 2, 100.2, 101.0, 99.5, 99.7
+        )
+        bars[-1] = make_bar(
+            len(bars) - 1, 99.8, 100.95, 99.7, 100.8
+        )
+        state = self._active_bullish_state(bars, peak_index)
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:rapid-up-suppression"
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["bearish_confirmation_pending"])
+        self.assertIn("급등", result["reason"])
+
+    def test_rapid_up_move_cancels_pending_bearish_candidate(self):
+        bars, peak_index = self._bearish_fixture(101.0)
+        state = self._active_bullish_state(bars, peak_index)
+        pending = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:rapid-up-pending"
+        )
+        self.assertTrue(pending["bearish_confirmation_pending"])
+        bars.append(make_bar(len(bars), 100.0, 101.4, 99.9, 101.2))
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=pending["state"], source_key="SOXL:rapid-up-cancel"
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["bearish_confirmation_pending"])
+        self.assertIn("급등", result["reason"])
 
     def test_rebound_above_reference_high_does_not_trigger_bearish(self):
         bars, peak_index = self._bearish_fixture(102.5)
