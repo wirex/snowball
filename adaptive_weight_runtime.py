@@ -15,8 +15,8 @@ VERSION = "12.08.02"
 USA_ADAPTIVE_WEIGHT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ADAPTIVE_BASE_PROFILE = {
     "etf_weights": {
-        "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
-        "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+        "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+        "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
     },
     "trend_momentum_weights": {"trend": 60.0, "momentum": 40.0},
     "momentum_horizon_weights": {"1m": 20.0, "5m": 50.0, "15m": 30.0},
@@ -335,9 +335,9 @@ def _adaptive_weights_validate_profile(candidate):
         validated[section] = values
 
     etf_limits = {
-        "QQQ": (22.0, 28.0), "SOXX": (32.0, 38.0),
-        "VIXY": (12.0, 18.0), "USO": (2.0, 8.0),
-        "IEF": (7.0, 13.0), "UUP": (7.0, 13.0),
+        "SOXX": (37.0, 43.0), "VIXY": (22.0, 28.0),
+        "QQQ": (17.0, 23.0), "USO": (2.0, 8.0),
+        "IEF": (2.0, 8.0), "UUP": (2.0, 8.0),
     }
     for key, (low, high) in etf_limits.items():
         value = validated["etf_weights"][key]
@@ -540,8 +540,8 @@ def _adaptive_weights_build_prompt(context, validation):
             "each_hourly_proposal_is_compared_independently_to_base": True,
             "all_sections_must_sum_to_100": True,
             "etf_bounds": {
-                "QQQ": [22, 28], "SOXX": [32, 38], "VIXY": [12, 18],
-                "USO": [2, 8], "IEF": [7, 13], "UUP": [7, 13],
+                "SOXX": [37, 43], "VIXY": [22, 28], "QQQ": [17, 23],
+                "USO": [2, 8], "IEF": [2, 8], "UUP": [2, 8],
             },
             "trend_range": [55, 65],
             "momentum_range": [35, 45],

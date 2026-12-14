@@ -9,6 +9,7 @@ from trading_time_policy import get_trade_allowed_windows
 
 
 class TestDecisionEngineTelegramDelivery(unittest.TestCase):
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_notifier_disables_neutral_score_momentum_alerts(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
         source = path.read_text(encoding="utf-8")
@@ -309,6 +310,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 self.assertNotIn("last_timing_action", market_state)
                 self.assertEqual(market_state.get("telegram_neutral_candidate_count"), 0)
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_bullish_bearish_two_sample_confirmation_is_unchanged(self):
         notify, messages, state, now = self._timing_notifier_harness()
         for index in (1, 2):
@@ -330,6 +332,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
         self.assertEqual(state["sheet_rows"], [])
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_usa_bearish_timing_logs_first_of_two_completed_5m_samples(self):
         notify, messages, state, now = self._timing_notifier_harness()
         base = {
@@ -584,6 +587,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("log_to_all(", publisher)
         self.assertNotIn("send_telegram_message(", publisher)
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_usa_reference_diagnostics_are_file_logged_every_five_minutes_when_status_is_deduped(self):
         fixed_now = datetime(
             2026, 12, 10, 9, 3, 4, tzinfo=timezone(timedelta(hours=9))
@@ -706,6 +710,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("_telegram_startup_notice", gate)
         self.assertNotIn("_telegram_decision_status", gate)
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_usa_full_startup_restore_is_allowed_through_telegram_inverse_filter(self):
         regime_path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
         source = load_server_runtime_source()
@@ -819,6 +824,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertFalse(notice("USA", live_bullish, now_kst=fixed_now))
         self.assertEqual(len(messages), 1)
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_startup_direction_uses_live_soxx_direction_not_saved_direction(self):
         messages = []
         sheet_rows = []
@@ -928,6 +934,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(len(messages), 2)
         self.assertEqual(sheet_rows, [])
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_confirmed_direction_snapshot_is_saved_and_survives_market_date_rollover(self):
         fixed_now = datetime(
             2026, 12, 9, 20, 6, 0, tzinfo=timezone(timedelta(hours=9))
@@ -1001,6 +1008,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(rolled["last_confirmed_sample_count"], 2)
         self.assertEqual(rolled["last_confirmed_sample_bucket"], 1796846400.0)
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_startup_direction_is_attempted_before_duplicate_usa_status_return(self):
         fixed_now = datetime(
             2026, 12, 9, 20, 7, 0, tzinfo=timezone(timedelta(hours=9))

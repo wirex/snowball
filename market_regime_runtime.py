@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.14.19"
+VERSION = "12.15.03"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -69,16 +69,17 @@ def _safe_float(value, default=0.0):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# Six-factor scoring remains a diagnostic/reference context for USA and KOR.
+# Six-factor scoring is official for USA and embedded context for KOR.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# KOR and USA official direction are both owned by Market Regime ABCD V1.
-# Legacy STR/VERTEX calculations remain diagnostics and cannot authorize direction or orders.
+# KOR official direction remains VERTEX_DETECTION_V3.
+# USA official direction is the shared six-ETF Decision Engine score.
+# USA Vertex/STR/ABCD helpers remain dormant and cannot override the score.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
-USA_TIMING_MIN_SCORE = 15.0
+USA_TIMING_MIN_SCORE = 10.0
 USA_TIMING_CONFIRM_BARS = 2
 USA_VERTEX_SOXL_MAX_BAR_AGE_SEC = 180.0  # Legacy USA VERTEX snapshot compatibility only.
 USA_STR_SOXL_MAX_BAR_AGE_SEC = 180.0
@@ -478,7 +479,7 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist only the single canonical Market Regime ABCD direction."""
+    """Persist the single canonical KOR Vertex or USA six-ETF score direction."""
     mode = str(mode or "").upper().strip()
     if mode not in {"KOR", "USA"}:
         return False
@@ -490,11 +491,21 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     direction = str(
         result.get("final_trade_signal") or result.get("direction") or "WAIT"
     ).upper().strip()
-    if (
-        direction_source != MARKET_REGIME_ABCD_ID
-        or status != "READY"
-        or direction not in {"BULLISH", "BEARISH"}
-    ):
+    is_usa_score = mode == "USA" and direction_source == "USA_ETF_SCORE_V1"
+    score_status_ready = (
+        status in {"READY", "PARTIAL"}
+        and _safe_float(result.get("confidence"), 0.0) >= 60.0
+    )
+    if mode == "USA":
+        # USA persists only the score engine's official direction. Legacy
+        # Vertex/STR/ABCD outputs cannot become the saved active direction.
+        valid_confirmation = is_usa_score and score_status_ready
+    else:
+        valid_confirmation = (
+            direction_source in {MARKET_REGIME_ABCD_ID, "VERTEX_DETECTION_V3"}
+            and status == "READY"
+        )
+    if not valid_confirmation or direction not in {"BULLISH", "BEARISH"}:
         return False
 
     state = _market_regime_state_load()
@@ -516,23 +527,23 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         "last_confirmed_score": score,
         "last_confirmed_confidence": confidence,
         "last_confirmed_at": now_kst.isoformat(timespec="seconds"),
-        "last_confirmed_direction_source": MARKET_REGIME_ABCD_ID,
+        "last_confirmed_direction_source": direction_source,
         "last_confirmed_source_key": str(
             result.get("data_key") or result.get("bar_key") or ""
         ),
-        "last_confirmed_sample_count": int(
-            (result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars")
-            or 2
+        "last_confirmed_sample_count": (
+            1 if direction_source in {"VERTEX_DETECTION_V3", "USA_ETF_SCORE_V1"}
+            else int((result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars") or 2)
         ),
-        "last_confirmed_sample_bucket": _safe_float(
-            (result.get("market_regime_abcd") or {}).get("latest_5m_timestamp"),
-            None,
+        "last_confirmed_sample_bucket": (
+            None if direction_source in {"VERTEX_DETECTION_V3", "USA_ETF_SCORE_V1"}
+            else _safe_float((result.get("market_regime_abcd") or {}).get("latest_5m_timestamp"), None)
         ),
     })
     result["usa_direction_confirmed"] = mode == "USA"
-    result["usa_direction_confirmation_count"] = int(
-        (result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars")
-        or 2
+    result["usa_direction_confirmation_count"] = (
+        1 if direction_source in {"VERTEX_DETECTION_V3", "USA_ETF_SCORE_V1"}
+        else int((result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars") or 2)
     ) if mode == "USA" else 0
     return bool(_market_regime_state_save())
 
@@ -1123,7 +1134,7 @@ def _market_regime_usa_vertex_detection_basis_line(signal):
 
 
 def _market_regime_usa_vertex_direction_result(result):
-    """Use the independent SOXL side engines and their coordinator as USA direction authority."""
+    """Use SOXL VERTEX_DETECTION_V3 as the sole official USA direction source."""
     output = dict(result) if isinstance(result, dict) else {}
     vertex_signal = (
         output.get("vertex_detection")
@@ -1138,36 +1149,80 @@ def _market_regime_usa_vertex_direction_result(result):
     direction = str(vertex_signal.get("market_direction") or "WAIT").upper().strip()
     if direction not in {"BULLISH", "BEARISH"}:
         direction = "WAIT"
-    output["composite_reference"] = reference
-    output["direction_source"] = "VERTEX_DETECTION_V3"
-    output["last_confirmed_direction"] = str(
-        vertex_signal.get("last_confirmed_direction")
-        or (vertex_signal.get("vertex") or {}).get("previous_direction")
-        or ""
-    ).upper().strip()
-    output["data_status"] = str(vertex_signal.get("data_status") or "").upper()
-    output["direction"] = direction
-    output["status"] = (
-        "DATA_WAIT" if output["data_status"] == "DATA_WAIT"
-        else "READY" if direction in {"BULLISH", "BEARISH"} else "WAIT"
-    )
-    output["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
+    entry_direction = str(vertex_signal.get("entry_direction") or "").upper().strip()
+    if entry_direction not in {"BULLISH", "BEARISH"}:
+        entry_direction = ""
     source_key = str(vertex_signal.get("source_key") or "").strip()
-    if source_key:
-        output["data_key"] = source_key
-        output["bar_key"] = source_key
-        output["evaluated"] = True
-        output["duplicate_bar"] = False
-    else:
-        output["evaluated"] = False
-        output["duplicate_bar"] = False
-    output["reason"] = str(
+    data_status = str(vertex_signal.get("data_status") or "").upper().strip()
+    if not data_status:
+        data_status = "READY" if source_key else "DATA_WAIT"
+    entry_risk = (
+        dict(vertex_signal.get("entry_risk"))
+        if isinstance(vertex_signal.get("entry_risk"), dict) else {
+            "status": "WAIT", "allowed": False,
+            "reasons": ["VERTEX_ENTRY_RISK_MISSING"],
+        }
+    )
+    entry_risk_allowed = bool(
+        str(entry_risk.get("status") or "").upper() == "ALLOW"
+        and entry_risk.get("allowed")
+    )
+    last_confirmed = str(
+        vertex_signal.get("last_confirmed_direction")
+        or (vertex_signal.get("vertex") or {}).get("last_confirmed_direction")
+        or direction
+        or "WAIT"
+    ).upper().strip()
+    if last_confirmed not in {"BULLISH", "BEARISH"}:
+        last_confirmed = "WAIT"
+    ready_direction = direction in {"BULLISH", "BEARISH"}
+    status = (
+        "DATA_WAIT" if data_status == "DATA_WAIT" or not source_key
+        else "READY" if ready_direction
+        else "WAIT"
+    )
+    reason = str(
         vertex_signal.get("market_direction_reason")
         or vertex_signal.get("reason")
-        or "SOXL 1분봉 6개(좌4·우2) 역피봇 검출 및 종가 기준선 판정 대기"
+        or "SOXL 완료 1분봉 Vertex 구조 확정 대기"
     )
+    output.update({
+        "market": "USA",
+        "composite_reference": reference,
+        "vertex_detection": vertex_signal,
+        "direction_source": "VERTEX_DETECTION_V3",
+        "signal_authority": "OFFICIAL",
+        "observed_market_direction": direction,
+        "last_confirmed_direction": last_confirmed,
+        "data_status": data_status,
+        "direction": direction,
+        "market_direction": direction,
+        "final_trade_signal": direction,
+        "entry_direction": entry_direction,
+        "entry_allowed": bool(entry_direction and entry_risk_allowed),
+        "entry_risk": entry_risk,
+        "status": status,
+        "confidence": 100.0 if ready_direction else 0.0,
+        "score": (
+            100.0 if direction == "BULLISH"
+            else -100.0 if direction == "BEARISH"
+            else None
+        ),
+        "data_key": source_key,
+        "bar_key": source_key,
+        "evaluated": bool(source_key),
+        "duplicate_bar": False,
+        "structure_confirmed": bool(
+            vertex_signal.get("structure_confirmed")
+            and entry_direction in {"BULLISH", "BEARISH"}
+        ),
+        "reason": reason,
+    })
+    config = globals().get("LIVE_CONFIG")
+    if isinstance(config, dict):
+        config["TREND_DIRECTION"] = direction
+        config["FINAL_SIGNAL_DIRECTION"] = direction
     return output
-
 
 def _market_regime_usa_str_status_message(result, now_kst=None):
     """Render legacy STR diagnostics; the live ABCD path uses the shared status formatter."""
@@ -1526,6 +1581,15 @@ def _market_regime_status_message(
             "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
         ]
         if mode == "USA":
+            target_ticker = (
+                "SOXL" if direction == "BULLISH"
+                else "SOXS" if direction == "BEARISH" else "WAIT"
+            )
+            if direction in {"BULLISH", "BEARISH"}:
+                lines.append(
+                    f"• 공식 매수 대상: {target_ticker} BUY "
+                    "| BULLISH=SOXL · BEARISH=SOXS"
+                )
             lines.append("• ETF 신호등: 첫째=전일 종가 대비 시장방향 환산(역방향 보정 ETF는 반전) | 둘째=시장기여 점수 방향")
         lines.append("  - 시장방향 역방향 보정: VIXY·USO·UUP (IEF는 정방향)")
 
@@ -2122,7 +2186,7 @@ def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst)
 
 
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Publish canonical ABCD signal transitions for manual and automatic users."""
+    """Publish canonical Vertex signal transitions for manual and automatic users."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
@@ -2275,14 +2339,18 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         if isinstance(result.get("vertex_detection"), dict) else {}
     )
     kor_vertex_entry = str(kor_vertex_signal.get("entry_direction") or "").upper().strip()
-    if mode == "USA" and not is_usa_vertex_direction:
+    is_usa_score_direction = (
+        mode == "USA"
+        and direction_source == "USA_ETF_SCORE_V1"
+    )
+    if mode == "USA" and not (is_usa_vertex_direction or is_usa_score_direction):
         fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
             result, previous, source_key, now_kst
         )
 
     usa_consecutive_5m_sample = False
     usa_sample_bucket = None
-    if mode == "USA":
+    if mode == "USA" and not (is_usa_vertex_direction or is_usa_score_direction):
         sample_bucket_value = _safe_float(
             result.get("usa_timing_5m_bucket"), None
         )
@@ -2342,12 +2410,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         score_qualifies = is_usa_vertex_direction or (
             score is not None
             and (
-                (direction == "BULLISH" and score >= USA_TIMING_MIN_SCORE)
-                or (direction == "BEARISH" and score <= -USA_TIMING_MIN_SCORE)
+                (direction == "BULLISH" and score >= 10.0)
+                or (direction == "BEARISH" and score <= -10.0)
             )
         )
         usa_directional_ready = (
-            status == "READY"
+            status in {"READY", "PARTIAL"}
             and confidence >= 60.0
             and score_qualifies
         )
@@ -2449,6 +2517,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             candidate_count = 1
             required_samples = 1
             confirmation_text = "KODEX 200 완료 1분봉 V3 피봇 구조 확정"
+        elif mode == "USA" and is_usa_score_direction:
+            candidate_count = candidate_count + 1 if candidate == direction else 1
+            required_samples = USA_TIMING_CONFIRM_BARS
+            confirmation_text = (
+                "서로 다른 완료 6개 ETF 점수 표본 2개에서 같은 방향 연속 확인"
+            )
         elif mode == "USA":
             candidate_count = (
                 candidate_count + 1
@@ -2483,7 +2557,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             notifications[mode] = previous
             _market_regime_state_save()
             return bool(fast_sent)
-        action = "BUY" if direction == "BULLISH" else "SELL"
+        # Both USA directions are BUY signals for their mapped leveraged ETF:
+        # BULLISH -> SOXL BUY; BEARISH -> SOXS BUY. Any held opposite ETF is
+        # handled separately by the shared verified-flat reversal path.
+        action = (
+            "BUY" if mode == "USA" or direction == "BULLISH" else "SELL"
+        )
         if is_kor_vertex_direction:
             action = "BUY"
     else:
@@ -2605,11 +2684,17 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         if mode == "USA":
             confirmation_line = (
                 f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/"
+                f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 6개 ETF 점수 표본 기준)"
+                if is_usa_score_direction else
+                f"• 방향 확인: {direction} {USA_TIMING_CONFIRM_BARS}/"
                 f"{USA_TIMING_CONFIRM_BARS} 완료 (서로 다른 연속 완료 5분봉 기준)"
             )
+            target_ticker = (
+                "SOXL" if direction == "BULLISH"
+                else "SOXS" if direction == "BEARISH" else "WAIT"
+            )
             qualification_line = (
-                "• 확정 조건: READY · 합의도 60% 이상 · 총점 ±15 이상 · "
-                "SOXX 완료 5분봉"
+                f"• 공식 매수 대상: {target_ticker} BUY | 총점 방향 임계값 ±10 · 합의도 60% 이상"
             )
         else:
             confirmation_line = (
@@ -2786,7 +2871,7 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Announce WAIT after restart; only a fresh ABCD evaluation may restore direction."""
+    """Announce WAIT after restart; USA direction rebuilds from current six-ETF scores."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if (
@@ -2814,17 +2899,31 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
         else "CLOSED"
     )
-    guidance = (
-        "• 공식 방향 엔진: MARKET_REGIME_DETECTOR_V1 (A/B/C/D)\n"
-        "• A/B/C의 확정 진입 조건, 보정 데이터, 완료 5분봉 2회 확인을 모두 통과해야 🟢 BULLISH/🔴 BEARISH가 됩니다.\n"
-        "• D 위험/횡보, 데이터 부족, 보정 대기 또는 진입 조건 미충족은 🟡WAIT입니다.\n"
-    )
+    if mode == "USA":
+        symbol = "QQQ / SOXX / VIXY / USO / IEF / UUP"
+        guidance = (
+            "• 공식 방향 엔진: USA_ETF_SCORE_V1 (기존 6개 ETF 종합 점수)\n"
+            f"• 기준 데이터: {symbol} KIS 가격·완료봉\n"
+            "• ETF 기본 가중치: SOXX 40% · VIXY 25% · QQQ 20% · USO 5% · IEF 5% · UUP 5%\n"
+            "• 각 ETF 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%\n"
+            "• 총점 +10 이상 BULLISH=SOXL 매수, -10 이하 BEARISH=SOXS 매수, 중간 구간은 WAIT입니다.\n"
+            "• 데이터가 준비되면 점수 결과로 방향을 다시 계산합니다.\n"
+        )
+    else:
+        symbol = "KODEX 200 (069500)"
+        guidance = (
+            "• 공식 방향 엔진: VERTEX_DETECTION_V3\n"
+            f"• 기준 데이터: {symbol} 완료 1분봉만 사용\n"
+            "• 독립 BULLISH/BEARISH 피봇 엔진과 방향 교대 코디네이터로 판정합니다.\n"
+            "• 재시작 이전 봉과 저장된 피봇 이력은 방향 재구축에 사용하지 않습니다.\n"
+            "• 좌4(후보 포함)·우2 완료봉 및 종가 기준 반전/반등 확인 전에는 🟡WAIT입니다.\n"
+        )
     message = (
-        f"[{mode}] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 ABCD 방향 재계산 대기\n"
+        f"[{mode}] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 공식 방향 재계산 대기\n"
         "• 최종 매매신호: 🟡WAIT\n"
         f"{guidance}"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
-        "• 이전 STR/VERTEX 저장 방향은 공식 신호로 복원하지 않습니다.\n"
+        "• 이전 방향/피봇 스냅샷은 공식 신호로 복원하지 않습니다.\n"
         "• 🟡WAIT는 수동·자동 공통 공식 매매신호입니다. 신규 방향 진입은 대기합니다.\n"
         "• /auto OFF여도 신호 기준은 동일하며, /auto는 자동주문 실행 여부만 제어합니다."
     )
@@ -2850,7 +2949,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if isinstance(notifications, dict):
                 market_notice = notifications.setdefault(mode, {})
                 if isinstance(market_notice, dict):
-                    market_notice["last_abcd_notified_direction"] = "WAIT"
+                    market_notice["last_vertex_notified_direction"] = "WAIT"
                     _market_regime_state_save()
     except Exception as exc:
         log_event_keepalive(
@@ -2863,14 +2962,14 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
     log_to_file(
-        f"✅ [{mode}] 재시작 후 ABCD 공식 방향 🟡WAIT 안내 전송 "
-        "| 이전 STR/VERTEX 방향 복원 안 함"
+        f"✅ [{mode}] 재시작 후 공식 방향 🟡WAIT 안내 전송 "
+        + ("| 최신 6개 ETF 점수 계산 대기" if mode == "USA" else "| 재시작 이전 방향/피봇 스냅샷 재사용 안 함")
     )
     return True
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Publish the one canonical ABCD direction and persist the latest status."""
+    """Publish the one canonical Vertex direction and persist the latest status."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
@@ -2900,7 +2999,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     )
                     file_logger(
                         "[USA] [MARKET CONTEXT] [DIAGNOSTICS ONLY] "
-                        "6개 ETF 참고 정보 — 공식 ABCD 방향과 주문에 미반영\n"
+                        "6개 ETF 참고 정보 — 공식 Vertex 방향과 주문에 미반영\n"
                         + str(diagnostic_message or "")
                     )
                     live_config["_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
@@ -2917,7 +3016,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
 
         abcd = result.get("market_regime_abcd") if isinstance(result.get("market_regime_abcd"), dict) else {}
         session = get_usa_session(now_kst)
-        wait_reason = str(abcd.get("reason") or result.get("reason") or "MARKET REGIME ABCD 방향 대기")
+        wait_reason = str(result.get("reason") or "USA Vertex 방향 대기")
         status_key = (
             str(result.get("data_key") or result.get("bar_key") or abcd.get("source_key") or "").strip()
             or f"WAIT:{session}:{wait_reason.split('(')[0]}"
@@ -2931,9 +3030,14 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             state["notifications"] = notifications
         previous = notifications.get("USA")
         previous = previous if isinstance(previous, dict) else {}
-        if str(previous.get("usa_abcd_status_key") or "") == status_key:
+        prior_status_key = (
+            previous.get("usa_score_status_key")
+            or previous.get("usa_vertex_status_key")
+            or ""
+        )
+        if str(prior_status_key) == status_key:
             return False
-        previous["usa_abcd_status_key"] = status_key
+        previous["usa_score_status_key"] = status_key
         notifications["USA"] = previous
         _market_regime_state_save()
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
@@ -2959,13 +3063,13 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 if not _market_regime_state_save():
                     log_event_keepalive(
                         "USA_LAST_STATUS_SNAPSHOT_SAVE_FAILED",
-                        "⚠️ [USA] 마지막 ABCD 공식 상태 메시지 저장 실패",
+                        "⚠️ [USA] 마지막 6개 ETF 점수 공식 상태 메시지 저장 실패",
                         interval_sec=300,
                     )
         except Exception as exc:
             log_event_keepalive(
                 "USA_LAST_STATUS_SNAPSHOT_SAVE_ERROR",
-                "⚠️ [USA] 마지막 ABCD 공식 상태 메시지 저장 오류 "
+                "⚠️ [USA] 마지막 6개 ETF 점수 공식 상태 메시지 저장 오류 "
                 f"| {type(exc).__name__}: {str(exc)[:120]}",
                 interval_sec=300,
             )
@@ -3543,16 +3647,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     structure_immediate = bool(
         (
             mode == "USA"
-            and str(result.get("direction_source") or "") in {
-                MARKET_REGIME_ABCD_ID, USA_STEADY_TREND_REVERSAL_V1_ID,
-                USA_RAPID_MOVE_V1_ID,
-            }
+            and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
         )
         or (
             mode == "KOR"
-            and str(result.get("direction_source") or "") in {
-                MARKET_REGIME_ABCD_ID, "VERTEX_DETECTION_V3",
-            }
+            and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
         )
     ) and bool(result.get("structure_confirmed"))
 
@@ -3664,6 +3763,14 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
+        if (
+            str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
+            and not structure_immediate
+        ):
+            # A completed SELL/CASH_WAIT does not turn a persistent Vertex
+            # direction into a new BUY. Wait for a later accepted pivot/rapid event.
+            _market_regime_state_save()
+            return False
 
         # A renewed non-neutral target breaks any pending neutral sequence.
         market_state["candidate_direction"] = ""
@@ -3686,6 +3793,16 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         return _market_regime_try_buy(
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
+
+    # A persistent Vertex direction is status context, never a new trade.
+    # Only a newly accepted pivot/rapid event may initiate or reverse a position.
+    if (
+        str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
+        and not structure_immediate
+    ):
+        market_state["last_direction"] = direction
+        _market_regime_state_save()
+        return False
 
     # READY or consensus-qualified PARTIAL samples may participate in decisions.
     if not scoreable_status:
@@ -4675,15 +4792,14 @@ def _market_regime_kor_result(now_kst, market):
     vertex_signal = _market_regime_kor_vertex_detection_snapshot(
         domestic, now_kst=now_kst
     )
-    # Legacy KOR Vertex and STR snapshots remain diagnostic only. The
-    # official direction is overwritten by Market Regime ABCD after this
-    # reference calculation returns.
+    # The KOR composite score and STR observer remain reference diagnostics.
+    # VERTEX_DETECTION_V3 below supplies the official KODEX 200 direction.
     try:
         kor_str_observation = _market_regime_kor_str_observer_snapshot(
             domestic, now_kst=now_kst
         )
     except Exception as observer_exc:
-        # The diagnostic observer must never impair the official ABCD path.
+        # The diagnostic observer must never impair the official Vertex path.
         kor_str_observation = {
             "engine": "STEADY_TREND_REVERSAL_KOR_V1",
             "status": "DATA_WAIT",
@@ -4720,6 +4836,15 @@ def _market_regime_kor_result(now_kst, market):
     result["evaluated"] = bool(source_key)
     result["duplicate_bar"] = False
     result["structure_confirmed"] = bool(vertex_signal.get("structure_confirmed"))
+    result["market_direction"] = result["direction"]
+    result["final_trade_signal"] = result["direction"]
+    result["entry_direction"] = str(vertex_signal.get("entry_direction") or "").upper().strip()
+    result["entry_allowed"] = bool(result["entry_direction"] in {"BULLISH", "BEARISH"})
+    result["signal_authority"] = "OFFICIAL"
+    config = globals().get("LIVE_CONFIG")
+    if isinstance(config, dict):
+        config["TREND_DIRECTION"] = result["direction"]
+        config["FINAL_SIGNAL_DIRECTION"] = result["direction"]
     result["reason"] = str(
         vertex_signal.get("market_direction_reason")
         or vertex_signal.get("reason")
@@ -5303,25 +5428,15 @@ def _market_regime_abcd_direction_result(result):
 
 
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Publish and route the canonical ABCD direction; D owns rapid/sideways entry blocks."""
+    """Publish and route the KODEX 200 VERTEX_DETECTION_V3 official direction."""
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("KOR"):
         return None
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
+    # _market_regime_kor_result already maps the completed KODEX 200 1m
+    # Vertex result into the canonical direction contract. ABCD is not called.
     result = _market_regime_kor_result(now_kst, market)
-    if isinstance(result, dict):
-        abcd_observer = globals().get("_market_regime_abcd_observe")
-        if callable(abcd_observer):
-            try:
-                result["market_regime_abcd"] = abcd_observer(
-                    "KOR", now_kst=now_kst, publish_to_sheet=True,
-                )
-            except Exception as exc:
-                logger = globals().get("log_to_file")
-                if callable(logger):
-                    logger(f"[MARKET REGIME ABCD] KOR official evaluation error: {type(exc).__name__}: {str(exc)[:120]}")
-        result = _market_regime_abcd_direction_result(result)
     warning = result.pop("_kor_crash_warning", None) if isinstance(result, dict) else None
     publisher = globals().get("_kor_crash_warning_publish")
     if isinstance(warning, dict) and callable(publisher):
@@ -7408,10 +7523,10 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         soxl_price=price,
         source_key=source_key,
         min_pivot_reversal_pct=_safe_float(
-            live_config.get("USA_VERTEX_REVERSAL_PERCENT", live_config.get("VERTEX_REVERSAL_PERCENT")), 0.25
+            live_config.get("KOR_VERTEX_REVERSAL_PERCENT"), 0.18
         ),
         min_direction_change_pct=_safe_float(
-            live_config.get("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.20
+            live_config.get("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.15
         ),
         bullish_state=bullish_engine_state,
         bearish_state=bearish_engine_state,
@@ -7461,12 +7576,32 @@ def _market_regime_usa_vertex_detection_snapshot(snapshot, now_kst=None):
         or direction_signal.get("reason")
         or "1분봉 역피봇 대기"
     )
+    entry_risk = {
+        "status": "NOT_EVALUATED",
+        "allowed": False,
+        "reasons": ["VERTEX_DIRECTION_NOT_CONFIRMED"],
+    }
+    if direction in {"BULLISH", "BEARISH"}:
+        try:
+            evaluated_risk = evaluate_usa_entry_risk(
+                bars_1m, direction, now_ts=now_ts,
+            )
+            if isinstance(evaluated_risk, dict):
+                entry_risk = dict(evaluated_risk)
+        except Exception as risk_exc:
+            entry_risk = {
+                "status": "WAIT",
+                "allowed": False,
+                "reasons": [f"VERTEX_ENTRY_RISK_ERROR:{type(risk_exc).__name__}"],
+            }
     direction_signal.update({
         "ready": direction in {"BULLISH", "BEARISH"},
         "market_direction": direction,
         "last_confirmed_direction": vertex["last_confirmed_direction"],
         "market_direction_reason": reason,
         "entry_direction": str(direction_signal.get("entry_direction") or ""),
+        "data_status": "READY",
+        "entry_risk": entry_risk,
         "source_key": source_key,
         "session": session,
         "cycle_key": str(cycle_key),
@@ -8779,19 +8914,6 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
-    abcd_evaluator = globals().get("_market_regime_abcd_observe")
-    if callable(abcd_evaluator):
-        try:
-            result["market_regime_abcd"] = abcd_evaluator(
-                "USA", now_kst=now_kst, publish_to_sheet=False,
-            )
-        except Exception as exc:
-            logger = globals().get("log_to_file")
-            if callable(logger):
-                logger(
-                    f"[MARKET REGIME ABCD] USA official evaluation error: "
-                    f"{type(exc).__name__}: {str(exc)[:120]}"
-                )
     timing_5m_alignment = _market_regime_usa_timing_5m_alignment(
         snapshot, now_ts=now_kst.timestamp()
     )
@@ -8807,32 +8929,6 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
 
-    # STR/PROB remains an isolated diagnostic only. It cannot create a trade
-    # contract or feed the official direction/order path.
-    strategy_observation = _market_regime_usa_steady_trend_reversal_snapshot(
-        snapshot,
-        now_kst=now_kst,
-        allow_trade_signals=False,
-    )
-    result["usa_strategy_signal"] = None
-    result["usa_str_observation"] = strategy_observation
-    result["_usa_strategy_selector"] = "MARKET_REGIME_ABCD"
-    result["_usa_strategy_observation_only"] = True
-    observer_logger = globals().get("log_to_file")
-    if callable(observer_logger):
-        str_data = strategy_observation if isinstance(strategy_observation, dict) else {}
-        probability = str_data.get("probability") if isinstance(str_data.get("probability"), dict) else {}
-        probabilities = probability.get("probabilities") if isinstance(probability.get("probabilities"), dict) else {}
-        observer_logger(
-            "👁️ [USA] [STR+PROB DIAGNOSTIC ONLY] "
-            f"| OBSERVED_TREND={str_data.get('observed_direction') or 'WAIT'} "
-            f"| PROB={probability.get('status') or 'DATA_WAIT'} "
-            f"UP={probabilities.get('up', '-')}% "
-            f"FLAT={probabilities.get('flat', '-')}% "
-            f"DOWN={probabilities.get('down', '-')}% "
-            f"| OFFICIAL_DIRECTION=MARKET_REGIME_ABCD "
-            f"| reason={str(str_data.get('reason') or '')[:140]}"
-        )
     score_elapsed = time.perf_counter() - score_started
 
     # Compare the AI candidate in parallel only. The baseline result above
@@ -8898,63 +8994,125 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
-    result = _market_regime_abcd_direction_result(result)
-    abcd_result = result.get("market_regime_abcd")
-    sheet_writer = globals().get("log_market_regime_abcd_to_sheet")
-    if isinstance(abcd_result, dict) and callable(sheet_writer):
-        try:
-            sheet_writer(abcd_result, now_kst=now_kst)
-        except Exception as exc:
-            logger = globals().get("log_to_file")
-            if callable(logger):
-                logger(
-                    "⚠️ [TRADING_SHEET][ABCD] USA official-signal publisher error: "
-                    f"{type(exc).__name__}: {str(exc)[:160]}"
-                )
+    # USA official direction is the existing six-ETF Decision Engine score.
+    # This is the sole source for display, notification, position management,
+    # and order routing: +10 BULLISH -> SOXL BUY; -10 BEARISH -> SOXS BUY.
+    score_engine_direction = str(
+        result.get("direction") or "WAIT"
+    ).upper().strip()
+    # The scorer's internal NEUTRAL band is the public WAIT signal. Keep one
+    # canonical direction contract for logs, worksheet, notifications and orders.
+    score_direction = (
+        "WAIT" if score_engine_direction in {"NEUTRAL", "WAIT"}
+        else score_engine_direction
+    )
+    result["score_engine_direction"] = score_engine_direction
+    result["direction"] = score_direction
+    score_status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    score_confidence = _safe_float(result.get("confidence"), 0.0)
+    scoreable_direction = (
+        score_status in {"READY", "PARTIAL"}
+        and score_confidence >= 60.0
+        and score_direction in {"BULLISH", "BEARISH"}
+    )
+    score_timestamps = [
+        _safe_float((snapshot.get(key) or {}).get("timestamp"), 0.0)
+        for key in USA_ETF_INPUT_KEYS
+        if isinstance(snapshot.get(key), dict)
+    ]
+    score_timestamp = max(score_timestamps, default=0.0)
+    scorer_data_key = str(result.get("data_key") or completed_bar_key or "").strip()
+    score_source_key = (
+        f"USA_ETF_SCORE_V1:{int(score_timestamp)}:{scorer_data_key}"
+        if score_timestamp > 0.0
+        else f"USA_ETF_SCORE_V1:{scorer_data_key}"
+    )
+    result["direction_source"] = "USA_ETF_SCORE_V1"
+    result["final_trade_signal"] = (
+        score_direction if score_direction in {"BULLISH", "BEARISH"} else "WAIT"
+    )
+    result["scorer_data_key"] = scorer_data_key
+    result["data_key"] = score_source_key
+    result["score_model"] = {
+        "etf_weights": {
+            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+        },
+        "trend_weight_pct": 60.0,
+        "momentum_weight_pct": 40.0,
+        "bullish_threshold": 10.0,
+        "bearish_threshold": -10.0,
+    }
+
     publish_started = time.perf_counter()
-    # USA flash-crash remains a warning/new-entry guard; it never changes
-    # ABCD's official BULLISH/BEARISH/WAIT signal or orders by itself.
+    # Flash-crash is retained only as an independent new-entry/position guard;
+    # it cannot override the single six-ETF score direction.
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
 
     apply_started = time.perf_counter()
-    abcd_source_key = str(
-        (abcd_result or {}).get("source_key") if isinstance(abcd_result, dict)
-        else result.get("data_key") or ""
-    ).strip()
     _market_regime_usa_reconcile_position_state(
-        now_kst=now_kst,
-        source_key=abcd_source_key,
+        now_kst=now_kst, source_key=score_source_key,
     )
-    # Route the same canonical ABCD signal used by logs/sheets into the common
-    # position/entry/flip engine. Existing KIS, AUTO, session, balance and risk
-    # gates remain downstream and unchanged.
     market_date = _market_regime_local_clock("USA", now_kst)[2]
     usa_market_state = _market_regime_market_state("USA", market_date)
     if isinstance(usa_market_state, dict):
-        final_direction = str(result.get("final_trade_signal") or "WAIT").upper().strip()
+        # Retire pre-score strategy latches once while preserving actual holdings,
+        # broker orders, verified-exit state, and risk guards. Do not clear the
+        # score engine's own two-sample confirmation counter on later ticks.
         usa_market_state.pop("usa_active_entry_context", None)
-        if final_direction in {"BULLISH", "BEARISH"} and isinstance(abcd_result, dict):
-            risk = abcd_result.get("entry_risk")
-            risk = dict(risk) if isinstance(risk, dict) else {
-                "status": "WAIT", "allowed": False,
-                "reasons": ["ABCD_USA_ENTRY_RISK_MISSING"],
-            }
+        if str(usa_market_state.get("usa_official_direction_source") or "") != "USA_ETF_SCORE_V1":
+            usa_market_state.pop("pending_flip_direction", None)
+            usa_market_state.pop("pending_flip_reason", None)
+            usa_market_state.pop("pending_initial_direction", None)
+            usa_market_state["candidate_direction"] = ""
+            usa_market_state["candidate_count"] = 0
+            usa_market_state["usa_official_direction_source"] = "USA_ETF_SCORE_V1"
+
+        if scoreable_direction and score_timestamp > 0.0:
+            try:
+                soxl_bar_reader = globals().get("_symbol_market_db_get_bars")
+                if not callable(soxl_bar_reader):
+                    raise RuntimeError("SOXL KIS completed-bar reader unavailable")
+                soxl_bars = soxl_bar_reader(
+                    "SOXL", 1, max_bars=1600,
+                    now_ts=now_kst.timestamp(), cycle_key=None,
+                )
+                entry_risk = evaluate_usa_entry_risk(
+                    soxl_bars, score_direction, now_ts=now_kst.timestamp(),
+                )
+            except Exception as risk_exc:
+                entry_risk = {
+                    "status": "WAIT", "allowed": False,
+                    "risk_score": 100,
+                    "reasons": [
+                        f"SCORE_ENTRY_RISK_ERROR:{type(risk_exc).__name__}"
+                    ],
+                }
             signal_key = (
-                f"{abcd_source_key}:{str(abcd_result.get('selected_strategy') or 'D')}:"
-                f"{final_direction}"
+                f"{score_source_key}:{score_direction}"
             )
-            signal_timestamp = _safe_float(
-                abcd_result.get("latest_1m_timestamp"), 0.0
-            ) or usa_source_timestamp(abcd_source_key)
             usa_market_state["usa_active_entry_context"] = {
-                "direction": final_direction,
+                "direction": score_direction,
                 "signal_key": signal_key,
-                "source_key": abcd_source_key,
-                "signal_timestamp": signal_timestamp,
-                "entry_risk": risk,
+                "source_key": score_source_key,
+                "signal_timestamp": score_timestamp,
+                "entry_risk": dict(entry_risk),
             }
+            if (
+                str(entry_risk.get("status") or "").upper() != "ALLOW"
+                or not bool(entry_risk.get("allowed"))
+            ):
+                risk_logger = globals().get("log_event_keepalive")
+                if callable(risk_logger):
+                    risk_logger(
+                        "USA_SCORE_ENTRY_RISK_WAIT",
+                        "🛡️ [USA ETF SCORE] 방향은 확정됐지만 SOXL 완료 1분봉 진입위험 확인 전 매수 보류 "
+                        f"| direction={score_direction} | risk={entry_risk.get('status') or 'WAIT'} "
+                        f"| reasons={','.join(str(x) for x in (entry_risk.get('reasons') or [])[:4])}",
+                        interval_sec=60,
+                    )
         try:
             if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
                 _market_regime_apply_direction("USA", result, now_kst=now_kst)
@@ -8997,17 +9155,15 @@ def usa_market_regime_thread():
         "| 분석시간=24시간 (00:00~24:00 KST) "
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
-        "| 추세필터=완료 5분봉 구조 "
-        "| AUTO=/auto 단일 스위치 (기본 OFF) | USA 공식 방향=MARKET_REGIME_ABCD_V1 "
-        "| ABCD=A 추세/B 변동성/C 거래량 돌파/D 급변·횡보 NO TRADE "
-        "| STR+PROB 및 Vertex=진단 전용, 공식 방향·주문 연결 안 함 "
-        "| USA 방향 전환=SELL→실제 잔고 0 확인→CASH_WAIT→새 진입신호 대기 "
-        "| 6개 ETF 점수=참고용 진단 "
+        "| 공식 방향=USA 6개 ETF 종합 점수 (QQQ/SOXX/VIXY/USO/IEF/UUP) "
+        "| 추세 60% + 확인 모멘텀 40% | +10 BULLISH=SOXL BUY, -10 BEARISH=SOXS BUY "
+        "| USA Vertex/STR/PROB/ABCD는 공식 방향을 덮어쓰지 않음 "
+        "| AUTO=/auto 단일 스위치 (기본 OFF) "
+        "| USA 반전=기존 ETF SELL→KIS 잔고 0 확인→CASH_WAIT→새 점수 방향 ETF BUY "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
     last_window_active = None
-    last_vertex_signal = None
     while True:
         try:
             now_kst = _as_kst_datetime()
@@ -9028,10 +9184,6 @@ def usa_market_regime_thread():
                     force_fetch=False,
                     allow_fetch=True,
                 )
-                if isinstance(tick_result, dict):
-                    candidate_signal = tick_result.get("usa_strategy_signal")
-                    if isinstance(candidate_signal, dict):
-                        last_vertex_signal = candidate_signal
                 last_minute_key = minute_key
 
             time.sleep(1.0)

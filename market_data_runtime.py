@@ -1446,7 +1446,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             cycle_key=row_cycle or state_cycle_key,
                             fetched_at=now_ts,
                             max_rows=(
-                                25000 if ticker == "SOXX" and interval_minutes == 1
+                                25000
+                                if ticker in {"SOXX", "SOXL"} and interval_minutes == 1
                                 else None
                             ),
                         )

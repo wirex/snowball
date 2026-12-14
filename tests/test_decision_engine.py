@@ -100,8 +100,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         })
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
         self.assertEqual(SIMPLE_US_WEIGHTS, {
-            "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
-            "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
         })
 
 
@@ -299,15 +299,15 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertAlmostEqual(TREND_WEIGHT, 0.60)
         self.assertAlmostEqual(MOMENTUM_WEIGHT, 0.40)
-        self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 35.0)
+        self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 40.0)
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
 
     def test_live_usa_direction_uses_all_six_etfs_without_structure_score_gate(self):
         from forecast_engine import USA_DIRECTION_WEIGHTS, score_market_forecast
 
         self.assertEqual(USA_DIRECTION_WEIGHTS, {
-            "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
-            "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
         })
         self.assertAlmostEqual(sum(USA_DIRECTION_WEIGHTS.values()), 100.0)
 
@@ -426,8 +426,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         adaptive_profile = {
             "etf_weights": {
-                "QQQ": 26.0, "SOXX": 36.0, "VIXY": 14.0,
-                "USO": 6.0, "IEF": 9.0, "UUP": 9.0,
+                "SOXX": 42.0, "VIXY": 24.0, "QQQ": 21.0,
+                "USO": 4.0, "IEF": 4.0, "UUP": 5.0,
             },
             "trend_momentum_weights": {"trend": 55.0, "momentum": 45.0},
             "momentum_horizon_weights": {"1m": 25.0, "5m": 45.0, "15m": 30.0},
@@ -748,8 +748,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["factor_weights"], SIMPLE_US_WEIGHTS)
-        self.assertEqual(result["effective_factor_weights"]["QQQ"], 25.0)
-        self.assertEqual(result["effective_factor_weights"]["SOXX"], 35.0)
+        self.assertEqual(result["effective_factor_weights"]["QQQ"], 20.0)
+        self.assertEqual(result["effective_factor_weights"]["SOXX"], 40.0)
         self.assertIsNotNone(result["component_scores"]["VIXY"])
 
     def test_usa_quote_age_does_not_change_score_or_consensus(self):
@@ -807,7 +807,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIsNotNone(result["component_scores"]["VIXY"])
         self.assertAlmostEqual(row["trend_quality_factor"], 1.0)
         self.assertAlmostEqual(row["signal_quality_factor"], 1.0)
-        self.assertAlmostEqual(result["effective_factor_weights"]["VIXY"], 15.0)
+        self.assertAlmostEqual(result["effective_factor_weights"]["VIXY"], 25.0)
         self.assertNotIn("trend_freshness_factor", row)
 
     def test_vixy_sparse_r2_quality_remains_independent_of_age(self):
@@ -838,7 +838,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(result["component_scores"]["VIXY"], 2.4, places=2)
         self.assertAlmostEqual(row["effective_score"], row["raw_score"])
         self.assertAlmostEqual(
-            result["effective_factor_weights"]["VIXY"], 15.0 * 0.46, places=2
+            result["effective_factor_weights"]["VIXY"], 25.0 * 0.46, places=2
         )
 
     def test_vixy_old_trend_without_current_momentum_remains_a_core_signal(self):
@@ -901,7 +901,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(result["component_scores"]["VIXY"], expected, places=2)
         self.assertAlmostEqual(row["signal_quality_factor"], 0.40)
         self.assertAlmostEqual(
-            result["effective_factor_weights"]["VIXY"], 15.0 * 0.40, places=2
+            result["effective_factor_weights"]["VIXY"], 25.0 * 0.40, places=2
         )
 
     def test_all_directional_usa_etfs_use_latest_momentum_when_trend_is_unavailable(self):
@@ -1188,13 +1188,13 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIsNotNone(result["component_scores"]["SOXX"])
         self.assertAlmostEqual(result["factor_rows"]["QQQ"]["trend_score"], 40.0)
         self.assertAlmostEqual(
-            result["effective_factor_weights"]["QQQ"], 25.0, places=2
+            result["effective_factor_weights"]["QQQ"], 20.0, places=2
         )
         self.assertEqual(
             result["factor_rows"]["SOXX"]["momentum_fallback"], "MOMENTUM_ONLY"
         )
         self.assertAlmostEqual(
-            result["effective_factor_weights"]["SOXX"], 14.0, places=2
+            result["effective_factor_weights"]["SOXX"], 16.0, places=2
         )
         self.assertIn("직전 REGULAR", result["reason"])
         self.assertIn("DAY 초기 추세 미확정", result["reason"])

@@ -1,4 +1,4 @@
-"""USA STR V1.1 authority and KOR VERTEX V3 isolation tests."""
+"""KOR Vertex and USA six-ETF score official direction tests."""
 import unittest
 from pathlib import Path
 
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STR_ID = "STEADY_TREND_REVERSAL_V1"
 
 
-class UsaStrOfficialRuntimeTests(unittest.TestCase):
+class UsaScoreOfficialRuntimeTests(unittest.TestCase):
     def test_str_diagnostic_handles_missing_pending_event_during_wait(self):
         observation = {"reason": "STR V1.1 방향 진입 신호 대기"}
         self.assertEqual(
@@ -29,7 +29,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
             ),
             "STR V1.1 confirmed signal",
         )
-    def test_str_is_installed_as_official_usa_runtime(self):
+    def test_legacy_strategy_helpers_remain_installed_but_are_not_official(self):
         installed = install_market_regime_runtime({})
         for name in (
             "_market_regime_usa_steady_trend_reversal_snapshot",
@@ -44,19 +44,23 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
             self.assertTrue(callable(installed.get(name)), name)
         self.assertEqual(installed["USA_STEADY_TREND_REVERSAL_V1_ID"], STR_ID)
 
-    def test_usa_tick_uses_abcd_and_keeps_str_as_diagnostic_only(self):
+    def test_usa_tick_uses_only_the_six_etf_score_as_official_direction(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_tick(")
         end = runtime.index("\ndef usa_market_regime_thread(", start)
         tick = runtime[start:end]
-        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
-        self.assertIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
-        self.assertIn("allow_trade_signals=False", tick)
-        self.assertIn('result["usa_strategy_signal"] = None', tick)
+        self.assertIn("DECISION_ENGINE.evaluate_minute(", tick)
+        self.assertIn('result["direction_source"] = "USA_ETF_SCORE_V1"', tick)
+        self.assertIn("evaluate_usa_entry_risk(", tick)
+        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
+        self.assertNotIn("_market_regime_usa_vertex_direction_result(result)", tick)
+        self.assertNotIn("_market_regime_abcd_observe(", tick)
+        self.assertNotIn("_market_regime_abcd_direction_result(result)", tick)
+        self.assertNotIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
-        self.assertNotIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
+        self.assertIn("-10 BEARISH -> SOXS BUY", tick)
 
-    def test_str_snapshot_uses_completed_soxl_bars_and_persists_pending_events(self):
+    def test_legacy_str_snapshot_remains_separate_from_official_score_flow(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_steady_trend_reversal_snapshot(")
         end = runtime.index("\ndef _market_regime_usa_steady_trend_reversal_direction_result(", start)
@@ -81,7 +85,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('"STR_FAILED_REBOUND"', bridge)
         self.assertIn('"STR_PULLBACK_BREAKOUT"', bridge)
 
-    def test_usa_order_adapter_fails_closed_for_retired_vertex_contracts(self):
+    def test_retired_strategy_order_adapters_remain_separate_from_score_orders(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_apply_usa_strategy_signal(")
         end = runtime.index("\ndef _market_regime_apply_usa_vertex_detection(", start)
@@ -102,7 +106,7 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         self.assertIn("SELL", adapter)
         self.assertIn("BUY", adapter)
 
-    def test_kor_and_usa_share_abcd_official_direction_authority(self):
+    def test_kor_vertex_and_usa_score_are_separate_official_direction_authorities(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         kor_start = runtime.index("def _market_regime_kor_tick(")
         kor_end = runtime.index("def _market_regime_usa_flash_crash_snapshot(", kor_start)
@@ -110,12 +114,18 @@ class UsaStrOfficialRuntimeTests(unittest.TestCase):
         usa_start = runtime.index("def _market_regime_usa_tick(")
         usa_end = runtime.index("def usa_market_regime_thread(", usa_start)
         usa_tick = runtime[usa_start:usa_end]
-        self.assertIn("_market_regime_abcd_observe", kor_tick)
-        self.assertIn("_market_regime_abcd_direction_result(result)", kor_tick)
+        self.assertIn("_market_regime_kor_result(now_kst, market)", kor_tick)
+        self.assertNotIn("_market_regime_abcd_observe(", kor_tick)
+        self.assertNotIn("_market_regime_abcd_direction_result(result)", kor_tick)
         self.assertIn('_market_regime_apply_direction("KOR", result', kor_tick)
-        self.assertIn("_market_regime_abcd_direction_result(result)", usa_tick)
+        self.assertIn("DECISION_ENGINE.evaluate_minute(", usa_tick)
+        self.assertIn('result["direction_source"] = "USA_ETF_SCORE_V1"', usa_tick)
+        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
+        self.assertNotIn("_market_regime_usa_vertex_direction_result(result)", usa_tick)
+        self.assertNotIn("_market_regime_abcd_observe(", usa_tick)
         self.assertIn('_market_regime_apply_direction("USA", result', usa_tick)
-        self.assertIn("MARKET_REGIME_ABCD_ID", runtime)
+        self.assertIn('live_config.get("KOR_VERTEX_REVERSAL_PERCENT"), 0.18', runtime)
+        self.assertIn('live_config.get("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.15', runtime)
 
 
 if __name__ == "__main__":

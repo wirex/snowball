@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.14.19
+# Version: 12.15.03
+# 12.15.03: Adjust official USA six-ETF weights to SOXX 40%, VIXY 25%, QQQ 20%, USO/IEF/UUP 5% each.
+# 12.15.01: Make shared KOR/USA VERTEX_DETECTION_V3 the sole official direction source; ignore ABCD/STR direction paths.
 # 12.14.19: Seed a separate 60+ session calibration store; keep live KIS bars as the only A/B/C signal input.
 # 12.14.18: Align the first ETF price light with the existing market-impact inversion map (VIXY/USO/UUP); IEF remains direct.
 # 12.14.16: Apply shared green/red/yellow lights to every displayed BULLISH/BEARISH/WAIT label; keep canonical machine signals unchanged.
@@ -13,6 +15,7 @@ are installed from focused runtime modules.
 # 12.14.09: Log ABCD detected regime direction separately from entry-qualified direction.
 # 12.14.08: Require valid live KIS Bid1/Ask1 for USA BUY; block stale-price fallback.
 # 12.14.07: Discard stale USA Vertex exit latches before AUTO can replay retired-strategy sells.
+# 12.15.02: Restore USA official direction to the six-ETF weighted score; BEARISH routes to SOXS BUY after verified-flat and entry-risk gates.
 # 12.14.06: Use SOXL for USA Market Regime ABCD; publish active trend direction separately from observe-only entry gates.
 # 12.14.05: Split logging/Telegram/Sheets, KIS, risk, guard, and session runtimes into modules.
 # 12.14.04: Remove unreachable legacy observers and the unused market-time gate.
@@ -208,7 +211,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.14.19"
+VERSION = "12.15.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -643,11 +646,11 @@ LIVE_CONFIG = {
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
-    "VERTEX_REVERSAL_PERCENT": 0.25,  # Legacy SETTING alias for USA_VERTEX_REVERSAL_PERCENT
+    "VERTEX_REVERSAL_PERCENT": 0.18,  # Shared KOR/USA Vertex reversal setting
     "KOR_VERTEX_REVERSAL_PERCENT": 0.18,
     "KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15,
-    "USA_VERTEX_REVERSAL_PERCENT": 0.25,
-    "USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.20,
+    "USA_VERTEX_REVERSAL_PERCENT": 0.18,
+    "USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15,
     "KOR_VERTEX_BULLISH_ENABLED": True,
     "KOR_VERTEX_BEARISH_ENABLED": True,
     "USA_VERTEX_BULLISH_ENABLED": True,
@@ -1072,7 +1075,7 @@ LIVE_CONFIG = {
     # 10.01.12: 이벤트 keepalive 기본 간격.
     "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
     "OBSERVATION_MODE": OBSERVATION_MODE, # Shared KIS gate: enabled only by /auto on
-    "AUTO_ENABLED": False,  # /auto: shared KIS gate and USA STR+PROB authorization
+    "AUTO_ENABLED": False,  # /auto: shared KIS gate for KOR Vertex and USA six-ETF score orders
     # ==============================================================
     # 구버전 저장 상태 및 현재 방향 메타데이터와의 호환을 위한 필드.
     # 현재 방향 및 주문 결정은 TREND_DIRECTION / FINAL_SIGNAL_DIRECTION이 담당한다.
@@ -1233,8 +1236,8 @@ def _clear_directional_display_memory(mode):
 def is_observation_mode() -> bool:
     """Return whether the single shared /auto KIS authorization gate is OFF.
 
-    USA STR+PROB uses this same explicit switch. KOR keeps its existing
-    strategy, but no background broker request is authorized until /auto on.
+    USA six-ETF score signals use this same explicit switch. KOR keeps its
+    existing strategy, but no background broker request is authorized until /auto on.
     Explicit Telegram manual orders continue to use their separate scoped gate.
     """
     config = globals().get("LIVE_CONFIG")
@@ -1819,13 +1822,13 @@ def sync_sheet_settings():
                     interval_sec=300,
                 )
 
-        # 12.12.10: VERTEX_DETECTION_V3.1 per-market pivot/reversal thresholds.
-        # Legacy VERTEX_REVERSAL_PERCENT remains an alias for the USA reversal setting.
+        # 12.15.01: USA VERTEX_DETECTION_V3 uses the same KOR reversal/direction thresholds.
+        # Legacy USA worksheet keys remain accepted for backward compatibility.
         _vertex_numeric_settings = (
             ("KOR_VERTEX_REVERSAL_PERCENT", 0.18),
             ("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.15),
-            ("USA_VERTEX_REVERSAL_PERCENT", 0.25),
-            ("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.20),
+            ("USA_VERTEX_REVERSAL_PERCENT", 0.18),
+            ("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.15),
         )
         for _vertex_key, _vertex_default in _vertex_numeric_settings:
             _raw_vertex_value = row.get(_vertex_key)
@@ -1855,10 +1858,11 @@ def sync_sheet_settings():
                     _raw_legacy_vertex_reversal, float("nan")
                 )
                 if math.isfinite(_legacy_vertex_reversal) and 0.05 <= _legacy_vertex_reversal <= 5.0:
-                    # 0.30% was the prior release default, not an explicit V3.1
-                    # tuning override. Migrate that default to the agreed 0.25%.
+                    # The legacy default is not a user tuning override. Normalize it to
+                    # the shared KOR/USA reversal default; the live USA detector
+                    # always reads KOR_VERTEX_REVERSAL_PERCENT for parity.
                     _migrated_usa_reversal = (
-                        0.25 if abs(_legacy_vertex_reversal - 0.30) < 1e-9
+                        0.18 if abs(_legacy_vertex_reversal - 0.30) < 1e-9
                         else float(_legacy_vertex_reversal)
                     )
                     LIVE_CONFIG["VERTEX_REVERSAL_PERCENT"] = _migrated_usa_reversal
@@ -5864,8 +5868,8 @@ if __name__ == "__main__":
     # After restart, independently restore the last saved direction/structure
     # for every market enabled by the current KOR/USA selection. In AUTO +
     # dual-monitor mode this includes both markets; explicit KOR/USA remains
-    # single-market. USA restores the last SOXL Vertex Detection V3 direction
-    # for status display; fresh direction is confirmed from completed 1m pivots.
+    # single-market. USA reconstructs its official direction from current six-ETF
+    # KIS scores; KOR continues to use KODEX 200 Vertex completed 1m bars.
     # The notice is informational and never submits an order.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
@@ -5881,14 +5885,13 @@ if __name__ == "__main__":
         f"| pending={','.join(sorted(LIVE_CONFIG['_STARTUP_DIRECTION_NOTICE_PENDING'])) or '-'}"
     )
     log_to_file(
-        f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: one /auto on/off switch authorizes the shared KIS gate; USA uses STR V1.1 plus SOXL-only PROB 1/3/5/10-minute probabilities, while KOR retains VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
-        "USA STR uses completed 5m EMA5/EMA13 trend, slope/efficiency plus completed 1m EMA9 pullback-breakout and failed-rebound rules; PROB is trained chronologically on completed SOXL candles only and gates new entries. "
-        "SOXX sub-minute lead/latency is not used; the six-ETF score is diagnostic only. "
-        "KOR retains independent VERTEX V3 split engines and alternation coordinator. "
-        "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
-        "Both markets retain AUTO, session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
-        "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
+        f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
+        "OFFICIAL KOR DIRECTION: VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
+        "OFFICIAL USA DIRECTION: fixed six-ETF Decision Engine score (QQQ 25%, SOXX 35%, VIXY 15%, USO 5%, IEF 10%, UUP 10%); completed trend 60% + confirmed 1m/5m/15m momentum 40%; +10 BULLISH -> SOXL BUY, -10 BEARISH -> SOXS BUY. "
+        "USA Vertex, STR/PROB and Market Regime ABCD do not override the six-ETF score. "
+        "Both markets use one official direction for status, worksheet and order routing. "
+        "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
+        "KOR 15:15 KST EOD and USA overnight-position policy remain unchanged."
     )
     _auto_startup_label = "OFF (재시작 시 항상 안전 기본값)"
     log_to_file(

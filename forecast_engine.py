@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.14.19"
-# Forecast scores are diagnostic inputs only; Market Regime ABCD owns official KOR/USA direction.
-# This scorer supplies six-ETF diagnostic reference context only.
+VERSION = "12.15.03"
+# USA official direction is derived from this fixed six-ETF score.
+# KOR continues to use its separate domestic direction engine.
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -54,17 +54,16 @@ KOR_DOMESTIC_FRESHNESS_START_SEC = 180.0
 KOR_DOMESTIC_FRESHNESS_MAX_AGE_SEC = 86400.0
 
 SIMPLE_US_WEIGHTS = {
-    "QQQ": 25.0,
-    "SOXX": 35.0,
-    "VIXY": 15.0,
+    "SOXX": 40.0,
+    "VIXY": 25.0,
+    "QQQ": 20.0,
     "USO": 5.0,
-    "IEF": 10.0,
-    "UUP": 10.0,
+    "IEF": 5.0,
+    "UUP": 5.0,
 }
 
-# The six-ETF USA composite is retained as a diagnostic reference only.
-# Live USA direction and trade routing are owned by the SOXX-only structure path.
-# Inverse price factors are normalized by _factor_signal before reference scoring.
+# This fixed six-ETF score is the sole official USA direction input.
+# Inverse price factors are normalized by _factor_signal before scoring.
 USA_DIRECTION_WEIGHTS = dict(SIMPLE_US_WEIGHTS)
 
 # Confirmed swing structure is a hard gate for the two liquid directional anchors.
@@ -2210,9 +2209,9 @@ def score_usa_decision(
             }
             all_values = list(parsed_etf.values()) + list(parsed_blend.values()) + list(parsed_horizons.values())
             etf_limits = {
-                "QQQ": (22.0, 28.0), "SOXX": (32.0, 38.0),
-                "VIXY": (12.0, 18.0), "USO": (2.0, 8.0),
-                "IEF": (7.0, 13.0), "UUP": (7.0, 13.0),
+                "SOXX": (37.0, 43.0), "VIXY": (22.0, 28.0),
+                "QQQ": (17.0, 23.0), "USO": (2.0, 8.0),
+                "IEF": (2.0, 8.0), "UUP": (2.0, 8.0),
             }
             horizon_limits = {
                 "1m": (15.0, 25.0), "5m": (45.0, 55.0), "15m": (25.0, 35.0),

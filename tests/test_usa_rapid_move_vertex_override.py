@@ -130,6 +130,7 @@ class USARapidMoveSplitEngineTests(unittest.TestCase):
             activated["state"]["last_rapid_source_key"], rapid["source_key"]
         )
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_runtime_uses_abcd_as_official_usa_strategy_and_keeps_rapid_str_diagnostic(self):
         runtime_source = (runtime.__file__ and open(runtime.__file__, encoding="utf-8").read()) or ""
         start = runtime_source.index("def _market_regime_usa_tick(")

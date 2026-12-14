@@ -191,6 +191,7 @@ class DecisionEngineConfirmationProgressTests(unittest.TestCase):
         self.assertEqual(direction_ticker("USA", "BEARISH"), "SOXS")
         self.assertEqual(direction_ticker("KOR", "BEARISH"), "114800")
 
+    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_confirmed_timing_and_restart_notices_expose_progress(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
