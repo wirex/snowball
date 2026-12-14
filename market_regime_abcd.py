@@ -813,8 +813,7 @@ def format_market_regime_abcd(result):
     calibration = result.get("calibration") if isinstance(result.get("calibration"), dict) else {}
     selected = str(result.get("selected_strategy") or "D").upper().strip()
     regime_direction = str(
-        result.get("direction") or result.get("regime_direction")
-        or result.get("candidate_direction") or ""
+        result.get("direction") or result.get("regime_direction") or ""
     ).upper().strip()
     if regime_direction not in {"BULLISH", "BEARISH"}:
         regime_direction = "WAIT"
