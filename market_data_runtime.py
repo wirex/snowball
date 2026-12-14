@@ -696,8 +696,8 @@ def _market_data_cached_snapshot(
     except (TypeError, ValueError, OverflowError):
         cached_at = 0.0
 
-    if not allow_fetch and isinstance(cached, dict):
-        return cached
+    if not allow_fetch:
+        return cached if isinstance(cached, dict) else None
     if (
         not force
         and isinstance(cached, dict)
@@ -713,8 +713,8 @@ def _market_data_cached_snapshot(
         except (TypeError, ValueError, OverflowError):
             cached_at = 0.0
 
-        if not allow_fetch and isinstance(cached, dict):
-            return cached
+        if not allow_fetch:
+            return cached if isinstance(cached, dict) else None
         if (
             not force
             and isinstance(cached, dict)
@@ -3258,8 +3258,31 @@ def _market_regime_read_usa_symbol_db_snapshot(now_ts=None):
 def _market_regime_fetch_shared_usa_snapshot(
     force=False, allow_fetch=True, now_ts=None,
 ):
-    """Throttle KIS collection once, then read the same per-symbol DB for each engine."""
+    """Throttle KIS collection and pause broker requests outside live USA sessions."""
     current_ts = float(now_ts if now_ts is not None else time.time())
+    current_kst = datetime.fromtimestamp(
+        current_ts, timezone.utc
+    ).astimezone(ZoneInfo("Asia/Seoul"))
+    try:
+        usa_session = str(usa_session_from_kst(current_kst) or "").upper().strip()
+    except Exception:
+        # Fail closed: an unknown session classification must not trigger a
+        # broker request. The previously persisted symbol DB remains readable.
+        usa_session = "UNKNOWN"
+
+    live_kis_sessions = {"DAY", "PREMARKET", "REGULAR", "AFTER"}
+    session_allows_fetch = usa_session in live_kis_sessions
+    effective_allow_fetch = bool(allow_fetch) and session_allows_fetch
+
+    if not session_allows_fetch:
+        pause_logger = globals().get("log_event_keepalive")
+        if callable(pause_logger):
+            pause_logger(
+                f"USA_KIS_FETCH_PAUSED_{usa_session or 'UNKNOWN'}",
+                f"⏸️ [USA KIS DATA] session={usa_session or 'UNKNOWN'} — "
+                "KIS 신규 시세 조회 중단, 기존 SQLite 데이터로 관찰 유지",
+                interval_sec=300,
+            )
 
     def _fetch(now_ts):
         from market_regime_strategy import fetch_simple_us_market_snapshot
@@ -3275,11 +3298,14 @@ def _market_regime_fetch_shared_usa_snapshot(
         55.0,
         _fetch,
         force=force,
-        allow_fetch=allow_fetch,
+        # force=True must never override the closed-session KIS request gate.
+        allow_fetch=effective_allow_fetch,
         now_ts=current_ts,
     )
     # Do not return the cached aggregate: re-read each symbol database so its
     # freshness age advances from the actual completed-bar timestamp every time.
+    # This read-only path remains active in CLOSED/GAP sessions for STR/PROB
+    # observation and KOR's compact U.S.-market context.
     return _market_regime_read_usa_symbol_db_snapshot(now_ts=current_ts)
 
 
