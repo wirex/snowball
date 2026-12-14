@@ -10,7 +10,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-VERSION = "12.14.10"
+VERSION = "12.14.11"
 REGIME_DETECTOR_ID = "MARKET_REGIME_DETECTOR_V1"
 STRATEGY_A_ID = "A_TREND_FOLLOWING_V1"
 STRATEGY_B_ID = "B_VOLATILITY_EXPANSION_V1"
@@ -821,8 +821,7 @@ def format_market_regime_abcd(result):
         f"[MARKET REGIME ABCD] {result.get('market', '-')} "
         f"| regime={result.get('regime', 'DATA_WAIT')} "
         f"| selected={selected} "
-        f"| direction={regime_direction} "
-        f"| regime_direction={regime_direction} "
+        f"| observed_direction={regime_direction} "
         f"| candidate={result.get('candidate_strategy', '-')}:{result.get('candidate_direction', '-')} "
         f"| signal_ready={bool(result.get('entry_signal_ready'))} "
         f"| signal_confirmed={bool(result.get('entry_signal_confirmed'))} "
