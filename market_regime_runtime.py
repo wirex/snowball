@@ -8613,9 +8613,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     abcd_observer = globals().get("_market_regime_abcd_observe")
     if callable(abcd_observer):
         try:
-            result["market_regime_abcd"] = abcd_observer(
-                "USA", now_kst=now_kst, publish_to_sheet=False
-            )
+            result["market_regime_abcd"] = abcd_observer("USA", now_kst=now_kst, publish_to_sheet=False)
         except Exception as exc:
             logger = globals().get("log_to_file")
             if callable(logger):
