@@ -1,12 +1,13 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.14.17"
+VERSION = "12.14.18"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
 
 from server_runtime_binding import bind_server_function
+from forecast_engine import MARKET_DIRECTION_INVERSE_ETF_KEYS
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
 from usa_rapid_move import evaluate_usa_rapid_move
@@ -1255,11 +1256,13 @@ def _market_regime_status_message(
     direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
 
-    def _price_direction_light(current_price, previous_close):
-        """Color the first ETF light strictly from price vs previous close."""
+    def _price_direction_light(current_price, previous_close, *, inverse_adjustment=False):
+        """Use the factor scorer's market-impact orientation for the price light."""
         if current_price is None or previous_close is None or previous_close <= 0.0:
             return "🟡"
         delta = current_price - previous_close
+        if inverse_adjustment:
+            delta = -delta
         if abs(delta) <= 1e-9:
             return "🟡"
         return "🟢" if delta > 0.0 else "🔴"
@@ -1520,7 +1523,8 @@ def _market_regime_status_message(
             "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
         ]
         if mode == "USA":
-            lines.append("• ETF 신호등: 첫째=전일 종가 대비 가격 방향 | 둘째=시장기여 점수 방향")
+            lines.append("• ETF 신호등: 첫째=전일 종가 대비 시장방향 환산(역방향 보정 ETF는 반전) | 둘째=시장기여 점수 방향")
+        lines.append("  - 시장방향 역방향 보정: VIXY·USO·UUP (IEF는 정방향)")
 
     if is_kor_vertex_direction:
         return "\n".join(lines)
@@ -1693,7 +1697,10 @@ def _market_regime_status_message(
             )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
-            price_light = _price_direction_light(price, previous_close)
+            price_light = _price_direction_light(
+                price, previous_close,
+                inverse_adjustment=key in MARKET_DIRECTION_INVERSE_ETF_KEYS,
+            )
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
             if price is None:
                 price_suffix = ""
@@ -1728,14 +1735,14 @@ def _market_regime_status_message(
 
     if mode == "KOR" and us_scores:
         lines.append("• 미국시장 세부 항목")
-        lines.append("  - ETF 신호등: 첫째=전일 종가 대비 가격 방향 | 둘째=시장기여 점수 방향")
+        lines.append("  - ETF 신호등: 첫째=전일 종가 대비 시장방향 환산(역방향 보정 ETF는 반전) | 둘째=시장기여 점수 방향")
         names = {
             "QQQ": "QQQ 나스닥 ETF", "SOXX": "SOXX 반도체 ETF",
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
 
-        lines.append("  - VIXY·USO·UUP는 역방향 보정")
+        lines.append("  - 시장방향 역방향 보정: VIXY·USO·UUP (IEF는 정방향)")
         for key in KOR_US_CONTEXT_DISPLAY_ORDER:
             value = _safe_float(us_scores.get(key), None)
             row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
@@ -1770,7 +1777,10 @@ def _market_regime_status_message(
             )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
-            price_light = _price_direction_light(price, previous_close)
+            price_light = _price_direction_light(
+                price, previous_close,
+                inverse_adjustment=key in MARKET_DIRECTION_INVERSE_ETF_KEYS,
+            )
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
             if price is None:
                 price_suffix = ""
@@ -1798,8 +1808,6 @@ def _market_regime_status_message(
             lines.append(
                 f"  - {price_light} {names[key]}: {contribution_light} {suffix}{price_suffix}"
             )
-            if key == "SOXX":
-                lines.append("  - VIXY는 역방향 보정")
 
     # Show trend readiness, sparse-fit quality, and per-route fetch diagnostics.
     if mode == "USA" and include_quality_diagnostics:
@@ -8997,6 +9005,7 @@ def install_market_regime_runtime(namespace):
     # fallback for isolated tests and embedded consumers that do not install
     # the server's shared numeric helper.
     namespace.setdefault("_safe_float", _safe_float)
+    namespace.setdefault("MARKET_DIRECTION_INVERSE_ETF_KEYS", MARKET_DIRECTION_INVERSE_ETF_KEYS)
     namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
     namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
@@ -9134,3 +9143,5 @@ def install_market_regime_runtime(namespace):
             for name in names
         },
     }
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
