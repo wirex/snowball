@@ -1253,7 +1253,7 @@ def _market_regime_usa_str_status_message(result, now_kst=None):
         direction = "WAIT"
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
     strategy = result.get("usa_strategy_signal") if isinstance(result.get("usa_strategy_signal"), dict) else {}
-    entry_direction = str(strategy.get("entry_direction") or "").upper().strip()
+    entry_direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper().strip()
     contract = strategy.get("trade_signal") if isinstance(strategy.get("trade_signal"), dict) else {}
     entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
     entry_ticker = str(entry.get("ticker") or ("SOXL" if entry_direction == "BULLISH" else "SOXS" if entry_direction == "BEARISH" else "")).upper()
@@ -1308,8 +1308,9 @@ def _market_regime_usa_str_status_message(result, now_kst=None):
     probability_gate_status = str(probability_gate.get("status") or "DATA_WAIT")
     age_text = f"{age:.0f}s" if age is not None else "N/A"
     return "\n".join([
-        f"{light} [USA] [DIRECTION] [DECISION ENGINE] [STR V1.1] 최종 방향: {label}",
+        f"{light} [USA] [TRADE SIGNAL] [DECISION ENGINE] [STR V1.1] 최종 매매신호: {label}",
         f"• 알고리즘: {USA_STEADY_TREND_REVERSAL_V1_ID} | 판정 상태: {status} | 세션: {session}",
+        f"• 참고 추세(매매신호 아님): {str(result.get('observed_market_direction') or strategy.get('observed_direction') or 'WAIT').upper()}",
         f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST | SOXL 완료 1분봉: {count}개 | 최신 봉 경과: {age_text}",
         progress,
         "• 공식 매매 매핑: BULLISH=SOXL 매수 / BEARISH=SOXS 매수",
@@ -6816,43 +6817,106 @@ def _market_regime_usa_rapid_direction_result(result, strategy_signal):
 
 
 def _market_regime_usa_steady_trend_reversal_direction_result(result):
-    """Set STR V1.1 as the official USA direction; the six-ETF score is diagnostic only."""
+    """Expose one actionable USA trade signal; keep observed trend diagnostic-only."""
     output = dict(result) if isinstance(result, dict) else {}
-    strategy = output.get("usa_strategy_signal") if isinstance(output.get("usa_strategy_signal"), dict) else {}
+    strategy = (
+        output.get("usa_strategy_signal")
+        if isinstance(output.get("usa_strategy_signal"), dict) else {}
+    )
     reference = {
         "direction": str(output.get("direction") or "NEUTRAL").upper(),
         "status": str(output.get("status") or "DATA_WAIT").upper(),
         "score": _safe_float(output.get("score"), None),
         "confidence": _safe_float(output.get("confidence"), 0.0),
     }
-    direction = str(strategy.get("observed_direction") or "WAIT").upper().strip()
-    if direction not in {"BULLISH", "BEARISH"}:
-        direction = "WAIT"
+    observed_direction = str(
+        strategy.get("observed_direction") or "WAIT"
+    ).upper().strip()
+    if observed_direction not in {"BULLISH", "BEARISH"}:
+        observed_direction = "WAIT"
+
+    contract = (
+        strategy.get("trade_signal")
+        if isinstance(strategy.get("trade_signal"), dict) else {}
+    )
+    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
+    evidence = contract.get("evidence") if isinstance(contract.get("evidence"), dict) else {}
+    probability_gate = (
+        evidence.get("probability_gate")
+        if isinstance(evidence.get("probability_gate"), dict) else {}
+    )
+    entry_risk = (
+        strategy.get("entry_risk")
+        if isinstance(strategy.get("entry_risk"), dict) else {}
+    )
+    candidate_direction = str(entry.get("direction") or "").upper().strip()
+    probability_allowed = bool(probability_gate.get("allowed"))
+    risk_allowed = (
+        str(entry_risk.get("status") or "").upper() == "ALLOW"
+        and bool(entry_risk.get("allowed"))
+    )
+    final_signal_ready = bool(
+        str(contract.get("status") or "").upper() == "READY"
+        and candidate_direction in {"BULLISH", "BEARISH"}
+        and probability_allowed
+        and risk_allowed
+    )
+    final_signal = candidate_direction if final_signal_ready else "WAIT"
+
     data_status = str(strategy.get("data_status") or "DATA_WAIT").upper().strip()
     source_key = str(strategy.get("source_key") or "").strip()
-    contract = strategy.get("trade_signal") if isinstance(strategy.get("trade_signal"), dict) else {}
-    entry = contract.get("entry") if isinstance(contract.get("entry"), dict) else {}
     output["composite_reference"] = reference
     output["direction_source"] = USA_STEADY_TREND_REVERSAL_V1_ID
-    output["last_confirmed_direction"] = direction
+    output["observed_market_direction"] = observed_direction
+    output["last_confirmed_direction"] = observed_direction
     output["data_status"] = data_status
-    output["direction"] = direction
+    output["direction"] = final_signal
+    output["final_trade_signal"] = final_signal
+    output["entry_direction"] = final_signal
+    output["entry_allowed"] = final_signal_ready
     output["status"] = (
         "DATA_WAIT" if data_status == "DATA_WAIT"
-        else "READY" if direction in {"BULLISH", "BEARISH"}
         else "INITIALIZING" if data_status == "INITIALIZING"
+        else "READY" if final_signal_ready
         else "WAIT"
     )
-    output["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
-    output["score"] = 100.0 if direction == "BULLISH" else -100.0 if direction == "BEARISH" else None
+    output["confidence"] = 100.0 if final_signal_ready else 0.0
+    output["score"] = (
+        100.0 if final_signal == "BULLISH"
+        else -100.0 if final_signal == "BEARISH"
+        else None
+    )
     output["data_key"] = source_key
     output["bar_key"] = source_key
     output["evaluated"] = bool(strategy.get("evaluated"))
     output["duplicate_bar"] = bool(strategy.get("duplicate_bar"))
-    output["structure_confirmed"] = str(entry.get("direction") or "").upper() in {"BULLISH", "BEARISH"}
-    output["reason"] = str(strategy.get("reason") or "STR V1.1 완료봉 데이터 대기")
-    return output
+    output["structure_confirmed"] = final_signal_ready
 
+    if final_signal_ready:
+        reason = str(entry.get("reason") or contract.get("reason") or strategy.get("reason") or "")
+    elif candidate_direction in {"BULLISH", "BEARISH"} and not probability_allowed:
+        reason = str(
+            probability_gate.get("reason")
+            or "PROB 확률 조건 미충족 — 최종 매매신호 WAIT"
+        )
+    elif candidate_direction in {"BULLISH", "BEARISH"} and not risk_allowed:
+        risk_reasons = entry_risk.get("reasons")
+        reason = (
+            "진입 손실방지 조건 미충족 — 최종 매매신호 WAIT"
+            + (": " + ", ".join(str(item) for item in risk_reasons[:4]) if isinstance(risk_reasons, list) and risk_reasons else "")
+        )
+    else:
+        reason = str(strategy.get("reason") or "STR V1.1 신규 진입 이벤트 대기 — 최종 매매신호 WAIT")
+    output["reason"] = reason
+    strategy["final_trade_signal"] = final_signal
+    strategy["final_signal_ready"] = final_signal_ready
+
+    # All shared display/automation direction fields read the same canonical signal.
+    live_config = globals().get("LIVE_CONFIG")
+    if isinstance(live_config, dict):
+        live_config["TREND_DIRECTION"] = final_signal
+        live_config["FINAL_SIGNAL_DIRECTION"] = final_signal
+    return output
 
 def _market_regime_usa_str_clear_pending_if_accepted(signal, now_kst=None):
     """Remove the first queued STR event only after the target side is accepted or adopted."""
