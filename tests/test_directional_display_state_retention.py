@@ -37,7 +37,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         self.assertIn(f"Current production architecture — {version}", self.readme)
 
-    def test_direction_rows_are_always_labelled_decision_engine(self):
+    def test_direction_rows_use_the_official_market_specific_algorithm_label(self):
         outer = self.functions["log_to_sheet_col"]
         helper = next(
             node for node in ast.walk(outer)
@@ -63,10 +63,22 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             "is_final_direction_row": False,
         }
         exec(compile(module, "<sheet-direction-label>", "exec"), namespace)
-        label = namespace["_sheet_direction_algorithm_for_message"](
-            "[USA] [DIRECTION] [DECISION ENGINE] BEARISH"
+        usa_message = (
+            "[USA] [DIRECTION] [DECISION ENGINE] BEARISH\\n"
+            "• 공식 방향 엔진: USA_ETF_SCORE_V1"
         )
-        self.assertEqual(label, "DECISION_ENGINE")
+        self.assertEqual(
+            namespace["_sheet_direction_algorithm_for_message"](usa_message),
+            "USA_ETF_SCORE_V1",
+        )
+        kor_message = (
+            "[KOR] [DIRECTION] [DECISION ENGINE] BEARISH\\n"
+            "• 공식 방향 엔진: VERTEX_DETECTION_V3"
+        )
+        self.assertEqual(
+            namespace["_sheet_direction_algorithm_for_message"](kor_message),
+            "VERTEX_DETECTION_V3",
+        )
 
     def test_trade_sheet_rows_use_the_strategy_id_from_the_common_event(self):
         outer = self.functions["log_to_sheet_col"]

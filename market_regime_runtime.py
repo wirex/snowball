@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.15.03"
+VERSION = "12.15.04"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -2010,11 +2010,22 @@ def _market_regime_status_message(
         lines.append("• 미수신 입력: " + ", ".join(str(item) for item in missing))
     lines.append("• 판단 근거: " + str(result.get("reason") or "없음"))
     if mode == "USA":
-        lines.append(
-            _market_regime_usa_vertex_detection_basis_line(
-                result.get("vertex_detection")
+        direction_source = str(result.get("direction_source") or "").upper().strip()
+        if direction_source == "VERTEX_DETECTION_V3":
+            lines.append(
+                _market_regime_usa_vertex_detection_basis_line(
+                    result.get("vertex_detection")
+                )
             )
-        )
+        elif direction_source == "USA_ETF_SCORE_V1":
+            official_direction = (
+                direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
+            )
+            lines.append(
+                "• 공식 방향 엔진: USA_ETF_SCORE_V1"
+                f" | 공식 방향: {official_direction}"
+                " | 기준: +10 이상 BULLISH=SOXL, -10 이하 BEARISH=SOXS, 그 외 WAIT"
+            )
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
 def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst):
@@ -3074,9 +3085,65 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 interval_sec=300,
             )
 
-    # Canonical direction/status diagnostics are file logged. The common trade
-    # adapter owns actionable BUY/SELL rows and broker execution.
+    # Canonical direction/status diagnostics are file logged and audited in TRADING.
+    # Queue a row only when the official direction or its evaluation state changes.
     log_to_file(message)
+    if mode in {"KOR", "USA"}:
+        direction_source = str(result.get("direction_source") or "").upper().strip()
+        if not direction_source:
+            direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
+        official_direction = str(
+            result.get("final_trade_signal") or result.get("direction") or "WAIT"
+        ).upper().strip()
+        if official_direction not in {"BULLISH", "BEARISH", "WAIT", "NEUTRAL"}:
+            official_direction = "WAIT"
+        if official_direction == "NEUTRAL":
+            official_direction = "WAIT"
+        evaluation_status = str(result.get("status") or "DATA_WAIT").upper().strip()
+        sheet_signature = (
+            f"{direction_source}|{official_direction}|{evaluation_status}"
+        )
+        live_config = globals().get("LIVE_CONFIG")
+        sheet_writer = globals().get("log_to_sheet_col")
+        if isinstance(live_config, dict) and callable(sheet_writer):
+            last_signatures = live_config.setdefault(
+                "_DIRECTION_SHEET_LAST_SIGNATURES", {}
+            )
+            pending_signatures = live_config.setdefault(
+                "_DIRECTION_SHEET_PENDING_SIGNATURES", {}
+            )
+            if (
+                last_signatures.get(mode) != sheet_signature
+                and pending_signatures.get(mode) != sheet_signature
+            ):
+                pending_signatures[mode] = sheet_signature
+
+                def _direction_sheet_write_completed(success):
+                    if pending_signatures.get(mode) != sheet_signature:
+                        return
+                    pending_signatures.pop(mode, None)
+                    if success:
+                        last_signatures[mode] = sheet_signature
+
+                try:
+                    queued = sheet_writer(
+                        globals().get("COL_SUMM", 14),
+                        message,
+                        trend_direction=official_direction,
+                        on_complete=_direction_sheet_write_completed,
+                    )
+                    if not queued:
+                        _direction_sheet_write_completed(False)
+                except Exception as sheet_error:
+                    _direction_sheet_write_completed(False)
+                    event_logger = globals().get("log_event_keepalive")
+                    if callable(event_logger):
+                        event_logger(
+                            f"DIRECTION_SHEET_PUBLISH_ERROR_{mode}",
+                            f"⚠️ [{mode}] 공식 방향 워크시트 기록 요청 실패 "
+                            f"| {type(sheet_error).__name__}: {str(sheet_error)[:160]}",
+                            interval_sec=60,
+                        )
     return True
 
 
