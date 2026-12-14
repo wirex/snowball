@@ -468,5 +468,3 @@ def evaluate_probability_gate(probability_result, direction):
         "medium_horizon_probability_pct": round(medium_average, 2),
         "reason": "PROB 방향 확률 확인" if not reasons else " / ".join(reasons),
     }
-
-[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
