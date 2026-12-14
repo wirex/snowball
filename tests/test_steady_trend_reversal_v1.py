@@ -175,7 +175,7 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         peak = make_bar(peak_index, 109.7, 110.0, 109.6, 109.95)
         bars[-1] = peak
         later = [
-            (110.0, 101.0, 98.8, 99.2),  # pullback below EMA9
+            (110.0, 110.0, 98.8, 99.2),  # valid wide red pullback below EMA9
             (99.2, 99.8, 98.9, 99.5),
             (99.5, 100.4, 99.3, 100.2),
             (100.2, rebound_high, 99.9, rebound_high - 0.1),
