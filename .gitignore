@@ -30,3 +30,6 @@ ai_trade_review.json.tmp
 
 # Local KIS OAuth access-token cache (contains secrets; never commit)
 .kis_auth/
+
+# Historical calibration source files and runtime SQLite store stay local
+market_regime_calibration/
