@@ -104,7 +104,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.14.17")
+        self.assertEqual(version, "12.14.18")
         for name in ("decision_engine.py", "forecast_engine.py", "str_probability_engine.py"):
             self.assertIn(f'VERSION = "{version}"', (ROOT / name).read_text(encoding="utf-8"))
 
@@ -121,3 +121,5 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
