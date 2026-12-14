@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.14.18"
+VERSION = "12.14.19"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -38,6 +38,9 @@ from trade_signal_contract import (
     is_strategy_signal,
     make_strategy_signal,
     make_trade_event,
+)
+from market_regime_calibration_runtime import (
+    install_market_regime_calibration_runtime,
 )
 from market_regime_abcd import (
     VERSION as MARKET_REGIME_ABCD_VERSION,
@@ -5026,6 +5029,47 @@ def _market_regime_abcd_observe(
             read_error = f"{type(exc).__name__}: {str(exc)[:120]}"
     else:
         read_error = "KIS 심볼 분봉 DB 조회기 미설치"
+    calibration_upsert = globals().get("_market_regime_calibration_upsert_bars")
+    if callable(calibration_upsert) and raw_bars:
+        try:
+            calibration_upsert(
+                symbol, mode_value, raw_bars,
+                source="KIS_LIVE", now_ts=now_ts,
+            )
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"⚠️ [CALIBRATION STORE] {mode_value} 실시간 KIS 봉 저장 실패 "
+                    f"| {type(exc).__name__}: {str(exc)[:140]}"
+                )
+
+    calibration_bars = []
+    calibration_getter = globals().get("_market_regime_calibration_get_status")
+    if callable(calibration_getter):
+        try:
+            calibration_status = calibration_getter(
+                symbol, mode_value,
+                max_bars=MARKET_REGIME_ABCD_LOOKBACK_BARS,
+                now_ts=now_ts,
+            )
+            if isinstance(calibration_status, dict):
+                candidate_bars = calibration_status.get("bars")
+                if isinstance(candidate_bars, list):
+                    calibration_bars = candidate_bars
+        except Exception as exc:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"⚠️ [CALIBRATION STORE] {mode_value} 보정 이력 조회 실패 "
+                    f"| {type(exc).__name__}: {str(exc)[:140]}"
+                )
+    # Empty/missing history falls back only to the limited live KIS cache.
+    # The detector still requires all 60-session/sample/freshness gates;
+    # the fallback cannot silently mark a short cache as fully calibrated.
+    if not calibration_bars:
+        calibration_bars = list(raw_bars or [])
+
     evaluator = globals().get("evaluate_market_regime_abcd")
     if not callable(evaluator):
         result = {
@@ -5036,6 +5080,7 @@ def _market_regime_abcd_observe(
     else:
         result = evaluator(
             raw_bars, mode_value, now_ts=now_ts, previous_state=previous_state,
+            calibration_bars=calibration_bars,
         )
     result = dict(result) if isinstance(result, dict) else {
         "ready": False, "status": "DATA_WAIT", "direction": "WAIT",
@@ -9004,6 +9049,7 @@ def install_market_regime_runtime(namespace):
     # Runtime functions are rebound into server.py's namespace. Keep a local
     # fallback for isolated tests and embedded consumers that do not install
     # the server's shared numeric helper.
+    calibration_bindings = install_market_regime_calibration_runtime(namespace)
     namespace.setdefault("_safe_float", _safe_float)
     namespace.setdefault("MARKET_DIRECTION_INVERSE_ETF_KEYS", MARKET_DIRECTION_INVERSE_ETF_KEYS)
     namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
@@ -9138,6 +9184,7 @@ def install_market_regime_runtime(namespace):
         "is_strategy_signal": is_strategy_signal,
         "make_strategy_signal": make_strategy_signal,
         "make_trade_event": make_trade_event,
+        **calibration_bindings,
         **{
             name: bind_server_function(globals()[name], namespace)
             for name in names
