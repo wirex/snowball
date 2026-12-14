@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.14.03
+# Version: 12.14.04
+# 12.14.04: Remove unreachable legacy observers and the unused market-time gate.
 # 12.14.03: Guard USA STR diagnostics when no pending event exists during WAIT/initialization.
 # 12.14.02: Pause USA KIS market-data requests during GAP/CLOSED; keep SQLite-backed observers active.
 # 12.14.01: Resolve all runtime files relative to the local project directory.
@@ -198,7 +199,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.14.03"
+VERSION = "12.14.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -288,7 +289,6 @@ import pandas as pd
 
 from sell_balance_verification import observe_sell_balance_snapshot
 from usa_market_time import (
-    format_usa_ny_kst_time_label,
     usa_kis_bar_timezone,
     usa_exchange_clock_to_kst,
     usa_session_from_kst,
@@ -469,7 +469,6 @@ MANUAL_POSITION_STATE_LOCK = threading.RLock()
 RANGE_GUARD_STATE_PATH = os.path.join(SYS_DIR, "range_guard_state.json")
 RANGE_GUARD_STATE_LOCK = threading.RLock()
 RANGE_GUARD_PENDING_TICKERS = set()
-OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
 # Legacy path retained only to migrate a pre-existing verified holding once.
 USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")
 # Historical filename retained so existing Decision Engine positions/pending orders are restored safely.
@@ -488,7 +487,6 @@ KOR_DECISION_CONTEXT_STATE = None
 KOR_DECISION_CONTEXT_STATE_LOCK = threading.RLock()
 # Prevent the AUTO KOR worker and explicit /mode kor path from processing the same KOR state concurrently.
 KOR_DECISION_ENGINE_LOCK = threading.RLock()
-USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = os.path.join(SYS_DIR, "usa_buffer.json")
 AUTO_MODE_STATE_PATH = os.path.join(SYS_DIR, "auto_mode_state.json")
@@ -1066,9 +1064,6 @@ LIVE_CONFIG = {
     "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
     "OBSERVATION_MODE": OBSERVATION_MODE, # Shared KIS gate: enabled only by /auto on
     "AUTO_ENABLED": False,  # /auto: shared KIS gate and USA STR+PROB authorization
-    "OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW": 1000000.0,  # 관망 모드 가상매매 기준자본(실계좌와 분리)
-    "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
-    "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
     # ==============================================================
     # 구버전 저장 상태 및 현재 방향 메타데이터와의 호환을 위한 필드.
     # 현재 방향 및 주문 결정은 TREND_DIRECTION / FINAL_SIGNAL_DIRECTION이 담당한다.
@@ -1182,7 +1177,6 @@ def _usa_regular_session_bounds_kst(now_kst=None):
     return usa_regular_session_bounds_kst(_as_kst_datetime(now_kst))
 
 
-
 def is_trading_day(mode="KOR", now_kst=None):
     """KST instant 기준으로 거래일을 판단하되 USA의 거래일 키만 NY 달력으로 해석한다."""
     try:
@@ -1249,20 +1243,6 @@ def is_regular_auto_trade_session(mode, side="BUY", now_kst=None):
     # supported KIS/NYSE session and within the configured worksheet window.
     session = get_usa_session(current_kst)
     return session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
-
-
-def _usa_ny_kst_time_label(now_ny=None, include_seconds=False) -> str:
-    """입력 시간대를 먼저 KST로 정규화한 뒤 동일 순간의 NY/KST를 표시한다."""
-    try:
-        return format_usa_ny_kst_time_label(now_ny, include_seconds)
-    except Exception:
-        current_kst = _as_kst_datetime()
-        current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
-        time_fmt = "%H:%M:%S" if include_seconds else "%H:%M"
-        return (
-            f"NY {current_ny.strftime(time_fmt)} / "
-            f"KST {current_kst.strftime(time_fmt)}"
-        )
 
 
 def _usa_session_time_range_label(session) -> str:
@@ -1504,7 +1484,6 @@ def notify_market_session_boundaries():
         )
 
 
-
 def is_usa_open_warmup_active(now_ny=None) -> bool:
     """USA 개장 가드타임은 10.18.13에서 제거된 상태를 유지한다."""
     return False
@@ -1541,7 +1520,6 @@ def load_config():
 CONFIG = load_config()
 
 
-
 def _should_print_terminal_log(msg):
     """터미널에는 전환/주문/리스크/오류 중심 로그만 출력한다.
 
@@ -1557,8 +1535,6 @@ def _should_print_terminal_log(msg):
         any(k in text for k in TERMINAL_ALWAYS_KEYWORDS)
         or any(k in text for k in TERMINAL_TRANSITION_KEYWORDS)
     )
-
-
 
 
 def log_to_file(msg):
@@ -2852,7 +2828,6 @@ def record_trade_journal_fill(
     return bool(new_sell_transaction)
 
 
-
 def _trade_currency_amount(mode, amount):
     """실제 체결 금액 표시: USA는 USD, KOR는 KRW."""
     try:
@@ -2862,562 +2837,6 @@ def _trade_currency_amount(mode, amount):
     if str(mode or "").upper().strip() == "USA":
         return "$" + f"{value:,.2f}"
     return "₩" + f"{value:,.0f}"
-
-
-def _trade_exit_session_date(trade, mode):
-    """체결 시각(KST 저장)을 각 시장의 거래일로 변환한다."""
-    try:
-        raw = str((trade or {}).get("exit_time") or "").strip()
-        if not raw:
-            return ""
-        exit_dt = datetime.fromisoformat(raw)
-        if exit_dt.tzinfo is None:
-            exit_dt = exit_dt.replace(tzinfo=ZoneInfo("Asia/Seoul"))
-        market_tz = ZoneInfo(
-            "America/New_York"
-            if str(mode or "").upper().strip() == "USA"
-            else "Asia/Seoul"
-        )
-        return exit_dt.astimezone(market_tz).date().isoformat()
-    except Exception:
-        return ""
-
-
-def get_daily_realized_return_summary(mode):
-    """Aggregate actual sell fills and allocated buy cost for the market trading day."""
-    mode = str(mode or "").upper().strip()
-    if mode not in ("KOR", "USA"):
-        return None
-    tz = ZoneInfo("America/New_York") if mode == "USA" else ZoneInfo("Asia/Seoul")
-    today = datetime.now(ZoneInfo("Asia/Seoul")).astimezone(tz).date().isoformat()
-    data = _trade_journal_load()
-    cost = proceeds = pnl = 0.0
-    known_count = unknown_count = 0
-    for ev in data.get("realized_events", []):
-        if not isinstance(ev, dict) or str(ev.get("mode") or "").upper() != mode or _trade_exit_session_date(ev, mode) != today:
-            continue
-        if not ev.get("basis_known"):
-            unknown_count += 1
-            continue
-        try:
-            b, x = float(ev.get("entry_cost_basis") or 0), float(ev.get("exit_proceeds") or 0)
-        except (TypeError, ValueError):
-            unknown_count += 1
-            continue
-        if b <= 0 or x <= 0:
-            unknown_count += 1
-            continue
-        cost += b
-        proceeds += x
-        pnl += x - b
-        known_count += 1
-    if not known_count and not unknown_count:
-        return None
-    return {"mode": mode, "trading_date": today, "known_exits": known_count, "unknown_exits": unknown_count,
-            "buy_cost": cost, "liquidation_amount": proceeds, "realized_pnl": pnl,
-            "realized_return_pct": pnl / cost * 100.0 if cost > 0 else None}
-
-
-def format_daily_realized_return_summary(mode):
-    summary = get_daily_realized_return_summary(mode)
-    if not summary:
-        return ""
-    pct = summary["realized_return_pct"]
-    pct_text = f"{pct:+.2f}%" if pct is not None else "계산 불가 (매수 원가 확인 불가)"
-    lines = [
-        f"📊 [당일 누적 실현수익률] {summary['mode']} | 거래일 {summary['trading_date']}",
-        f"• 원가 확인 청산 체결: {summary['known_exits']}건",
-        f"• 청산분 매수원가 합계: {_trade_currency_amount(mode, summary['buy_cost'])}",
-        f"• 원가 확인된 청산대금 합계: {_trade_currency_amount(mode, summary['liquidation_amount'])}",
-        f"• 실현손익: {_trade_currency_amount(mode, summary['realized_pnl']) if summary['known_exits'] else '계산 불가'}",
-        f"• 당일 누적 실현수익률: {pct_text}",
-    ]
-    if summary["unknown_exits"]:
-        lines.append(f"⚠️ 원가 확인이 안 되는 청산 {summary['unknown_exits']}건은 수익률 합계에서 제외했습니다.")
-    lines.append("※ 실제 체결가 기준(슬리피지 포함), 수수료·세금 제외. 미청산 수량 평가손익과 보완 전 과거 청산은 제외합니다.")
-    return "\n".join(lines)
-
-
-
-
-def _kor_observation_virtual_initial_capital():
-    """Configured starting amount for virtual-only KOR observation results."""
-    try:
-        return max(1.0, float(LIVE_CONFIG.get("OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW", 1000000.0) or 1000000.0))
-    except (TypeError, ValueError):
-        return 1000000.0
-
-
-def _kor_observation_virtual_new_day(trade_date=None):
-    trade_date = str(trade_date or datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat())
-    capital = _kor_observation_virtual_initial_capital()
-    return {
-        "version": 1,
-        "trade_date": trade_date,
-        "initial_capital": capital,
-        "equity": capital,
-        "open_position": None,
-        "trades": [],
-        "updated_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
-        "pricing_method": "KIS_KOR_ETF_REFERENCE_PRICE",
-    }
-
-
-def _kor_observation_virtual_load(create=False):
-    """Load today's virtual KOR portfolio; never read/write the actual trade journal."""
-    today = datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
-    try:
-        if not os.path.exists(OBSERVATION_TRADE_JOURNAL_PATH):
-            return _kor_observation_virtual_new_day(today) if create else None
-        with open(OBSERVATION_TRADE_JOURNAL_PATH, "r", encoding="utf-8") as f:
-            state = json.load(f)
-        if not isinstance(state, dict) or str(state.get("trade_date") or "") != today:
-            return _kor_observation_virtual_new_day(today) if create else None
-        state.setdefault("initial_capital", _kor_observation_virtual_initial_capital())
-        state.setdefault("equity", state["initial_capital"])
-        state.setdefault("open_position", None)
-        state.setdefault("trades", [])
-        if not isinstance(state.get("trades"), list):
-            state["trades"] = []
-        return state
-    except Exception as e:
-        log_to_file(f"⚠️ [KOR OBS VIRTUAL] 장부 읽기 실패: {type(e).__name__}: {e}")
-        return _kor_observation_virtual_new_day(today) if create else None
-
-
-def _kor_observation_virtual_save(state):
-    try:
-        os.makedirs(os.path.dirname(OBSERVATION_TRADE_JOURNAL_PATH), exist_ok=True)
-        state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
-        temp_path = OBSERVATION_TRADE_JOURNAL_PATH + ".tmp"
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump(state, f, ensure_ascii=False, indent=2)
-        os.replace(temp_path, OBSERVATION_TRADE_JOURNAL_PATH)
-        return True
-    except Exception as e:
-        log_to_file(f"⚠️ [KOR OBS VIRTUAL] 장부 저장 실패: {type(e).__name__}: {e}")
-        return False
-
-
-def _kor_observation_virtual_close_position(state, exit_price, exit_time=None, reason="SIGNAL_SWITCH"):
-    """Close the current paper position at a quoted price and compound its proceeds."""
-    if not isinstance(state, dict):
-        return False
-    position = state.get("open_position")
-    if not isinstance(position, dict):
-        return True
-    try:
-        price = float(exit_price or 0.0)
-        qty = float(position.get("quantity", 0.0) or 0.0)
-        basis = float(position.get("entry_cost", 0.0) or 0.0)
-    except (TypeError, ValueError):
-        return False
-    if price <= 0 or qty <= 0 or basis <= 0:
-        return False
-    proceeds = qty * price
-    pnl = proceeds - basis
-    trade = {
-        "trade_date": str(state.get("trade_date") or ""),
-        "ticker": str(position.get("ticker") or ""),
-        "direction": str(position.get("direction") or ""),
-        "entry_time": str(position.get("entry_time") or ""),
-        "entry_price": float(position.get("entry_price") or 0.0),
-        "quantity": qty,
-        "buy_cost": basis,
-        "exit_time": str(exit_time or datetime.now(ZoneInfo("Asia/Seoul")).isoformat()),
-        "exit_price": price,
-        "sale_proceeds": proceeds,
-        "realized_pnl": pnl,
-        "realized_return_pct": pnl / basis * 100.0,
-        "exit_reason": str(reason or "SIGNAL_SWITCH"),
-    }
-    trades = state.setdefault("trades", [])
-    trades.append(trade)
-    if len(trades) > 500:
-        del trades[:-500]
-    state["equity"] = proceeds
-    state["open_position"] = None
-    log_to_file(
-        f"🧪 [KOR OBS VIRTUAL CLOSE] {trade['ticker']} "
-        f"{trade['entry_price']:.2f}→{price:.2f} "
-        f"| buy={basis:.2f} sell={proceeds:.2f} pnl={pnl:+.2f} "
-        f"| reason={reason}"
-    )
-    return True
-
-
-def format_kor_observation_virtual_daily_summary(close_open_position=True):
-    """Close today's virtual position at a live ETF quote and aggregate the day's paper trades."""
-    state = _kor_observation_virtual_load(create=False)
-    today = datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
-    if not isinstance(state, dict):
-        return (
-            f"📊 [당일 가상매매 집계] KOR | 거래일 {today}\n"
-            "• 가상 매매 내역: 없음\n"
-            "• 당일 누적 수익률: 계산할 가상 매매가 없습니다."
-        )
-
-    pending_close = False
-    position = state.get("open_position")
-    if close_open_position and isinstance(position, dict):
-        ticker = str(position.get("ticker") or "").upper().strip()
-        close_price = 0.0
-        try:
-            close_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
-        except Exception as e:
-            log_to_file(f"⚠️ [KOR OBS VIRTUAL] 장마감 기준가 조회 실패 {ticker}: {e}")
-        if close_price > 0 and _kor_observation_virtual_close_position(
-            state, close_price, datetime.now(ZoneInfo("Asia/Seoul")).isoformat(), "MARKET_CLOSE"
-        ):
-            _kor_observation_virtual_save(state)
-        else:
-            pending_close = True
-            log_to_file(
-                f"⚠️ [KOR OBS VIRTUAL] 장마감 가상청산 기준가를 못 가져옴 "
-                f"| ticker={ticker} price={close_price}"
-            )
-
-    trades = [t for t in (state.get("trades") or []) if isinstance(t, dict)]
-    buy_cost = sum(max(0.0, float(t.get("buy_cost", 0) or 0)) for t in trades)
-    sale_proceeds = sum(max(0.0, float(t.get("sale_proceeds", 0) or 0)) for t in trades)
-    pnl = sum(float(t.get("realized_pnl", 0) or 0) for t in trades)
-    trade_count = len(trades)
-    pct = pnl / buy_cost * 100.0 if buy_cost > 0 else None
-    pct_text = f"{pct:+.2f}%" if pct is not None else "계산 불가 (가상 청산 기록 없음)"
-    lines = [
-        f"📊 [당일 가상매매 집계] KOR | 거래일 {today}",
-        f"• 가상 청산 거래 수: {trade_count}건",
-        f"• 총 가상 매수원가: {_trade_currency_amount('KOR', buy_cost)}",
-        f"• 총 가상 청산대금: {_trade_currency_amount('KOR', sale_proceeds)}",
-        f"• 당일 누적 가상손익: {_trade_currency_amount('KOR', pnl)}",
-        f"• 당일 누적 수익률: {pct_text}",
-    ]
-    if pending_close:
-        lines.append(
-            "⚠️ 장마감 기준가를 조회하지 못해 마지막 가상 포지션은 손익 집계에서 제외했습니다."
-        )
-    lines.append(
-        f"※ 관망모드 가상계산 · 시작 가상자본 {_trade_currency_amount('KOR', state.get('initial_capital', 0))} "
-        "· ETF 기준가 기준(실제 체결 아님) · 분할주수 허용 · 수수료/세금 미반영"
-    )
-    return "\n".join(lines)
-
-
-
-
-
-def _usa_observation_virtual_initial_capital():
-    """Configured starting capital for the USA observation-mode paper portfolio."""
-    try:
-        return max(
-            1.0,
-            float(LIVE_CONFIG.get("USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD", 10000.0) or 10000.0),
-        )
-    except (TypeError, ValueError):
-        return 10000.0
-
-
-def _usa_observation_virtual_slippage_pct():
-    """Per-side assumed slippage percentage applied to virtual buy/sell reference prices."""
-    raw = LIVE_CONFIG.get("USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT", 0.05)
-    try:
-        return max(0.0, float(0.05 if raw is None else raw))
-    except (TypeError, ValueError):
-        return 0.05
-
-
-def _usa_observation_virtual_new_day(trade_date=None):
-    now_kst = _as_kst_datetime()
-    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-    trade_date = str(trade_date or now_ny.date().isoformat())
-    capital = _usa_observation_virtual_initial_capital()
-    return {
-        "version": 1,
-        "trade_date": trade_date,
-        "initial_capital": capital,
-        "equity": capital,
-        "open_position": None,
-        "trades": [],
-        "updated_at": now_kst.isoformat(),
-        "pricing_method": "KIS_USA_ETF_REFERENCE_PRICE_WITH_ASSUMED_SLIPPAGE",
-        "slippage_pct_per_side": _usa_observation_virtual_slippage_pct(),
-    }
-
-
-def _usa_observation_virtual_load(create=False):
-    """Load the persistent USA paper portfolio for the current New York trading date."""
-    now_kst = _as_kst_datetime()
-    today = now_kst.astimezone(ZoneInfo("America/New_York")).date().isoformat()
-    try:
-        if not os.path.exists(USA_OBSERVATION_TRADE_JOURNAL_PATH):
-            return _usa_observation_virtual_new_day(today) if create else None
-        with open(USA_OBSERVATION_TRADE_JOURNAL_PATH, "r", encoding="utf-8") as f:
-            state = json.load(f)
-        if not isinstance(state, dict) or str(state.get("trade_date") or "") != today:
-            return _usa_observation_virtual_new_day(today) if create else None
-        state.setdefault("initial_capital", _usa_observation_virtual_initial_capital())
-        state.setdefault("equity", state["initial_capital"])
-        state.setdefault("open_position", None)
-        state.setdefault("trades", [])
-        state.setdefault("slippage_pct_per_side", _usa_observation_virtual_slippage_pct())
-        if not isinstance(state.get("trades"), list):
-            state["trades"] = []
-        return state
-    except Exception as e:
-        log_to_file(f"⚠️ [USA OBS VIRTUAL] 장부 읽기 실패: {type(e).__name__}: {e}")
-        return _usa_observation_virtual_new_day(today) if create else None
-
-
-def _usa_observation_virtual_save(state):
-    try:
-        os.makedirs(os.path.dirname(USA_OBSERVATION_TRADE_JOURNAL_PATH), exist_ok=True)
-        state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
-        temp_path = USA_OBSERVATION_TRADE_JOURNAL_PATH + ".tmp"
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump(state, f, ensure_ascii=False, indent=2)
-        os.replace(temp_path, USA_OBSERVATION_TRADE_JOURNAL_PATH)
-        return True
-    except Exception as e:
-        log_to_file(f"⚠️ [USA OBS VIRTUAL] 장부 저장 실패: {type(e).__name__}: {e}")
-        return False
-
-
-def _usa_observation_virtual_close_position(
-    state, reference_exit_price, exit_time=None, reason="SIGNAL_SWITCH"
-):
-    """Close the virtual ETF position using reference price less assumed sell-side slippage."""
-    if not isinstance(state, dict):
-        return False
-    position = state.get("open_position")
-    if not isinstance(position, dict):
-        return True
-    try:
-        ref_price = float(reference_exit_price or 0.0)
-        qty = float(position.get("quantity", 0.0) or 0.0)
-        basis = float(position.get("entry_cost", 0.0) or 0.0)
-        slip_pct = max(0.0, float(state.get("slippage_pct_per_side", 0.05) or 0.0))
-    except (TypeError, ValueError):
-        return False
-    if ref_price <= 0 or qty <= 0 or basis <= 0:
-        return False
-    exit_price = ref_price * (1.0 - slip_pct / 100.0)
-    proceeds = qty * exit_price
-    pnl = proceeds - basis
-    trade = {
-        "trade_date": str(state.get("trade_date") or ""),
-        "ticker": str(position.get("ticker") or ""),
-        "direction": str(position.get("direction") or ""),
-        "entry_time": str(position.get("entry_time") or ""),
-        "reference_entry_price": float(position.get("reference_entry_price") or position.get("entry_price") or 0.0),
-        "entry_price": float(position.get("entry_price") or 0.0),
-        "quantity": qty,
-        "buy_cost": basis,
-        "exit_time": str(exit_time or datetime.now(ZoneInfo("Asia/Seoul")).isoformat()),
-        "reference_exit_price": ref_price,
-        "exit_price": exit_price,
-        "sale_proceeds": proceeds,
-        "realized_pnl": pnl,
-        "realized_return_pct": pnl / basis * 100.0,
-        "exit_reason": str(reason or "SIGNAL_SWITCH"),
-        "slippage_pct_per_side": slip_pct,
-    }
-    trades = state.setdefault("trades", [])
-    trades.append(trade)
-    if len(trades) > 1000:
-        del trades[:-1000]
-    state["equity"] = proceeds
-    state["open_position"] = None
-    log_to_file(
-        f"🧪 [USA OBS VIRTUAL CLOSE] {trade['ticker']} "
-        f"{trade['reference_entry_price']:.4f}→{ref_price:.4f} "
-        f"| simulated_sell={exit_price:.4f} buy={basis:.2f} sell={proceeds:.2f} "
-        f"pnl={pnl:+.2f} | reason={reason} slippage={slip_pct:.3f}%/side"
-    )
-    return True
-
-
-def record_usa_observation_virtual_signal(
-    direction, prices=None, entry_allowed=True, signal_time=None
-):
-    """
-    Simulate USA signal switches while AUTO is OFF.
-    One directional signal opens one virtual ETF position; repeated same-direction
-    decisions do not add to it. Reversals close the old ETF first, then open the
-    opposite ETF only if entry filters and USA risk gates permit it.
-    """
-    direction = str(direction or "").upper().strip()
-    if direction not in ("BULLISH", "BEARISH"):
-        return False
-    prices = prices if isinstance(prices, dict) else {}
-    now_kst = _as_kst_datetime()
-    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-    if get_usa_session(now_kst) != "REGULAR":
-        return False
-
-    ticker = str(USA_LEV if direction == "BULLISH" else USA_INV).upper().strip()
-    state = _usa_observation_virtual_load(create=True)
-    position = state.get("open_position") if isinstance(state, dict) else None
-
-    # Same position: no duplicate virtual buy and no repeated quote/API request.
-    if isinstance(position, dict) and str(position.get("ticker") or "").upper() == ticker:
-        return True
-
-    # Reversal: close the old ETF at its own price, even if the new entry is blocked.
-    if isinstance(position, dict):
-        old_ticker = str(position.get("ticker") or "").upper().strip()
-        try:
-            old_reference_price = float(prices.get(old_ticker) or 0.0)
-        except (TypeError, ValueError):
-            old_reference_price = 0.0
-        if old_reference_price <= 0:
-            try:
-                old_reference_price = float(fetch_current_price(old_ticker, mode="USA") or 0.0)
-            except Exception as e:
-                log_to_file(
-                    f"⚠️ [USA OBS VIRTUAL] 반대신호 가상청산 가격 조회 실패 "
-                    f"| ticker={old_ticker} | {type(e).__name__}: {e}"
-                )
-                old_reference_price = 0.0
-        if old_reference_price <= 0:
-            log_to_file(
-                f"⚠️ [USA OBS VIRTUAL] 반대신호 가상청산 보류 "
-                f"| old={old_ticker} price_unavailable | new={ticker}"
-            )
-            return False
-        if not _usa_observation_virtual_close_position(
-            state,
-            old_reference_price,
-            signal_time or now_ny.isoformat(),
-            "SIGNAL_SWITCH",
-        ):
-            return False
-        _usa_observation_virtual_save(state)
-        position = None
-
-    # Apply the same strategy entry gates used for live entries. Exits above remain allowed.
-    if not bool(entry_allowed):
-        return True
-
-    if now_kst >= _usa_regular_session_bounds_kst(now_kst)[1] - timedelta(minutes=10):
-        log_event_keepalive(
-            "USA_OBS_VIRTUAL_CLOSE_GUARD",
-            f"⏸️ [USA OBS VIRTUAL] 마감 가드로 신규 가상진입 금지 | direction={direction} "
-            f"| NY={now_ny.strftime('%H:%M')}",
-            interval_sec=60,
-        )
-        return True
-
-    try:
-        target_reference_price = float(prices.get(ticker) or 0.0)
-    except (TypeError, ValueError):
-        target_reference_price = 0.0
-    if target_reference_price <= 0:
-        try:
-            target_reference_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
-        except Exception as e:
-            log_to_file(
-                f"⚠️ [USA OBS VIRTUAL] 가상진입 가격 조회 실패 "
-                f"| ticker={ticker} | {type(e).__name__}: {e}"
-            )
-            target_reference_price = 0.0
-    if target_reference_price <= 0:
-        log_to_file(
-            f"⚠️ [USA OBS VIRTUAL] 가상진입 기준가 없음 "
-            f"| direction={direction} ticker={ticker}"
-        )
-        return False
-
-    equity = float(state.get("equity", state.get("initial_capital", 10000.0)) or 0.0)
-    if equity <= 0:
-        log_to_file(f"⚠️ [USA OBS VIRTUAL] 가상자본이 0 이하라 진입하지 않음 | equity={equity}")
-        return False
-
-    slip_pct = max(0.0, float(state.get("slippage_pct_per_side", 0.05) or 0.0))
-    entry_price = target_reference_price * (1.0 + slip_pct / 100.0)
-    qty = equity / entry_price
-    state["open_position"] = {
-        "ticker": ticker,
-        "direction": direction,
-        "entry_time": str(signal_time or datetime.now(ZoneInfo("Asia/Seoul")).isoformat()),
-        "reference_entry_price": target_reference_price,
-        "entry_price": entry_price,
-        "quantity": qty,
-        "entry_cost": equity,
-        "slippage_pct_per_side": slip_pct,
-    }
-    _usa_observation_virtual_save(state)
-    log_to_file(
-        f"🧪 [USA OBS VIRTUAL BUY] {ticker} direction={direction} "
-        f"reference={target_reference_price:.4f} simulated_buy={entry_price:.4f} "
-        f"qty={qty:.6f} amount={equity:.2f} | entry_filter=ALLOW "
-        f"slippage={slip_pct:.3f}%/side"
-    )
-    return True
-
-
-def format_usa_observation_virtual_daily_summary(close_open_position=True):
-    """Close any open USA paper position at the regular-session close and report the day's simulated P&L."""
-    now_kst = _as_kst_datetime()
-    today = now_kst.astimezone(ZoneInfo("America/New_York")).date().isoformat()
-    state = _usa_observation_virtual_load(create=False)
-    if not isinstance(state, dict):
-        state = _usa_observation_virtual_new_day(today)
-
-    pending_close = False
-    position = state.get("open_position")
-    if close_open_position and isinstance(position, dict):
-        ticker = str(position.get("ticker") or "").upper().strip()
-        close_reference_price = 0.0
-        try:
-            close_reference_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
-        except Exception as e:
-            log_to_file(f"⚠️ [USA OBS VIRTUAL] 장마감 기준가 조회 실패 {ticker}: {e}")
-        if close_reference_price > 0 and _usa_observation_virtual_close_position(
-            state,
-            close_reference_price,
-            datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
-            "REGULAR_MARKET_CLOSE",
-        ):
-            _usa_observation_virtual_save(state)
-        else:
-            pending_close = True
-            log_to_file(
-                f"⚠️ [USA OBS VIRTUAL] 장마감 가상청산 기준가를 못 가져옴 "
-                f"| ticker={ticker} price={close_reference_price}"
-            )
-
-    trades = [t for t in (state.get("trades") or []) if isinstance(t, dict)]
-    buy_cost = sum(max(0.0, float(t.get("buy_cost", 0) or 0)) for t in trades)
-    sale_proceeds = sum(max(0.0, float(t.get("sale_proceeds", 0) or 0)) for t in trades)
-    pnl = sum(float(t.get("realized_pnl", 0) or 0) for t in trades)
-    trade_count = len(trades)
-    initial_capital = float(state.get("initial_capital", _usa_observation_virtual_initial_capital()) or 0.0)
-    pct = pnl / initial_capital * 100.0 if initial_capital > 0 else None
-    pct_text = f"{pct:+.2f}%" if pct is not None else "계산 불가"
-    final_equity_text = (
-        "평가 불가 (장마감 가상청산 기준가 조회 실패)"
-        if pending_close
-        else _trade_currency_amount("USA", initial_capital + pnl)
-    )
-    lines = [
-        f"📊 [당일 가상매매 집계] USA | 거래일 {today}",
-        f"• 가상 청산 거래 수: {trade_count}건",
-        f"• 시작 가상자본: {_trade_currency_amount('USA', initial_capital)}",
-        f"• 총 가상 매수원가: {_trade_currency_amount('USA', buy_cost)}",
-        f"• 총 가상 청산대금: {_trade_currency_amount('USA', sale_proceeds)}",
-        f"• 당일 누적 가상손익: {_trade_currency_amount('USA', pnl)}",
-        f"• 당일 누적 가상수익률: {pct_text}",
-        f"• 종료 가상자본(실현 기준): {final_equity_text}",
-    ]
-    if pending_close:
-        lines.append("⚠️ 열린 가상 포지션은 기준가 조회 실패로 최종 수익률에 반영되지 않았습니다.")
-    if trade_count == 0 and not isinstance(state.get("open_position"), dict):
-        lines.append("• 기록된 가상 진입/청산 없음 — 이번 거래일은 통계가 0건입니다.")
-    lines.append(
-        f"※ AUTO OFF 관망모드 가상매매 · 매수/매도 각각 슬리피지 {float(state.get('slippage_pct_per_side', 0.05) or 0.0):.3f}% 가정 "
-        "· 분할주수 허용 · 수수료/세금 미반영 · 실제 체결/계좌손익과 별도"
-    )
-    return "\n".join(lines)
 
 
 def reset_daily_variables(mode=None):
@@ -3765,7 +3184,6 @@ def reset_market_signal_state(mode: str, reason: str = "manual", notify: bool = 
             "• 현재 시장의 메모리 상태: 유지\n"
             "• 당일 리스크 상태: 기존 값 유지"
         )
-
 
 
 def maybe_rollover_engine_session(mode: str):
@@ -4448,8 +3866,6 @@ def sync_sheet_settings():
             log_to_file(f"⚠️ [SETTING] 시트 설정 동기화 실패: {e}")
     finally:
         socket.setdefaulttimeout(default_timeout)
-
-
 
 
 def _is_telegram_usa_vertex_notice(message):
@@ -6827,7 +6243,6 @@ def _archive_usa_session_bar(ticker, bar):
         return False
 
 
-
 def _load_usa_recent_context_bars_from_archive(ticker, before_minute_key=None, max_rows=1000):
     """Restore recent completed USA candles after a legacy session rollover cleared the live buffer."""
     try:
@@ -6969,7 +6384,6 @@ def _previous_usa_trading_date_for_kis_day(kst_day):
         return fallback_day - timedelta(days=1)
     except Exception:
         return datetime.now(ZoneInfo("Asia/Seoul")).date() - timedelta(days=1)
-
 
 
 def _usa_trade_date_for_session(now_ny=None, session=None) -> str:
@@ -7357,7 +6771,6 @@ def get_buy_qty_with_retry(ticker, price, mode, reserve_cash, retries=3, gap=0.4
     return 0
 
 
-
 # KIS order execution is isolated in its own module; all functions share server globals.
 from order_execution_runtime import install_order_execution_runtime as _install_order_execution_runtime
 globals().update(_install_order_execution_runtime(globals()))
@@ -7494,7 +6907,6 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine
     return engine
-
 
 
 # ==============================================================================
@@ -8154,8 +7566,6 @@ def update_rapid_move_guard(mode, source_df=None):
         return dict(st)
 
 
-
-
 def _extract_order_number(response_json):
     output=response_json.get("output") or response_json.get("output1") or {}
     if isinstance(output,list): output=output[0] if output else {}
@@ -8382,8 +7792,6 @@ def cancel_working_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
-
-
 def get_current_order_result():
     """Return only this thread's order result; never borrow another market's last order."""
     local_result = getattr(ORDER_RESULT_LOCAL, "last_result", None)
@@ -8396,8 +7804,6 @@ def get_current_order_result():
         current = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
         return dict(current) if isinstance(current, dict) else {}
     return {}
-
-
 
 
 def _range_guard_blocks_non_guard_sell(side, ticker, is_range_guard=False):
@@ -9210,7 +8616,6 @@ def manual_position_guard_thread():
         time.sleep(5.0)
 
 
-
 def stop_loss_thread():
     """고정 비율 Hard Stop을 최후의 비상 안전장치로 감시하는 전담 스레드.
 
@@ -9628,104 +9033,6 @@ def _set_ai_final_direction(direction):
     return d
 
 
-
-def check_market_time():
-    """Gate the legacy KOR session loop; scheduled close never liquidates holdings."""
-    mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-    now_kst = _as_kst_datetime()
-    kst_str = now_kst.strftime("%H%M")
-
-    if mode == "KOR":
-        # Regular-session state only. KOR positions may carry overnight; actual
-        # exits must come from confirmed strategy signals or independent risk guards.
-        return "0900" <= kst_str < "1530"
-
-    if mode == "USA":
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        usa_session = get_usa_session(now_kst)
-
-        if usa_session == "REGULAR":
-            # 정규장 종료 전환 구간에도 기존 포지션을 유지하며 BUY/SELL을 계속 허용한다.
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            return True
-
-        if usa_session == "DAY":
-            # DAY is a valid USA execution session. Do not flatten at its clock boundary;
-            # positions may continue through PREMARKET/REGULAR/AFTER and into another NY date.
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
-            LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
-            return True
-
-        if usa_session == "PREMARKET":
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            return True
-
-        if usa_session == "AFTER":
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-
-            # 10.27.01: Emit a regular-session result snapshot once at the actual NY 16:00 close.
-            # AUTO OFF can have many direction signals but zero fills, so say that explicitly instead
-            # of silently omitting the statistics message.
-            regular_close_date = now_ny.strftime("%Y-%m-%d")
-            if str(LIVE_CONFIG.get("_USA_REGULAR_CLOSE_STATS_DATE") or "") != regular_close_date:
-                stats_msg = (
-                    f"📊 [USA 정규장 통계] 거래일 {regular_close_date} "
-                    f"| 정규장 종료 NY 16:00 / KST {_usa_ny_kst_time_label(now_ny).split(' / ')[1]}\n"
-                )
-                if is_observation_mode():
-                    stats_msg += "• 실제 정규장 체결: 0건 (AUTO OFF)\n"
-                else:
-                    realized_summary = format_daily_realized_return_summary("USA")
-                    if realized_summary:
-                        stats_msg += "\n" + realized_summary
-                    else:
-                        stats_msg += (
-                            "• 실제 청산 체결: 0건 (현재까지 집계 가능한 체결 내역 없음)\n"
-                            "• 실현손익/실현수익률: 집계 대상 없음\n"
-                            "• 상태: 정규장 내 집계 가능한 청산 체결이 없습니다."
-                        )
-                log_to_all(COL_SUMM, stats_msg)
-                send_telegram_message(stats_msg)
-                if is_observation_mode():
-                    auto_off_status_msg = (
-                        "🟡 [AUTO OFF] KIS 계좌/거래 API 차단 상태\n"
-                        "• 시장 시세·분봉 수집, 방향 분석, Telegram 알림과 워크시트 진단은 계속 수행합니다.\n"
-                        "• 자동 잔고·체결/미체결 조회·자동주문·자동주문 취소는 /auto on 이후에만 수행합니다. 수동 주문 명령은 예외적으로 해당 주문 확인만 수행합니다."
-                    )
-                    log_to_all(COL_SUMM, auto_off_status_msg)
-                    send_telegram_message(auto_off_status_msg)
-                LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
-
-            # AFTER boundary itself does not liquidate; the fixed 05:50~06:00 KST
-            # USA worksheet CLOSE supervisor handles tracked positions separately.
-
-            # AFTER session supervision stays active in both AUTO states.
-            # The following NY 20:00~21:00 gap is handled as maintenance-only.
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            return True
-
-        if usa_session == "GAP":
-            # NY 20:00~21:00 handoff: retain the last real completed bars for monitoring only.
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-            log_event_keepalive(
-                "USA_AFTER_TO_DAY_GAP",
-                f"👀 [USA SESSION GAP MONITOR] {_usa_session_time_range_label('GAP')} "
-                "| 시장 감시 유지 / 신규 주문 중단 | "
-                + _format_usa_gap_data_context()
-            )
-            return True
-
-        # CLOSED는 분석/자동주문 모두 중지한다.
-        LIVE_CONFIG["USA_SESSION"] = usa_session
-        return False
-
-    LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-    return True
-
 def resolve_session_mode():
     """Explicit KOR/USA selects one market; AUTO may run the dual-market workers."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
@@ -10028,7 +9335,6 @@ def update_hybrid_market_mode():
         log_to_sheet_col(COL_SUMM, _mode_error_msg)
 
 
-
 # ==============================================================================
 # 13. Risk / Stop-Loss Thread
 # ==============================================================================
@@ -10077,7 +9383,6 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
     finally:
         with STATE_LOCK:
             STOP_LOSS_IN_PROGRESS = False
-
 
 
 # ==============================================================================
@@ -10537,7 +9842,6 @@ def _usa_session_group_summary(rows):
     }
 
 
-
 def _usa_market_session_close_is_complete(summary, session):
     """Require the last observed close near NY boundary, compared on KST instants."""
     try:
@@ -10571,7 +9875,6 @@ def _usa_day_session_is_complete(summary, day_date):
         return 0.0 <= open_delay <= 150.0 and 0.0 <= close_gap <= 180.0
     except Exception:
         return False
-
 
 
 def _get_usa_daymarket_after_filter_status(force=False):
@@ -11025,7 +10328,6 @@ def build_usa_after_to_day_backtest(thresholds=None):
         "※ DAY 첫/마지막 관측 1분봉 기준의 모의 결과입니다. 실제 체결가·수수료·환전비용과 다를 수 있습니다.",
     ])
     return "\n".join(lines)
-
 
 
 from telegram_commands_runtime import install_telegram_commands as _install_telegram_commands
@@ -11626,7 +10928,6 @@ def _daily_single_trade_adopt_matching_account_holding(mode, state, direction, n
     )
     send_telegram_message(message)
     return True
-
 
 
 def _daily_single_trade_adopt_opposite_account_holding(mode, state, direction, now_kst):
@@ -12553,7 +11854,6 @@ def decision_engine_exit_monitor_thread():
         time.sleep(2.0)
 
 
-
 # ==============================================================================
 # 11.30.17: Decision Engine order/position ledger and verified broker execution bridge.
 # Direction and reversal come only from market_regime_runtime; order checks remain here.
@@ -12945,10 +12245,6 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         "• 당일 1회 결정은 소진되어 재진입하지 않습니다."
     )
     return False
-
-
-
-
 
 
 # KOR KIS snapshot collection is installed from market_data_runtime.py.
