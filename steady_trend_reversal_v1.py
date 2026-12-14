@@ -11,6 +11,8 @@ from bisect import bisect_right
 from copy import deepcopy
 import math
 
+from usa_rapid_move import evaluate_usa_rapid_move
+
 ENGINE_ID = "STEADY_TREND_REVERSAL_V1"
 
 # 5-minute steady-trend qualification.
@@ -27,6 +29,9 @@ ENTRY_BREAKOUT_LOOKBACK = 3
 # Rebound peak confirmation: two candles to the left, one completed candle right.
 REVERSAL_LEFT_BARS = 2
 REVERSAL_RIGHT_BARS = 1
+
+# A lower-high reversal needs a later completed 1m close below the pullback low.
+BEARISH_CONFIRMATION_MAX_BARS = 3
 
 
 def _number(value, default=None):
@@ -173,10 +178,67 @@ def _candle_ref(candle):
     }
 
 
+def _rapid_up_move(candles, index):
+    """Return the shared completed-bar rapid-up classification at index."""
+    result = evaluate_usa_rapid_move(candles[:int(index) + 1])
+    if (
+        isinstance(result, dict)
+        and result.get("ready")
+        and result.get("confirmed")
+        and result.get("direction") == "BULLISH"
+    ):
+        return result
+    return None
+
+
+def _pending_bearish_confirmation(raw):
+    """Normalize a persisted lower-high candidate; reject incomplete state."""
+    if not isinstance(raw, dict):
+        return None
+    created_timestamp = _number(raw.get("created_timestamp"))
+    pivot_timestamp = _number(raw.get("pivot_timestamp"))
+    pivot_high = _number(raw.get("pivot_high"))
+    pullback_low = _number(raw.get("pullback_low"))
+    reference_high = _number(raw.get("reference_high"))
+    reference_candle = _candle_ref(raw.get("reference_candle"))
+    rebound = raw.get("rebound_candle")
+    if not isinstance(rebound, dict):
+        return None
+    rebound_values = {
+        key: _number(rebound.get(key))
+        for key in ("timestamp", "open", "high", "low", "close")
+    }
+    if (
+        created_timestamp is None or pivot_timestamp is None
+        or pivot_high is None or pullback_low is None or reference_high is None
+        or min(created_timestamp, pivot_timestamp, pivot_high, pullback_low, reference_high) <= 0
+        or reference_candle is None
+        or any(value is None or value <= 0 for value in rebound_values.values())
+    ):
+        return None
+    if (
+        rebound_values["high"] < max(rebound_values["open"], rebound_values["close"])
+        or rebound_values["low"] > min(rebound_values["open"], rebound_values["close"])
+        or rebound_values["high"] < rebound_values["low"]
+    ):
+        return None
+    return {
+        "created_timestamp": float(created_timestamp),
+        "pivot_timestamp": float(pivot_timestamp),
+        "pivot_high": float(pivot_high),
+        "pullback_low": float(pullback_low),
+        "reference_high": float(reference_high),
+        "reference_candle": reference_candle,
+        "rebound_candle": {
+            key: float(value) for key, value in rebound_values.items()
+        },
+    }
+
+
 def _state(raw):
     value = deepcopy(raw) if isinstance(raw, dict) else {}
     value["engine_id"] = ENGINE_ID
-    value["version"] = 1
+    value["version"] = 2
     value["initialized"] = bool(value.get("initialized", False))
     value["last_processed_timestamp"] = _number(
         value.get("last_processed_timestamp"), 0.0
@@ -189,6 +251,10 @@ def _state(raw):
     value["pullback_seen_after_peak"] = bool(value.get("pullback_seen_after_peak"))
     value["last_signal_key"] = str(value.get("last_signal_key") or "")
     value["last_signal_timestamp"] = _number(value.get("last_signal_timestamp"), 0.0) or 0.0
+    value["pending_bearish_confirmation"] = (
+        _pending_bearish_confirmation(value.get("pending_bearish_confirmation"))
+        if value["direction"] == "BULLISH" else None
+    )
     return value
 
 
@@ -264,6 +330,7 @@ def analyze_steady_trend_reversal_v1(
         next_state["peak_candle"] = None
         next_state["reference_candle"] = None
         next_state["pullback_seen_after_peak"] = False
+        next_state["pending_bearish_confirmation"] = None
         next_state["last_green_candle"] = _last_green_candle(bars, len(bars))
         return {
             "engine_id": ENGINE_ID,
@@ -306,6 +373,7 @@ def analyze_steady_trend_reversal_v1(
     events = []
     last_trend_context = None
     processed_timestamp = last_timestamp
+    bearish_guard_reason = ""
 
     for index in new_indices:
         candle = bars[index]
@@ -367,70 +435,167 @@ def analyze_steady_trend_reversal_v1(
                 }
                 next_state["reference_candle"] = _candle_ref(reference)
                 next_state["pullback_seen_after_peak"] = False
+                next_state["pending_bearish_confirmation"] = None
                 next_state["last_signal_key"] = bar_event["signal_key"]
                 next_state["last_signal_timestamp"] = stamp
 
-        if next_state["direction"] == "BULLISH":
-            peak = next_state.get("peak_candle")
-            if (
-                candle["close"] > candle["open"]
-                and isinstance(peak, dict)
-                and candle["high"] > peak["high"]
-            ):
-                # The reference is the nearest preceding green candle to the
-                # newly established highest green candle, not the previous bar.
-                previous_green = next_state.get("last_green_candle")
-                next_state["reference_candle"] = _candle_ref(previous_green)
-                next_state["peak_candle"] = {
-                    "timestamp": candle["timestamp"],
-                    "high": candle["high"],
-                    "open": candle["open"],
-                    "close": candle["close"],
-                }
-                next_state["pullback_seen_after_peak"] = False
-                peak = next_state["peak_candle"]
 
-            # Confirm a post-peak rebound pivot high only after one completed
-            # right-hand candle has made a lower high. The rebound must not
-            # exceed the stored preceding-green-candle high (<= is failure).
-            candidate_index = index - REVERSAL_RIGHT_BARS
-            if (
-                bar_event is None
-                and isinstance(peak, dict)
-                and isinstance(next_state.get("reference_candle"), dict)
-                and next_state["pullback_seen_after_peak"]
-                and candidate_index >= REVERSAL_LEFT_BARS
-            ):
-                candidate = bars[candidate_index]
-                left = bars[candidate_index - REVERSAL_LEFT_BARS:candidate_index]
-                right = bars[candidate_index + 1:index + 1]
-                is_rebound_pivot = (
-                    candidate["timestamp"] > peak["timestamp"]
-                    and len(left) == REVERSAL_LEFT_BARS
-                    and len(right) == REVERSAL_RIGHT_BARS
-                    and candidate["high"] > max(item["high"] for item in left)
-                    and candidate["high"] > max(item["high"] for item in right)
+        if next_state["direction"] == "BULLISH":
+            pending = next_state.get("pending_bearish_confirmation")
+            pending_checked = isinstance(pending, dict)
+            pending_active = False
+
+            # A lower-high pivot does not reverse direction by itself. Require
+            # a later completed red 1m close below the post-peak pullback low.
+            if pending_checked:
+                age_seconds = stamp - pending["created_timestamp"]
+                peak = next_state.get("peak_candle")
+                new_peak = bool(
+                    isinstance(peak, dict)
+                    and candle["high"] > peak["high"]
                 )
-                reference_high = next_state["reference_candle"]["high"]
-                if is_rebound_pivot and candidate["high"] <= reference_high:
+                rapid_up = _rapid_up_move(bars, index)
+                if age_seconds <= 0:
+                    pending_active = True
+                elif age_seconds > BEARISH_CONFIRMATION_MAX_BARS * 60:
+                    next_state["pending_bearish_confirmation"] = None
+                    bearish_guard_reason = (
+                        f"{BEARISH_CONFIRMATION_MAX_BARS}개 완료 1분봉 안에 "
+                        "반등 저점 하향 이탈이 없어 BEARISH 후보 취소"
+                    )
+                elif new_peak:
+                    next_state["pending_bearish_confirmation"] = None
+                    bearish_guard_reason = (
+                        "반등 대기 중 기존 고점을 다시 돌파 — BEARISH 후보 취소"
+                    )
+                elif rapid_up:
+                    next_state["pending_bearish_confirmation"] = None
+                    bearish_guard_reason = (
+                        f"{rapid_up.get('reason', 'SOXL 급등 감지')} "
+                        "— 급등 중 BEARISH 후보 취소"
+                    )
+                elif (
+                    candle["close"] < pending["pullback_low"]
+                    and candle["close"] < candle["open"]
+                ):
                     previous_direction = next_state["direction"]
                     bar_event = _signal_event(
                         "BEARISH",
                         previous_direction,
                         candle,
-                        next_state["reference_candle"],
-                        rebound=candidate,
+                        pending["reference_candle"],
+                        rebound=pending["rebound_candle"],
                     )
+                    bar_event["reason"] += (
+                        f" — 완료 1분봉 종가 {candle['close']:.4f}가 "
+                        f"반등 저점 {pending['pullback_low']:.4f} 하회 확인"
+                    )
+                    bar_event["bearish_confirmation"] = {
+                        "pullback_low": pending["pullback_low"],
+                        "confirmation_close": candle["close"],
+                        "confirmation_timestamp": stamp,
+                        "pivot_high": pending["pivot_high"],
+                        "reference_high": pending["reference_high"],
+                    }
                     events.append(bar_event)
                     next_state["direction"] = "BEARISH"
                     next_state["peak_candle"] = None
                     next_state["reference_candle"] = None
                     next_state["pullback_seen_after_peak"] = False
+                    next_state["pending_bearish_confirmation"] = None
                     next_state["last_signal_key"] = bar_event["signal_key"]
                     next_state["last_signal_timestamp"] = stamp
+                elif age_seconds >= BEARISH_CONFIRMATION_MAX_BARS * 60:
+                    next_state["pending_bearish_confirmation"] = None
+                    bearish_guard_reason = (
+                        f"{BEARISH_CONFIRMATION_MAX_BARS}개 완료 1분봉 안에 "
+                        "반등 저점 하향 이탈이 없어 BEARISH 후보 취소"
+                    )
+                else:
+                    pending_active = True
+
+            if next_state["direction"] == "BULLISH" and not pending_active:
+                peak = next_state.get("peak_candle")
+                if (
+                    candle["close"] > candle["open"]
+                    and isinstance(peak, dict)
+                    and candle["high"] > peak["high"]
+                ):
+                    # A fresh higher high invalidates any previous lower-high idea.
+                    previous_green = next_state.get("last_green_candle")
+                    next_state["reference_candle"] = _candle_ref(previous_green)
+                    next_state["peak_candle"] = {
+                        "timestamp": candle["timestamp"],
+                        "high": candle["high"],
+                        "open": candle["open"],
+                        "close": candle["close"],
+                    }
+                    next_state["pullback_seen_after_peak"] = False
+                    peak = next_state["peak_candle"]
+
+                # Confirm a rebound pivot only after one completed right-hand
+                # candle makes a lower high. This arms a candidate; it does
+                # not emit BEARISH until a later support breakdown.
+                candidate_index = index - REVERSAL_RIGHT_BARS
+                if (
+                    not pending_checked
+                    and bar_event is None
+                    and isinstance(peak, dict)
+                    and isinstance(next_state.get("reference_candle"), dict)
+                    and next_state["pullback_seen_after_peak"]
+                    and candidate_index >= REVERSAL_LEFT_BARS
+                ):
+                    candidate = bars[candidate_index]
+                    left = bars[candidate_index - REVERSAL_LEFT_BARS:candidate_index]
+                    right = bars[candidate_index + 1:index + 1]
+                    is_rebound_pivot = (
+                        candidate["timestamp"] > peak["timestamp"]
+                        and len(left) == REVERSAL_LEFT_BARS
+                        and len(right) == REVERSAL_RIGHT_BARS
+                        and candidate["high"] > max(item["high"] for item in left)
+                        and candidate["high"] > max(item["high"] for item in right)
+                    )
+                    reference = next_state["reference_candle"]
+                    reference_high = reference["high"]
+                    if is_rebound_pivot and candidate["high"] <= reference_high:
+                        rapid_up = _rapid_up_move(bars, index)
+                        if rapid_up:
+                            bearish_guard_reason = (
+                                f"{rapid_up.get('reason', 'SOXL 급등 감지')} "
+                                "— 급등 중 BEARISH 후보 보류"
+                            )
+                        else:
+                            timestamps = [item["timestamp"] for item in bars]
+                            peak_position = bisect_right(
+                                timestamps, peak["timestamp"]
+                            ) - 1
+                            pullback_bars = (
+                                bars[peak_position + 1:candidate_index + 1]
+                                if peak_position >= 0 else []
+                            )
+                            if pullback_bars:
+                                pullback_low = min(
+                                    item["low"] for item in pullback_bars
+                                )
+                                next_state["pending_bearish_confirmation"] = {
+                                    "created_timestamp": stamp,
+                                    "pivot_timestamp": candidate["timestamp"],
+                                    "pivot_high": candidate["high"],
+                                    "pullback_low": pullback_low,
+                                    "reference_high": reference_high,
+                                    "reference_candle": dict(reference),
+                                    "rebound_candle": dict(candidate),
+                                }
+                                pending_active = True
+                                bearish_guard_reason = (
+                                    "낮은 반등 고점 감지 — "
+                                    f"반등 저점 {pullback_low:.4f} 아래 "
+                                    "완료 1분봉 종가 확인 대기"
+                                )
 
             if (
                 next_state["direction"] == "BULLISH"
+                and not pending_active
                 and isinstance(next_state.get("peak_candle"), dict)
                 and candle["timestamp"] > next_state["peak_candle"]["timestamp"]
                 and ema_fast_1m[index] is not None
@@ -455,6 +620,15 @@ def analyze_steady_trend_reversal_v1(
     )
     if event:
         reason = event["reason"]
+    elif next_state["direction"] == "BULLISH" and isinstance(next_state.get("pending_bearish_confirmation"), dict):
+        pending = next_state["pending_bearish_confirmation"]
+        reason = (
+            "낮은 반등 고점 감지 — "
+            f"반등 저점 {pending['pullback_low']:.4f} 아래 "
+            "완료 1분봉 종가 확인 대기"
+        )
+    elif bearish_guard_reason:
+        reason = bearish_guard_reason
     elif next_state["direction"] == "BULLISH":
         reason = "꾸준한 상승 방향 유지 — 직전 최고 상승봉 기준선과 반등 구조 감시"
     elif next_state["direction"] == "BEARISH":
@@ -485,6 +659,9 @@ def analyze_steady_trend_reversal_v1(
         "source_key": str(source_key or ""),
         "completed_1m_timestamp": latest_timestamp,
         "completed_5m_count": len(five_bars),
+        "bearish_confirmation_pending": isinstance(
+            next_state.get("pending_bearish_confirmation"), dict
+        ),
         "trend_context": dict(last_trend_context) if last_trend_context else None,
         "reference_candle": (
             dict(next_state["reference_candle"])
