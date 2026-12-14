@@ -5148,10 +5148,7 @@ def _market_regime_kor_tick(now_kst=None, market=None):
         observer = globals().get("_market_regime_abcd_observe")
         if callable(observer):
             try:
-                result["market_regime_abcd"] = observer(
-                    "KOR", now_kst=now_kst,
-                    final_trade_signal=result.get("direction") or "WAIT",
-                )
+                result["market_regime_abcd"] = observer("KOR", now_kst=now_kst, final_trade_signal=result.get("direction") or "WAIT")
             except Exception as exc:
                 logger = globals().get("log_to_file")
                 if callable(logger):
