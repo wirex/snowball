@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 from telegram_direction_light import (
     format_direction_labels,
+    normalize_telegram_direction,
     infer_telegram_market,
     normalize_telegram_market_title,
     move_telegram_title_lights_to_front,
@@ -389,18 +390,35 @@ class TelegramDirectionLightTests(unittest.TestCase):
         self.assertEqual(normalize_telegram_market_title(message), message)
 
     def test_direction_labels_get_correct_lights(self):
-        message = "BULLISH → BEARISH → NEUTRAL"
+        message = "BULLISH → BEARISH → NEUTRAL → WAIT"
         self.assertEqual(
             format_direction_labels(message),
-            "🟢 BULLISH → 🔴 BEARISH → 🟡 NEUTRAL",
+            "🟢 BULLISH → 🔴 BEARISH → 🟡 NEUTRAL → 🟡WAIT",
         )
 
     def test_wrong_existing_direction_lights_are_repaired(self):
-        message = "🔴 BULLISH / 🟢 BEARISH / 🔴 NEUTRAL"
+        message = "🔴 BULLISH / 🟢 BEARISH / 🔴 NEUTRAL / 🔴 WAIT"
         self.assertEqual(
             format_direction_labels(message),
-            "🟢 BULLISH / 🔴 BEARISH / 🟡 NEUTRAL",
+            "🟢 BULLISH / 🔴 BEARISH / 🟡 NEUTRAL / 🟡WAIT",
         )
+
+    def test_wait_display_is_idempotent_and_does_not_rewrite_compound_tokens(self):
+        message = "status=🟡WAIT | reason=DATA_WAIT | state=WAITING | previous=NO_WAIT"
+        formatted = format_direction_labels(message)
+        self.assertEqual(
+            formatted,
+            "status=🟡WAIT | reason=DATA_WAIT | state=WAITING | previous=NO_WAIT",
+        )
+        self.assertEqual(format_direction_labels(formatted), formatted)
+
+    def test_wait_is_a_known_telegram_direction_and_uses_yellow(self):
+        self.assertEqual(normalize_telegram_direction("WAIT"), "WAIT")
+        result = prepend_telegram_direction_light(
+            "[USA] [MARKET REGIME ABCD] 최종 매매신호: WAIT", "WAIT"
+        )
+        self.assertTrue(result.startswith("🟡 "))
+        self.assertIn("🟡WAIT", format_direction_labels(result))
 
     def test_active_market_ema_direction_is_authoritative(self):
         self.assertEqual(

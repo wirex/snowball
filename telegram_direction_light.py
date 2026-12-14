@@ -4,18 +4,21 @@ from __future__ import annotations
 import re
 from typing import Any
 
+VERSION = "12.14.17"
+
 
 _DIRECTION_LIGHTS = {
     "BULLISH": "🟢",
     "BEARISH": "🔴",
     "NEUTRAL": "🟡",
+    "WAIT": "🟡",
     "UNKNOWN": "⚪",
 }
 
 
 def normalize_telegram_direction(value: Any) -> str:
     direction = str(value or "").upper().strip()
-    if direction in ("BULLISH", "BEARISH", "NEUTRAL"):
+    if direction in ("BULLISH", "BEARISH", "NEUTRAL", "WAIT"):
         return direction
     return "UNKNOWN"
 
@@ -23,7 +26,7 @@ def normalize_telegram_direction(value: Any) -> str:
 _DIRECTION_LABEL_PATTERN = re.compile(
     r"(?<![\w])(?P<spacing>[ \t]*)"
     r"(?:(?P<existing_light>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]*)?"
-    r"(?P<direction>BULLISH|BEARISH|NEUTRAL)\b",
+    r"(?P<direction>BULLISH|BEARISH|NEUTRAL|WAIT)\b",
     re.IGNORECASE,
 )
 
@@ -40,7 +43,8 @@ def format_direction_labels(message: Any) -> str:
     def _replace(match):
         direction = match.group("direction")
         icon = _DIRECTION_LIGHTS[direction.upper()]
-        return f"{match.group('spacing')}{icon} {direction}"
+        separator = "" if direction.upper() == "WAIT" else " "
+        return f"{match.group('spacing')}{icon}{separator}{direction}"
 
     return _DIRECTION_LABEL_PATTERN.sub(_replace, text)
 
@@ -324,6 +328,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
         "BULLISH": "🔵",
         "BEARISH": "🟠",
         "NEUTRAL": "🟡",
+        "WAIT": "🟡",
         "UNKNOWN": "⚪",
     }
     icon = (

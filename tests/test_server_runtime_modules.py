@@ -241,12 +241,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             now_kst=datetime(2026, 12, 4, 15, 0, 0),
             include_quality_diagnostics=False,
         )
-        self.assertIn("VIXY 변동성 ETF: -51.4→+51.4 | 15%(합의 9.0%) 반영 +7.71점", message)
-        self.assertIn("SOXX 반도체 ETF: -4.2→-4.2 | 35% 반영 -1.47점", message)
-        self.assertIn("QQQ 나스닥 ETF: +14.2→+14.2 | 25% 반영 +3.55점", message)
-        self.assertIn("USO 원유 ETF: +3.3→-3.3 | 5% 반영 -0.17점", message)
-        self.assertIn("IEF 미국채 ETF: +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점", message)
-        self.assertIn("UUP 달러 ETF: -0.1→+0.1 | 10%(합의 4.4%) 반영 +0.01점", message)
+        self.assertIn("VIXY 변동성 ETF: 🟢 -51.4→+51.4 | 15%(합의 9.0%) 반영 +7.71점", message)
+        self.assertIn("SOXX 반도체 ETF: 🔴 -4.2→-4.2 | 35% 반영 -1.47점", message)
+        self.assertIn("QQQ 나스닥 ETF: 🟢 +14.2→+14.2 | 25% 반영 +3.55점", message)
+        self.assertIn("USO 원유 ETF: 🔴 +3.3→-3.3 | 5% 반영 -0.17점", message)
+        self.assertIn("IEF 미국채 ETF: 🟢 +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점", message)
+        self.assertIn("UUP 달러 ETF: 🟢 -0.1→+0.1 | 10%(합의 4.4%) 반영 +0.01점", message)
         self.assertNotIn("원시 추세·모멘텀", message)
         self.assertNotIn("마지막 완료봉 가격 참고", message)
 

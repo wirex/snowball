@@ -5,8 +5,9 @@ from datetime import datetime, timezone
 from threading import Lock, Thread
 
 from server_runtime_binding import bind_server_function
+from telegram_direction_light import format_direction_labels
 
-VERSION = "12.14.14"
+VERSION = "12.14.17"
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.
@@ -118,7 +119,7 @@ def market_regime_abcd_sheet_summary(result):
     ).upper()
     rapid = result.get("rapid") if isinstance(result.get("rapid"), dict) else {}
     sideways = result.get("sideways") if isinstance(result.get("sideways"), dict) else {}
-    return (
+    summary = (
         f"[MARKET REGIME ABCD] {market} | AUTHORITY=OFFICIAL "
         f"| final_signal={str(result.get('final_trade_signal') or 'WAIT').upper()} "
         f"| strategy={strategy_id} | observed_direction={regime_direction} "
@@ -130,6 +131,7 @@ def market_regime_abcd_sheet_summary(result):
         f"| entry_allowed={bool(result.get('entry_allowed'))} "
         f"| reason={str(result.get('reason') or '-')[:140]}"
     )
+    return format_direction_labels(summary)
 
 
 def build_market_regime_abcd_sheet_row(result, timestamp_text, summary_text=""):
@@ -281,6 +283,7 @@ def install_market_regime_sheet_runtime(namespace):
     namespace.setdefault("REGIME_SHEET_HEADERS", REGIME_SHEET_HEADERS)
     namespace.setdefault("REGIME_SHEET_TOTAL_COLUMNS", REGIME_SHEET_TOTAL_COLUMNS)
     namespace.setdefault("REGIME_STRATEGY_IDS", dict(REGIME_STRATEGY_IDS))
+    namespace.setdefault("format_direction_labels", format_direction_labels)
     names = (
         "market_regime_abcd_signal_state",
         "market_regime_abcd_block_reason",

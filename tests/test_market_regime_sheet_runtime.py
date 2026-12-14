@@ -124,7 +124,7 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         )
         row = build_market_regime_abcd_sheet_row(result, "2026-12-14 17:16:45")
         self.assertEqual(row[1], "WAIT")
-        self.assertIn("observed_direction=BULLISH", row[13])
+        self.assertIn("observed_direction=🟢 BULLISH", row[13])
         self.assertIn("entry_allowed=False", row[13])
 
     def test_observer_row_uses_final_trade_signal_not_observed_regime(self):
@@ -135,8 +135,8 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         )
         row = build_market_regime_abcd_sheet_row(result, "2026-12-14 18:00:00")
         self.assertEqual(row[1], "BEARISH")
-        self.assertIn("final_signal=BEARISH", row[13])
-        self.assertIn("observed_direction=BULLISH", row[13])
+        self.assertIn("final_signal=🔴 BEARISH", row[13])
+        self.assertIn("observed_direction=🟢 BULLISH", row[13])
 
     def test_rapid_d_is_marked_blocked_and_not_as_a_trade(self):
         result = sample_result(
@@ -160,6 +160,7 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         row = build_market_regime_abcd_sheet_row(result, "2026-12-13 19:55:00")
         self.assertEqual(row[1], "WAIT")
         self.assertEqual(row[12], "WAIT")
+        self.assertIn("final_signal=🟡WAIT", row[13])
         self.assertEqual(row[6], "RAPID_RISK")
         self.assertEqual(row[7], "D_NO_TRADE_V1")
         self.assertIn("signal=BLOCKED", row[13])

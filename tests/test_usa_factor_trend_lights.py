@@ -13,7 +13,7 @@ def _safe_float(value, default=None):
 
 
 class USAFactorScoreTrafficLightTests(unittest.TestCase):
-    def test_each_etf_light_uses_displayed_component_score_sign(self):
+    def test_second_etf_light_uses_displayed_component_score_sign(self):
         namespace = {
             "_safe_float": _safe_float,
             "_as_kst_datetime": lambda value=None: value,
@@ -78,9 +78,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=True)
 
         expected = (
-            "  - 🔴 SOXX 반도체 ETF:",
-            "  - 🟢 VIXY 변동성 ETF:",
-            "  - 🔴 QQQ 나스닥 ETF:",
+            "  - 🟡 SOXX 반도체 ETF: 🔴 ",
+            "  - 🟡 VIXY 변동성 ETF: 🟢 ",
+            "  - 🟡 QQQ 나스닥 ETF: 🔴 ",
         )
         positions = [message.index(line) for line in expected]
         self.assertEqual(positions, sorted(positions), "USA factor rows must follow the configured display order")
@@ -155,9 +155,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             2026, 12, 3, 22, 37, tzinfo=timezone(timedelta(hours=9))
         )
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
-        self.assertIn("  - 🟡 QQQ 나스닥 ETF:", message)
-        self.assertIn("  - 🟡 SOXX 반도체 ETF:", message)
-        self.assertIn("  - 🟡 VIXY 변동성 ETF:", message)
+        self.assertIn("  - 🟡 QQQ 나스닥 ETF: 🟡 ", message)
+        self.assertIn("  - 🟡 SOXX 반도체 ETF: 🟡 ", message)
+        self.assertIn("  - 🟡 VIXY 변동성 ETF: 🟡 ", message)
 
 
     def test_rounded_near_zero_contributions_use_yellow(self):
@@ -196,10 +196,41 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         )
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
-        self.assertIn("🟡 QQQ 나스닥 ETF: -0.0→-0.0", message)
-        self.assertIn("🟡 SOXX 반도체 ETF: +0.0→+0.0", message)
-        self.assertIn("🔴 VIXY 변동성 ETF: -0.2→-0.2", message)
-        self.assertIn("🟡 USO 원유 ETF: N/A | 0%", message)
+        self.assertIn("🟡 QQQ 나스닥 ETF: 🟡 -0.0→-0.0", message)
+        self.assertIn("🟡 SOXX 반도체 ETF: 🟡 +0.0→+0.0", message)
+        self.assertIn("🟡 VIXY 변동성 ETF: 🔴 -0.2→-0.2", message)
+        self.assertIn("🟡 USO 원유 ETF: 🟡 N/A | 0%", message)
+
+    def test_price_light_is_independent_and_equal_price_is_yellow(self):
+        namespace = {
+            "_safe_float": _safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "get_usa_session": lambda _value: "PREMARKET",
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
+            "dtime": __import__("datetime").time,
+            "KOR_HOLIDAYS": set(),
+            "_market_regime_confirmation_progress": lambda *_args, **_kwargs: "• 진입 확인: 테스트",
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        builder = installed["_market_regime_status_message"]
+        result = {
+            "direction": "NEUTRAL", "status": "READY", "score": -1.0,
+            "confidence": 75.0, "reason": "test",
+            "details": {
+                "component_scores": {"SOXX": 6.0, "VIXY": -20.0},
+                "factor_weights": {"SOXX": 50.0, "VIXY": 50.0},
+                "factor_rows": {
+                    "SOXX": {"raw_signal_score": 6.0, "last_value": 100.0, "previous_close": 100.0},
+                    "VIXY": {"raw_signal_score": 20.0, "last_value": 11.0, "previous_close": 10.0},
+                },
+            },
+        }
+        now_kst = datetime(2026, 12, 4, 22, 37, tzinfo=timezone(timedelta(hours=9)))
+        message = builder("USA", result, now_kst, include_quality_diagnostics=False)
+        self.assertIn("🟡 SOXX 반도체 ETF: 🟢 +6.0→+6.0", message)
+        self.assertIn("🟢 VIXY 변동성 ETF: 🔴 +20.0→-20.0", message)
+        self.assertIn("첫째=전일 종가 대비 가격 방향 | 둘째=시장기여 점수 방향", message)
 
     def test_kor_component_and_us_context_rows_show_matching_traffic_lights(self):
         namespace = {
@@ -301,23 +332,23 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "  - 🔴 미국시장 종합: -12.6→-12.6 | 35%(합의 29.4%) 반영 -4.41점",
             "  - 🟢 외국인 선물·현물 수급: +6.2→+6.2 | 5% 반영 +0.31점",
             "  - 🔴 원/달러 환율: +3.2→-3.2 | 10% 반영 -0.32점",
-            "  - 🔴 VIXY 변동성 ETF: +38.0→-38.0 | 15% 반영 -5.70점 | $18.73 (+2.46%, +$0.45 vs 12/03 $18.28)",
-            "  - 🔴 SOXX 반도체 ETF: -20.1→-20.1 | 35% 반영 -7.04점 | $140.34 (-4.71%, -$6.94 vs 12/03 $147.28)",
-            "  - 🔴 QQQ 나스닥 ETF: -5.9→-5.9 | 25% 반영 -1.48점 | $661.17 (-1.61%, -$10.84 vs 12/03 $672.01)",
-            "  - 🟢 USO 원유 ETF: -10.7→+10.7 | 5% 반영 +0.54점 | $137.09 (-2.26%, -$3.17 vs 12/03 $140.26)",
-            "  - 🟡 IEF 미국채 ETF: -0.0→-0.0 | 10%(합의 0.4%) 반영 -0.00점 | $90.39 (+0.01%, +$0.01 vs 12/03 $90.38)",
-            "  - 🔴 UUP 달러 ETF: +0.5→-0.5 | 10%(합의 3.6%) 반영 -0.05점 | $30.07 (+0.10%, +$0.03 vs 12/03 $30.04)",
+            "  - 🟢 VIXY 변동성 ETF: 🔴 +38.0→-38.0 | 15% 반영 -5.70점 | $18.73 (+2.46%, +$0.45 vs 12/03 $18.28)",
+            "  - 🔴 SOXX 반도체 ETF: 🔴 -20.1→-20.1 | 35% 반영 -7.04점 | $140.34 (-4.71%, -$6.94 vs 12/03 $147.28)",
+            "  - 🔴 QQQ 나스닥 ETF: 🔴 -5.9→-5.9 | 25% 반영 -1.48점 | $661.17 (-1.61%, -$10.84 vs 12/03 $672.01)",
+            "  - 🔴 USO 원유 ETF: 🟢 -10.7→+10.7 | 5% 반영 +0.54점 | $137.09 (-2.26%, -$3.17 vs 12/03 $140.26)",
+            "  - 🟢 IEF 미국채 ETF: 🟡 -0.0→-0.0 | 10%(합의 0.4%) 반영 -0.00점 | $90.39 (+0.01%, +$0.01 vs 12/03 $90.38)",
+            "  - 🟢 UUP 달러 ETF: 🔴 +0.5→-0.5 | 10%(합의 3.6%) 반영 -0.05점 | $30.07 (+0.10%, +$0.03 vs 12/03 $30.04)",
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, message)
 
         us_detail_markers = (
-            "  - 🔴 VIXY 변동성 ETF:",
-            "  - 🔴 SOXX 반도체 ETF:",
-            "  - 🔴 QQQ 나스닥 ETF:",
-            "  - 🟢 USO 원유 ETF:",
-            "  - 🟡 IEF 미국채 ETF:",
-            "  - 🔴 UUP 달러 ETF:",
+            "VIXY 변동성 ETF:",
+            "SOXX 반도체 ETF:",
+            "QQQ 나스닥 ETF:",
+            "USO 원유 ETF:",
+            "IEF 미국채 ETF:",
+            "UUP 달러 ETF:",
         )
         positions = [message.index(marker) for marker in us_detail_markers]
         self.assertEqual(
@@ -418,7 +449,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
         self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
-        self.assertIn("🔴 VIXY 변동성 ETF: +47.3→-47.3 | 20% 반영", message)
+        self.assertIn("🟢 VIXY 변동성 ETF: 🔴 +47.3→-47.3 | 20% 반영", message)
         self.assertIn("$18.32 (+0.22%, +$0.04 vs 12/03 $18.28)", message)
 
 

@@ -220,7 +220,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertEqual(pending, set())
         self.assertEqual(len(sent_messages), 1)
         self.assertIn("재시작 후 ABCD 방향 재계산 대기", sent_messages[0])
-        self.assertIn("최종 매매신호: WAIT", sent_messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", sent_messages[0])
         fresh_direction = {"direction": "BULLISH", "final_trade_signal": "BULLISH"}
         self.assertFalse(notice("USA", fresh_direction, now_kst=now_kst))
         self.assertEqual(len(sent_messages), 1)

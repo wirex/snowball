@@ -203,7 +203,7 @@ class DecisionEngineConfirmationProgressTests(unittest.TestCase):
         self.assertNotIn("_market_regime_confirmation_progress", startup)
         self.assertIn("STARTUP DIRECTION", startup)
         self.assertIn("ABCD 방향 재계산 대기", startup)
-        self.assertIn("최종 매매신호: WAIT", startup)
+        self.assertIn("최종 매매신호: 🟡WAIT", startup)
 
     def test_runtime_versions_are_synchronized(self):
         from pathlib import Path
