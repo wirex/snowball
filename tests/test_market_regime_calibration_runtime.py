@@ -71,7 +71,8 @@ class MarketRegimeCalibrationRuntimeTests(unittest.TestCase):
                     ("09:00:00", 100.0),
                     ("15:19:00", 101.0),
                     ("15:20:00", 102.0),
-                    ("15:30:00", 103.0),
+                    ("15:29:00", 103.0),
+                    ("15:30:00", 104.0),
                 ):
                     writer.writerow({
                         "datetime": f"2026-12-14 {clock}",
@@ -90,7 +91,7 @@ class MarketRegimeCalibrationRuntimeTests(unittest.TestCase):
             bars = get_market_regime_calibration_bars(
                 "069500", "KOR", db_path=root / "calibration.sqlite3", now_ts=now,
             )
-            self.assertEqual([bar["close"] for bar in bars], [100.0, 101.0])
+            self.assertEqual([bar["close"] for bar in bars], [100.0, 101.0, 102.0, 103.0])
 
     def test_higher_priority_live_kis_bar_replaces_historical_quote(self):
         with tempfile.TemporaryDirectory() as temporary:
