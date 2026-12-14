@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.15.03
+# Version: 12.15.04
 # 12.15.03: Adjust official USA six-ETF weights to SOXX 40%, VIXY 25%, QQQ 20%, USO/IEF/UUP 5% each.
 # 12.15.01: Make shared KOR/USA VERTEX_DETECTION_V3 the sole official direction source; ignore ABCD/STR direction paths.
 # 12.14.19: Seed a separate 60+ session calibration store; keep live KIS bars as the only A/B/C signal input.
@@ -211,7 +211,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.15.03"
+VERSION = "12.15.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5887,7 +5887,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
         "OFFICIAL KOR DIRECTION: VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
-        "OFFICIAL USA DIRECTION: fixed six-ETF Decision Engine score (QQQ 25%, SOXX 35%, VIXY 15%, USO 5%, IEF 10%, UUP 10%); completed trend 60% + confirmed 1m/5m/15m momentum 40%; +10 BULLISH -> SOXL BUY, -10 BEARISH -> SOXS BUY. "
+        "OFFICIAL USA DIRECTION: USA_ETF_SCORE_V1 with SOXX 40%, VIXY 25%, QQQ 20%, USO 5%, IEF 5%, UUP 5%; completed trend 60% + confirmed 1m/5m/15m momentum 40%; score >= +10 BULLISH -> SOXL BUY, <= -10 BEARISH -> SOXS BUY, otherwise WAIT. "
         "USA Vertex, STR/PROB and Market Regime ABCD do not override the six-ETF score. "
         "Both markets use one official direction for status, worksheet and order routing. "
         "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
