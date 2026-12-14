@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.14.19"
+VERSION = "12.15.04"
 
 from server_runtime_binding import bind_server_function
 
@@ -1068,7 +1068,7 @@ def _is_system_version_sheet_row(message):
         )
     )
 
-def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
+def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, on_complete=None):
     """
     구글 시트 TRADING 탭 비동기 로그 기록.
 
@@ -1166,16 +1166,19 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     # 11.05.22: Confirmed direction state updates are first-class TRADING rows,
     # independent from whether a BUY/SELL timing alert or order was generated.
     is_direction_row = bool(
-        re.search(
-            r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)",
-            log_msg,
-            flags=re.IGNORECASE,
+        (
+            re.search(
+                r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)",
+                log_msg,
+                flags=re.IGNORECASE,
+            )
+            or re.search(
+                r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
+                log_msg,
+                flags=re.IGNORECASE,
+            )
         )
-        or re.search(
-            r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
-            log_msg,
-            flags=re.IGNORECASE,
-        )
+        and not re.search(r"\[STARTUP DIRECTION\]", log_msg, flags=re.IGNORECASE)
     )
     # 11.13.04: A confirmed startup direction is a first-class direction audit row.
     is_start_direction_row = bool(
@@ -1194,7 +1197,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     )
     # 12.10.02: Keep restart direction snapshots out of TRADING; only confirmed
     # strategy trade decisions and the exact process-start version banner pass the row gate.
-    if not (is_trade_signal_row or is_system_version_row or is_telegram_trade_command_row):
+    if not (
+        is_trade_signal_row
+        or is_system_version_row
+        or is_telegram_trade_command_row
+        or is_direction_row
+        or is_final_direction_row
+    ):
         return False
 
     # Resolve the event market before choosing B열. For trade lifecycle rows,
@@ -1240,8 +1249,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     sheet_trend_direction = str(
         LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL") or "NEUTRAL"
     ).upper().strip()
-    if sheet_trend_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        sheet_trend_direction = "NEUTRAL"
+    if sheet_trend_direction not in ("BULLISH", "BEARISH", "NEUTRAL", "WAIT"):
+        sheet_trend_direction = "WAIT" if is_direction_row else "NEUTRAL"
 
     # 관망모드/매매타이밍은 메시지 자체에 이벤트 방향이 명시되어 있으므로 이를 우선한다.
     _obs_direction_match = re.search(
@@ -1250,7 +1259,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         flags=re.IGNORECASE,
     )
     _direction_row_match = re.search(
-        r"(?m)^\s*•\s*최종 방향\s*:\s*(?:🔴|🟢|🟡|⚪)?\s*(BULLISH|BEARISH|NEUTRAL)\b",
+        r"(?:현재 상태|공식 방향|최종 방향|현재 방향)\s*[:：]?\s*"
+        r"(?:🟢|🔴|🟡|⚪)?\s*(BULLISH|BEARISH|NEUTRAL|WAIT)\b",
         log_msg,
         flags=re.IGNORECASE,
     )
@@ -1307,7 +1317,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     # This is authoritative for B열 and avoids any stale LIVE_CONFIG snapshot,
     # including when alert formatting or emoji changes in the SUMMARY text.
     _explicit_event_direction = str(trend_direction or "").upper().strip()
-    if _explicit_event_direction in ("BULLISH", "BEARISH", "NEUTRAL"):
+    if _explicit_event_direction in ("BULLISH", "BEARISH", "NEUTRAL", "WAIT"):
         if sheet_trend_direction != _explicit_event_direction:
             log_to_file(
                 f"🧭 [TRADING_SHEET_DIRECTION] event override "
@@ -1328,7 +1338,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         _market_direction = str(
             (_market_direction_result or {}).get("direction") or ""
         ).upper().strip()
-        if _market_direction in ("BULLISH", "BEARISH", "NEUTRAL"):
+        if _market_direction in ("BULLISH", "BEARISH", "NEUTRAL", "WAIT"):
             if sheet_trend_direction != _market_direction:
                 log_to_file(
                     f"🧭 [TRADING_SHEET_DIRECTION] {_sheet_event_market_code} "
@@ -1393,14 +1403,16 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 return strategy_match.group(1).upper()
             return "DECISION_ENGINE"
 
-        # KOR/USA 방향·시작·최종 방향 및 매매 신호는 단일 Decision Engine으로 기록한다.
-        # 서버 시작 시 세션 전환보다 방향 이벤트가 먼저 기록되더라도 구형 SESSION_EMA가 남지 않는다.
-        if (
-            is_direction_row
-            or is_start_direction_row
-            or is_final_direction_row
-            or is_market_timing_row
-        ):
+        # Official direction rows identify the authority that actually produced the signal.
+        if is_direction_row:
+            if _sheet_event_market_code == "USA" and "USA_ETF_SCORE_V1" in upper:
+                return "USA_ETF_SCORE_V1"
+            if _sheet_event_market_code == "KOR" and "VERTEX_DETECTION_V3" in upper:
+                return "VERTEX_DETECTION_V3"
+            return "DECISION_ENGINE"
+
+        # Other start/final/timing notifications retain the shared display label.
+        if is_start_direction_row or is_final_direction_row or is_market_timing_row:
             return "DECISION_ENGINE"
 
         # 비방향 관찰 알림에 명시된 전용 관찰 라벨만 별도로 보존한다.
@@ -1579,6 +1591,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl,
         event_trend_direction, event_direction_algorithm,
         event_market_mode, event_price_ticker, event_price_snapshot,
+        completion_callback,
     ):
         inserted = False
         try:
@@ -1722,6 +1735,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 with SHEET_LOG_DEDUP_LOCK:
                     if SHEET_LOG_DEDUP.get(reserved_key) == now_ts:
                         SHEET_LOG_DEDUP.pop(reserved_key, None)
+            if callable(completion_callback):
+                try:
+                    completion_callback(bool(inserted))
+                except Exception as callback_error:
+                    log_to_file(
+                        "⚠️ [TRADING_SHEET] 기록 완료 콜백 실패: "
+                        f"{type(callback_error).__name__}: {callback_error}"
+                    )
 
     threading.Thread(
         target=_worker,
@@ -1729,6 +1750,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             now_str, c_idx, log_msg, dedup_key, ttl,
             sheet_trend_direction, sheet_direction_algorithm,
             sheet_price_market_mode, sheet_price_ticker, sheet_event_price_snapshot,
+            on_complete,
         ),
         daemon=True,
     ).start()
