@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-VERSION = "12.14.03"
+VERSION = "12.14.04"
 ENGINE_ID = "KOR_RAPID_MOVE_V1"
 FOLLOW_THROUGH_PCT = 0.10
 MAX_CONFIRM_GAP_SEC = 90.0
