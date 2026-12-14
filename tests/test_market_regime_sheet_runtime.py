@@ -116,14 +116,14 @@ class MarketRegimeSheetRuntimeTests(unittest.TestCase):
         self.assertEqual(row[13], "ABCD summary")
         self.assertEqual(row[14], "")
 
-    def test_provisional_regime_direction_is_shared_with_log_direction(self):
+    def test_provisional_observed_regime_does_not_override_final_signal(self):
         result = sample_result(
             direction="", regime_direction="BULLISH", entry_allowed=False,
             calibration_ready=False, calibration={"status": "PROVISIONAL"},
         )
         row = build_market_regime_abcd_sheet_row(result, "2026-12-14 17:16:45")
         self.assertEqual(row[1], "WAIT")
-        self.assertIn("regime_direction=BULLISH", row[13])
+        self.assertIn("observed_direction=BULLISH", row[13])
         self.assertIn("entry_allowed=False", row[13])
 
     def test_observer_row_uses_final_trade_signal_not_observed_regime(self):
