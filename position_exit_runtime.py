@@ -4,6 +4,28 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 
 
+def _decision_engine_clear_retired_usa_vertex_exit(mode, position):
+    """Discard an unsent USA exit latch created by the retired Vertex strategy.
+
+    USA direction/exits are now owned by STR V1.1. A Vertex exit persisted while
+    AUTO was OFF is historical intent, not a fresh STR reversal, and must never
+    be replayed merely because the operator later enables AUTO.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode != "USA" or not isinstance(position, dict):
+        return False
+    if not bool(position.get("exit_requested")):
+        return False
+    reason = str(position.get("exit_reason") or "").upper().strip()
+    if not reason.startswith("USA_VERTEX_DETECTION:"):
+        return False
+    position["exit_requested"] = False
+    position["exit_reason"] = ""
+    position.pop("exit_source", None)
+    position["last_order_attempt_ts"] = 0.0
+    return True
+
+
 def _decision_engine_exit_reason_for_request(mode, existing_reason, requested_reason):
     """Keep a latched KOR/USA flash-crash reason so later exits retain aggressive pricing."""
     mode = str(mode or "").upper().strip()
@@ -60,6 +82,20 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         return False
     if str(position.get("ticker") or "").upper() != ticker:
         return False
+
+    # USA Vertex Detection was retired in favor of STR V1.1. Do not replay an
+    # old Vertex SELL latch when AUTO is re-enabled after an observation period.
+    if _decision_engine_clear_retired_usa_vertex_exit(mode, position):
+        state["positions"][mode] = position
+        _decision_engine_trade_state_save()
+        log_event_keepalive(
+            f"DECISION_EXIT_RETIRED_STRATEGY_CLEARED_{mode}_{ticker}",
+            f"🛡️ [{mode}] 폐기된 Vertex 매도 요청 제거 | {ticker} "
+            "| 과거 신호 재실행 금지 — 새 STR V1.1 완료봉 반전 신호 대기",
+            interval_sec=300,
+        )
+        return False
+
     exit_requested_before = bool(position.get("exit_requested", False))
     exit_reason_before = str(position.get("exit_reason") or "")
 
