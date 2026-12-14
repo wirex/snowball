@@ -843,5 +843,3 @@ def format_market_regime_abcd(result):
         f"| ADX={sideways.get('adx14', '-')} gap={sideways.get('ema_gap_pct', '-')}% "
         f"| authority=OFFICIAL | reason={str(result.get('reason') or '-')[:180]}"
     )
-
-[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
