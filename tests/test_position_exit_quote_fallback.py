@@ -2,12 +2,49 @@
 from pathlib import Path
 import unittest
 
+from position_exit_runtime import _decision_engine_clear_retired_usa_vertex_exit
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
 class UsaDecisionExitQuoteFallbackTests(unittest.TestCase):
+    def test_retired_vertex_exit_latch_is_cleared_without_touching_position(self):
+        position = {
+            "ticker": "SOXL", "qty": 10, "direction": "BULLISH",
+            "exit_requested": True,
+            "exit_reason": "USA_VERTEX_DETECTION:OPPOSITE_ENTRY_SIGNAL:OLD_KEY",
+            "exit_source": "DECISION_ENGINE", "last_order_attempt_ts": 123.0,
+        }
+        self.assertTrue(_decision_engine_clear_retired_usa_vertex_exit("USA", position))
+        self.assertEqual(position["ticker"], "SOXL")
+        self.assertEqual(position["qty"], 10)
+        self.assertFalse(position["exit_requested"])
+        self.assertEqual(position["exit_reason"], "")
+        self.assertNotIn("exit_source", position)
+        self.assertEqual(position["last_order_attempt_ts"], 0.0)
+
+    def test_retired_vertex_guard_runs_before_any_sell_submission(self):
+        start = SOURCE.index("def _decision_engine_process_exit(")
+        end = SOURCE.index("def _decision_engine_clear_stale_sell_pending(", start)
+        process_exit = SOURCE[start:end]
+        guard_at = process_exit.index("_decision_engine_clear_retired_usa_vertex_exit(")
+        order_at = process_exit.index("execute_order(")
+        self.assertLess(guard_at, order_at)
+        self.assertIn("_decision_engine_trade_state_save()", process_exit[guard_at:order_at])
+        self.assertIn("새 STR V1.1 완료봉 반전 신호 대기", process_exit[guard_at:order_at])
+
+    def test_current_str_exit_and_non_usa_exit_are_not_cleared(self):
+        for mode, reason in (
+            ("USA", "USA_STRATEGY:STRUCTURE_EXIT:NEW_KEY"),
+            ("KOR", "USA_VERTEX_DETECTION:OLD_KEY"),
+        ):
+            position = {"ticker": "SOXL", "exit_requested": True, "exit_reason": reason}
+            before = dict(position)
+            self.assertFalse(_decision_engine_clear_retired_usa_vertex_exit(mode, position))
+            self.assertEqual(position, before)
+
     def test_normal_usa_exit_uses_bid1_then_last_fallback(self):
         start = SOURCE.index('        if mode == "USA":', SOURCE.index("def _decision_engine_process_exit"))
         end = SOURCE.index('        else:\n            execute_order(', start)
