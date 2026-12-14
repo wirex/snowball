@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.14.02
+# Version: 12.14.03
+# 12.14.03: Guard USA STR diagnostics when no pending event exists during WAIT/initialization.
 # 12.14.02: Pause USA KIS market-data requests during GAP/CLOSED; keep SQLite-backed observers active.
 # 12.14.01: Resolve all runtime files relative to the local project directory.
 # 12.13.08: Initial ABCD TRADING worksheet publisher.
@@ -197,7 +198,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.14.02"
+VERSION = "12.14.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
