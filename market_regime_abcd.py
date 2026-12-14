@@ -10,7 +10,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-VERSION = "12.14.18"
+VERSION = "12.14.19"
 REGIME_DETECTOR_ID = "MARKET_REGIME_DETECTOR_V1"
 STRATEGY_A_ID = "A_TREND_FOLLOWING_V1"
 STRATEGY_B_ID = "B_VOLATILITY_EXPANSION_V1"
@@ -26,8 +26,10 @@ RAPID_ACTIVE_BARS = 3  # Trigger minute plus the following two completed minutes
 MIN_RAPID_CALIBRATION_RETURNS = 600
 FULL_CALIBRATION_MIN_RETURNS = 22500
 FULL_CALIBRATION_MIN_EMA_GAPS = 3500
+FULL_CALIBRATION_MIN_SESSIONS = 60
 MIN_SIDEWAYS_CALIBRATION_GAPS = 100
 MAX_LATEST_BAR_AGE_SECONDS = 180.0
+MAX_CALIBRATION_STALENESS_SECONDS = 5 * 24 * 60 * 60
 
 # A/B/C strategy parameters. Every signal uses completed 5-minute candles.
 TREND_ADX_MIN = 8.0
@@ -466,6 +468,9 @@ def evaluate_market_regime_abcd(
     confirm_bars=STRATEGY_SWITCH_CONFIRM_BARS,
     minimum_full_calibration_bars=None,
     minimum_full_calibration_gaps=None,
+    calibration_bars=None,
+    minimum_full_calibration_sessions=None,
+    maximum_calibration_age_seconds=None,
 ):
     """Evaluate D risk gates first, then select C, B, A, or D no-trade.
 
@@ -475,6 +480,7 @@ def evaluate_market_regime_abcd(
     market_value = str(market or "").upper().strip()
     if market_value not in {"KOR", "USA"}:
         return _empty_result(market_value or "UNKNOWN", "DATA_WAIT", "market must be KOR or USA")
+    # Live KIS bars alone drive the current A/B/C setup and signal timing.
     one_minute = _normalize_bars(bars, market_value, now_ts=now_ts)
     if now_ts is not None and one_minute:
         latest_age = float(now_ts) - float(one_minute[-1]["timestamp"]) - 60.0
@@ -486,29 +492,88 @@ def evaluate_market_regime_abcd(
             )
             stale["risk_type"] = "STALE_DATA"
             return stale
-    if len(one_minute) < MIN_RAPID_CALIBRATION_RETURNS + 1:
-        return _empty_result(
-            market_value, "DATA_WAIT",
-            f"급변 임계값 학습용 완료 1분봉 부족({len(one_minute)}/{MIN_RAPID_CALIBRATION_RETURNS + 1})",
-            len(one_minute),
-        )
 
-    # Calibrate from bars strictly before the latest observation.
-    calibration_bars = one_minute[:-1]
-    one_returns = _returns(calibration_bars, 1)
-    three_returns = _returns(calibration_bars, 3)
+    # Historical calibration has its own storage and must never be appended
+    # to live signal bars. None is a compatibility fallback for pure callers;
+    # the runtime passes the dedicated store contents explicitly.
+    calibration_input = bars if calibration_bars is None else calibration_bars
+    calibration_one_minute = _normalize_bars(
+        calibration_input, market_value, now_ts=now_ts,
+    )
+    calibration_history = calibration_one_minute[:-1]
+    one_returns = _returns(calibration_history, 1)
+    three_returns = _returns(calibration_history, 3)
     if (
         len(one_returns) < MIN_RAPID_CALIBRATION_RETURNS
         or len(three_returns) < MIN_RAPID_CALIBRATION_RETURNS
     ):
-        return _empty_result(market_value, "DATA_WAIT", "급변 1분/3분 임계값 학습 데이터 부족", len(one_minute))
-    rapid_1m_threshold = max(0.05, _percentile([abs(value) for _, value in one_returns], RAPID_RETURN_PERCENTILE) or 0.0)
-    rapid_3m_threshold = max(0.08, _percentile([abs(value) for _, value in three_returns], RAPID_RETURN_PERCENTILE) or 0.0)
+        result = _empty_result(
+            market_value, "DATA_WAIT",
+            "급변 임계값 학습용 보정 전용 1분/3분 표본 부족 "
+            f"(1m={len(one_returns)}, 3m={len(three_returns)})",
+            len(one_minute),
+        )
+        result["calibration"] = {
+            "status": "PROVISIONAL",
+            "rapid_1m_samples": len(one_returns),
+            "rapid_3m_samples": len(three_returns),
+            "ema_gap_samples": 0,
+            "session_count": len({
+                datetime.fromtimestamp(
+                    float(item["timestamp"]),
+                    _KST if market_value == "KOR" else ZoneInfo("America/New_York"),
+                ).strftime("%Y%m%d")
+                for item in calibration_one_minute
+            }),
+            "minimum_sessions": FULL_CALIBRATION_MIN_SESSIONS,
+        }
+        return result
+
+    rapid_1m_threshold = max(
+        0.05,
+        _percentile([abs(value) for _, value in one_returns], RAPID_RETURN_PERCENTILE) or 0.0,
+    )
+    rapid_3m_threshold = max(
+        0.08,
+        _percentile([abs(value) for _, value in three_returns], RAPID_RETURN_PERCENTILE) or 0.0,
+    )
     full_calibration_min = max(1, int(
         minimum_full_calibration_bars
         if minimum_full_calibration_bars is not None
         else FULL_CALIBRATION_MIN_RETURNS
     ))
+    full_calibration_gap_min = max(1, int(
+        minimum_full_calibration_gaps
+        if minimum_full_calibration_gaps is not None
+        else FULL_CALIBRATION_MIN_EMA_GAPS
+    ))
+    full_calibration_session_min = max(1, int(
+        minimum_full_calibration_sessions
+        if minimum_full_calibration_sessions is not None
+        else FULL_CALIBRATION_MIN_SESSIONS
+    ))
+    max_calibration_age = max(60.0, float(
+        maximum_calibration_age_seconds
+        if maximum_calibration_age_seconds is not None
+        else MAX_CALIBRATION_STALENESS_SECONDS
+    ))
+    session_zone = _KST if market_value == "KOR" else ZoneInfo("America/New_York")
+    calibration_sessions = sorted({
+        datetime.fromtimestamp(float(item["timestamp"]), session_zone).strftime("%Y%m%d")
+        for item in calibration_one_minute
+    })
+    latest_calibration_age = (
+        max(0.0, float(now_ts) - (float(calibration_one_minute[-1]["timestamp"]) + 60.0))
+        if now_ts is not None and calibration_one_minute else None
+    )
+    calibration_fresh = bool(
+        latest_calibration_age is not None
+        and latest_calibration_age <= max_calibration_age
+    )
+    calibration_source_counts = {}
+    for item in calibration_bars if isinstance(calibration_bars, list) else []:
+        source = str(item.get("_calibration_source") or "LIVE_OR_UNTAGGED").upper()
+        calibration_source_counts[source] = calibration_source_counts.get(source, 0) + 1
 
     rapid_events = []
     current_start = max(1, len(one_minute) - RAPID_ACTIVE_BARS)
@@ -536,7 +601,7 @@ def evaluate_market_regime_abcd(
     if len(bars_5m) < 2 * 14 + 25:
         result = _empty_result(
             market_value, "DATA_WAIT",
-            f"완료 5분봉 지표 워밍업 부족({len(bars_5m)}/53)", len(one_minute),
+            f"실시간 완료 5분봉 지표 워밍업 부족({len(bars_5m)}/53)", len(one_minute),
         )
         result["completed_5m_bars"] = len(bars_5m)
         result["rapid"] = {
@@ -546,23 +611,36 @@ def evaluate_market_regime_abcd(
         }
         return result
 
+    # Current ADX/EMA and all A/B/C setups are computed from live KIS bars.
     closes = [float(item["close"]) for item in bars_5m]
     ema12 = _ema(closes, 12)
     ema26 = _ema(closes, 26)
     atr14, adx14 = _atr_adx(bars_5m, 14)
-    ema_gaps = [
-        abs(float(ema12[index]) - float(ema26[index])) / closes[index] * 100.0
-        for index in range(len(bars_5m) - 1)
-        if ema12[index] is not None and ema26[index] is not None and closes[index] > 0
-    ]
-    sideways_threshold = _percentile(ema_gaps, SIDEWAYS_GAP_PERCENTILE)
     latest_gap = (
         abs(float(ema12[-1]) - float(ema26[-1])) / closes[-1] * 100.0
         if ema12[-1] is not None and ema26[-1] is not None and closes[-1] > 0 else None
     )
     latest_adx = adx14[-1]
+
+    # The strict-sideways P10 is learned only from the dedicated calibration
+    # history; the current live gap/ADX are compared against that baseline.
+    calibration_5m = _aggregate_completed_5m(calibration_history)
+    calibration_closes = [float(item["close"]) for item in calibration_5m]
+    calibration_ema12 = _ema(calibration_closes, 12)
+    calibration_ema26 = _ema(calibration_closes, 26)
+    calibration_ema_gaps = [
+        abs(float(calibration_ema12[index]) - float(calibration_ema26[index]))
+        / calibration_closes[index] * 100.0
+        for index in range(len(calibration_5m) - 1)
+        if calibration_ema12[index] is not None
+        and calibration_ema26[index] is not None
+        and calibration_closes[index] > 0
+    ]
+    sideways_threshold = _percentile(
+        calibration_ema_gaps, SIDEWAYS_GAP_PERCENTILE,
+    )
     sideways_ready = (
-        len(ema_gaps) >= MIN_SIDEWAYS_CALIBRATION_GAPS
+        len(calibration_ema_gaps) >= MIN_SIDEWAYS_CALIBRATION_GAPS
         and sideways_threshold is not None
         and latest_gap is not None
         and latest_adx is not None
@@ -571,15 +649,41 @@ def evaluate_market_regime_abcd(
         sideways_ready and float(latest_adx) < SIDEWAYS_ADX_MAX
         and float(latest_gap) < float(sideways_threshold)
     )
-    full_calibration_gap_min = max(1, int(
-        minimum_full_calibration_gaps
-        if minimum_full_calibration_gaps is not None
-        else FULL_CALIBRATION_MIN_EMA_GAPS
-    ))
     full_calibration_ready = bool(
         len(one_returns) >= full_calibration_min
         and len(three_returns) >= full_calibration_min
-        and len(ema_gaps) >= full_calibration_gap_min
+        and len(calibration_ema_gaps) >= full_calibration_gap_min
+        and len(calibration_sessions) >= full_calibration_session_min
+        and calibration_fresh
+    )
+    calibration_wait_reasons = []
+    if len(calibration_sessions) < full_calibration_session_min:
+        calibration_wait_reasons.append(
+            f"거래일 {len(calibration_sessions)}/{full_calibration_session_min}"
+        )
+    if len(one_returns) < full_calibration_min:
+        calibration_wait_reasons.append(
+            f"1m {len(one_returns)}/{full_calibration_min}"
+        )
+    if len(three_returns) < full_calibration_min:
+        calibration_wait_reasons.append(
+            f"3m {len(three_returns)}/{full_calibration_min}"
+        )
+    if len(calibration_ema_gaps) < full_calibration_gap_min:
+        calibration_wait_reasons.append(
+            f"EMA 간격 {len(calibration_ema_gaps)}/{full_calibration_gap_min}"
+        )
+    if not calibration_fresh:
+        age_text = (
+            f"{latest_calibration_age / 3600.0:.1f}h"
+            if latest_calibration_age is not None else "N/A"
+        )
+        calibration_wait_reasons.append(
+            f"최신 보정봉 지연 {age_text} (허용 {max_calibration_age / 3600.0:.0f}h)"
+        )
+    calibration_wait_reason = (
+        "60거래일 보정 데이터 대기 (" + ", ".join(calibration_wait_reasons) + ")"
+        if calibration_wait_reasons else ""
     )
     rapid_active = bool(rapid_events)
 
@@ -677,10 +781,7 @@ def evaluate_market_regime_abcd(
         }
         selected_strategy = candidate["strategy"]
         regime_direction = candidate["direction"]
-        transition_reason = (
-            f"60거래일 기준 보정 데이터 대기 "
-            f"(1m/3m 표본 {min(len(one_returns), len(three_returns))}/{full_calibration_min})"
-        )
+        transition_reason = calibration_wait_reason or "60거래일 보정 데이터 대기"
         signal_confirmed = False
     elif signal_ready:
         confirmed_strategy, confirmed_direction, transition_reason, next_state = _apply_strategy_hysteresis(
@@ -737,10 +838,7 @@ def evaluate_market_regime_abcd(
     elif signal_ready and transition_reason:
         reason = str(transition_reason)
     elif signal_ready and signal_confirmed and not full_calibration_ready:
-        reason = (
-            f"60거래일 기준 보정 데이터 대기 "
-            f"(1m/3m 표본 {min(len(one_returns), len(three_returns))}/{full_calibration_min})"
-        )
+        reason = calibration_wait_reason or "60거래일 보정 데이터 대기"
     else:
         reason = str(selected_candidate.get("reason") or "전략 진입 조건 대기")
     return {
@@ -767,9 +865,18 @@ def evaluate_market_regime_abcd(
             "status": "FULL" if full_calibration_ready else "PROVISIONAL",
             "rapid_1m_samples": len(one_returns),
             "rapid_3m_samples": len(three_returns),
-            "ema_gap_samples": len(ema_gaps),
+            "ema_gap_samples": len(calibration_ema_gaps),
+            "session_count": len(calibration_sessions),
+            "minimum_sessions": full_calibration_session_min,
+            "first_session": calibration_sessions[0] if calibration_sessions else "",
+            "last_session": calibration_sessions[-1] if calibration_sessions else "",
+            "latest_bar_age_seconds": (
+                round(latest_calibration_age, 1)
+                if latest_calibration_age is not None else None
+            ),
             "minimum_rapid_samples": full_calibration_min,
             "minimum_ema_gap_samples": full_calibration_gap_min,
+            "source_counts": calibration_source_counts,
         },
         "risk_block": bool(rapid_active or sideways_active or not sideways_ready),
         "risk_type": str((d_result or {}).get("risk_type") or ("" if selected_strategy in {"A", "B", "C"} else "NO_SETUP")),
@@ -840,6 +947,8 @@ def format_market_regime_abcd(result):
         f"| entry_allowed={bool(result.get('entry_allowed'))} "
         f"| D_rapid={bool(rapid.get('active'))} D_sideways={bool(sideways.get('active'))} "
         f"| calibration={calibration.get('status', 'WAIT')} "
+        f"| cal_sessions={calibration.get('session_count', 0)}/{calibration.get('minimum_sessions', FULL_CALIBRATION_MIN_SESSIONS)} "
+        f"| cal_samples=1m:{calibration.get('rapid_1m_samples', 0)} 3m:{calibration.get('rapid_3m_samples', 0)} 5m:{calibration.get('ema_gap_samples', 0)} "
         f"| ADX={sideways.get('adx14', '-')} gap={sideways.get('ema_gap_pct', '-')}% "
         f"| authority=OFFICIAL | reason={str(result.get('reason') or '-')[:180]}"
     )
