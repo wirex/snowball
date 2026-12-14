@@ -10,7 +10,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-VERSION = "12.14.05"
+VERSION = "12.14.06"
 REGIME_DETECTOR_ID = "MARKET_REGIME_DETECTOR_V1"
 STRATEGY_A_ID = "A_TREND_FOLLOWING_V1"
 STRATEGY_B_ID = "B_VOLATILITY_EXPANSION_V1"
@@ -249,30 +249,41 @@ def evaluate_strategy_a_trend_following(bars_5m, ema_fast=None, ema_slow=None, a
     confirm_count = max(1, min(int(TREND_PRICE_CONFIRM_BARS), latest + 1))
     confirm_indexes = range(latest - confirm_count + 1, latest + 1)
     last_closes = [float(bars[index]["close"]) for index in confirm_indexes]
-    bull_regime = (
-        strength >= TREND_ADX_MIN and fast_now > slow_now
-        and fast_now > fast_prior
-    )
-    bear_regime = (
-        strength >= TREND_ADX_MIN and fast_now < slow_now
-        and fast_now < fast_prior
-    )
+    # Publish the directional regime as soon as EMA12/26 and ADX agree.
+    # Keep the faster EMA-slope and price-location checks as separate entry
+    # confirmation so a valid BEARISH/BULLISH trend is not hidden during a pullback.
+    bull_regime = strength >= TREND_ADX_MIN and fast_now > slow_now
+    bear_regime = strength >= TREND_ADX_MIN and fast_now < slow_now
     regime_direction = "BULLISH" if bull_regime else "BEARISH" if bear_regime else ""
-    bull_entry = bool(regime_direction == "BULLISH") and all(
-        value > float(ema_fast[index])
-        for value, index in zip(last_closes, confirm_indexes)
+    bull_slope_confirmed = fast_now > fast_prior
+    bear_slope_confirmed = fast_now < fast_prior
+    bull_entry = (
+        regime_direction == "BULLISH" and bull_slope_confirmed
+        and all(
+            value > float(ema_fast[index])
+            for value, index in zip(last_closes, confirm_indexes)
+        )
     )
-    bear_entry = bool(regime_direction == "BEARISH") and all(
-        value < float(ema_fast[index])
-        for value, index in zip(last_closes, confirm_indexes)
+    bear_entry = (
+        regime_direction == "BEARISH" and bear_slope_confirmed
+        and all(
+            value < float(ema_fast[index])
+            for value, index in zip(last_closes, confirm_indexes)
+        )
     )
     entry_ready = bull_entry or bear_entry
+    if entry_ready:
+        reason = "EMA12/26·ADX 추세와 EMA 기울기·가격 재진입 확인"
+    elif regime_direction and not (bull_slope_confirmed if regime_direction == "BULLISH" else bear_slope_confirmed):
+        reason = "EMA12/26·ADX 방향 확인 — EMA 기울기 재확인 대기"
+    elif regime_direction:
+        reason = "EMA12/26·ADX 추세 확인 — 가격 진입 조건 대기"
+    else:
+        reason = "A 추세 레짐 조건 미충족"
     return {
         "ready": bool(entry_ready), "regime_active": bool(regime_direction),
         "direction": regime_direction, "regime_direction": regime_direction,
-        "reason": "EMA12/26·ADX 추세 확인 및 가격 재진입" if entry_ready else (
-            "EMA12/26·ADX 추세 확인 — 가격 진입 조건 대기" if regime_direction else "A 추세 레짐 조건 미충족"
-        ),
+        "reason": reason,
         "adx14": round(strength, 4),
         "ema12": round(fast_now, 6), "ema26": round(slow_now, 6),
     }
