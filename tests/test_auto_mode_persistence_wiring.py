@@ -105,7 +105,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.15.05")
+        self.assertEqual(version, "12.15.06")
         for name in ("decision_engine.py", "forecast_engine.py"):
             self.assertIn(f'VERSION = "{version}"', (ROOT / name).read_text(encoding="utf-8"))
 
