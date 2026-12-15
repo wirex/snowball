@@ -50,7 +50,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "KOR_HOLIDAYS": set(),
             "dtime": dtime,
             "COL_SUMM": 14,
-            "log_to_sheet_col": lambda column, message, **kwargs: (self.sheet_rows.append({"column": column, "message": message, **kwargs}) or True),
+            "log_to_sheet_col": self._sheet_writer,
         }
         self.namespace["MARKET_REGIME_STATE"] = self.state
         self.namespace["MARKET_REGIME_STATE_LOCK"] = __import__("threading").RLock()
@@ -63,6 +63,12 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.record = self.installed["_market_regime_record_confirmed_direction"]
         self.startup_notice = self.installed["_market_regime_startup_direction_notice"]
 
+    def _sheet_writer(self, column, message, **kwargs):
+        self.sheet_rows.append({"column": column, "message": message, **kwargs})
+        callback = kwargs.get("on_complete")
+        if callable(callback):
+            callback(True)
+        return True
     def usa_result(self, direction="BEARISH", source=SCORE_ID):
         return {
             "evaluated": True,
