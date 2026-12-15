@@ -1199,7 +1199,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
     )
     # 11.13.04: A confirmed startup direction is a first-class direction audit row.
     is_start_direction_row = bool(
-        re.search(
+        re.search(r"\[STARTUP DIRECTION\]", log_msg, flags=re.IGNORECASE)
+        or re.search(
             r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*🚀\s*\[(?:(?:KOR 국장|USA 미장) )?시작 방향\]\s*$",
             log_msg,
         )
@@ -1219,6 +1220,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
         or is_system_version_row
         or is_telegram_trade_command_row
         or is_direction_row
+        or is_start_direction_row
         or is_final_direction_row
     ):
         return False
@@ -1739,8 +1741,11 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                     is_direction_row or is_market_timing_row
                     or is_start_direction_row or is_final_direction_row
                 )
+                # Restored startup direction is display-only: keep column B as the
+                # historical direction but column M as WAIT until a fresh evaluation.
+                sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction
                 new_row_data[12] = _sheet_direction_decision_value(
-                    event_trend_direction,
+                    sheet_decision_direction,
                     is_official_direction_row,
                 )
                 new_row_data[target_col_idx - 1] = str(log_msg)
