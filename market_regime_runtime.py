@@ -730,7 +730,8 @@ def _market_regime_market_state(mode, session_date):
             # Never carry retired USA Vertex/STR entry or alert state into score mode.
             previous_vertex_entry_direction = ""
             previous_vertex_alert_state = {}
-            previous_vertex_state = {}        previous_usa_str_state = {}
+            previous_vertex_state = {}
+        previous_usa_str_state = {}
         for state_key in (
             "usa_steady_trend_reversal_v1_state",
             "usa_str_pending_events",
