@@ -45,12 +45,18 @@ def kis_request(method, url, **kwargs):
         return safe_detail
 
     with KIS_API_LOCK:
-        # AUTO OFF blocks background account/trading requests. The only exception
-        # is a thread-local scope opened by an explicit Telegram manual-order command.
+        # AUTO OFF blocks background account/trading requests. Exceptions are a
+        # scoped manual order command, or GET on the account balance endpoint only.
+        readonly_balance_allowed = (
+            method == "GET"
+            and "/trading/inquire-balance" in request_target.lower()
+            and _readonly_kis_balance_access_active()
+        )
         if (
             "/trading/" in request_target.lower()
             and is_observation_mode()
             and not _manual_kis_access_active()
+            and not readonly_balance_allowed
         ):
             log_event_keepalive(
                 "AUTO_OFF_KIS_TRADING_API_BLOCK",
@@ -624,7 +630,9 @@ def _usa_exchange_for_ticker(ticker):
 
 def _usa_kis_quote_exchange_code(ticker, session):
     """Resolve the quote API EXCD from the same ETF/session route map as candles."""
-    routes = _usa_kis_exchange_routes_for_symbol(ticker, session)
+    routes = _usa_kis_exchange_routes_for_symbol(
+        ticker, session, now_ts=time.time()
+    )
     if routes:
         return routes[0]
     listing = _usa_exchange_for_ticker(ticker)

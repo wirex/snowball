@@ -34,8 +34,8 @@ def _normalize_result(
     confidence_value = raw.get("confidence")
     confidence = max(0.0, min(100.0, _number(confidence_value, 100.0)))
 
-    # READY is a complete input set. PARTIAL keeps its fixed-weight score;
-    # unavailable factors already contributed zero in forecast_engine.py.
+    # READY is a complete input set. PARTIAL uses the score and factor-weight
+    # allocation prepared by forecast_engine.py for the selected market.
     score_is_usable = status in {"READY", "PARTIAL"} and score_value is not None
     if not score_is_usable:
         direction = "NEUTRAL"

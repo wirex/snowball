@@ -521,14 +521,10 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     direction = str(
         result.get("final_trade_signal") or result.get("direction") or "WAIT"
     ).upper().strip()
-    is_usa_score = mode == "USA" and direction_source == "USA_ETF_SCORE_V1"
-    score_status_ready = (
-        status in {"READY", "PARTIAL"}
-        and _safe_float(result.get("confidence"), 0.0) >= 60.0
-    )
+    is_usa_score = mode == "USA" and direction_source == "PATTERN_DETECT_V1"
+    score_status_ready = status == "READY" and bool(result.get("pattern_valid"))
     if mode == "USA":
-        # USA persists only the score engine's official direction. Legacy
-        # Vertex/STR/ABCD outputs cannot become the saved active direction.
+        # PATTERN_DETECT_V1 is the sole official direction; ETF score is reference only.
         valid_confirmation = is_usa_score and score_status_ready
     else:
         valid_confirmation = (
@@ -562,11 +558,11 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
             result.get("data_key") or result.get("bar_key") or ""
         ),
         "last_confirmed_sample_count": (
-            1 if direction_source in {"VERTEX_DETECTION_V3", "USA_ETF_SCORE_V1"}
+            1 if direction_source in {"VERTEX_DETECTION_V3", "PATTERN_DETECT_V1"}
             else int((result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars") or 2)
         ),
         "last_confirmed_sample_bucket": (
-            None if direction_source in {"VERTEX_DETECTION_V3", "USA_ETF_SCORE_V1"}
+            None if direction_source in {"VERTEX_DETECTION_V3", "PATTERN_DETECT_V1"}
             else _safe_float((result.get("market_regime_abcd") or {}).get("latest_5m_timestamp"), None)
         ),
         # Display memory survives clean restarts but is never consumed by order routing.
@@ -580,7 +576,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     })
     result["usa_direction_confirmed"] = mode == "USA"
     result["usa_direction_confirmation_count"] = (
-        1 if direction_source in {"VERTEX_DETECTION_V3", "USA_ETF_SCORE_V1"}
+        1 if direction_source in {"VERTEX_DETECTION_V3", "PATTERN_DETECT_V1"}
         else int((result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars") or 2)
     ) if mode == "USA" else 0
     return bool(_market_regime_state_save())
@@ -707,7 +703,7 @@ def _market_regime_market_state(mode, session_date):
             )
         previous_direction = str(market.get("last_confirmed_direction") or "").upper().strip()
         previous_direction_source = str(market.get("last_confirmed_direction_source") or "").upper().strip()
-        official_direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
+        official_direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
         restart_display_direction = str(market.get("restart_display_direction") or "").upper().strip()
         restart_display_source = str(market.get("restart_display_direction_source") or "").upper().strip()
         if not (previous_direction in {"BULLISH", "BEARISH"} and previous_direction_source == official_direction_source):
@@ -758,9 +754,9 @@ def _market_regime_market_state(mode, session_date):
                 "last_confirmed_at": str(
                     market.get("last_confirmed_at") or ""
                 ),
-                "last_confirmed_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1")),
+                "last_confirmed_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1")),
                 "restart_display_direction": previous_direction,
-                "restart_display_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1")),
+                "restart_display_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1")),
                 "restart_display_status": str(market.get("last_confirmed_status") or market.get("restart_display_status") or "RESTORED"),
                 "restart_display_score": _safe_float(market.get("last_confirmed_score"), _safe_float(market.get("restart_display_score"), None)),
                 "restart_display_confidence": _safe_float(market.get("last_confirmed_confidence"), _safe_float(market.get("restart_display_confidence"), None)),
@@ -1376,6 +1372,78 @@ def _market_regime_status_message(
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
+    if mode == "USA" and str(result.get("direction_source") or "").upper() == "PATTERN_DETECT_V1":
+        now_kst = _as_kst_datetime(now_kst)
+        pattern = result.get("pattern_detect_v1") if isinstance(result.get("pattern_detect_v1"), dict) else {}
+        state = str(pattern.get("state") or "WAIT").upper()
+        state_labels = {"UP": "상승중", "RAPID_UP": "🟢 🚀 급등", "DOWN": "하락중", "RAPID_DOWN": "🔴 📉 급락", "NEUTRAL": "중립", "WAIT": "데이터 대기", "DOUBLE_TOP": "쌍봉 하락", "DOUBLE_BOTTOM": "쌍바닥 상승", "TRIPLE_TOP": "삼중천장 하락", "TRIPLE_BOTTOM": "삼중바닥 상승", "ASCENDING_TRIANGLE": "상승삼각형", "DESCENDING_TRIANGLE": "하락삼각형", "SYMMETRICAL_TRIANGLE_UP": "대칭삼각형 상향 돌파", "SYMMETRICAL_TRIANGLE_DOWN": "대칭삼각형 하향 이탈", "BULL_FLAG": "상승깃발 돌파", "BEAR_FLAG": "하락깃발 이탈", "HEAD_AND_SHOULDERS_CANDIDATE": "헤드앤숄더 후보(관찰 전용)", "HEAD_AND_SHOULDERS": "헤드앤숄더 목선 이탈(관찰 전용)", "INVERSE_HEAD_AND_SHOULDERS_CANDIDATE": "역헤드앤숄더 후보(관찰 전용)", "INVERSE_HEAD_AND_SHOULDERS": "역헤드앤숄더 목선 돌파(관찰 전용)"}
+        reference_score = _safe_float(result.get("usa_etf_score_reference_score"), None)
+        reference_direction = str(result.get("usa_etf_score_reference_direction") or "WAIT")
+        reference_confidence = _safe_float(result.get("usa_etf_score_reference_confidence"), 0.0)
+        score_label = f"{reference_score:+.2f}/100" if reference_score is not None else "N/A"
+        selected = str(pattern.get("selected_pattern") or pattern.get("pattern_id") or "N/A")
+        reason = str(pattern.get("reason") or "패턴 데이터 대기")
+        current_price = _safe_float(pattern.get("current_price"), None)
+        price_line = f"• SOXL 최신 완료봉 종가: {current_price:.2f}" if current_price is not None else "• SOXL 최신 완료봉 종가: 데이터 없음"
+        components = pattern.get("patterns") if isinstance(pattern.get("patterns"), list) else []
+        pattern_summary = " | ".join(
+            f"{item.get('pattern_id')}={item.get('state')} (우선순위 {item.get('priority')})"
+            for item in components if isinstance(item, dict)
+        ) or "등록 패턴 없음"
+        classic_pattern = next(
+            (item for item in components if isinstance(item, dict) and item.get("pattern_id") == "USA_CLASSIC_30M_V1"),
+            {},
+        )
+        classic_formation = str(classic_pattern.get("formation") or "").upper()
+        if classic_formation in {"HEAD_AND_SHOULDERS", "INVERSE_HEAD_AND_SHOULDERS"}:
+            formation_label = "헤드앤숄더" if classic_formation == "HEAD_AND_SHOULDERS" else "역헤드앤숄더"
+            observed_direction = "하락형" if classic_pattern.get("diagnostic_direction") == "BEARISH" else "상승형"
+            neckline = _safe_float(classic_pattern.get("neckline"), None)
+            neckline_text = f" | 목선 ${neckline:.2f}" if neckline is not None else ""
+            pattern_debug_line = (
+                f"• 패턴 디버그(방향 미반영): {formation_label} {observed_direction}"
+                f" | {state_labels.get(str(classic_pattern.get('state') or ''), classic_pattern.get('state') or '상태 대기')}"
+                f"{neckline_text} | {classic_pattern.get('reason') or '세부 근거 없음'}"
+            )
+        else:
+            classic_reason = str(classic_pattern.get("reason") or "패턴 자료 대기")
+            pattern_debug_line = f"• 패턴 디버그(방향 미반영): 헤드앤숄더/역헤드앤숄더 후보 없음 | {classic_reason}"
+        rapid_event = pattern.get("rapid_move") if isinstance(pattern.get("rapid_move"), dict) else {}
+        rapid_direction = str(rapid_event.get("direction") or "WAIT").upper()
+        if (
+            bool(rapid_event.get("confirmed"))
+            and rapid_direction in {"BULLISH", "BEARISH"}
+            and rapid_direction != direction
+        ):
+            rapid_label = "🟢 🚀 급등" if rapid_direction == "BULLISH" else "🔴 📉 급락"
+            pattern_debug_line += (
+                chr(10) + f"• 급등락 관찰(공식 방향 미반영): {rapid_label} — "
+                f"{rapid_event.get('reason') or '급변 감지'}"
+            )
+        pivot = pattern.get("pivot_pattern") if isinstance(pattern.get("pivot_pattern"), dict) else {}
+        short_term = pattern.get("short_term_pattern") if isinstance(pattern.get("short_term_pattern"), dict) else {}
+        short_state = str(short_term.get("state") or "WAIT").upper()
+        short_label = {"UP": "상승중", "DOWN": "하락중", "NEUTRAL": "중립", "WAIT": "대기"}.get(short_state, short_state)
+        short_change = _safe_float(short_term.get("change_pct"), None)
+        short_line = (
+            f"• 단기 15분 추세: {short_label} ({short_change:+.2f}%) — 주방향과 별도 관찰"
+            if short_change is not None else f"• 단기 15분 추세: {short_label}"
+        )
+        trade_target = "SOXL BUY" if direction == "BULLISH" else "SOXS BUY" if direction == "BEARISH" else "WAIT"
+        light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
+        return chr(10).join([
+            f"{light} [USA] [DIRECTION] [PATTERN DETECTION ENGINE] 공식 방향: {direction}",
+            f"• 매매 결정: {trade_target} | 상태: {status} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+            f"• 패턴 상태: {state_labels.get(state, state)} | 선택 감지기: {selected}",
+            f"• 판단 근거: {reason}",
+            price_line,
+            f"• 좌측부터 100분 구조: 역피봇(고점) {pivot.get('inverse_pivot_trend') or '대기'} | 정피봇(저점) {pivot.get('regular_pivot_trend') or '대기'} | 순변화={_safe_float(pivot.get('window_change_pct'), 0.0):+.2f}% | 편향={pivot.get('trend_bias') or 'WAIT'}",
+            short_line,
+            f"• 등록 패턴 평가: {pattern_summary}",
+            pattern_debug_line,
+            f"• ETF 점수 참고값: {score_label} | 참고 방향={reference_direction} | 참고 합의도={reference_confidence:.0f}% — 공식 방향 결정에는 미반영",
+            "• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용",
+        ])
 
     def _price_direction_light(current_price, previous_close, *, inverse_adjustment=False):
         """Use the factor scorer's market-impact orientation for the price light."""
@@ -1645,7 +1713,12 @@ def _market_regime_status_message(
             _market_regime_confirmation_progress(mode, result, now_kst=now_kst),
             f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
             "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
-            "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
+            "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | "
+            + (
+                "USA 결측 ETF 비중 재배분(QQQ→SOXX→VIXY→IEF→USO→UUP) | "
+                if mode == "USA" else "미수신 가중치는 0점 | "
+            )
+            + "모멘텀 미수신은 추세 점수 사용",
         ]
         if mode == "USA":
             target_ticker = (
@@ -1657,7 +1730,7 @@ def _market_regime_status_message(
                     f"• 공식 매수 대상: {target_ticker} BUY "
                     "| BULLISH=SOXL · BEARISH=SOXS"
                 )
-            lines.append("• ETF 신호등: 첫째=전일 종가 대비 시장방향 환산(역방향 보정 ETF는 반전) | 둘째=시장기여 점수 방향")
+            lines.append("• ETF 신호등: 파랑=신선도 기준 미달·점수 제외 | 첫째=전일 종가 대비 시장방향 환산 | 둘째=직전 로그 가격 대비 상승·하락")
         lines.append("  - 시장방향 역방향 보정: VIXY·USO·UUP (IEF는 정방향)")
 
     if mode in {"KOR", "USA"}:
@@ -1802,9 +1875,8 @@ def _market_regime_status_message(
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             raw_signal_score = _safe_float(row.get("raw_signal_score"), value)
-            # The second light follows the displayed inverse-adjusted market
-            # contribution score; the first light follows the actual price change
-            # against the previous regular-session close.
+            # The second light compares this ETF price with the previous logged price.
+            # The first light compares with the previous close, market-direction adjusted.
             displayed_contribution = (
                 _safe_float(f"{value:.1f}", None)
                 if value is not None else None
@@ -1812,6 +1884,17 @@ def _market_regime_status_message(
             contribution_light = (
                 "🟢" if displayed_contribution is not None and displayed_contribution > 0.0
                 else "🔴" if displayed_contribution is not None and displayed_contribution < 0.0
+                else "🟡"
+            )
+            previous_prices = details.get("previous_logged_prices")
+            previous_price = (
+                _safe_float(previous_prices.get(key), None)
+                if isinstance(previous_prices, dict) else None
+            )
+            current_price = _safe_float(row.get("last_value"), None)
+            trend_light = (
+                "🟢" if current_price is not None and previous_price is not None and current_price > previous_price
+                else "🔴" if current_price is not None and previous_price is not None and current_price < previous_price
                 else "🟡"
             )
             base_weight = _safe_float(weights.get(key), 0.0)
@@ -1837,9 +1920,12 @@ def _market_regime_status_message(
             )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
-            price_light = _price_direction_light(
-                price, previous_close,
-                inverse_adjustment=key in MARKET_DIRECTION_INVERSE_ETF_KEYS,
+            stale_freshness = row.get("freshness_ok") is False
+            price_light = (
+                "🔵" if stale_freshness else _price_direction_light(
+                    price, previous_close,
+                    inverse_adjustment=key in MARKET_DIRECTION_INVERSE_ETF_KEYS,
+                )
             )
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
             if price is None:
@@ -1866,7 +1952,7 @@ def _market_regime_status_message(
                     f"{previous_date} ${previous_close:,.2f})"
                 )
             lines.append(
-                f"  - {price_light} {names[key]}: {contribution_light} {suffix}{price_suffix}"
+                f"  - {price_light} {trend_light} {names[key]}: {contribution_light} {suffix}{price_suffix}"
             )
         us_scores = factors
         us_weights = weights
@@ -1875,7 +1961,7 @@ def _market_regime_status_message(
 
     if mode == "KOR" and us_scores:
         lines.append("• 미국시장 세부 항목")
-        lines.append("  - ETF 신호등: 첫째=전일 종가 대비 시장방향 환산(역방향 보정 ETF는 반전) | 둘째=시장기여 점수 방향")
+        lines.append("  - ETF 신호등: 파랑=신선도 기준 미달·점수 제외 | 첫째=전일 종가 대비 시장방향 환산 | 둘째=직전 로그 가격 대비 상승·하락")
         names = {
             "QQQ": "QQQ 나스닥 ETF", "SOXX": "SOXX 반도체 ETF",
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
@@ -1917,9 +2003,12 @@ def _market_regime_status_message(
             )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
-            price_light = _price_direction_light(
-                price, previous_close,
-                inverse_adjustment=key in MARKET_DIRECTION_INVERSE_ETF_KEYS,
+            stale_freshness = row.get("freshness_ok") is False
+            price_light = (
+                "🔵" if stale_freshness else _price_direction_light(
+                    price, previous_close,
+                    inverse_adjustment=key in MARKET_DIRECTION_INVERSE_ETF_KEYS,
+                )
             )
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
             if price is None:
@@ -2065,14 +2154,14 @@ def _market_regime_status_message(
                     result.get("vertex_detection")
                 )
             )
-        elif direction_source == "USA_ETF_SCORE_V1":
+        elif direction_source == "PATTERN_DETECT_V1":
             official_direction = (
                 direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
             )
             lines.append(
-                "• 공식 방향 엔진: USA_ETF_SCORE_V1"
+                "• 공식 방향 엔진: PATTERN DETECTION ENGINE"
                 f" | 공식 방향: {official_direction}"
-                " | 기준: +10 이상 BULLISH=SOXL, -10 이하 BEARISH=SOXS, 그 외 WAIT"
+                " | 기준: SOXL 등록 패턴 감지 결과 (ETF 총점은 참고 전용)"
             )
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
@@ -2256,7 +2345,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     # Telegram and TRADING, avoiding separate timing messages with different text.
     if (
         (mode == "KOR" and direction_source == "VERTEX_DETECTION_V3")
-        or (mode == "USA" and direction_source == "USA_ETF_SCORE_V1")
+        or (mode == "USA" and direction_source == "PATTERN_DETECT_V1")
     ):
         return False
     is_abcd_signal = direction_source == MARKET_REGIME_ABCD_ID
@@ -2408,7 +2497,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     kor_vertex_entry = str(kor_vertex_signal.get("entry_direction") or "").upper().strip()
     is_usa_score_direction = (
         mode == "USA"
-        and direction_source == "USA_ETF_SCORE_V1"
+        and direction_source == "PATTERN_DETECT_V1"
     )
     if mode == "USA" and not (is_usa_vertex_direction or is_usa_score_direction):
         fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
@@ -2962,7 +3051,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             markets = state.get("markets")
             market = markets.get(mode) if isinstance(markets, dict) else None
             market = market if isinstance(market, dict) else {}
-            official_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
+            official_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
             snapshots = (
                 (market.get("last_confirmed_direction"), market.get("last_confirmed_direction_source"), market.get("last_confirmed_status"), market.get("last_confirmed_score"), market.get("last_confirmed_confidence"), market.get("last_confirmed_at"), market.get("last_confirmed_source_key")),
                 (market.get("restart_display_direction"), market.get("restart_display_direction_source"), market.get("restart_display_status"), market.get("restart_display_score"), market.get("restart_display_confidence"), market.get("restart_display_at"), market.get("restart_display_source_key")),
@@ -2994,15 +3083,19 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         "REGULAR" if now_kst.weekday() < 5 and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30) else "CLOSED"
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
+    saved_source_display = (
+        "PATTERN DETECTION ENGINE" if saved_source == "PATTERN_DETECT_V1"
+        else saved_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN DETECTION ENGINE")
+    )
     light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
     if mode == "USA":
         guidance = (
-            "• 공식 방향 엔진: USA_ETF_SCORE_V1 (6개 ETF 종합 점수)\n"
-            "• 기준 데이터: QQQ / SOXX / VIXY / USO / IEF / UUP KIS 완료봉\n"
-            "• 가중치: SOXX 40% · VIXY 25% · QQQ 20% · USO 5% · IEF 5% · UUP 5%\n"
-            "• 계산 방식: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%\n"
+            "• 공식 방향 엔진: PATTERN DETECTION ENGINE (SOXL 좌측 시작 피봇 추세 + 단기 패턴)\n"
+            "• 최근 약 100분 완료 1분봉의 좌측부터 고점·저점 순서 추적\n"
+            "• 하락 중 반등은 전체 추세 구조가 전환되기 전까지 무시\n"
+            "• 6개 ETF 종합 점수는 참고값이며 공식 방향 판정에는 미반영\n"
             "• 방향 매핑: BULLISH=SOXL 매수, BEARISH=SOXS 매수\n"
-            "• 공식 기준: +10 이상 BULLISH, -10 이하 BEARISH, 중간 구간 WAIT\n"
+            "• 패턴 판정: 상승·하락 구조 확인 결과가 최종 방향을 결정\n"
         )
     else:
         guidance = (
@@ -3015,20 +3108,24 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     direction_line = f"• 마지막 확정 방향: {light}{direction}" if saved_direction else "• 마지막 확정 방향: 저장된 공식 방향 없음"
     detail_lines = []
     if saved_at: detail_lines.append(f"• 마지막 확정/저장 시각: {saved_at}")
-    if saved_score is not None: detail_lines.append(f"• 저장 점수: {saved_score:+.2f}/100")
-    if saved_confidence is not None: detail_lines.append(f"• 저장 신뢰도: {saved_confidence:.1f}%")
+    if saved_score is not None:
+        saved_score_label = "직전 ETF 참고 총점" if mode == "USA" else "저장 점수"
+        detail_lines.append(f"• {saved_score_label}: {saved_score:+.2f}/100")
+    if saved_confidence is not None:
+        saved_confidence_label = "직전 ETF 참고 합의도" if mode == "USA" else "저장 신뢰도"
+        detail_lines.append(f"• {saved_confidence_label}: {saved_confidence:.1f}%")
     if saved_source_key: detail_lines.append(f"• 저장 데이터 키: {saved_source_key}")
     message = (
-        f"[{mode}] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 {title}\n"
-        f"• 복원 표시 방향: {light}{direction}\n"
+        f"[{mode}] ✅ [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료 · 분석 엔진 실행 중 | 이전: {title}\n"
+        f"• 직전 상태: {light}{direction}\n"
         f"• 최종 매매신호: 🟡WAIT (재시작 후 새 데이터로 확인 전)\n"
         f"{direction_line}\n"
         + guidance
         + ("\n".join(detail_lines) + "\n" if detail_lines else "")
-        + f"• 공식 엔진 출처: {saved_source or ('VERTEX_DETECTION_V3' if mode == 'KOR' else 'USA_ETF_SCORE_V1')} | 저장 상태: {saved_status}\n"
+        + f"• 공식 엔진 출처: {saved_source_display} | 저장 상태: {saved_status}\n"
         + f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
         + "• 매매 결정: WAIT (재시작 후 새 데이터로 재확인 전)\n"
-        + "• 복원 방향은 표시 전용입니다. 재진입·반전·주문을 발생시키지 않으며 AUTO 설정도 변경하지 않습니다.\n"
+        + "• AUTO: OFF (재시작 안전 기본값). 복원 방향은 표시 전용입니다. 재진입·반전·주문을 발생시키지 않으며 AUTO 설정도 변경하지 않습니다.\n"
         + "• 공식 매매신호는 새 완료봉/새 평가 데이터로 다시 확인합니다."
     )
 
@@ -3037,7 +3134,14 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     sheet_sent_modes = LIVE_CONFIG.setdefault("_STARTUP_DIRECTION_SHEET_SENT", set())
     if mode not in telegram_sent_modes:
         try:
-            if bool(send_telegram_message(message, apply_direction_light=False)): telegram_sent_modes.add(mode)
+            if bool(send_telegram_message(message, apply_direction_light=False)):
+                telegram_sent_modes.add(mode)
+            else:
+                log_event_keepalive(
+                    f"STARTUP_DIRECTION_TELEGRAM_FILTERED_{mode}",
+                    f"⚠️ [{mode}] 재시작 상태 Telegram 미전송 | 필터/전송 결과=False",
+                    interval_sec=60,
+                )
         except Exception as exc:
             log_event_keepalive(f"STARTUP_DIRECTION_NOTICE_ERROR_{mode}", f"⚠️ [{mode}] 재시작 방향 텔레그램 전송 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=60)
     sheet_pending_modes = LIVE_CONFIG.setdefault("_STARTUP_DIRECTION_SHEET_PENDING", set())
@@ -3062,11 +3166,20 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 )
                 if not queued:
                     sheet_pending_modes.discard(mode)
+                    log_event_keepalive(
+                        f"STARTUP_DIRECTION_SHEET_QUEUE_REJECTED_{mode}",
+                        f"⚠️ [{mode}] 재시작 상태 워크시트 큐 거부 | 다음 평가에서 재시도",
+                        interval_sec=60,
+                    )
             except Exception as exc:
                 sheet_pending_modes.discard(mode)
                 log_event_keepalive(f"STARTUP_DIRECTION_SHEET_ERROR_{mode}", f"⚠️ [{mode}] 재시작 방향 TRADING 기록 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=60)
         else:
-            sheet_sent_modes.add(mode)
+            log_event_keepalive(
+                f"STARTUP_DIRECTION_SHEET_WRITER_MISSING_{mode}",
+                f"⚠️ [{mode}] 재시작 확인 워크시트 기록 대기 | log_to_sheet_col 함수 없음",
+                interval_sec=60,
+            )
     LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_PENDING"] = sheet_pending_modes
     LIVE_CONFIG["_STARTUP_DIRECTION_TELEGRAM_SENT"] = telegram_sent_modes
     LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_SENT"] = sheet_sent_modes
@@ -3129,10 +3242,20 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     if (
         mode != "USA"
         or str(result.get("direction_source") or "").upper().strip()
-        != "USA_ETF_SCORE_V1"
+        != "PATTERN_DETECT_V1"
     ):
         return ""
 
+    if mode == "USA" and str(result.get("direction_source") or "").upper().strip() == "PATTERN_DETECT_V1":
+        pattern = result.get("pattern_detect_v1") if isinstance(result.get("pattern_detect_v1"), dict) else {}
+        return (
+            "🔎 [USA PATTERN DIAGNOSTIC] "
+            f"pattern={pattern.get('selected_pattern', 'N/A')} state={pattern.get('state', 'WAIT')} "
+            f"direction={result.get('direction', 'WAIT')} "
+            f"ETF_reference_score={_safe_float(result.get('usa_etf_score_reference_score'), 0.0):+.2f} "
+            f"ETF_reference_direction={result.get('usa_etf_score_reference_direction', 'WAIT')} "
+            f"reason={str(pattern.get('reason') or '')[:240]}"
+        )
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     score = _safe_float(result.get("score"), None)
     component_values = details.get("component_values")
@@ -3316,6 +3439,20 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
+    if mode == "USA":
+        try:
+            state = _market_regime_state_load()
+            saved_messages = state.get("last_status_messages") if isinstance(state, dict) else None
+            saved_usa = saved_messages.get("USA") if isinstance(saved_messages, dict) else None
+            prior_prices = saved_usa.get("component_prices") if isinstance(saved_usa, dict) else None
+            details = result.get("details") if isinstance(result.get("details"), dict) else {}
+            details["previous_logged_prices"] = (
+                dict(prior_prices) if isinstance(prior_prices, dict) else {}
+            )
+            result["details"] = details
+        except Exception:
+            pass
+
     message = _market_regime_status_message(
         mode,
         result,
@@ -3331,7 +3468,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         publication_source = str(result.get("direction_source") or "").upper().strip()
         if not publication_source:
             publication_source = (
-                "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
+                "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
             )
         publication_direction = str(
             result.get("final_trade_signal") or result.get("direction") or "WAIT"
@@ -3353,6 +3490,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 isinstance(cached_message, dict)
                 and cached_message.get("signature") == publication_signature
                 and str(cached_message.get("message") or "").strip()
+                and mode != "USA"
             ):
                 # Retry both destinations with the very same original payload.
                 message = str(cached_message["message"])
@@ -3376,6 +3514,15 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     "status": str(result.get("status") or "DATA_WAIT").upper(),
                     "source_key": str(result.get("data_key") or result.get("bar_key") or ""),
                     "direction_source": str(result.get("direction_source") or ""),
+                    "component_prices": {
+                        key: _safe_float(row.get("last_value"), None)
+                        for key, row in (
+                            (result.get("details") or {}).get("factor_rows", {})
+                            if isinstance((result.get("details") or {}).get("factor_rows"), dict)
+                            else {}
+                        ).items()
+                        if isinstance(row, dict) and _safe_float(row.get("last_value"), None) is not None
+                    },
                 }
                 if not _market_regime_state_save():
                     log_event_keepalive(
@@ -3423,6 +3570,21 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     pending_signatures.pop(mode, None)
                     if success:
                         last_signatures[mode] = publication_signature
+                        sheet_logger = globals().get("log_to_file")
+                        if callable(sheet_logger):
+                            sheet_logger(
+                                f"✅ [{mode}] 공식 방향 TRADING 워크시트 기록 완료 "
+                                f"| direction={publication_direction} | status={publication_status}"
+                            )
+                    else:
+                        event_logger = globals().get("log_event_keepalive")
+                        if callable(event_logger):
+                            event_logger(
+                                f"DIRECTION_SHEET_WRITE_FAILED_{mode}",
+                                f"⚠️ [{mode}] 공식 방향 TRADING 워크시트 반영 실패 "
+                                f"| direction={publication_direction} | status={publication_status}",
+                                interval_sec=60,
+                            )
 
                 try:
                     queued = sheet_writer(
@@ -9404,54 +9566,59 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
     shadow_elapsed = time.perf_counter() - shadow_started
 
-    # USA official direction is the existing six-ETF Decision Engine score.
-    # This is the sole source for display, notification, position management,
-    # and order routing: +10 BULLISH -> SOXL BUY; -10 BEARISH -> SOXS BUY.
-    score_engine_direction = str(
-        result.get("direction") or "WAIT"
-    ).upper().strip()
-    # The scorer's internal NEUTRAL band is the public WAIT signal. Keep one
-    # canonical direction contract for logs, worksheet, notifications and orders.
-    score_direction = (
-        "WAIT" if score_engine_direction in {"NEUTRAL", "WAIT"}
-        else score_engine_direction
+    # The pattern detection engine owns USA direction. The six-ETF scorer remains visible
+    # as a reference and does not gate or override a pattern direction.
+    etf_reference = {
+        "direction": str(result.get("direction") or "WAIT").upper().strip(),
+        "status": str(result.get("status") or "DATA_WAIT").upper().strip(),
+        "confidence": _safe_float(result.get("confidence"), 0.0),
+        "score": _safe_float(result.get("score"), 0.0),
+        "reason": str(result.get("reason") or ""),
+    }
+    pattern = _usa_pattern_detect_v1("SOXL", now_ts=now_kst.timestamp())
+    pattern_state = str(pattern.get("state") or "WAIT").upper().strip()
+    pattern_direction = str(pattern.get("direction") or "WAIT").upper().strip()
+    pattern_valid = bool(pattern.get("valid"))
+    final_direction = (
+        pattern_direction
+        if pattern_valid and pattern_direction in {"BULLISH", "BEARISH"}
+        else "WAIT"
     )
-    result["score_engine_direction"] = score_engine_direction
-    result["direction"] = score_direction
-    score_status = str(result.get("status") or "DATA_WAIT").upper().strip()
-    score_confidence = _safe_float(result.get("confidence"), 0.0)
-    scoreable_direction = (
-        score_status in {"READY", "PARTIAL"}
-        and score_confidence >= 60.0
-        and score_direction in {"BULLISH", "BEARISH"}
-    )
-    score_timestamps = [
-        _safe_float((snapshot.get(key) or {}).get("timestamp"), 0.0)
-        for key in USA_ETF_INPUT_KEYS
-        if isinstance(snapshot.get(key), dict)
-    ]
-    score_timestamp = max(score_timestamps, default=0.0)
-    scorer_data_key = str(result.get("data_key") or completed_bar_key or "").strip()
+    result.update({
+        "usa_etf_score_reference_direction": etf_reference["direction"],
+        "usa_etf_score_reference_status": etf_reference["status"],
+        "usa_etf_score_reference_confidence": etf_reference["confidence"],
+        "usa_etf_score_reference_score": etf_reference["score"],
+        "usa_etf_score_reference_reason": etf_reference["reason"],
+        "pattern_detect_v1": pattern,
+        "pattern_state": pattern_state,
+        "pattern_valid": pattern_valid,
+        "score_engine_direction": etf_reference["direction"],
+        "direction": final_direction,
+        "final_trade_signal": final_direction,
+        "direction_source": "PATTERN_DETECT_V1",
+        "status": "READY" if pattern_valid else "DATA_WAIT",
+        "reason": str(pattern.get("reason") or "패턴 데이터 대기"),
+    })
+    scoreable_direction = pattern_valid and final_direction in {"BULLISH", "BEARISH"}
+    # Keep downstream order/risk code on the canonical pattern direction.
+    score_direction = final_direction
+    score_timestamp = _safe_float(pattern.get("latest_ts"), 0.0)
+    scorer_data_key = str(result.get("scorer_data_key") or result.get("data_key") or completed_bar_key or "").strip()
     score_source_key = (
-        f"USA_ETF_SCORE_V1:{int(score_timestamp)}:{scorer_data_key}"
+        f"PATTERN_DETECT_V1:{int(score_timestamp)}:{pattern.get('selected_pattern', 'WAIT')}:{pattern_state}"
         if score_timestamp > 0.0
-        else f"USA_ETF_SCORE_V1:{scorer_data_key}"
-    )
-    result["direction_source"] = "USA_ETF_SCORE_V1"
-    result["final_trade_signal"] = (
-        score_direction if score_direction in {"BULLISH", "BEARISH"} else "WAIT"
+        else f"PATTERN_DETECT_V1:{scorer_data_key}:{pattern_state}"
     )
     result["scorer_data_key"] = scorer_data_key
     result["data_key"] = score_source_key
     result["score_model"] = {
-        "etf_weights": {
-            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
-            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
-        },
-        "trend_weight_pct": 60.0,
-        "momentum_weight_pct": 40.0,
-        "bullish_threshold": 10.0,
-        "bearish_threshold": -10.0,
+        "direction_engine": "PATTERN DETECTION ENGINE",
+        "pattern_detectors": [
+            {"pattern_id": item.get("pattern_id"), "priority": item.get("priority")}
+            for item in pattern.get("patterns", [])
+        ],
+        "etf_score_reference_only": True,
     }
 
     publish_started = time.perf_counter()
@@ -9472,13 +9639,13 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         # broker orders, verified-exit state, and risk guards. Do not clear the
         # score engine's own two-sample confirmation counter on later ticks.
         usa_market_state.pop("usa_active_entry_context", None)
-        if str(usa_market_state.get("usa_official_direction_source") or "") != "USA_ETF_SCORE_V1":
+        if str(usa_market_state.get("usa_official_direction_source") or "") != "PATTERN_DETECT_V1":
             usa_market_state.pop("pending_flip_direction", None)
             usa_market_state.pop("pending_flip_reason", None)
             usa_market_state.pop("pending_initial_direction", None)
             usa_market_state["candidate_direction"] = ""
             usa_market_state["candidate_count"] = 0
-            usa_market_state["usa_official_direction_source"] = "USA_ETF_SCORE_V1"
+            usa_market_state["usa_official_direction_source"] = "PATTERN_DETECT_V1"
 
         if scoreable_direction and score_timestamp > 0.0:
             try:
@@ -9565,11 +9732,12 @@ def usa_market_regime_thread():
         "| 분석시간=24시간 (00:00~24:00 KST) "
         "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
         "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
-        "| 공식 방향=USA 6개 ETF 종합 점수 (QQQ/SOXX/VIXY/USO/IEF/UUP) "
-        "| 추세 60% + 확인 모멘텀 40% | +10 BULLISH=SOXL BUY, -10 BEARISH=SOXS BUY "
-        "| USA Vertex/STR/PROB/ABCD는 공식 방향을 덮어쓰지 않음 "
+        "| 공식 방향=PATTERN DETECTION ENGINE: SOXL 최근 약 100분 왼쪽부터 확정 피봇 고저점 추적 "
+        "| 중간 반등은 추세 구조 전환 전까지 무시 "
+        "| 15분 단기 추세는 별도 표시 | 쌍봉/쌍바닥·삼중봉·삼중바닥·삼각형·깃발은 완료봉 돌파 시 확인 "
+        "| ETF 점수는 참고 전용 | USA Vertex/STR/PROB/ABCD는 공식 방향에 미사용 "
         "| AUTO=/auto 단일 스위치 (기본 OFF) "
-        "| USA 반전=기존 ETF SELL→KIS 잔고 0 확인→CASH_WAIT→새 점수 방향 ETF BUY "
+        "| USA 방향 전환=기존 ETF SELL→KIS 잔고 0 확인→CASH_WAIT→패턴 방향 ETF BUY "
         "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
     )
     last_minute_key = ""
@@ -9605,6 +9773,678 @@ def usa_market_regime_thread():
                 interval_sec=60,
             )
             time.sleep(5.0)
+
+
+
+def _usa_pattern_detect_v1_30m_slope(symbol, bars, now_value):
+    """Detect the direction of SOXL's latest 30m using a 5m-close regression slope."""
+    parsed = []
+    for item in bars if isinstance(bars, list) else []:
+        try:
+            stamp = float(item.get("timestamp"))
+            close = float(item.get("close"))
+            low = float(item.get("low", close))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        if stamp > 0.0 and close > 0.0 and low > 0.0:
+            parsed.append({"timestamp": stamp, "close": close, "low": low})
+    if len(parsed) < 12:
+        return {
+            "pattern_id": "USA_30M_SLOPE_V1", "priority": 50,
+            "valid": False, "state": "WAIT", "direction": "WAIT",
+            "reason": f"완료 5분봉 부족({len(parsed)}/12)",
+            "latest_ts": parsed[-1]["timestamp"] if parsed else 0.0,
+        }
+
+    window = parsed[-12:]
+    latest_age = now_value - (window[-1]["timestamp"] + 300.0)
+    if latest_age > 600.0:
+        return {
+            "pattern_id": "USA_30M_SLOPE_V1", "priority": 50,
+            "valid": False, "state": "WAIT", "direction": "WAIT",
+            "reason": f"최근 5분봉 지연({latest_age:.0f}초)",
+            "latest_ts": window[-1]["timestamp"],
+        }
+    gaps = [
+        window[index]["timestamp"] - window[index - 1]["timestamp"]
+        for index in range(1, len(window))
+    ]
+    if any(gap < 240.0 or gap > 600.0 for gap in gaps):
+        return {
+            "pattern_id": "USA_30M_SLOPE_V1", "priority": 50,
+            "valid": False, "state": "WAIT", "direction": "WAIT",
+            "reason": "최근 1시간 구간에 5분봉 공백",
+            "latest_ts": window[-1]["timestamp"],
+        }
+
+    lowest = min(item["low"] for item in window)
+    tolerance = max(1e-9, abs(lowest) * 1e-7)
+    low_indexes = [
+        index for index, item in enumerate(window)
+        if abs(item["low"] - lowest) <= tolerance
+    ]
+    low_index = low_indexes[0]
+    # Seven closes span the midpoint close through the six bars in the latest half.
+    closes = [window[5]["close"]] + [item["close"] for item in window[6:]]
+    x_values = list(range(len(closes)))
+    x_mean = sum(x_values) / len(x_values)
+    y_mean = sum(closes) / len(closes)
+    denominator = sum((x - x_mean) ** 2 for x in x_values)
+    slope_per_bar = (
+        sum((x - x_mean) * (y - y_mean) for x, y in zip(x_values, closes))
+        / denominator if denominator > 0.0 else 0.0
+    )
+    slope_pct_30m = slope_per_bar * 6.0 / y_mean * 100.0 if y_mean > 0.0 else 0.0
+    total_variance = sum((value - y_mean) ** 2 for value in closes)
+    residual_variance = sum(
+        (value - (y_mean + slope_per_bar * (x - x_mean))) ** 2
+        for x, value in zip(x_values, closes)
+    )
+    r_squared = (
+        max(0.0, min(1.0, 1.0 - residual_variance / total_variance))
+        if total_variance > 1e-12 else 0.0
+    )
+    low_half = "앞 30분" if low_index < 6 else "뒤 30분"
+    if slope_pct_30m >= 0.05:
+        state, direction = "UP", "BULLISH"
+        reason = f"최근 30분 회귀 기울기 상승 ({slope_pct_30m:+.2f}%; R²={r_squared:.2f})"
+    elif slope_pct_30m <= -0.05:
+        state, direction = "DOWN", "BEARISH"
+        reason = f"최근 30분 회귀 기울기 하락 ({slope_pct_30m:+.2f}%; R²={r_squared:.2f})"
+    else:
+        state, direction = "NEUTRAL", "WAIT"
+        reason = f"최근 30분 회귀 기울기가 기준 안쪽 ({slope_pct_30m:+.2f}%; R²={r_squared:.2f})"
+
+    low_time = datetime.fromtimestamp(
+        window[low_index]["timestamp"], timezone(timedelta(hours=9))
+    ).strftime("%H:%M")
+    return {
+        "pattern_id": "USA_30M_SLOPE_V1", "priority": 50,
+        "valid": True, "symbol": symbol, "state": state,
+        "direction": direction, "reason": reason,
+        "low": lowest, "low_time": low_time, "low_half": low_half,
+        "change_pct": slope_pct_30m, "slope_pct_30m": slope_pct_30m,
+        "slope_r_squared": r_squared, "current_price": window[-1]["close"],
+        "latest_ts": window[-1]["timestamp"],
+    }
+
+
+def _usa_pattern_detect_v1_rapid(symbol, bars, now_value):
+    """Use the existing completed-SOXL 1m/2m/3m rapid-move classifier."""
+    if str(symbol or "").upper() != "SOXL":
+        return {
+            "pattern_id": "USA_RAPID_MOVE_V1", "priority": 100,
+            "valid": False, "state": "WAIT", "direction": "WAIT",
+            "reason": "급등락 패턴은 SOXL 전용",
+        }
+    rapid = dict(evaluate_usa_rapid_move(bars, now_ts=now_value) or {})
+    if bool(rapid.get("confirmed")):
+        direction = str(rapid.get("direction") or "WAIT").upper()
+        state = "RAPID_UP" if direction == "BULLISH" else "RAPID_DOWN"
+    elif bool(rapid.get("ready")):
+        direction, state = "WAIT", "NEUTRAL"
+    else:
+        direction, state = "WAIT", "WAIT"
+    return {
+        **rapid,
+        "pattern_id": "USA_RAPID_MOVE_V1",
+        "priority": 100,
+        "valid": bool(rapid.get("ready")),
+        "state": state,
+        "direction": direction,
+        "reason": str(rapid.get("reason") or "급등락 자료 대기"),
+    }
+
+
+def _usa_pattern_detect_v1_short_term(symbol, bars, now_value):
+    """Report a separate 15-minute countertrend move without changing the major trend."""
+    parsed = []
+    for item in bars if isinstance(bars, list) else []:
+        try:
+            stamp, close = float(item.get("timestamp")), float(item.get("close"))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        if stamp > 0 and close > 0:
+            parsed.append({"timestamp": stamp, "close": close})
+    if len(parsed) < 10:
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "reason": f"15분 단기 추세 봉 부족({len(parsed)}/10)"}
+    latest_stamp = parsed[-1]["timestamp"]
+    age = now_value - (latest_stamp + 60.0)
+    window = [bar for bar in parsed if bar["timestamp"] >= latest_stamp - 15.0 * 60.0]
+    if age > 180.0 or len(window) < 10:
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "latest_ts": latest_stamp, "reason": f"15분 단기 추세 대기(봉 {len(window)}, 지연 {age:.0f}초)"}
+    gaps = [window[i]["timestamp"] - window[i - 1]["timestamp"] for i in range(1, len(window))]
+    if any(gap > 150.0 or gap < 30.0 for gap in gaps):
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "latest_ts": latest_stamp, "reason": "15분 단기 추세 구간에 분봉 공백"}
+    first_close, last_close = window[0]["close"], window[-1]["close"]
+    change_pct = (last_close / first_close - 1.0) * 100.0
+    x_mean = (len(window) - 1) / 2.0
+    y_mean = sum(bar["close"] for bar in window) / len(window)
+    denom = sum((i - x_mean) ** 2 for i in range(len(window)))
+    slope = sum((i - x_mean) * (bar["close"] - y_mean) for i, bar in enumerate(window)) / denom if denom else 0.0
+    slope_pct = slope * (len(window) - 1) / y_mean * 100.0 if y_mean else 0.0
+    if change_pct >= 0.25 and slope_pct > 0:
+        state, direction, reason = "UP", "BULLISH", f"최근 15분 단기 상승 ({change_pct:+.2f}%)"
+    elif change_pct <= -0.25 and slope_pct < 0:
+        state, direction, reason = "DOWN", "BEARISH", f"최근 15분 단기 하락 ({change_pct:+.2f}%)"
+    else:
+        state, direction, reason = "NEUTRAL", "WAIT", f"최근 15분 단기 중립 ({change_pct:+.2f}%)"
+    return {
+        "pattern_id": "USA_SHORT_TERM_15M_V1", "valid": True,
+        "state": state, "direction": direction, "reason": reason,
+        "change_pct": change_pct, "slope_pct": slope_pct,
+        "latest_ts": latest_stamp, "current_price": last_close,
+    }
+
+
+def _usa_pattern_detect_v1_pivots(symbol, bars, now_value):
+    """Confirm local high/low pivots with four left bars and two right bars."""
+    parsed = []
+    for item in bars if isinstance(bars, list) else []:
+        try:
+            stamp = float(item.get("timestamp"))
+            high = float(item.get("high"))
+            low = float(item.get("low"))
+            close = float(item.get("close"))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        if stamp > 0 and high > 0 and low > 0 and close > 0:
+            parsed.append({"timestamp": stamp, "high": high, "low": low, "close": close})
+    if len(parsed) < 8:
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "reason": f"피봇 확정용 1분봉 부족({len(parsed)}/8)"}
+    age = now_value - (parsed[-1]["timestamp"] + 60.0)
+    if age > 180.0:
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "latest_ts": parsed[-1]["timestamp"], "reason": f"최신 1분봉 지연({age:.0f}초)"}
+    latest_stamp = parsed[-1]["timestamp"]
+    window = [bar for bar in parsed if bar["timestamp"] >= latest_stamp - 100.0 * 60.0]
+    if len(window) < 30:
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "latest_ts": latest_stamp, "reason": f"왼쪽부터 추세를 볼 1분봉 부족({len(window)}/30)"}
+    highs, lows = [], []
+    left, right = 4, 2
+    for index in range(left, len(window) - right):
+        candle = window[index]
+        neighbors = window[index-left:index] + window[index+1:index+right+1]
+        if all(candle["high"] >= other["high"] for other in neighbors):
+            highs.append({"index": index, "price": candle["high"], "timestamp": candle["timestamp"]})
+        if all(candle["low"] <= other["low"] for other in neighbors):
+            lows.append({"index": index, "price": candle["low"], "timestamp": candle["timestamp"]})
+    high_pair = highs[-2:] if len(highs) >= 2 else []
+    low_pair = lows[-2:] if len(lows) >= 2 else []
+    def _pivot_sequence_trend(points):
+        if len(points) < 3:
+            return None
+        prices = [point["price"] for point in points]
+        changes = [right_price - left_price for left_price, right_price in zip(prices, prices[1:])]
+        rising = sum(change > 0 for change in changes)
+        falling = sum(change < 0 for change in changes)
+        net_pct = (prices[-1] / prices[0] - 1.0) * 100.0
+        required = max(1, int(len(changes) * 0.60 + 0.999))
+        if net_pct <= -0.15 and falling >= required:
+            return "DOWN"
+        if net_pct >= 0.15 and rising >= required:
+            return "UP"
+        return "FLAT"
+    high_trend = _pivot_sequence_trend(highs)
+    low_trend = _pivot_sequence_trend(lows)
+    window_change_pct = (window[-1]["close"] / window[0]["close"] - 1.0) * 100.0
+    trend_bias = "WAIT"
+    if window_change_pct <= -0.40:
+        trend_bias = "BEARISH"
+    elif window_change_pct >= 0.40:
+        trend_bias = "BULLISH"
+    if trend_bias == "BULLISH":
+        state, direction = "UP", "BULLISH"
+        reason = f"좌측부터 100분 순서형 추세 상승 ({window_change_pct:+.2f}%; 중간 하락은 추세 전환으로 보지 않음)"
+    elif trend_bias == "BEARISH":
+        state, direction = "DOWN", "BEARISH"
+        reason = f"좌측부터 100분 순서형 추세 하락 ({window_change_pct:+.2f}%; 중간 반등은 추세 전환으로 보지 않음)"
+    elif high_trend == "UP" and low_trend == "UP":
+        state, direction = "UP", "BULLISH"
+        reason = "역피봇 고점 상승 + 정피봇 저점 상승 (고점·저점 동반 상승)"
+    elif high_trend == "DOWN" and low_trend == "DOWN":
+        state, direction = "DOWN", "BEARISH"
+        reason = "역피봇 고점 하락 + 정피봇 저점 하락 (고점·저점 동반 하락)"
+    else:
+        state, direction = "NEUTRAL", "WAIT"
+        reason = f"피봇 구조 미확정/엇갈림 (역피봇 고점={high_trend or '대기'}, 정피봇 저점={low_trend or '대기'})"
+    return {
+        "pattern_id": "USA_PIVOT_STRUCTURE_V1", "valid": True,
+        "state": state, "direction": direction, "reason": reason,
+        "inverse_pivot_highs": high_pair, "regular_pivot_lows": low_pair,
+        "inverse_pivot_trend": high_trend, "regular_pivot_trend": low_trend,
+        "trend_bias": trend_bias, "window_change_pct": window_change_pct,
+        "latest_ts": parsed[-1]["timestamp"], "current_price": parsed[-1]["close"],
+    }
+
+
+def _usa_pattern_detect_v1_classic_30m(symbol, bars, now_value):
+    """Detect completed-bar reversals/continuations within a short intraday window."""
+    parsed = []
+    for item in bars if isinstance(bars, list) else []:
+        try:
+            stamp, high, low, close = (float(item.get(key)) for key in ("timestamp", "high", "low", "close"))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        if stamp > 0 and high > 0 and low > 0 and close > 0:
+            parsed.append({"timestamp": stamp, "high": high, "low": low, "close": close})
+    if len(parsed) < 18:
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "reason": f"고전패턴 1분봉 부족({len(parsed)}/18)"}
+    age = now_value - (parsed[-1]["timestamp"] + 60.0)
+    if age > 180.0:
+        return {"valid": False, "state": "WAIT", "direction": "WAIT", "latest_ts": parsed[-1]["timestamp"], "reason": f"최신 1분봉 지연({age:.0f}초)"}
+    latest_stamp = parsed[-1]["timestamp"]
+    window = [bar for bar in parsed if bar["timestamp"] >= latest_stamp - 120.0 * 60.0]
+    highs, lows = [], []
+    for index in range(4, len(window) - 2):
+        bar = window[index]
+        left_bars, right_bars = window[index-4:index], window[index+1:index+3]
+        if all(bar["high"] >= other["high"] for other in left_bars + right_bars):
+            highs.append({"index": index, "price": bar["high"], "timestamp": bar["timestamp"]})
+        if all(bar["low"] <= other["low"] for other in left_bars + right_bars):
+            lows.append({"index": index, "price": bar["low"], "timestamp": bar["timestamp"]})
+    close = window[-1]["close"]
+    result = {"valid": True, "state": "NEUTRAL", "direction": "WAIT", "formation": "NONE", "reason": "30분 패턴 돌파 미확인", "latest_ts": window[-1]["timestamp"], "current_price": close}
+    # Reversal patterns require a completed close through the intervening neckline.
+    if len(highs) >= 2:
+        pair = highs[-2:]
+        valleys = [v["price"] for v in lows if pair[0]["index"] < v["index"] < pair[1]["index"]]
+        similar = abs(pair[1]["price"] - pair[0]["price"]) / max(pair[0]["price"], pair[1]["price"]) <= 0.003
+        if similar and valleys and close < min(valleys):
+            result.update(state="DOUBLE_TOP", direction="BEARISH", formation="DOUBLE_TOP", reason="쌍봉 넥라인 하향 이탈 확인")
+    if len(lows) >= 2:
+        pair = lows[-2:]
+        peaks = [h["price"] for h in highs if pair[0]["index"] < h["index"] < pair[1]["index"]]
+        similar = abs(pair[1]["price"] - pair[0]["price"]) / max(pair[0]["price"], pair[1]["price"]) <= 0.003
+        if similar and peaks and close > max(peaks):
+            result.update(state="DOUBLE_BOTTOM", direction="BULLISH", formation="DOUBLE_BOTTOM", reason="쌍바닥 넥라인 상향 돌파 확인")
+    if len(highs) >= 3:
+        trio = highs[-3:]
+        trio_vals = [p["price"] for p in trio]
+        levels = [v["price"] for v in lows if trio[0]["index"] < v["index"] < trio[-1]["index"]]
+        if len(levels) >= 2 and (max(trio_vals)-min(trio_vals))/sum(trio_vals)*3 <= 0.004 and close < min(levels):
+            result.update(state="TRIPLE_TOP", direction="BEARISH", formation="TRIPLE_TOP", reason="삼중천장 지지선 하향 이탈 확인")
+    if len(lows) >= 3:
+        trio = lows[-3:]
+        trio_vals = [p["price"] for p in trio]
+        levels = [h["price"] for h in highs if trio[0]["index"] < h["index"] < trio[-1]["index"]]
+        if len(levels) >= 2 and (max(trio_vals)-min(trio_vals))/sum(trio_vals)*3 <= 0.004 and close > max(levels):
+            result.update(state="TRIPLE_BOTTOM", direction="BULLISH", formation="TRIPLE_BOTTOM", reason="삼중바닥 저항선 상향 돌파 확인")
+
+    # Head-and-shoulders uses five alternating, confirmed pivots in a rolling 120-minute window.
+    # A neckline close is required before it can affect official direction.
+    ordered = [("H", point) for point in highs] + [("L", point) for point in lows]
+    ordered.sort(key=lambda item: (item[1]["index"], item[0]))
+    pivots = []
+    for kind, point in ordered:
+        if pivots and point["index"] == pivots[-1][1]["index"]:
+            continue
+        if pivots and kind == pivots[-1][0]:
+            previous = pivots[-1][1]
+            more_extreme = point["price"] > previous["price"] if kind == "H" else point["price"] < previous["price"]
+            if more_extreme:
+                pivots[-1] = (kind, point)
+        else:
+            pivots.append((kind, point))
+
+    formations = []
+    shoulder_tolerance = 0.012
+    min_head_extension = 0.0035
+    min_neck_depth = 0.0030
+    min_leg_seconds = 180.0
+    for offset in range(max(0, len(pivots) - 12), max(0, len(pivots) - 4)):
+        seq = pivots[offset:offset + 5]
+        if len(seq) != 5:
+            continue
+        kinds = "".join(item[0] for item in seq)
+        points = [item[1] for item in seq]
+        legs = [points[i + 1]["timestamp"] - points[i]["timestamp"] for i in range(4)]
+        if any(gap < min_leg_seconds for gap in legs):
+            continue
+        if kinds == "HLHLH":
+            left_shoulder, neckline_left, head, neckline_right, right_shoulder = [point["price"] for point in points]
+            shoulder_delta = abs(right_shoulder - left_shoulder) / max(left_shoulder, right_shoulder)
+            head_extension = (head - max(left_shoulder, right_shoulder)) / head
+            neck_depth = (head - max(neckline_left, neckline_right)) / head
+            if shoulder_delta > shoulder_tolerance or head_extension < min_head_extension or neck_depth < min_neck_depth:
+                continue
+            denominator = points[3]["index"] - points[1]["index"]
+            if denominator <= 0:
+                continue
+            projected_neckline = neckline_left + (neckline_right - neckline_left) * (len(window) - 1 - points[1]["index"]) / denominator
+            if projected_neckline <= 0:
+                continue
+            formations.append((points[4]["timestamp"], "HEAD_AND_SHOULDERS", projected_neckline, points, shoulder_delta))
+        elif kinds == "LHLHL":
+            left_shoulder, neckline_left, head, neckline_right, right_shoulder = [point["price"] for point in points]
+            shoulder_delta = abs(right_shoulder - left_shoulder) / max(left_shoulder, right_shoulder)
+            head_extension = (min(left_shoulder, right_shoulder) - head) / head
+            neck_height = (min(neckline_left, neckline_right) - head) / head
+            if shoulder_delta > shoulder_tolerance or head_extension < min_head_extension or neck_height < min_neck_depth:
+                continue
+            denominator = points[3]["index"] - points[1]["index"]
+            if denominator <= 0:
+                continue
+            projected_neckline = neckline_left + (neckline_right - neckline_left) * (len(window) - 1 - points[1]["index"]) / denominator
+            if projected_neckline <= 0:
+                continue
+            formations.append((points[4]["timestamp"], "INVERSE_HEAD_AND_SHOULDERS", projected_neckline, points, shoulder_delta))
+
+    if formations:
+        _, formation, neckline, points, shoulder_delta = max(formations, key=lambda item: item[0])
+        right_shoulder_time = datetime.fromtimestamp(points[-1]["timestamp"], timezone(timedelta(hours=9))).strftime("%H:%M")
+        if formation == "HEAD_AND_SHOULDERS":
+            broken = close < neckline * 0.999
+            candidate_state = "HEAD_AND_SHOULDERS_CANDIDATE"
+            if broken:
+                result.update(state="HEAD_AND_SHOULDERS", direction="WAIT", diagnostic_direction="BEARISH", diagnostic_only=True, formation=formation, reason=f"헤드앤숄더 확정: 오른쪽 어깨({right_shoulder_time}) 확인 후 목선 ${neckline:.2f} 종가 하향 이탈")
+            else:
+                result.update(state=candidate_state, direction="WAIT", diagnostic_direction="BEARISH", diagnostic_only=True, formation=formation, reason=f"헤드앤숄더 후보: 오른쪽 어깨({right_shoulder_time}) 확인; 목선 ${neckline:.2f} 하향 이탈 대기")
+        else:
+            broken = close > neckline * 1.001
+            candidate_state = "INVERSE_HEAD_AND_SHOULDERS_CANDIDATE"
+            if broken:
+                result.update(state="INVERSE_HEAD_AND_SHOULDERS", direction="WAIT", diagnostic_direction="BULLISH", diagnostic_only=True, formation=formation, reason=f"역헤드앤숄더 확정: 오른쪽 어깨({right_shoulder_time}) 확인 후 목선 ${neckline:.2f} 종가 상향 돌파")
+            else:
+                result.update(state=candidate_state, direction="WAIT", diagnostic_direction="BULLISH", diagnostic_only=True, formation=formation, reason=f"역헤드앤숄더 후보: 오른쪽 어깨({right_shoulder_time}) 확인; 목선 ${neckline:.2f} 상향 돌파 대기")
+        result.update(neckline=neckline, shoulder_tolerance_pct=shoulder_delta * 100.0, formation_pivots=[{"kind": kind, "price": point["price"], "timestamp": point["timestamp"]} for kind, point in zip("HLHLH" if formation == "HEAD_AND_SHOULDERS" else "LHLHL", points)])
+
+    # Triangles use three confirmed pivots per side; direction waits for breakout.
+    if result["direction"] == "WAIT" and result["formation"] == "NONE" and len(highs) >= 3 and len(lows) >= 3:
+        hs, ls = highs[-3:], lows[-3:]
+        high_change = (hs[-1]["price"] / hs[0]["price"] - 1.0) * 100.0
+        low_change = (ls[-1]["price"] / ls[0]["price"] - 1.0) * 100.0
+        high_flat = abs(high_change) <= 0.20
+        low_flat = abs(low_change) <= 0.20
+        if high_flat and low_change >= 0.20:
+            resistance = sum(p["price"] for p in hs) / 3.0
+            result.update(formation="ASCENDING_TRIANGLE", reason="상승삼각형 형성; 저항 돌파 대기")
+            if close > resistance * 1.0005:
+                result.update(state="ASCENDING_TRIANGLE", direction="BULLISH", reason="상승삼각형 저항 상향 돌파 확인")
+        elif low_flat and high_change <= -0.20:
+            support = sum(p["price"] for p in ls) / 3.0
+            result.update(formation="DESCENDING_TRIANGLE", reason="하락삼각형 형성; 지지 이탈 대기")
+            if close < support * 0.9995:
+                result.update(state="DESCENDING_TRIANGLE", direction="BEARISH", reason="하락삼각형 지지 하향 이탈 확인")
+        elif high_change <= -0.20 and low_change >= 0.20:
+            result.update(formation="SYMMETRICAL_TRIANGLE", reason="대칭삼각형 수렴; 방향 돌파 대기")
+            if close > hs[-1]["price"] * 1.0005:
+                result.update(state="SYMMETRICAL_TRIANGLE_UP", direction="BULLISH", reason="대칭삼각형 상향 돌파 확인")
+            elif close < ls[-1]["price"] * 0.9995:
+                result.update(state="SYMMETRICAL_TRIANGLE_DOWN", direction="BEARISH", reason="대칭삼각형 하향 이탈 확인")
+
+    # Flag-like continuation: strong pole, tight countertrend pause, then pole-direction breakout.
+    if result["direction"] == "WAIT" and result["formation"] == "NONE" and len(window) >= 24:
+        pole_start, pause_start = window[-24]["close"], window[-9]["close"]
+        pole_pct = (pause_start / pole_start - 1.0) * 100.0 if pole_start > 0 else 0.0
+        pause = window[-8:]
+        pause_high = max(bar["high"] for bar in pause)
+        pause_low = min(bar["low"] for bar in pause)
+        pause_drift = (pause[-1]["close"] / pause[0]["close"] - 1.0) * 100.0
+        if pole_pct >= 1.0 and abs(pause_drift) <= 0.6:
+            result.update(formation="BULL_FLAG", reason="상승깃발 형성; 깃발 고점 돌파 대기")
+            if close > pause_high:
+                result.update(state="BULL_FLAG", direction="BULLISH", reason="상승깃발 상단 돌파 확인")
+        elif pole_pct <= -1.0 and abs(pause_drift) <= 0.6:
+            result.update(formation="BEAR_FLAG", reason="하락깃발 형성; 깃발 저점 이탈 대기")
+            if close < pause_low:
+                result.update(state="BEAR_FLAG", direction="BEARISH", reason="하락깃발 하단 이탈 확인")
+    return {"pattern_id": "USA_CLASSIC_30M_V1", **result}
+
+
+# Pattern modules are registered independently so new detectors can be added
+# without rewriting the selection or official-direction code.
+USA_PATTERN_DETECTORS_V1 = (
+    {"pattern_id": "USA_RAPID_MOVE_V1", "priority": 100, "bar_interval": 1, "detector": _usa_pattern_detect_v1_rapid},
+    {"pattern_id": "USA_CLASSIC_30M_V1", "priority": 80, "bar_interval": 1, "detector": _usa_pattern_detect_v1_classic_30m},
+    {"pattern_id": "USA_SHORT_TERM_15M_V1", "priority": 40, "bar_interval": 1, "detector": _usa_pattern_detect_v1_short_term},
+    {"pattern_id": "USA_PIVOT_STRUCTURE_V1", "priority": 70, "bar_interval": 1, "detector": _usa_pattern_detect_v1_pivots},
+    {"pattern_id": "USA_30M_SLOPE_V1", "priority": 50, "bar_interval": 5, "detector": _usa_pattern_detect_v1_30m_slope},
+)
+
+
+def _usa_pattern_detect_v1(symbol, now_ts=None):
+    """Run registered pattern modules and select the highest-priority signal."""
+    now_value = float(now_ts if now_ts is not None else time.time())
+    reader = globals().get("_symbol_market_db_get_bars")
+    if not callable(reader):
+        return {
+            "symbol": symbol, "state": "WAIT", "direction": "WAIT",
+            "valid": False, "reason": "KIS 분봉 DB 조회 함수 없음",
+            "patterns": [], "selected_pattern": "PATTERN_DETECT_V1",
+        }
+
+    bars_by_interval = {}
+    patterns = []
+    for registration in sorted(
+        USA_PATTERN_DETECTORS_V1,
+        key=lambda item: int(item.get("priority", 0)),
+        reverse=True,
+    ):
+        interval = int(registration.get("bar_interval", 1))
+        if interval not in bars_by_interval:
+            try:
+                bars_by_interval[interval] = reader(
+                    symbol, interval, max_bars=36 if interval == 5 else 180,
+                    now_ts=now_value,
+                )
+            except Exception:
+                bars_by_interval[interval] = []
+        detector = registration.get("detector")
+        try:
+            detected = detector(symbol, bars_by_interval[interval], now_value)
+        except Exception as exc:
+            detected = {
+                "valid": False, "state": "WAIT", "direction": "WAIT",
+                "reason": f"{type(exc).__name__}: {str(exc)[:100]}",
+            }
+        pattern = dict(detected or {})
+        pattern["pattern_id"] = str(registration.get("pattern_id") or "UNKNOWN_PATTERN")
+        pattern["priority"] = int(registration.get("priority", 0))
+        patterns.append(pattern)
+
+    # Only confirmed structural patterns own the official direction. Rapid moves
+    # and the separate 15m countertrend observer remain visible diagnostics.
+    structural_ids = {
+        "USA_PIVOT_STRUCTURE_V1",
+        "USA_CLASSIC_30M_V1",
+        "USA_30M_SLOPE_V1",
+    }
+    structural_patterns = [
+        pattern for pattern in patterns
+        if pattern.get("pattern_id") in structural_ids and pattern.get("valid")
+    ]
+    directional = [
+        pattern for pattern in structural_patterns
+        if str(pattern.get("direction") or "WAIT").upper() in {"BULLISH", "BEARISH"}
+    ]
+    selected = max(
+        directional or structural_patterns,
+        key=lambda item: item.get("priority", 0),
+        default=None,
+    )
+    pivot_basis = next(
+        (item for item in patterns if item.get("pattern_id") == "USA_PIVOT_STRUCTURE_V1"),
+        {},
+    )
+    trend_bias = str(pivot_basis.get("trend_bias") or "WAIT").upper()
+    if selected and trend_bias in {"BULLISH", "BEARISH"}:
+        selected_direction = str(selected.get("direction") or "WAIT").upper()
+        if selected_direction in {"BULLISH", "BEARISH"} and selected_direction != trend_bias:
+            selected = dict(pivot_basis)
+            selected["reason"] = (
+                str(selected.get("reason") or "좌측 기준 추세 유지")
+                + f" | 반대방향 구조 신호는 {trend_bias} 피봇 추세 안에서 제외"
+            )
+    if selected is None:
+        selected = {
+            "pattern_id": "PATTERN_DETECT_V1", "valid": False,
+            "state": "WAIT", "direction": "WAIT",
+            "reason": "; ".join(
+                str(pattern.get("reason") or "")
+                for pattern in patterns if pattern.get("reason")
+            ) or "패턴 자료 대기",
+            "latest_ts": max(
+                (_safe_float(pattern.get("latest_ts"), 0.0) or 0.0 for pattern in patterns),
+                default=0.0,
+            ),
+        }
+    rapid_event = next(
+        (item for item in patterns if item.get("pattern_id") == "USA_RAPID_MOVE_V1"),
+        {},
+    )
+    rapid_direction = str(rapid_event.get("direction") or "WAIT").upper()
+    selected_direction = str(selected.get("direction") or "WAIT").upper()
+    if (
+        bool(rapid_event.get("confirmed"))
+        and rapid_direction in {"BULLISH", "BEARISH"}
+        and rapid_direction != selected_direction
+    ):
+        selected = dict(selected)
+        selected["reason"] = (
+            str(selected.get("reason") or "구조 추세 대기")
+            + " | 급등락은 단기 관찰 이벤트로만 표시"
+        )
+        selected["countertrend_rapid_event"] = dict(rapid_event)
+
+    selected_ts = _safe_float(selected.get("timestamp"), None) or _safe_float(selected.get("latest_ts"), 0.0)
+    return {
+        **selected,
+        "symbol": symbol,
+        "patterns": patterns,
+        "selected_pattern": str(selected.get("pattern_id") or "PATTERN_DETECT_V1"),
+        "latest_ts": selected_ts,
+        "rapid_move": next((p for p in patterns if p.get("pattern_id") == "USA_RAPID_MOVE_V1"), {}),
+        "slope_pattern": next((p for p in patterns if p.get("pattern_id") == "USA_30M_SLOPE_V1"), {}),
+        "pivot_pattern": next((p for p in patterns if p.get("pattern_id") == "USA_PIVOT_STRUCTURE_V1"), {}),
+        "short_term_pattern": next((p for p in patterns if p.get("pattern_id") == "USA_SHORT_TERM_15M_V1"), {}),
+    }
+
+
+def _usa_30m_pattern_filter_evaluate(symbol, now_ts=None):
+    """Compatibility wrapper; share the pattern detection engine with the observer."""
+    return _usa_pattern_detect_v1(symbol, now_ts=now_ts)
+
+
+def usa_30m_pattern_filter_thread():
+    """Diagnostic-only rolling 30m/30m trend observer; no score, order, or sheet calls."""
+    labels = {
+        "UP": "🟢 상승중", "RAPID_UP": "🟢 🚀 급등", "DOWN": "🔴 하락중",
+        "RAPID_DOWN": "🔴 📉 급락", "NEUTRAL": "🟡 중립", "WAIT": "⏳ 대기",
+        "DOUBLE_TOP": "🔴 쌍봉 하락", "DOUBLE_BOTTOM": "🟢 쌍바닥 상승",
+        "TRIPLE_TOP": "🔴 삼중천장 하락", "TRIPLE_BOTTOM": "🟢 삼중바닥 상승",
+        "ASCENDING_TRIANGLE": "🟢 상승삼각형", "DESCENDING_TRIANGLE": "🔴 하락삼각형",
+        "SYMMETRICAL_TRIANGLE_UP": "🟢 대칭삼각형 상향 돌파",
+        "SYMMETRICAL_TRIANGLE_DOWN": "🔴 대칭삼각형 하향 이탈",
+        "BULL_FLAG": "🟢 상승깃발 돌파", "BEAR_FLAG": "🔴 하락깃발 이탈",
+        "HEAD_AND_SHOULDERS_CANDIDATE": "🟠 헤드앤숄더 후보(관찰 전용)",
+        "HEAD_AND_SHOULDERS": "🟠 헤드앤숄더 목선 이탈(관찰 전용)",
+        "INVERSE_HEAD_AND_SHOULDERS_CANDIDATE": "🟠 역헤드앤숄더 후보(관찰 전용)",
+        "INVERSE_HEAD_AND_SHOULDERS": "🟠 역헤드앤숄더 목선 돌파(관찰 전용)",
+    }
+    log_to_file(
+        "🔎 [PATTERN DETECTION ENGINE] 감시 시작 | SOXL | 등록 패턴 모듈 실행 | ETF 점수 참고 전용"
+    )
+    last_log_signature = None
+    last_telegram_signature = None
+    last_telegram_at = 0.0
+    while True:
+        try:
+            now_value = time.time()
+            results = {
+                "SOXL": _usa_30m_pattern_filter_evaluate("SOXL", now_ts=now_value)
+            }
+            overall = results["SOXL"]["state"]
+            lines = [
+                f"🔎 [PATTERN DETECTION ENGINE] 종합: {labels.get(overall, overall)}",
+                "• 기준: 120분 구간 패턴 탐색 | 확정 피봇 구조 + 헤드앤숄더/역헤드앤숄더 목선 확인 + 급등락",
+            ]
+            for symbol in ("SOXL",):
+                result = results[symbol]
+                classic = next((item for item in result.get("patterns", []) if isinstance(item, dict) and item.get("pattern_id") == "USA_CLASSIC_30M_V1"), {})
+                is_hs = str(classic.get("formation") or "").upper() in {"HEAD_AND_SHOULDERS", "INVERSE_HEAD_AND_SHOULDERS"}
+                if is_hs:
+                    detail = classic.get("reason") or "헤드앤숄더 목선 확인 대기"
+                elif result.get("low") is None:
+                    detail = result.get("reason") or "자료 부족"
+                else:
+                    detail = (
+                        f"최근 완료 5분봉 종가 ${result['current_price']:.2f} | "
+                        f"1시간 저점 ${result['low']:.2f} "
+                        f"({result['low_time']} KST, {result['low_half']}) | "
+                        f"중간 종가 대비 {result['change_pct']:+.2f}% | "
+                        f"{result['reason']}"
+                    )
+                lines.append(f"• {symbol}: {labels.get(result['state'], result['state'])} — {detail}")
+                rapid_event = result.get("rapid_move") if isinstance(result.get("rapid_move"), dict) else {}
+                rapid_direction = str(rapid_event.get("direction") or "WAIT").upper()
+                selected_direction = str(result.get("direction") or "WAIT").upper()
+                if (
+                    bool(rapid_event.get("confirmed"))
+                    and rapid_direction in {"BULLISH", "BEARISH"}
+                    and rapid_direction != selected_direction
+                ):
+                    rapid_label = "🟢 🚀 급등" if rapid_direction == "BULLISH" else "🔴 📉 급락"
+                    lines.append(
+                        f"• 급등락 관찰(공식 방향 미반영): {rapid_label} — "
+                        f"{rapid_event.get('reason') or '급변 감지'}"
+                    )
+            lines.append("• 공식 방향은 구조 추세 우선 | 반대방향 급등락은 관찰 전용 | ETF 종합 점수는 참고값")
+            message = "\n".join(lines)
+
+            log_signature = (
+                overall,
+                tuple(
+                    (
+                        symbol,
+                        results[symbol]["state"],
+                        results[symbol].get("latest_ts", 0.0),
+                        results[symbol].get("low_time", ""),
+                    )
+                    for symbol in ("SOXL",)
+                ),
+            )
+            if log_signature != last_log_signature:
+                log_to_file(message)
+                last_log_signature = log_signature
+
+            classic_pattern = next(
+                (item for item in results["SOXL"].get("patterns", [])
+                 if isinstance(item, dict) and item.get("pattern_id") == "USA_CLASSIC_30M_V1"),
+                {},
+            )
+            hs_pivots = tuple(
+                (str(point.get("kind") or ""), int(_safe_float(point.get("timestamp"), 0.0) or 0),
+                 round(_safe_float(point.get("price"), 0.0) or 0.0, 3))
+                for point in classic_pattern.get("formation_pivots", [])
+                if isinstance(point, dict)
+            )
+            hs_signature = (
+                str(classic_pattern.get("formation") or ""),
+                str(classic_pattern.get("state") or ""),
+                hs_pivots,
+            )
+            telegram_signature = (
+                overall,
+                results["SOXL"]["state"],
+                hs_signature,
+            )
+            if telegram_signature != last_telegram_signature or now_value - last_telegram_at >= 1800.0:
+                telegram_sent = bool(
+                    send_telegram_message(message, apply_direction_light=False)
+                )
+                log_to_file(
+                    "📨 [30분 패턴 필터] 텔레그램 "
+                    + ("전송 완료" if telegram_sent else "미전송(정책 또는 전송 오류)")
+                )
+                last_telegram_signature = telegram_signature
+                last_telegram_at = now_value
+            time.sleep(30.0)
+        except Exception as exc:
+            log_to_file(
+                "⚠️ [USA 30M PATTERN FILTER] 관찰 오류: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            time.sleep(30.0)
 
 
 def install_market_regime_runtime(namespace):
@@ -9696,6 +10536,11 @@ def install_market_regime_runtime(namespace):
         "_market_regime_notify_usa_rapid_move",
         "_market_regime_usa_reconcile_position_state",
         "_market_regime_usa_tick", "usa_market_regime_thread",
+        "_usa_pattern_detect_v1_30m_slope", "_usa_pattern_detect_v1_rapid",
+        "_usa_pattern_detect_v1_short_term", "_usa_pattern_detect_v1_pivots",
+        "_usa_pattern_detect_v1_classic_30m",
+        "_usa_pattern_detect_v1", "_usa_30m_pattern_filter_evaluate",
+        "usa_30m_pattern_filter_thread",
     )
     # Rebound functions resolve globals from server.py, not this module.
     # Export shared helpers and input-key constants into that same namespace.
@@ -9703,6 +10548,7 @@ def install_market_regime_runtime(namespace):
         "_safe_float": namespace["_safe_float"],
         "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
         "USA_ETF_DISPLAY_ORDER": USA_ETF_DISPLAY_ORDER,
+        "USA_PATTERN_DETECTORS_V1": USA_PATTERN_DETECTORS_V1,
         "KOR_US_CONTEXT_KEYS": KOR_US_CONTEXT_KEYS,
         "KOR_US_CONTEXT_DISPLAY_ORDER": KOR_US_CONTEXT_DISPLAY_ORDER,
         "USA_TIMING_CORE_KEYS": USA_TIMING_CORE_KEYS,

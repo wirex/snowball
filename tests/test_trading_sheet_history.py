@@ -144,30 +144,16 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)", self.sheet_logger)
         self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
 
-    def test_sheet_writer_allows_official_and_restored_startup_direction_rows(self):
+    def test_sheet_writer_allows_trade_signals_commands_and_version_banner_only(self):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_telegram_trade_command_row = _is_telegram_trade_command_sheet_row(log_msg)", self.sheet_logger)
-        self.assertIn("is_direction_row = bool(", self.sheet_logger)
-        self.assertIn(r"\[STARTUP DIRECTION\]", self.sheet_logger)
-        expected_gate = (
-            "if not (\n"
-            "        is_trade_signal_row\n"
-            "        or is_system_version_row\n"
-            "        or is_telegram_trade_command_row\n"
-            "        or is_direction_row\n"
-            "        or is_start_direction_row\n"
-            "        or is_final_direction_row\n"
-            "    ):\n"
-            "        return False"
-        )
+        self.assertNotIn("startup_direction", self.sheet_logger.lower())
+        expected_gate = "if not (is_trade_signal_row or is_system_version_row or is_telegram_trade_command_row):\n        return False"
         self.assertIn(expected_gate, self.sheet_logger)
-        self.assertIn('("BULLISH", "BEARISH", "NEUTRAL", "WAIT")', self.sheet_logger)
-        self.assertIn("USA_ETF_SCORE_V1", self.sheet_logger)
-        self.assertIn("VERTEX_DETECTION_V3", self.sheet_logger)
-        gate_start = self.sheet_logger.index("if not (", self.sheet_logger.index("is_direction_row = bool("))
+        gate_start = self.sheet_logger.index(expected_gate)
         gate_end = self.sheet_logger.index("# Resolve the event market before choosing B열.", gate_start)
-        self.assertIn("is_direction_row", self.sheet_logger[gate_start:gate_end])
+        self.assertEqual(self.sheet_logger[gate_start:gate_end].strip(), expected_gate)
         self.assertNotIn("_is_startup_direction_sheet_row", self.server)
 
     def test_startup_direction_notice_is_not_a_trade_sheet_row(self):
@@ -181,8 +167,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertFalse(self.is_trade_signal_row(message))
         self.assertNotIn("_is_startup_direction_sheet_row", self.server)
-        self.assertIn("is_start_direction_row", self.sheet_logger)
-        self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', self.sheet_logger)
+        self.assertNotIn("is_startup_direction_row", self.sheet_logger)
 
     def test_observation_mode_keeps_confirmed_trade_decisions_in_the_sheet(self):
         dispatch_start = self.trade_contract.index("def dispatch_trade_event(")

@@ -137,7 +137,7 @@ def handle_telegram_command(text, chat_id):
         _trade_command_action = ""
         if cmd == "/auto":
             _auto_requested_on = parts[1].lower() in ("on", "true", "1", "auto", "자동")
-            _trade_target = "AUTO / STR+PROB"
+            _trade_target = "AUTO / KIS GATE"
             _trade_command_action = (
                 f"• 동작: {_trade_target} ON 요청"
                 if _auto_requested_on
@@ -214,7 +214,8 @@ def handle_telegram_command(text, chat_id):
             f"🤖 SnowBall 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
-            "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
+            "• /status 또는 /st : 시스템 상태 조회\n"
+            "• /balance 또는 /bal : AUTO OFF에서도 KIS 잔고 읽기 전용 조회 (주문 없음)\n"
             "• /sync, /sy, /sheet : Google Sheet 설정 동기화\n"
             "• /reset 또는 /re : 당일 리스크/셧다운/보호 상태 초기화 (주의: 리스크 제한 재설정)\n"
             "• /reset kor 또는 /re kor : KOR 신호·보호·타이밍 상태 초기화\n"
@@ -222,9 +223,9 @@ def handle_telegram_command(text, chat_id):
             "• /clearpending usa confirm : 증권사에 미체결 주문이 없음을 확인한 뒤 내부 USA SOXL SELL 대기만 초기화\n\n"
             "⚙️ 자동매매 / 엔진 제어\n"
             "• /auto : 단일 자동매매 스위치(현재 상태 조회)\n"
-            "• /auto on : USA STR + PROB 자동매매 및 공통 KIS 자동주문 게이트 활성화\n"
+            "• /auto on : 시장별 자동매매 및 공통 KIS 자동주문 게이트 활성화\n"
             "• /auto off : 자동 KIS 잔고조회·자동주문·자동 체결대조 차단\n"
-            "• USA 신규 진입: STR 구조 신호 + SOXL 1/3/5/10분 확률 조건 확인\n"
+            "• USA 공식 방향: SOXL PATTERN DETECTION ENGINE; ETF 점수는 참고값\n"
             "• /auto1 및 /auto2 명령은 제거되었습니다.\n"
             "• /fast : 빠른 반대 방향 자동 스위칭 설정 조회\n"
             "• /fast on : FAST SWITCH 경고 시 자동 /sw 전환\n"
@@ -538,7 +539,7 @@ def handle_telegram_command(text, chat_id):
         # One explicit switch owns the shared KIS gate and USA STR+PROB orders.
         global OBSERVATION_MODE
         arg = parts[1].lower() if len(parts) >= 2 else ""
-        target_label = "AUTO / STR+PROB"
+        target_label = "AUTO / KIS GATE"
         current_enabled = bool(LIVE_CONFIG.get("AUTO_ENABLED", False))
         effective_before = current_enabled
 
@@ -556,7 +557,7 @@ def handle_telegram_command(text, chat_id):
         def _auto_switches_status():
             enabled = bool(LIVE_CONFIG.get("AUTO_ENABLED", False))
             return (
-                f"• AUTO / STR+PROB: {'🟢 ON' if enabled else '🔴 OFF'} "
+                f"• AUTO / KIS 자동주문: {'🟢 ON' if enabled else '🔴 OFF'} "
                 f"(명령: /auto on 또는 /auto off)\n"
                 f"• 공통 KIS 자동 계좌·주문 게이트: {'🟢 ON' if enabled else '🔴 OFF'}"
             )
@@ -582,9 +583,9 @@ def handle_telegram_command(text, chat_id):
             if "USA" in selected:
                 lines.extend([
                     "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
-                    "[USA] 공식 알고리즘: STR V1.1 구조 분석 + SOXL 전용 PROB 확률 예측",
-                    "[USA] PROB 예측 구간: 1/3/5/10분 상승·횡보·하락 확률",
-                    "[USA] 신규 진입은 STR 방향과 PROB 확률 필터를 모두 통과해야 함; 반대 구조 청산은 PROB와 독립",
+                    "[USA] 공식 방향: SOXL PATTERN DETECTION ENGINE; 등록 패턴 결과가 방향 결정",
+                    "[USA] ETF 종합 점수는 참고값이며 공식 방향에 미반영",
+                    "[USA] 신규 진입은 패턴 방향 확인 후 진입위험·세션·잔고·주문·위험 게이트 통과 필요",
                     "[USA] GAP: KST 09:00~10:00 (서머타임) / 10:00~11:00 (표준시) 자동주문 중단",
                     "[USA] 청산1: KST 05:50~06:00 보유분 전량 청산",
                     "[USA] AFTER 매매: KST 06:00~09:50 (표준시) / 05:00~08:50 (서머타임)",
@@ -843,11 +844,69 @@ def handle_telegram_command(text, chat_id):
 
         else:
             send_telegram_message(
-                "⚙️ [AUTO / STR+PROB]\n"
+                "⚙️ [AUTO / KIS GATE]\n"
                 + _auto_switches_status()
                 + "\n사용법: /auto on 또는 /auto off",
                 apply_direction_light=False,
             )
+    elif cmd in ["/bal", "/balance"]:
+        # Read-only KIS account diagnostic; scoped access does not authorize orders.
+        try:
+            k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = account_balance(
+                mode="ALL", force=True
+            )
+        except Exception as balance_error:
+            log_to_file(
+                f"❌ [READ-ONLY BALANCE] 계좌 조회 예외: "
+                f"{type(balance_error).__name__}: {balance_error}"
+            )
+            send_telegram_message(
+                "❌ [읽기 전용 잔고 조회] KIS 조회 예외가 발생했습니다.\n"
+                f"• 사유: {type(balance_error).__name__}: {balance_error}\n"
+                "• AUTO는 OFF 상태이며 주문은 요청하지 않았습니다."
+            )
+            return
+
+        def _readonly_balance_market_lines(market, total, cash, holdings, currency):
+            cache = (BALANCE_CACHE or {}).get(market, {}) or {}
+            try:
+                updated_at = float(cache.get("timestamp", 0.0) or 0.0)
+                age = max(0.0, time.time() - updated_at) if updated_at > 0 else None
+            except (TypeError, ValueError, OverflowError):
+                updated_at, age = 0.0, None
+            if age is None:
+                freshness = "KIS 스냅샷 확인 안 됨"
+            elif age <= 120:
+                freshness = f"KIS 조회 확인 ({age:.0f}초 전)"
+            else:
+                freshness = f"오래된 캐시 ({age:.0f}초 전) — 현재 잔고 확인 불가"
+            lines = [
+                f"[{market}] {freshness}",
+                f"• 총 평가금: {currency}{float(total or 0):,.2f} | 예수금: {currency}{float(cash or 0):,.2f}",
+            ]
+            if age is None or age > 120:
+                lines.append("• 보유종목: 신선한 잔고 스냅샷이 없어 확정 표시하지 않음")
+            elif holdings:
+                for ticker, item in sorted(holdings.items()):
+                    qty = int(float((item or {}).get("qty", 0) or 0))
+                    avg = float((item or {}).get("avg_price", 0) or 0)
+                    lines.append(f"• 보유: {ticker} {qty}주 (평단 {currency}{avg:,.2f})")
+            else:
+                lines.append("• 보유종목: 없음 (KIS 조회 확인)")
+            return lines
+
+        balance_lines = [
+            "🔎 [KIS 잔고 읽기 전용 확인]",
+            "• AUTO: OFF — 계좌 조회만 수행, 주문 요청 없음.",
+        ]
+        balance_lines.extend(
+            _readonly_balance_market_lines("KOR", k_tot, k_cash, k_hold, "₩")
+        )
+        balance_lines.extend(
+            _readonly_balance_market_lines("USA", u_tot, u_cash, u_hold, "USD ")
+        )
+        send_telegram_message("\n".join(balance_lines))
+
     elif cmd in ["/st","/status"]:
         if is_observation_mode():
             _account_status_lines = (
