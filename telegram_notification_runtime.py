@@ -1833,6 +1833,7 @@ def install_telegram_notification_runtime(namespace):
     names = (
         "_sheet_quota_is_blocked",
         "_sheet_quota_mark_blocked",
+        "_sheet_direction_decision_value",
         "_should_print_terminal_log",
         "log_to_file",
         "_telegram_post_with_retry",
