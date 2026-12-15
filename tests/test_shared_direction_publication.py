@@ -88,6 +88,10 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         }
         self.assertIn("_sheet_direction_decision_value", exported)
 
+    def test_startup_restore_is_a_worksheet_direction_row_with_wait_trade_action(self):
+        self.assertIn('re.search(r"\\[STARTUP DIRECTION\\]", log_msg, flags=re.IGNORECASE)', TELEGRAM)
+        self.assertIn("or is_start_direction_row", TELEGRAM)
+        self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
         for path in (
             "server.py",
@@ -98,9 +102,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "telegram_notification_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.15.08"', source, path)
+            self.assertIn('VERSION = "12.15.09"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.15.08", server)
+        self.assertIn("# Version: 12.15.09", server)
 
 
 if __name__ == "__main__":

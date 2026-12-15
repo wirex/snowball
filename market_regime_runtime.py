@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.15.08"
+VERSION = "12.15.09"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -105,6 +105,36 @@ def _market_regime_kor_vertex_reset_for_process_start(market_state, process_star
     started_at = _safe_float(process_start_ts, 0.0)
     if not (started_at > 0.0 and started_at < float("inf")):
         return 0.0
+    # Keep the last confirmed V3 direction separately for startup display.
+    # Live direction and pivot working sets are still reset below.
+    previous_coordinator = market_state.get("kor_vertex_coordinator_state")
+    coordinator_direction = (
+        str(previous_coordinator.get("last_emitted_direction") or "").upper().strip()
+        if isinstance(previous_coordinator, dict) else ""
+    )
+    saved_source = str(market_state.get("last_confirmed_direction_source") or "").upper().strip()
+    display_candidates = [
+        market_state.get("last_confirmed_direction") if saved_source == "VERTEX_DETECTION_V3" else "",
+        market_state.get("restart_display_direction")
+        if str(market_state.get("restart_display_direction_source") or "").upper().strip() == "VERTEX_DETECTION_V3" else "",
+        (market_state.get("last_direction") or market_state.get("last_result_direction") or market_state.get("last_notified_direction"))
+        if bool(market_state.get("kor_vertex_v3_migration_complete")) else "",
+        coordinator_direction,
+    ]
+    display_direction = next(
+        (str(value or "").upper().strip() for value in display_candidates
+         if str(value or "").upper().strip() in {"BULLISH", "BEARISH"}),
+        "",
+    )
+    if display_direction:
+        market_state["restart_display_direction"] = display_direction
+        market_state["restart_display_direction_source"] = "VERTEX_DETECTION_V3"
+        market_state["restart_display_status"] = str(market_state.get("last_confirmed_status") or market_state.get("restart_display_status") or "RESTORED").upper().strip()
+        market_state["restart_display_score"] = _safe_float(market_state.get("last_confirmed_score"), _safe_float(market_state.get("restart_display_score"), None))
+        market_state["restart_display_confidence"] = _safe_float(market_state.get("last_confirmed_confidence"), _safe_float(market_state.get("restart_display_confidence"), None))
+        market_state["restart_display_at"] = str(market_state.get("last_confirmed_at") or market_state.get("restart_display_at") or market_state.get("session_date") or "")
+        market_state["restart_display_source_key"] = str(market_state.get("last_confirmed_source_key") or market_state.get("restart_display_source_key") or "")
+
     fresh_bar_start = float((int(started_at // 60) + 1) * 60)
     saved_start = _safe_float(
         market_state.get("kor_vertex_process_start_timestamp"), 0.0
@@ -539,6 +569,14 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
             None if direction_source in {"VERTEX_DETECTION_V3", "USA_ETF_SCORE_V1"}
             else _safe_float((result.get("market_regime_abcd") or {}).get("latest_5m_timestamp"), None)
         ),
+        # Display memory survives clean restarts but is never consumed by order routing.
+        "restart_display_direction": direction,
+        "restart_display_direction_source": direction_source,
+        "restart_display_status": status,
+        "restart_display_score": score,
+        "restart_display_confidence": confidence,
+        "restart_display_at": now_kst.isoformat(timespec="seconds"),
+        "restart_display_source_key": str(result.get("data_key") or result.get("bar_key") or ""),
     })
     result["usa_direction_confirmed"] = mode == "USA"
     result["usa_direction_confirmation_count"] = (
@@ -667,21 +705,32 @@ def _market_regime_market_state(mode, session_date):
             previous_vertex_state["last_vertex_direction"] = (
                 previous_vertex_direction
             )
-        previous_direction = str(
-            market.get("last_confirmed_direction") or ""
-        ).upper().strip()
-        previous_direction_source = str(
-            market.get("last_confirmed_direction_source") or ""
-        ).upper().strip()
-        if mode == "USA" and previous_direction_source != MARKET_REGIME_ABCD_ID:
-            # Never promote a legacy STR/Vertex direction into the ABCD direction state.
-            previous_direction = ""
+        previous_direction = str(market.get("last_confirmed_direction") or "").upper().strip()
+        previous_direction_source = str(market.get("last_confirmed_direction_source") or "").upper().strip()
+        official_direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
+        restart_display_direction = str(market.get("restart_display_direction") or "").upper().strip()
+        restart_display_source = str(market.get("restart_display_direction_source") or "").upper().strip()
+        if not (previous_direction in {"BULLISH", "BEARISH"} and previous_direction_source == official_direction_source):
+            if restart_display_direction in {"BULLISH", "BEARISH"} and restart_display_source == official_direction_source:
+                previous_direction = restart_display_direction
+                previous_direction_source = official_direction_source
+            elif mode == "KOR" and bool(market.get("kor_vertex_v3_migration_complete")):
+                # Old KOR V3 state: keep its last label, never its historical pivot bars.
+                legacy_direction = str(market.get("last_direction") or market.get("last_result_direction") or market.get("last_notified_direction") or "").upper().strip()
+                if legacy_direction in {"BULLISH", "BEARISH"}:
+                    previous_direction = legacy_direction
+                    previous_direction_source = official_direction_source
+                else:
+                    previous_direction = ""
+                    previous_direction_source = ""
+            else:
+                previous_direction = ""
+                previous_direction_source = ""
+        if mode == "USA":
+            # Never carry retired USA Vertex/STR entry or alert state into score mode.
             previous_vertex_entry_direction = ""
             previous_vertex_alert_state = {}
             previous_vertex_state = {}
-        if mode == "KOR" and previous_direction_source != MARKET_REGIME_ABCD_ID:
-            # Never promote a legacy score/Vertex direction into the ABCD direction state.
-            previous_direction = ""
         previous_usa_str_state = {}
         for state_key in (
             "usa_steady_trend_reversal_v1_state",
@@ -699,9 +748,7 @@ def _market_regime_market_state(mode, session_date):
         if previous_direction in ("BULLISH", "BEARISH"):
             previous_direction_snapshot = {
                 "last_confirmed_direction": previous_direction,
-                "last_confirmed_status": str(
-                    market.get("last_confirmed_status") or "READY"
-                ),
+                "last_confirmed_status": str(market.get("last_confirmed_status") or market.get("restart_display_status") or "READY"),
                 "last_confirmed_score": _safe_float(
                     market.get("last_confirmed_score"), None
                 ),
@@ -711,9 +758,14 @@ def _market_regime_market_state(mode, session_date):
                 "last_confirmed_at": str(
                     market.get("last_confirmed_at") or ""
                 ),
-                "last_confirmed_direction_source": str(
-                    market.get("last_confirmed_direction_source") or MARKET_REGIME_ABCD_ID
-                ),
+                "last_confirmed_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1")),
+                "restart_display_direction": previous_direction,
+                "restart_display_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1")),
+                "restart_display_status": str(market.get("last_confirmed_status") or market.get("restart_display_status") or "RESTORED"),
+                "restart_display_score": _safe_float(market.get("last_confirmed_score"), _safe_float(market.get("restart_display_score"), None)),
+                "restart_display_confidence": _safe_float(market.get("last_confirmed_confidence"), _safe_float(market.get("restart_display_confidence"), None)),
+                "restart_display_at": str(market.get("last_confirmed_at") or market.get("restart_display_at") or market.get("session_date") or ""),
+                "restart_display_source_key": str(market.get("last_confirmed_source_key") or market.get("restart_display_source_key") or ""),
                 "last_confirmed_source_key": str(
                     market.get("last_confirmed_source_key") or ""
                 ),
@@ -2911,17 +2963,11 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Announce WAIT after restart; USA direction rebuilds from current six-ETF scores."""
+    """Restore the last official direction for display only after process restart."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
-    if (
-        mode not in {"KOR", "USA"}
-        or not isinstance(pending, set)
-        or mode not in pending
-        or not _market_regime_mode_selected(mode)
-    ):
+    if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending or not _market_regime_mode_selected(mode):
         return False
-
     now_kst = _as_kst_datetime(now_kst)
     wait_sent = LIVE_CONFIG.get("_STARTUP_DIRECTION_WAIT_NOTICE_SENT")
     if not isinstance(wait_sent, set):
@@ -2932,81 +2978,132 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
         return False
 
-    session = get_usa_session(now_kst) if mode == "USA" else (
-        "REGULAR"
-        if now_kst.weekday() < 5
-        and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
-        and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
-        else "CLOSED"
-    )
-    if mode == "USA":
-        symbol = "QQQ / SOXX / VIXY / USO / IEF / UUP"
-        guidance = (
-            "• 공식 방향 엔진: USA_ETF_SCORE_V1 (기존 6개 ETF 종합 점수)\n"
-            f"• 기준 데이터: {symbol} KIS 가격·완료봉\n"
-            "• ETF 기본 가중치: SOXX 40% · VIXY 25% · QQQ 20% · USO 5% · IEF 5% · UUP 5%\n"
-            "• 각 ETF 계산: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%\n"
-            "• 총점 +10 이상 BULLISH=SOXL 매수, -10 이하 BEARISH=SOXS 매수, 중간 구간은 WAIT입니다.\n"
-            "• 데이터가 준비되면 점수 결과로 방향을 다시 계산합니다.\n"
-        )
-    else:
-        symbol = "KODEX 200 (069500)"
-        guidance = (
-            "• 공식 방향 엔진: VERTEX_DETECTION_V3\n"
-            f"• 기준 데이터: {symbol} 완료 1분봉만 사용\n"
-            "• 독립 BULLISH/BEARISH 피봇 엔진과 방향 교대 코디네이터로 판정합니다.\n"
-            "• 재시작 이전 봉과 저장된 피봇 이력은 방향 재구축에 사용하지 않습니다.\n"
-            "• 좌4(후보 포함)·우2 완료봉 및 종가 기준 반전/반등 확인 전에는 🟡WAIT입니다.\n"
-        )
-    message = (
-        f"[{mode}] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 공식 방향 재계산 대기\n"
-        "• 최종 매매신호: 🟡WAIT\n"
-        f"{guidance}"
-        f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
-        "• 이전 방향/피봇 스냅샷은 공식 신호로 복원하지 않습니다.\n"
-        "• 🟡WAIT는 수동·자동 공통 공식 매매신호입니다. 신규 방향 진입은 대기합니다.\n"
-        "• /auto OFF여도 신호 기준은 동일하며, /auto는 자동주문 실행 여부만 제어합니다."
-    )
-    try:
-        sent = bool(send_telegram_message(message, apply_direction_light=False))
-    except Exception as exc:
-        log_event_keepalive(
-            f"STARTUP_DIRECTION_NOTICE_ERROR_{mode}",
-            f"⚠️ [{mode}] 재시작 방향 텔레그램 전송 실패 "
-            f"| {type(exc).__name__}: {str(exc)[:120]}",
-            interval_sec=60,
-        )
-        return False
-    if not sent:
-        return False
-    # The startup WAIT message is the initial signal for manual and automatic
-    # users alike. Persist it as the notification baseline so the first fresh
-    # WAIT evaluation does not send the same notice a second time.
+    saved_direction = saved_source = saved_source_key = saved_at = ""
+    saved_status = "RESTORED"
+    saved_score = saved_confidence = None
     try:
         state = _market_regime_state_load()
         if isinstance(state, dict) and not bool(state.get("state_load_error")):
-            notifications = state.setdefault("notifications", {})
-            if isinstance(notifications, dict):
-                market_notice = notifications.setdefault(mode, {})
-                if isinstance(market_notice, dict):
-                    market_notice["last_vertex_notified_direction"] = "WAIT"
-                    _market_regime_state_save()
+            markets = state.get("markets")
+            market = markets.get(mode) if isinstance(markets, dict) else None
+            market = market if isinstance(market, dict) else {}
+            official_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
+            snapshots = (
+                (market.get("last_confirmed_direction"), market.get("last_confirmed_direction_source"), market.get("last_confirmed_status"), market.get("last_confirmed_score"), market.get("last_confirmed_confidence"), market.get("last_confirmed_at"), market.get("last_confirmed_source_key")),
+                (market.get("restart_display_direction"), market.get("restart_display_direction_source"), market.get("restart_display_status"), market.get("restart_display_score"), market.get("restart_display_confidence"), market.get("restart_display_at"), market.get("restart_display_source_key")),
+            )
+            for snapshot in snapshots:
+                candidate = str(snapshot[0] or "").upper().strip()
+                source = str(snapshot[1] or "").upper().strip()
+                if candidate in {"BULLISH", "BEARISH"} and source == official_source:
+                    saved_direction, saved_source = candidate, source
+                    saved_status = str(snapshot[2] or "RESTORED").upper().strip()
+                    saved_score = _safe_float(snapshot[3], None)
+                    saved_confidence = _safe_float(snapshot[4], None)
+                    saved_at = str(snapshot[5] or "")
+                    saved_source_key = str(snapshot[6] or "")
+                    break
+            # Older KOR V3 state kept its direction in last_direction. Restore only its label.
+            if not saved_direction and mode == "KOR" and bool(market.get("kor_vertex_v3_migration_complete")):
+                for key in ("last_direction", "last_result_direction", "last_notified_direction"):
+                    candidate = str(market.get(key) or "").upper().strip()
+                    if candidate in {"BULLISH", "BEARISH"}:
+                        saved_direction, saved_source = candidate, official_source
+                        saved_status = "RESTORED"
+                        saved_at = str(market.get("session_date") or "")
+                        break
     except Exception as exc:
-        log_event_keepalive(
-            f"STARTUP_DIRECTION_STATE_ERROR_{mode}",
-            f"⚠️ [{mode}] 시작 WAIT 기준 상태 저장 실패 | {type(exc).__name__}: {str(exc)[:120]}",
-            interval_sec=300,
+        log_event_keepalive(f"STARTUP_DIRECTION_STATE_READ_ERROR_{mode}", f"⚠️ [{mode}] 마지막 공식 방향 상태 읽기 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=120)
+
+    session = get_usa_session(now_kst) if mode == "USA" else (
+        "REGULAR" if now_kst.weekday() < 5 and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30) else "CLOSED"
+    )
+    direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
+    light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
+    if mode == "USA":
+        guidance = (
+            "• 공식 방향 엔진: USA_ETF_SCORE_V1 (6개 ETF 종합 점수)\n"
+            "• 기준 데이터: QQQ / SOXX / VIXY / USO / IEF / UUP KIS 완료봉\n"
+            "• 가중치: SOXX 40% · VIXY 25% · QQQ 20% · USO 5% · IEF 5% · UUP 5%\n"
+            "• 계산 방식: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%\n"
+            "• 방향 매핑: BULLISH=SOXL 매수, BEARISH=SOXS 매수\n"
+            "• 공식 기준: +10 이상 BULLISH, -10 이하 BEARISH, 중간 구간 WAIT\n"
         )
+    else:
+        guidance = (
+            "• 공식 방향 엔진: VERTEX_DETECTION_V3\n"
+            "• 기준 데이터: KODEX 200 (069500) 재시작 이후 새로 수집한 완료 1분봉\n"
+            "• 역피봇 고점 상승은 BULLISH, 정피봇 저점 하락은 BEARISH 기준\n"
+            "• 과거 1분봉·피봇 이력은 신규 방향 계산에 재사용하지 않습니다.\n"
+        )
+    title = "마지막 공식 방향 복원" if saved_direction else "공식 방향 재계산 대기"
+    direction_line = f"• 마지막 확정 방향: {light}{direction}" if saved_direction else "• 마지막 확정 방향: 저장된 공식 방향 없음"
+    detail_lines = []
+    if saved_at: detail_lines.append(f"• 마지막 확정/저장 시각: {saved_at}")
+    if saved_score is not None: detail_lines.append(f"• 저장 점수: {saved_score:+.2f}/100")
+    if saved_confidence is not None: detail_lines.append(f"• 저장 신뢰도: {saved_confidence:.1f}%")
+    if saved_source_key: detail_lines.append(f"• 저장 데이터 키: {saved_source_key}")
+    message = (
+        f"[{mode}] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 {title}\n"
+        f"• 복원 표시 방향: {light}{direction}\n"
+        f"• 최종 매매신호: 🟡WAIT (재시작 후 새 데이터로 확인 전)\n"
+        f"{direction_line}\n"
+        + guidance
+        + ("\n".join(detail_lines) + "\n" if detail_lines else "")
+        + f"• 공식 엔진 출처: {saved_source or ('VERTEX_DETECTION_V3' if mode == 'KOR' else 'USA_ETF_SCORE_V1')} | 저장 상태: {saved_status}\n"
+        + f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST\n"
+        + "• 매매 결정: WAIT (재시작 후 새 데이터로 재확인 전)\n"
+        + "• 복원 방향은 표시 전용입니다. 재진입·반전·주문을 발생시키지 않으며 AUTO 설정도 변경하지 않습니다.\n"
+        + "• 공식 매매신호는 새 완료봉/새 평가 데이터로 다시 확인합니다."
+    )
+
+    # Send one identical startup payload to Telegram and TRADING: B shows the restored direction; M stays WAIT.
+    telegram_sent_modes = LIVE_CONFIG.setdefault("_STARTUP_DIRECTION_TELEGRAM_SENT", set())
+    sheet_sent_modes = LIVE_CONFIG.setdefault("_STARTUP_DIRECTION_SHEET_SENT", set())
+    if mode not in telegram_sent_modes:
+        try:
+            if bool(send_telegram_message(message, apply_direction_light=False)): telegram_sent_modes.add(mode)
+        except Exception as exc:
+            log_event_keepalive(f"STARTUP_DIRECTION_NOTICE_ERROR_{mode}", f"⚠️ [{mode}] 재시작 방향 텔레그램 전송 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=60)
+    sheet_pending_modes = LIVE_CONFIG.setdefault("_STARTUP_DIRECTION_SHEET_PENDING", set())
+    if mode not in sheet_sent_modes and mode not in sheet_pending_modes:
+        sheet_writer = globals().get("log_to_sheet_col")
+        if callable(sheet_writer):
+            sheet_pending_modes.add(mode)
+
+            def _startup_sheet_write_completed(success):
+                sheet_pending_modes.discard(mode)
+                if success:
+                    sheet_sent_modes.add(mode)
+                LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_PENDING"] = sheet_pending_modes
+                LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_SENT"] = sheet_sent_modes
+
+            try:
+                queued = sheet_writer(
+                    globals().get("COL_SUMM", 14),
+                    message,
+                    trend_direction=direction,
+                    on_complete=_startup_sheet_write_completed,
+                )
+                if not queued:
+                    sheet_pending_modes.discard(mode)
+            except Exception as exc:
+                sheet_pending_modes.discard(mode)
+                log_event_keepalive(f"STARTUP_DIRECTION_SHEET_ERROR_{mode}", f"⚠️ [{mode}] 재시작 방향 TRADING 기록 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=60)
+        else:
+            sheet_sent_modes.add(mode)
+    LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_PENDING"] = sheet_pending_modes
+    LIVE_CONFIG["_STARTUP_DIRECTION_TELEGRAM_SENT"] = telegram_sent_modes
+    LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_SENT"] = sheet_sent_modes
+    if mode not in telegram_sent_modes or mode not in sheet_sent_modes:
+        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        return False
     wait_sent.add(mode)
     pending.discard(mode)
     LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
-    log_to_file(
-        f"✅ [{mode}] 재시작 후 공식 방향 🟡WAIT 안내 전송 "
-        + ("| 최신 6개 ETF 점수 계산 대기" if mode == "USA" else "| 재시작 이전 방향/피봇 스냅샷 재사용 안 함")
-    )
+    log_to_file(f"✅ [{mode}] 재시작 방향 안내 전송 완료 | restored={direction} | 표시 전용 · 매매 결정 WAIT · 신규 주문 없음")
     return True
-
 
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Publish one canonical direction/status message to TRADING and Telegram."""

@@ -1,6 +1,6 @@
-"""Official USA six-ETF score direction persistence and restart WAIT."""
+"""Official KOR/USA direction persistence and restart display restoration."""
 import unittest
-from datetime import datetime
+from datetime import datetime, time as dtime
 from zoneinfo import ZoneInfo
 
 from market_regime_runtime import install_market_regime_runtime
@@ -28,6 +28,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.messages = []
         self.logs = []
+        self.sheet_rows = []
         self.namespace = {
             "LIVE_CONFIG": {
                 "_STARTUP_DIRECTION_NOTICE_PENDING": {"USA"},
@@ -47,6 +48,9 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "log_to_file": lambda message: self.logs.append(str(message)),
             "log_event_keepalive": lambda *_args, **_kwargs: None,
             "KOR_HOLIDAYS": set(),
+            "dtime": dtime,
+            "COL_SUMM": 14,
+            "log_to_sheet_col": self._sheet_writer,
         }
         self.namespace["MARKET_REGIME_STATE"] = self.state
         self.namespace["MARKET_REGIME_STATE_LOCK"] = __import__("threading").RLock()
@@ -59,6 +63,12 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.record = self.installed["_market_regime_record_confirmed_direction"]
         self.startup_notice = self.installed["_market_regime_startup_direction_notice"]
 
+    def _sheet_writer(self, column, message, **kwargs):
+        self.sheet_rows.append({"column": column, "message": message, **kwargs})
+        callback = kwargs.get("on_complete")
+        if callable(callback):
+            callback(True)
+        return True
     def usa_result(self, direction="BEARISH", source=SCORE_ID):
         return {
             "evaluated": True,
@@ -129,6 +139,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(saved["last_confirmed_source_key"], "USA:1800000000")
         self.assertEqual(saved["last_confirmed_sample_count"], 1)
         self.assertIsNone(saved["last_confirmed_sample_bucket"])
+        self.assertEqual(saved["restart_display_direction"], "BEARISH")
+        self.assertEqual(saved["restart_display_direction_source"], SCORE_ID)
         self.assertTrue(result["usa_direction_confirmed"])
         self.assertEqual(result["usa_direction_confirmation_count"], 1)
 
@@ -161,6 +173,78 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertNotIn("usa_vertex_coordinator_state", rolled)
         self.assertNotIn("last_vertex_entry_alert_direction", rolled)
 
+    def test_usa_rollover_preserves_official_score_direction_for_display_but_keeps_live_wait(self):
+        self.state["markets"]["USA"] = {
+            "session_date": "20261209",
+            "last_confirmed_direction": "BULLISH",
+            "last_confirmed_status": "PARTIAL",
+            "last_confirmed_score": 14.83,
+            "last_confirmed_confidence": 65.84,
+            "last_confirmed_at": "2026-12-09T17:30:00+09:00",
+            "last_confirmed_direction_source": SCORE_ID,
+            "last_confirmed_source_key": "USA:confirmed",
+        }
+        rolled = self.installed["_market_regime_market_state"]("USA", "20261210")
+        self.assertEqual(rolled["last_confirmed_direction"], "BULLISH")
+        self.assertEqual(rolled["last_confirmed_direction_source"], SCORE_ID)
+        self.assertEqual(rolled["restart_display_direction"], "BULLISH")
+        self.assertEqual(rolled["last_direction"], "WAIT")
+
+    def test_kor_vertex_process_reset_keeps_display_direction_but_clears_old_pivot_working_sets(self):
+        market = {
+            "session_date": "20261208",
+            "kor_vertex_v3_migration_complete": True,
+            "last_direction": "BULLISH",
+            "last_result_direction": "BULLISH",
+            "kor_vertex_bullish_state": {"old": "pivot"},
+            "kor_vertex_bearish_state": {"old": "pivot"},
+            "kor_vertex_last_source_key": "old-bar",
+        }
+        reset = self.installed["_market_regime_kor_vertex_reset_for_process_start"]
+        reset(market, process_start_ts=1800000000.0)
+        self.assertEqual(market["restart_display_direction"], "BULLISH")
+        self.assertEqual(market["restart_display_direction_source"], "VERTEX_DETECTION_V3")
+        self.assertEqual(market["last_direction"], "WAIT")
+        self.assertNotIn("kor_vertex_bullish_state", market)
+        self.assertNotIn("kor_vertex_bearish_state", market)
+        self.assertNotIn("kor_vertex_last_source_key", market)
+
+    def test_startup_restores_official_usa_score_to_telegram_and_sheet_but_holds_trade_decision_wait(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BULLISH",
+            "last_confirmed_status": "PARTIAL",
+            "last_confirmed_score": 14.83,
+            "last_confirmed_confidence": 65.84,
+            "last_confirmed_at": "2026-12-15T08:59:00+09:00",
+            "last_confirmed_direction_source": SCORE_ID,
+            "last_confirmed_source_key": "USA:08:59",
+        }
+        self.assertTrue(self.startup_notice("USA", None, self.now))
+        message = self.messages[0]
+        self.assertIn("마지막 공식 방향 복원", message)
+        self.assertIn("복원 표시 방향: 🟢BULLISH", message)
+        self.assertIn("마지막 확정 방향: 🟢BULLISH", message)
+        self.assertIn("저장 점수: +14.83/100", message)
+        self.assertIn("매매 결정: WAIT", message)
+        self.assertIn("표시 전용", message)
+        self.assertEqual(len(self.sheet_rows), 1)
+        self.assertIs(self.sheet_rows[0]["message"], message)
+        self.assertEqual(self.sheet_rows[0]["trend_direction"], "BULLISH")
+        self.assertNotIn("BUY", message.split("매매 결정:", 1)[1])
+
+    def test_startup_restores_kor_v3_direction_from_migrated_last_direction(self):
+        self.namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"] = {"KOR"}
+        self.namespace["_market_regime_mode_selected"] = lambda mode: mode == "KOR"
+        self.state["markets"]["KOR"] = {
+            "session_date": "20261208",
+            "kor_vertex_v3_migration_complete": True,
+            "last_direction": "BULLISH",
+        }
+        self.assertTrue(self.startup_notice("KOR", None, self.now))
+        self.assertIn("공식 방향 엔진: VERTEX_DETECTION_V3", self.messages[0])
+        self.assertIn("복원 표시 방향: 🟢BULLISH", self.messages[0])
+        self.assertIn("매매 결정: WAIT", self.messages[0])
+        self.assertEqual(self.sheet_rows[-1]["trend_direction"], "BULLISH")
     def test_startup_never_restores_a_saved_str_full_status_message(self):
         saved_message = "STR V1.1 BULLISH saved status"
         self.state["last_status_messages"] = {

@@ -144,7 +144,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)", self.sheet_logger)
         self.assertIn('trend_direction=event.get("direction")', self.trade_contract)
 
-    def test_sheet_writer_allows_official_direction_changes_without_admitting_restart_notices(self):
+    def test_sheet_writer_allows_official_and_restored_startup_direction_rows(self):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_telegram_trade_command_row = _is_telegram_trade_command_sheet_row(log_msg)", self.sheet_logger)
@@ -156,6 +156,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             "        or is_system_version_row\n"
             "        or is_telegram_trade_command_row\n"
             "        or is_direction_row\n"
+            "        or is_start_direction_row\n"
             "        or is_final_direction_row\n"
             "    ):\n"
             "        return False"
@@ -180,7 +181,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertFalse(self.is_trade_signal_row(message))
         self.assertNotIn("_is_startup_direction_sheet_row", self.server)
-        self.assertNotIn("is_startup_direction_row", self.sheet_logger)
+        self.assertIn("is_start_direction_row", self.sheet_logger)
+        self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', self.sheet_logger)
 
     def test_observation_mode_keeps_confirmed_trade_decisions_in_the_sheet(self):
         dispatch_start = self.trade_contract.index("def dispatch_trade_event(")
