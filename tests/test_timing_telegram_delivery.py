@@ -708,7 +708,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("_telegram_startup_direction", gate)
         self.assertNotIn("_telegram_session_boundary", gate)
         self.assertNotIn("_telegram_startup_notice", gate)
-        self.assertNotIn("_telegram_decision_status", gate)
+        self.assertIn("_telegram_decision_status", gate)
 
     @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_usa_full_startup_restore_is_allowed_through_telegram_inverse_filter(self):
