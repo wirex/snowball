@@ -104,7 +104,9 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup = source[startup_start:startup_end]
         self.assertIn("USA_ETF_SCORE_V1", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
-        self.assertIn("이전 방향/피봇 스냅샷은 공식 신호로 복원하지 않습니다.", startup)
+        self.assertIn("복원 방향은 표시 전용입니다.", startup)
+        self.assertIn("매매 결정: WAIT", startup)
+        self.assertNotIn("이전 방향/피봇 스냅샷은 공식 신호로 복원하지 않습니다.", startup)
         self.assertNotIn("완료 5분봉 상승 추세", startup)
         self.assertNotIn("새로 확정된 역피봇 고점", startup)
 
