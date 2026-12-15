@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.15.07"
+VERSION = "12.15.08"
 
 from server_runtime_binding import bind_server_function
 
@@ -1847,6 +1847,7 @@ def install_telegram_notification_runtime(namespace):
         "_is_trade_signal_sheet_row",
         "_is_telegram_trade_command_sheet_row",
         "_is_system_version_sheet_row",
+        "_sheet_direction_decision_value",
         "log_to_sheet_col",
         "log_mode_keepalive",
         "log_event_keepalive",
