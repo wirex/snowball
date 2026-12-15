@@ -8,6 +8,7 @@ from steady_trend_reversal_v1 import (
     _completed_5m_trend_context,
     _efficiency_ratio,
     _last_green_candle,
+    _ema,
     analyze_steady_trend_reversal_v1,
 )
 
@@ -175,7 +176,7 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         peak = make_bar(peak_index, 109.7, 110.0, 109.6, 109.95)
         bars[-1] = peak
         later = [
-            (110.0, 101.0, 98.8, 99.2),  # pullback below EMA9
+            (110.0, 110.0, 98.8, 99.2),  # valid wide red pullback below EMA9
             (99.2, 99.8, 98.9, 99.5),
             (99.5, 100.4, 99.3, 100.2),
             (100.2, rebound_high, 99.9, rebound_high - 0.1),
@@ -213,21 +214,85 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
             },
         }
 
-    def test_rebound_that_fails_to_exceed_reference_green_candle_high_is_bearish(self):
+
+    def _ema9_break_fixture(self, gap_pct):
         bars, peak_index = self._bearish_fixture(101.0)
+        # Keep the EMA9 near the current price so the margin itself is tested,
+        # rather than passing only because the old trend EMA is far overhead.
+        for index in range(peak_index):
+            bars[index] = make_bar(index, 100.0, 100.1, 99.9, 100.05)
+        bars[peak_index] = make_bar(peak_index, 100.0, 110.0, 99.0, 101.0)
+        later = [
+            (101.0, 101.0, 98.8, 99.2),
+            (99.2, 99.8, 98.9, 99.5),
+            (99.5, 100.4, 99.3, 100.2),
+            (100.2, 101.0, 99.9, 100.9),
+        ]
+        for offset, (op, hi, lo, cl) in enumerate(later, start=peak_index + 1):
+            bars[offset] = make_bar(offset, op, hi, lo, cl)
+        closes = [bar["close"] for bar in bars[:-1]]
+        previous_ema = _ema(closes, 9)[-1]
+        alpha = 2.0 / 10.0
+        fraction = gap_pct / 100.0
+        final_close = (1.0 - fraction) * (1.0 - alpha) * previous_ema / (
+            1.0 - (1.0 - fraction) * alpha
+        )
+        bars[-1] = make_bar(
+            len(bars) - 1,
+            final_close + 0.02,
+            final_close + 0.03,
+            final_close - 0.08,
+            final_close,
+        )
+        return bars, peak_index
+
+    def test_lower_high_requires_red_ema9_break_with_minimum_margin(self):
+        bars, peak_index = self._ema9_break_fixture(0.10)
         state = self._active_bullish_state(bars, peak_index)
         result = analyze_steady_trend_reversal_v1(
-            bars, state=state, source_key="SOXL:failed-rebound"
+            bars, state=state, source_key="SOXL:failed-rebound-ema9-confirmed"
         )
         self.assertEqual(result["status"], "SIGNAL")
-        self.assertEqual(len(result["events"]), 1)
-        self.assertEqual(result["events"][0]["direction"], "BEARISH")
-        self.assertEqual(result["event"]["direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BEARISH")
         self.assertEqual(result["event"]["event_type"], "FAILED_REBOUND_LOWER_HIGH")
-        self.assertEqual(result["event"]["entry_ticker"], "SOXS")
-        self.assertEqual(result["event"]["exit_ticker"], "SOXL")
-        self.assertEqual(result["event"]["reference_candle"]["high"], 102.0)
-        self.assertEqual(result["event"]["rebound_candle"]["high"], 101.0)
+        self.assertGreaterEqual(
+            result["event"]["bearish_confirmation"]["ema9_gap_pct"], 0.05
+        )
+        self.assertLess(
+            result["event"]["bearish_confirmation"]["confirmation_close"],
+            result["event"]["bearish_confirmation"]["ema9"],
+        )
+
+    def test_lower_high_tiny_ema9_cross_does_not_emit_bearish(self):
+        bars, peak_index = self._ema9_break_fixture(0.02)
+        state = self._active_bullish_state(bars, peak_index)
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:failed-rebound-shallow-ema9-cross"
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertIsNone(result["event"])
+        self.assertIn("최소 0.05%", result["reason"])
+
+    def test_rapid_up_move_suppresses_lower_high_bearish_candidate(self):
+        bars = make_steady_rise(100)
+        peak_index = len(bars) - 1
+        bars[peak_index] = make_bar(peak_index, 109.7, 110.0, 109.6, 109.95)
+        later = [
+            (110.0, 110.0, 98.8, 99.2),
+            (99.2, 100.2, 99.0, 100.1),
+            (100.1, 101.4, 100.0, 101.3),
+            (101.3, 101.9, 101.2, 101.8),
+            (101.8, 101.85, 101.5, 101.7),
+        ]
+        for offset, (op, hi, lo, cl) in enumerate(later, start=len(bars)):
+            bars.append(make_bar(offset, op, hi, lo, cl))
+        state = self._active_bullish_state(bars, peak_index)
+        result = analyze_steady_trend_reversal_v1(
+            bars, state=state, source_key="SOXL:rapid-up-suppression"
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertIsNone(result["event"])
+        self.assertIn("급등", result["reason"])
 
     def test_rebound_above_reference_high_does_not_trigger_bearish(self):
         bars, peak_index = self._bearish_fixture(102.5)
@@ -315,3 +380,4 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

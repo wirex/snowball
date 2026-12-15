@@ -40,9 +40,9 @@ class UsaScoreOfficialDirectionTests(unittest.TestCase):
         self.assertEqual(BEARISH_THRESHOLD, -10.0)
 
     def test_all_official_direction_modules_report_version_12_15_04(self):
-        self.assertEqual({DECISION_VERSION, FORECAST_VERSION, REGIME_VERSION}, {"12.15.04"})
+        self.assertEqual({DECISION_VERSION, FORECAST_VERSION, REGIME_VERSION}, {"12.15.05"})
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.15.04"', server)
+        self.assertIn('VERSION = "12.15.05"', server)
 
     def test_usa_tick_has_one_score_authority_and_routes_both_directions(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")

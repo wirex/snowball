@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.15.04"
+VERSION = "12.15.05"
 # USA official direction is derived from this fixed six-ETF score.
 # KOR continues to use its separate domestic direction engine.
 

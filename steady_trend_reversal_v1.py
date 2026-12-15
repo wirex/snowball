@@ -11,6 +11,8 @@ from bisect import bisect_right
 from copy import deepcopy
 import math
 
+from usa_rapid_move import evaluate_usa_rapid_move
+
 ENGINE_ID = "STEADY_TREND_REVERSAL_V1"
 
 # 5-minute steady-trend qualification.
@@ -27,6 +29,9 @@ ENTRY_BREAKOUT_LOOKBACK = 3
 # Rebound peak confirmation: two candles to the left, one completed candle right.
 REVERSAL_LEFT_BARS = 2
 REVERSAL_RIGHT_BARS = 1
+
+# Require a meaningful completed 1m close below EMA9 after a lower-high pivot.
+BEARISH_EMA9_MIN_GAP_PCT = 0.05
 
 
 def _number(value, default=None):
@@ -173,10 +178,23 @@ def _candle_ref(candle):
     }
 
 
+def _rapid_up_move(candles, index):
+    """Return the shared completed-bar rapid-up classification at index."""
+    result = evaluate_usa_rapid_move(candles[:int(index) + 1])
+    if (
+        isinstance(result, dict)
+        and result.get("ready")
+        and result.get("confirmed")
+        and result.get("direction") == "BULLISH"
+    ):
+        return result
+    return None
+
+
 def _state(raw):
     value = deepcopy(raw) if isinstance(raw, dict) else {}
     value["engine_id"] = ENGINE_ID
-    value["version"] = 1
+    value["version"] = 2
     value["initialized"] = bool(value.get("initialized", False))
     value["last_processed_timestamp"] = _number(
         value.get("last_processed_timestamp"), 0.0
@@ -306,6 +324,7 @@ def analyze_steady_trend_reversal_v1(
     events = []
     last_trend_context = None
     processed_timestamp = last_timestamp
+    bearish_guard_reason = ""
 
     for index in new_indices:
         candle = bars[index]
@@ -370,6 +389,7 @@ def analyze_steady_trend_reversal_v1(
                 next_state["last_signal_key"] = bar_event["signal_key"]
                 next_state["last_signal_timestamp"] = stamp
 
+
         if next_state["direction"] == "BULLISH":
             peak = next_state.get("peak_candle")
             if (
@@ -377,8 +397,7 @@ def analyze_steady_trend_reversal_v1(
                 and isinstance(peak, dict)
                 and candle["high"] > peak["high"]
             ):
-                # The reference is the nearest preceding green candle to the
-                # newly established highest green candle, not the previous bar.
+                # A fresh higher high invalidates the previous reversal setup.
                 previous_green = next_state.get("last_green_candle")
                 next_state["reference_candle"] = _candle_ref(previous_green)
                 next_state["peak_candle"] = {
@@ -390,9 +409,8 @@ def analyze_steady_trend_reversal_v1(
                 next_state["pullback_seen_after_peak"] = False
                 peak = next_state["peak_candle"]
 
-            # Confirm a post-peak rebound pivot high only after one completed
-            # right-hand candle has made a lower high. The rebound must not
-            # exceed the stored preceding-green-candle high (<= is failure).
+            # The lower-high pivot is only a candidate. A completed red 1m
+            # candle must close meaningfully below EMA9 to confirm BEARISH.
             candidate_index = index - REVERSAL_RIGHT_BARS
             if (
                 bar_event is None
@@ -411,23 +429,57 @@ def analyze_steady_trend_reversal_v1(
                     and candidate["high"] > max(item["high"] for item in left)
                     and candidate["high"] > max(item["high"] for item in right)
                 )
-                reference_high = next_state["reference_candle"]["high"]
+                reference = next_state["reference_candle"]
+                reference_high = reference["high"]
                 if is_rebound_pivot and candidate["high"] <= reference_high:
-                    previous_direction = next_state["direction"]
-                    bar_event = _signal_event(
-                        "BEARISH",
-                        previous_direction,
-                        candle,
-                        next_state["reference_candle"],
-                        rebound=candidate,
-                    )
-                    events.append(bar_event)
-                    next_state["direction"] = "BEARISH"
-                    next_state["peak_candle"] = None
-                    next_state["reference_candle"] = None
-                    next_state["pullback_seen_after_peak"] = False
-                    next_state["last_signal_key"] = bar_event["signal_key"]
-                    next_state["last_signal_timestamp"] = stamp
+                    rapid_up = _rapid_up_move(bars, index)
+                    if rapid_up:
+                        bearish_guard_reason = (
+                            f"{rapid_up.get('reason', 'SOXL 급등 감지')} "
+                            "— 급등 구간에서 BEARISH 후보 차단"
+                        )
+                    elif (
+                        candle["close"] < candle["open"]
+                        and ema_fast_1m[index] is not None
+                        and candle["close"] < ema_fast_1m[index]
+                        and (
+                            (ema_fast_1m[index] - candle["close"])
+                            / ema_fast_1m[index] * 100.0
+                        ) >= BEARISH_EMA9_MIN_GAP_PCT
+                    ):
+                        previous_direction = next_state["direction"]
+                        ema9_gap_pct = (
+                            (ema_fast_1m[index] - candle["close"])
+                            / ema_fast_1m[index] * 100.0
+                        )
+                        bar_event = _signal_event(
+                            "BEARISH", previous_direction, candle,
+                            reference, rebound=candidate
+                        )
+                        bar_event["reason"] += (
+                            " — 낮은 반등 고점 + 완료 1분봉 음봉 종가가 "
+                            f"EMA9 아래 {ema9_gap_pct:.3f}% 이탈 확인"
+                        )
+                        bar_event["bearish_confirmation"] = {
+                            "ema9": ema_fast_1m[index],
+                            "ema9_gap_pct": ema9_gap_pct,
+                            "confirmation_close": candle["close"],
+                            "confirmation_timestamp": stamp,
+                            "reference_high": reference_high,
+                        }
+                        events.append(bar_event)
+                        next_state["direction"] = "BEARISH"
+                        next_state["peak_candle"] = None
+                        next_state["reference_candle"] = None
+                        next_state["pullback_seen_after_peak"] = False
+                        next_state["last_signal_key"] = bar_event["signal_key"]
+                        next_state["last_signal_timestamp"] = stamp
+                    else:
+                        bearish_guard_reason = (
+                            "낮은 반등 고점 감지 — 완료 1분봉 음봉 종가가 "
+                            f"EMA9 아래 최소 {BEARISH_EMA9_MIN_GAP_PCT:.2f}% "
+                            "이탈해야 BEARISH 확정"
+                        )
 
             if (
                 next_state["direction"] == "BULLISH"
@@ -455,6 +507,8 @@ def analyze_steady_trend_reversal_v1(
     )
     if event:
         reason = event["reason"]
+    elif bearish_guard_reason:
+        reason = bearish_guard_reason
     elif next_state["direction"] == "BULLISH":
         reason = "꾸준한 상승 방향 유지 — 직전 최고 상승봉 기준선과 반등 구조 감시"
     elif next_state["direction"] == "BEARISH":
@@ -508,5 +562,7 @@ __all__ = [
     "ENTRY_BREAKOUT_LOOKBACK",
     "REVERSAL_LEFT_BARS",
     "REVERSAL_RIGHT_BARS",
+    "BEARISH_EMA9_MIN_GAP_PCT",
     "analyze_steady_trend_reversal_v1",
 ]
+
