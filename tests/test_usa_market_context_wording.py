@@ -144,9 +144,11 @@ class UsaScoreOfficialRuntimeTests(unittest.TestCase):
         publisher = runtime[start:end]
         self.assertIn("_DIRECTION_SHEET_LAST_SIGNATURES", publisher)
         self.assertIn("_DIRECTION_SHEET_PENDING_SIGNATURES", publisher)
-        self.assertIn("trend_direction=official_direction", publisher)
+        self.assertIn("trend_direction=publication_direction", publisher)
         self.assertIn("on_complete=_direction_sheet_write_completed", publisher)
         self.assertIn("_direction_sheet_write_completed(False)", publisher)
+        self.assertIn("telegram_sender(message, apply_direction_light=False)", publisher)
+        self.assertIn("_DIRECTION_TELEGRAM_LAST_SIGNATURES", publisher)
 
 
 if __name__ == "__main__":

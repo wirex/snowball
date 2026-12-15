@@ -817,7 +817,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("or _telegram_market_timing", send)
         self.assertIn("not _telegram_market_timing", send)
         self.assertNotIn("or _telegram_session_boundary", send)
-        self.assertNotIn("or _telegram_decision_status", send)
+        self.assertIn("or _telegram_decision_status", send)
 
     def test_status_output_is_score_first_and_contains_factor_breakdown(self):
         self.assertIn("[{mode}] [DIRECTION] [DECISION ENGINE] 총점", REGIME)
