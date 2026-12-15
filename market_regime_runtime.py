@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.15.06"
+VERSION = "12.15.07"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -1304,6 +1304,17 @@ def _market_regime_usa_str_status_message(result, now_kst=None):
     ])
 
 
+def _market_regime_direction_action(direction):
+    """Map the official direction to the worksheet/Telegram decision label."""
+    normalized = str(direction or "").upper().strip()
+    return {
+        "BULLISH": "BUY",
+        "BEARISH": "SELL",
+        "WAIT": "WAIT",
+        "NEUTRAL": "WAIT",
+    }.get(normalized, "WAIT")
+
+
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
 ):
@@ -1382,6 +1393,10 @@ def _market_regime_status_message(
             f"• 판정 근거: {reason}",
             "• 공식 방향·워크시트·자동매매는 모두 이 최종 신호 하나를 사용합니다. 실제 주문은 /auto·세션·계좌·주문·위험 게이트를 별도 통과해야 합니다.",
         ]
+        lines.insert(
+            1,
+            f"• 매매 결정: {_market_regime_direction_action(final_signal)}",
+        )
         return "\n".join(lines)
     if mode == "USA" and str(result.get("direction_source") or "").upper() == USA_STEADY_TREND_REVERSAL_V1_ID:
         return _market_regime_usa_str_status_message(result, now_kst=now_kst)
@@ -1592,6 +1607,12 @@ def _market_regime_status_message(
                 )
             lines.append("• ETF 신호등: 첫째=전일 종가 대비 시장방향 환산(역방향 보정 ETF는 반전) | 둘째=시장기여 점수 방향")
         lines.append("  - 시장방향 역방향 보정: VIXY·USO·UUP (IEF는 정방향)")
+
+    if mode in {"KOR", "USA"}:
+        lines.insert(
+            1,
+            f"• 매매 결정: {_market_regime_direction_action(direction)}",
+        )
 
     if is_kor_vertex_direction:
         return "\n".join(lines)
@@ -2203,6 +2224,14 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     if mode not in ("KOR", "USA"):
         return False
     direction_source = str(result.get("direction_source") or "").upper().strip()
+    # KOR V3 and USA six-ETF score use _market_regime_publish_status as their
+    # only direction publisher. It fans out one identical status event to both
+    # Telegram and TRADING, avoiding separate timing messages with different text.
+    if (
+        (mode == "KOR" and direction_source == "VERTEX_DETECTION_V3")
+        or (mode == "USA" and direction_source == "USA_ETF_SCORE_V1")
+    ):
+        return False
     is_abcd_signal = direction_source == MARKET_REGIME_ABCD_ID
     if bool(result.get("duplicate_bar")):
         return False
@@ -2980,7 +3009,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Publish the one canonical Vertex direction and persist the latest status."""
+    """Publish one canonical direction/status message to TRADING and Telegram."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
@@ -3054,7 +3083,51 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
-    message = _market_regime_status_message(mode, result, now_kst=now_kst)
+    message = _market_regime_status_message(
+        mode,
+        result,
+        now_kst=now_kst,
+        # Keep the shared Telegram/SUMMARY payload compact; detailed exchange
+        # route diagnostics remain available in the dedicated file diagnostic.
+        include_quality_diagnostics=False,
+    )
+    publication_signature = ""
+    publication_direction = "WAIT"
+    publication_status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    if mode in {"KOR", "USA"}:
+        publication_source = str(result.get("direction_source") or "").upper().strip()
+        if not publication_source:
+            publication_source = (
+                "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
+            )
+        publication_direction = str(
+            result.get("final_trade_signal") or result.get("direction") or "WAIT"
+        ).upper().strip()
+        if publication_direction not in {"BULLISH", "BEARISH", "WAIT", "NEUTRAL"}:
+            publication_direction = "WAIT"
+        if publication_direction == "NEUTRAL":
+            publication_direction = "WAIT"
+        publication_signature = (
+            f"{publication_source}|{publication_direction}|{publication_status}"
+        )
+        live_config = globals().get("LIVE_CONFIG")
+        if isinstance(live_config, dict):
+            canonical_messages = live_config.setdefault(
+                "_DIRECTION_CANONICAL_MESSAGES", {}
+            )
+            cached_message = canonical_messages.get(mode)
+            if (
+                isinstance(cached_message, dict)
+                and cached_message.get("signature") == publication_signature
+                and str(cached_message.get("message") or "").strip()
+            ):
+                # Retry both destinations with the very same original payload.
+                message = str(cached_message["message"])
+            else:
+                canonical_messages[mode] = {
+                    "signature": publication_signature,
+                    "message": str(message),
+                }
     if mode == "USA":
         try:
             state = _market_regime_state_load()
@@ -3085,24 +3158,11 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 interval_sec=300,
             )
 
-    # Canonical direction/status diagnostics are file logged and audited in TRADING.
-    # Queue a row only when the official direction or its evaluation state changes.
+    # This exact payload is fanned out to both destinations. The sheet adapter
+    # maps its official direction to B/M/C columns; Telegram displays the same
+    # direction, action, score, consensus, and rationale from this message.
     log_to_file(message)
     if mode in {"KOR", "USA"}:
-        direction_source = str(result.get("direction_source") or "").upper().strip()
-        if not direction_source:
-            direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_SCORE_V1"
-        official_direction = str(
-            result.get("final_trade_signal") or result.get("direction") or "WAIT"
-        ).upper().strip()
-        if official_direction not in {"BULLISH", "BEARISH", "WAIT", "NEUTRAL"}:
-            official_direction = "WAIT"
-        if official_direction == "NEUTRAL":
-            official_direction = "WAIT"
-        evaluation_status = str(result.get("status") or "DATA_WAIT").upper().strip()
-        sheet_signature = (
-            f"{direction_source}|{official_direction}|{evaluation_status}"
-        )
         live_config = globals().get("LIVE_CONFIG")
         sheet_writer = globals().get("log_to_sheet_col")
         if isinstance(live_config, dict) and callable(sheet_writer):
@@ -3113,23 +3173,23 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 "_DIRECTION_SHEET_PENDING_SIGNATURES", {}
             )
             if (
-                last_signatures.get(mode) != sheet_signature
-                and pending_signatures.get(mode) != sheet_signature
+                last_signatures.get(mode) != publication_signature
+                and pending_signatures.get(mode) != publication_signature
             ):
-                pending_signatures[mode] = sheet_signature
+                pending_signatures[mode] = publication_signature
 
                 def _direction_sheet_write_completed(success):
-                    if pending_signatures.get(mode) != sheet_signature:
+                    if pending_signatures.get(mode) != publication_signature:
                         return
                     pending_signatures.pop(mode, None)
                     if success:
-                        last_signatures[mode] = sheet_signature
+                        last_signatures[mode] = publication_signature
 
                 try:
                     queued = sheet_writer(
                         globals().get("COL_SUMM", 14),
                         message,
-                        trend_direction=official_direction,
+                        trend_direction=publication_direction,
                         on_complete=_direction_sheet_write_completed,
                     )
                     if not queued:
@@ -3142,6 +3202,50 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                             f"DIRECTION_SHEET_PUBLISH_ERROR_{mode}",
                             f"⚠️ [{mode}] 공식 방향 워크시트 기록 요청 실패 "
                             f"| {type(sheet_error).__name__}: {str(sheet_error)[:160]}",
+                            interval_sec=60,
+                        )
+
+            # Telegram uses the same immutable message snapshot as TRADING.
+            telegram_sender = globals().get("send_telegram_message")
+            telegram_last = live_config.setdefault(
+                "_DIRECTION_TELEGRAM_LAST_SIGNATURES", {}
+            )
+            telegram_pending = live_config.setdefault(
+                "_DIRECTION_TELEGRAM_PENDING_SIGNATURES", {}
+            )
+            if (
+                callable(telegram_sender)
+                and telegram_last.get(mode) != publication_signature
+                and telegram_pending.get(mode) != publication_signature
+            ):
+                telegram_pending[mode] = publication_signature
+                try:
+                    telegram_sent = bool(
+                        telegram_sender(message, apply_direction_light=False)
+                    )
+                except Exception as telegram_error:
+                    telegram_sent = False
+                    event_logger = globals().get("log_event_keepalive")
+                    if callable(event_logger):
+                        event_logger(
+                            f"DIRECTION_TELEGRAM_PUBLISH_ERROR_{mode}",
+                            f"⚠️ [{mode}] 공식 방향 Telegram 전송 실패 "
+                            f"| {type(telegram_error).__name__}: {str(telegram_error)[:160]}",
+                            interval_sec=60,
+                        )
+                finally:
+                    if telegram_pending.get(mode) == publication_signature:
+                        telegram_pending.pop(mode, None)
+                if telegram_sent:
+                    telegram_last[mode] = publication_signature
+                else:
+                    event_logger = globals().get("log_event_keepalive")
+                    if callable(event_logger):
+                        event_logger(
+                            f"DIRECTION_TELEGRAM_NOT_DELIVERED_{mode}",
+                            f"⚠️ [{mode}] 공식 방향 Telegram 미전달 "
+                            f"| direction={publication_direction} "
+                            f"| status={publication_status}",
                             interval_sec=60,
                         )
     return True
