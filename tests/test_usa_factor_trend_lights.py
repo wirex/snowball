@@ -141,6 +141,33 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("BEARISH 합의도=85.00%", score_diagnostic)
         self.assertIn("WAIT 사유=BEARISH 점수 기준(-10.00)까지 1.00점 부족", score_diagnostic)
 
+        decorated_wait_diagnostic = installed[
+            "_market_regime_score_diagnostic_log_message"
+        ](
+            "USA",
+            {
+                "direction_source": "USA_ETF_SCORE_V1",
+                "direction": "🟡WAIT",
+                "status": "READY",
+                "score": -9.0,
+                "details": {
+                    "component_values": {
+                        "SOXX": -0.2, "VIXY": -0.1, "QQQ": -0.3,
+                        "USO": 0.1, "IEF": 0.0, "UUP": 0.0,
+                    },
+                    "unrounded_effective_factor_weights": {
+                        "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+                        "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+                    },
+                },
+            },
+        )
+        self.assertIn("최종=WAIT", decorated_wait_diagnostic)
+        self.assertIn(
+            "WAIT 사유=BEARISH 점수 기준(-10.00)까지 1.00점 부족",
+            decorated_wait_diagnostic,
+        )
+
         error_line = message.split("• 수집 진단: ", 1)[1].splitlines()[0]
         error_positions = [
             error_line.index("SOXX: SOXX_ERR"),
