@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.15.11"
+VERSION = "12.15.25"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -69,13 +69,13 @@ def _safe_float(value, default=0.0):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# Six-factor scoring is official for USA and embedded context for KOR.
+# Six-factor scoring is reference context only for USA and embedded context for KOR.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# KOR official direction remains VERTEX_DETECTION_V3.
-# USA official direction is the shared six-ETF Decision Engine score.
-# USA Vertex/STR/ABCD helpers remain dormant and cannot override the score.
+# KOR official direction remains VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars.
+# USA official direction is PATTERN_DETECT_V1 on SOXL; the six-ETF score is reference-only.
+# Legacy USA Vertex/STR/ABCD helpers cannot publish or override the official direction.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -509,7 +509,7 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist the single canonical KOR Vertex or USA six-ETF score direction."""
+    """Persist the single canonical KOR VERTEX or USA SOXL pattern direction."""
     mode = str(mode or "").upper().strip()
     if mode not in {"KOR", "USA"}:
         return False
@@ -2340,7 +2340,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     if mode not in ("KOR", "USA"):
         return False
     direction_source = str(result.get("direction_source") or "").upper().strip()
-    # KOR V3 and USA six-ETF score use _market_regime_publish_status as their
+    # KOR V3 and USA PATTERN_DETECT_V1 use _market_regime_publish_status as their
     # only direction publisher. It fans out one identical status event to both
     # Telegram and TRADING, avoiding separate timing messages with different text.
     if (
@@ -3236,7 +3236,7 @@ def _market_regime_data_source_log_message(mode, result):
 
 
 def _market_regime_score_diagnostic_log_message(mode, result):
-    """Explain the unchanged USA ETF score gates in the file log only."""
+    """Log six-ETF reference-score diagnostics without treating them as official USA direction."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if (
@@ -3246,18 +3246,10 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     ):
         return ""
 
-    if mode == "USA" and str(result.get("direction_source") or "").upper().strip() == "PATTERN_DETECT_V1":
-        pattern = result.get("pattern_detect_v1") if isinstance(result.get("pattern_detect_v1"), dict) else {}
-        return (
-            "🔎 [USA PATTERN DIAGNOSTIC] "
-            f"pattern={pattern.get('selected_pattern', 'N/A')} state={pattern.get('state', 'WAIT')} "
-            f"direction={result.get('direction', 'WAIT')} "
-            f"ETF_reference_score={_safe_float(result.get('usa_etf_score_reference_score'), 0.0):+.2f} "
-            f"ETF_reference_direction={result.get('usa_etf_score_reference_direction', 'WAIT')} "
-            f"reason={str(pattern.get('reason') or '')[:240]}"
-        )
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
-    score = _safe_float(result.get("score"), None)
+    score = _safe_float(
+        result.get("usa_etf_score_reference_score", result.get("score")), None
+    )
     component_values = details.get("component_values")
     if not isinstance(component_values, dict):
         component_values = details.get("component_scores")
@@ -3283,31 +3275,24 @@ def _market_regime_score_diagnostic_log_message(mode, result):
         elif signed_value < 0.0:
             bearish_consensus += weight
 
-    threshold = 60.0
+    consensus_threshold = 60.0
     bullish_gap = max(0.0, 10.0 - score) if score is not None else None
     bearish_gap = max(0.0, score + 10.0) if score is not None else None
-    direction_raw = str(
-        result.get("final_trade_signal") or result.get("direction") or "WAIT"
+    reference_status = str(
+        result.get("usa_etf_score_reference_status")
+        or details.get("reference_status")
+        or "UNKNOWN"
     ).upper().strip()
-    # Human-facing direction labels may include traffic-light emojis ("🟡WAIT",
-    # "🟢 BULLISH"). Normalize to the machine enum before evaluating the WAIT gate.
-    if "BULLISH" in direction_raw:
-        direction = "BULLISH"
-    elif "BEARISH" in direction_raw:
-        direction = "BEARISH"
-    elif "WAIT" in direction_raw or "NEUTRAL" in direction_raw:
-        direction = "WAIT"
-    else:
-        direction = "WAIT"
-    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    reference_direction = str(
+        result.get("usa_etf_score_reference_direction") or "WAIT"
+    ).upper().strip()
+    if reference_direction not in {"BULLISH", "BEARISH", "WAIT"}:
+        reference_direction = "WAIT"
 
-    if direction != "WAIT":
-        wait_reason = f"해당 없음(최종 방향 {direction})"
-    elif status not in {"READY", "PARTIAL"} or score is None:
-        source_reason = str(result.get("reason") or "산출 가능한 점수 없음").strip()
-        wait_reason = f"데이터 상태 {status}: {source_reason}"
-    else:
-        wait_reasons = []
+    reference_wait_reasons = []
+    if score is None or reference_status not in {"READY", "PARTIAL"}:
+        reference_wait_reasons.append(f"참고 데이터 상태={reference_status}")
+    elif -10.0 < score < 10.0:
         target_direction = (
             "BEARISH" if score < 0.0
             else "BULLISH" if score > 0.0
@@ -3317,52 +3302,52 @@ def _market_regime_score_diagnostic_log_message(mode, result):
                 else "BULLISH"
             )
         )
-        if score > -10.0 and score < 10.0:
-            if target_direction == "BEARISH":
-                wait_reasons.append(
-                    f"BEARISH 점수 기준(-10.00)까지 {bearish_gap:.2f}점 부족"
-                )
-            else:
-                wait_reasons.append(
-                    f"BULLISH 점수 기준(+10.00)까지 {bullish_gap:.2f}점 부족"
-                )
-        if score >= 10.0 and bullish_consensus < threshold:
-            wait_reasons.append(
-                f"BULLISH 합의도 {bullish_consensus:.2f}% < 기준 {threshold:.2f}%"
-            )
-        elif score <= -10.0 and bearish_consensus < threshold:
-            wait_reasons.append(
-                f"BEARISH 합의도 {bearish_consensus:.2f}% < 기준 {threshold:.2f}%"
-            )
-        elif -10.0 < score < 10.0:
-            target_consensus = (
-                bearish_consensus
-                if target_direction == "BEARISH"
-                else bullish_consensus
-            )
-            if target_consensus < threshold:
-                wait_reasons.append(
-                    f"{target_direction} 합의도 {target_consensus:.2f}% "
-                    f"< 기준 {threshold:.2f}%"
-                )
-        wait_reason = "; ".join(wait_reasons) or str(
-            result.get("reason") or "최종 방향 게이트 미충족"
+        gap = bearish_gap if target_direction == "BEARISH" else bullish_gap
+        reference_wait_reasons.append(
+            f"{target_direction} 참고 점수 기준까지 {gap:.2f}점 부족"
         )
+    if score is not None and score >= 10.0 and bullish_consensus < consensus_threshold:
+        reference_wait_reasons.append(
+            f"BULLISH 참고 합의도 {bullish_consensus:.2f}% < {consensus_threshold:.2f}%"
+        )
+    elif score is not None and score <= -10.0 and bearish_consensus < consensus_threshold:
+        reference_wait_reasons.append(
+            f"BEARISH 참고 합의도 {bearish_consensus:.2f}% < {consensus_threshold:.2f}%"
+        )
+    reference_wait_reason = "; ".join(reference_wait_reasons) or "참고 점수 기준 통과"
+
+    pattern = result.get("pattern_detect_v1")
+    pattern = pattern if isinstance(pattern, dict) else {}
+    official_direction = str(
+        result.get("final_trade_signal") or result.get("direction") or "WAIT"
+    ).upper().strip()
+    if official_direction not in {"BULLISH", "BEARISH"}:
+        official_direction = "WAIT"
+    pattern_state = str(
+        result.get("pattern_state") or pattern.get("state") or "WAIT"
+    ).upper().strip()
+    pattern_reason = str(
+        pattern.get("reason") or result.get("reason") or "SOXL 패턴 방향 확인 대기"
+    ).strip()
+    official_wait_reason = (
+        "해당 없음" if official_direction in {"BULLISH", "BEARISH"}
+        else f"PATTERN_DETECT_V1 상태={pattern_state}: {pattern_reason[:220]}"
+    )
 
     score_text = f"{score:+.2f}/100" if score is not None else "N/A"
     bullish_gap_text = f"{bullish_gap:.2f}점" if bullish_gap is not None else "N/A"
     bearish_gap_text = f"{bearish_gap:.2f}점" if bearish_gap is not None else "N/A"
     return (
-        "🧮 [USA SCORE DIAGNOSTICS] "
-        f"score={score_text} | "
+        "🧮 [USA REFERENCE SCORE DIAGNOSTICS] "
+        f"참고 점수={score_text} | "
         f"+10 BULLISH까지={bullish_gap_text} | "
         f"-10 BEARISH까지={bearish_gap_text} | "
         f"BULLISH 합의도={bullish_consensus:.2f}% | "
         f"BEARISH 합의도={bearish_consensus:.2f}% | "
-        f"합의 기준={threshold:.2f}% | 최종={direction} | "
-        f"WAIT 사유={wait_reason}"
+        f"참고 합의 기준={consensus_threshold:.2f}% | "
+        f"참고 방향={reference_direction} | 참고 WAIT 사유={reference_wait_reason} | "
+        f"공식 PATTERN 최종={official_direction} | 공식 WAIT 사유={official_wait_reason}"
     )
-
 
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Publish one canonical direction/status message to TRADING and Telegram."""
@@ -3395,7 +3380,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     )
                     file_logger(
                         "[USA] [MARKET CONTEXT] [DIAGNOSTICS ONLY] "
-                        "6개 ETF 참고 정보 — 공식 Vertex 방향과 주문에 미반영\n"
+                        "6개 ETF 참고 정보 — SOXL PATTERN 공식 방향 및 주문에 미반영\n"
                         + str(diagnostic_message or "")
                     )
                     live_config["_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
@@ -9623,7 +9608,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
     publish_started = time.perf_counter()
     # Flash-crash is retained only as an independent new-entry/position guard;
-    # it cannot override the single six-ETF score direction.
+    # it cannot override the single SOXL pattern direction.
     _market_regime_apply_usa_flash_crash(result, now_kst=now_kst)
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
@@ -9685,7 +9670,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 if callable(risk_logger):
                     risk_logger(
                         "USA_SCORE_ENTRY_RISK_WAIT",
-                        "🛡️ [USA ETF SCORE] 방향은 확정됐지만 SOXL 완료 1분봉 진입위험 확인 전 매수 보류 "
+                        "🛡️ [USA PATTERN] 방향은 확정됐지만 SOXL 완료 1분봉 진입위험 확인 전 매수 보류 "
                         f"| direction={score_direction} | risk={entry_risk.get('status') or 'WAIT'} "
                         f"| reasons={','.join(str(x) for x in (entry_risk.get('reasons') or [])[:4])}",
                         interval_sec=60,

@@ -719,7 +719,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["factor_rows"]["SAMSUNG"]["previous_close"], 100760.0)
         self.assertEqual(result["factor_rows"]["SK_HYNIX"]["previous_close"], 175000.0)
 
-    def test_usa_previous_session_bars_are_scored_without_age_gate(self):
+    def test_usa_previous_session_keeps_non_vixy_inputs_and_excludes_stale_vixy(self):
         snapshot = {
             key: snap(
                 -25.0 if key in {"VIXY", "USO", "UUP"} else 15.0,
@@ -730,13 +730,19 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         }
         result = score_usa_decision(snapshot, now_ts=NOW)
 
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "PARTIAL")
         for key in SIMPLE_US_WEIGHTS:
-            self.assertIsNotNone(result["component_scores"][key])
-            self.assertNotIn("freshness_ok", result["factor_rows"][key])
-            self.assertNotIn("freshness_limit_sec", result["factor_rows"][key])
+            if key == "VIXY":
+                self.assertIsNone(result["component_scores"][key])
+                self.assertFalse(result["factor_rows"][key]["freshness_ok"])
+                self.assertEqual(result["factor_rows"][key]["freshness_limit_sec"], 600.0)
+                self.assertIn("stale", result["factor_rows"][key]["missing_fields"])
+            else:
+                self.assertIsNotNone(result["component_scores"][key])
+                self.assertNotIn("freshness_ok", result["factor_rows"][key])
+                self.assertNotIn("freshness_limit_sec", result["factor_rows"][key])
 
-    def test_usa_all_etfs_ignore_quote_age_and_keep_fixed_base_weights(self):
+    def test_stale_vixy_is_excluded_and_its_reference_weight_is_redistributed(self):
         snapshot = {
             key: snap(
                 10.0, key, key if key not in {"QQQ", "SOXX"} else "",
@@ -746,13 +752,16 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         }
         result = score_usa_decision(snapshot, now_ts=NOW)
 
-        self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["factor_weights"], SIMPLE_US_WEIGHTS)
-        self.assertEqual(result["effective_factor_weights"]["QQQ"], 20.0)
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["factor_weights"]["SOXX"], SIMPLE_US_WEIGHTS["SOXX"])
+        self.assertEqual(result["factor_weights"]["VIXY"], 0.0)
+        self.assertEqual(result["factor_weights"]["QQQ"], 45.0)
         self.assertEqual(result["effective_factor_weights"]["SOXX"], 40.0)
-        self.assertIsNotNone(result["component_scores"]["VIXY"])
+        self.assertEqual(result["effective_factor_weights"]["QQQ"], 45.0)
+        self.assertIsNone(result["component_scores"]["VIXY"])
+        self.assertFalse(result["factor_rows"]["VIXY"]["freshness_ok"])
 
-    def test_usa_quote_age_does_not_change_score_or_consensus(self):
+    def test_vixy_quote_age_excludes_only_stale_reference_input(self):
         fresh_snapshot = {
             key: snap(
                 -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
@@ -773,15 +782,19 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         fresh = score_usa_decision(fresh_snapshot, now_ts=NOW)
         old = score_usa_decision(old_snapshot, now_ts=NOW)
 
-        self.assertEqual(old["status"], fresh["status"])
+        self.assertEqual(fresh["status"], "READY")
+        self.assertEqual(old["status"], "PARTIAL")
         self.assertAlmostEqual(old["score"], fresh["score"], places=6)
         self.assertAlmostEqual(old["confidence"], fresh["confidence"], places=6)
-        self.assertEqual(old["component_scores"], fresh["component_scores"])
-        self.assertEqual(
-            old["effective_factor_weights"], fresh["effective_factor_weights"]
-        )
+        self.assertIsNotNone(fresh["component_scores"]["VIXY"])
+        self.assertIsNone(old["component_scores"]["VIXY"])
+        for key in ("QQQ", "SOXX", "USO", "IEF", "UUP"):
+            self.assertEqual(old["component_scores"][key], fresh["component_scores"][key])
+        self.assertEqual(old["factor_weights"]["VIXY"], 0.0)
+        self.assertGreater(old["factor_weights"]["QQQ"], fresh["factor_weights"]["QQQ"])
+        self.assertFalse(old["factor_rows"]["VIXY"]["freshness_ok"])
 
-    def test_vixy_old_price_and_trend_age_do_not_attenuate_sparse_trend(self):
+    def test_vixy_sparse_trend_is_excluded_when_its_completed_bar_is_stale(self):
         snapshot = {
             key: snap(
                 40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
@@ -804,13 +817,15 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
-        self.assertIsNotNone(result["component_scores"]["VIXY"])
+        self.assertIsNone(result["component_scores"]["VIXY"])
         self.assertAlmostEqual(row["trend_quality_factor"], 1.0)
-        self.assertAlmostEqual(row["signal_quality_factor"], 1.0)
-        self.assertAlmostEqual(result["effective_factor_weights"]["VIXY"], 25.0)
+        self.assertFalse(row["freshness_ok"])
+        self.assertIn("stale", row["missing_fields"])
+        self.assertEqual(result["effective_factor_weights"]["VIXY"], 0.0)
+        self.assertEqual(result["factor_weights"]["VIXY"], 0.0)
         self.assertNotIn("trend_freshness_factor", row)
 
-    def test_vixy_sparse_r2_quality_remains_independent_of_age(self):
+    def test_vixy_sparse_r2_is_diagnostic_but_stale_price_is_not_scored(self):
         snapshot = {
             key: snap(
                 40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
@@ -834,14 +849,13 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
         self.assertAlmostEqual(row["trend_quality_factor"], 0.1)
-        self.assertAlmostEqual(row["signal_quality_factor"], 0.46)
-        self.assertAlmostEqual(result["component_scores"]["VIXY"], 2.4, places=2)
-        self.assertAlmostEqual(row["effective_score"], row["raw_score"])
-        self.assertAlmostEqual(
-            result["effective_factor_weights"]["VIXY"], 25.0 * 0.46, places=2
-        )
+        self.assertFalse(row["freshness_ok"])
+        self.assertEqual(row["signal_quality_factor"], 1.0)
+        self.assertIsNone(result["component_scores"]["VIXY"])
+        self.assertEqual(result["effective_factor_weights"]["VIXY"], 0.0)
+        self.assertEqual(result["factor_weights"]["VIXY"], 0.0)
 
-    def test_vixy_old_trend_without_current_momentum_remains_a_core_signal(self):
+    def test_vixy_old_trend_without_current_momentum_is_excluded_as_stale(self):
         snapshot = {
             key: snap(
                 40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
@@ -865,10 +879,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
         self.assertEqual(result["status"], "PARTIAL")
         self.assertIsNotNone(result["score"])
-        self.assertIsNotNone(result["component_scores"]["VIXY"])
-        self.assertEqual(
-            result["factor_rows"]["VIXY"]["momentum_fallback"], "TREND_ONLY"
-        )
+        self.assertIsNone(result["component_scores"]["VIXY"])
+        self.assertFalse(result["factor_rows"]["VIXY"]["freshness_ok"])
+        self.assertIn("stale", result["factor_rows"]["VIXY"]["missing_fields"])
 
     def test_vixy_latest_momentum_can_contribute_while_sparse_trend_is_waiting(self):
         snapshot = {
@@ -933,7 +946,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
 
         self.assertEqual(result["status"], "PARTIAL")
-        for key in ("QQQ", "SOXX", "VIXY", "USO"):
+        for key in ("QQQ", "SOXX", "USO"):
             with self.subTest(symbol=key):
                 row = result["factor_rows"][key]
                 self.assertIsNotNone(result["component_scores"][key])
@@ -941,8 +954,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 self.assertAlmostEqual(row["signal_quality_factor"], 0.40)
                 self.assertAlmostEqual(
                     result["effective_factor_weights"][key],
-                    SIMPLE_US_WEIGHTS[key] * 0.40,
+                    result["factor_weights"][key] * 0.40,
                 )
+        self.assertIsNone(result["component_scores"]["VIXY"])
+        self.assertFalse(result["factor_rows"]["VIXY"]["freshness_ok"])
 
         # IEF/UUP intentionally remain slow-context trend inputs. Their latest
         # completed trend is retained; intraday quote momentum is not replayed.
@@ -957,7 +972,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                     SIMPLE_US_WEIGHTS[key] * 0.60,
                 )
 
-    def test_usa_support_etfs_older_than_15_minutes_are_not_age_excluded(self):
+    def test_only_vixy_support_input_is_excluded_after_freshness_limit(self):
         snapshot = {
             key: snap(
                 -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
@@ -968,8 +983,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         }
         result = score_usa_decision(snapshot, now_ts=NOW)
 
-        self.assertEqual(result["status"], "READY")
-        for key in ("VIXY", "USO", "IEF", "UUP"):
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIsNone(result["component_scores"]["VIXY"])
+        self.assertFalse(result["factor_rows"]["VIXY"]["freshness_ok"])
+        for key in ("USO", "IEF", "UUP"):
             self.assertIsNotNone(result["component_scores"][key])
 
     def test_usa_slow_context_sparse_trend_uses_multi_session_window(self):
@@ -1265,12 +1282,13 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertLess(result["score"], -18.0)
         self.assertEqual(result["direction"], "BEARISH")
 
-    def test_missing_primary_usa_anchors_returns_data_wait(self):
+    def test_missing_primary_usa_anchor_returns_partial_reference_score(self):
         result = score_usa_decision({
             "QQQ": None, "SOXX": snap(50), "VIXY": snap(20),
         }, now_ts=NOW)
-        self.assertEqual(result["status"], "DATA_WAIT")
-        self.assertIsNone(result["score"])
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIsNotNone(result["score"])
+        self.assertTrue(any("QQQ" in item for item in result["missing"]))
 
     def test_partial_result_keeps_score_but_requires_directional_consensus(self):
         engine = DecisionEngine(
@@ -1364,12 +1382,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 incomplete = {key: dict(value) for key, value in complete.items()}
                 incomplete[missing_key] = None
                 result = score_usa_decision(incomplete, now_ts=NOW)
-                if missing_key in {"QQQ", "SOXX", "VIXY"}:
-                    self.assertEqual(result["status"], "DATA_WAIT")
-                    self.assertIsNone(result["score"])
-                else:
-                    self.assertEqual(result["status"], "PARTIAL")
-                    self.assertIsNotNone(result["score"])
+                self.assertEqual(result["status"], "PARTIAL")
+                self.assertIsNotNone(result["score"])
+                self.assertIsNone(result["component_scores"][missing_key])
                 self.assertTrue(any(missing_key in item for item in result["missing"]))
 
         core_only = {key: dict(value) for key, value in complete.items()}
@@ -1383,8 +1398,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         missing_vixy = {key: dict(value) for key, value in complete.items()}
         missing_vixy["VIXY"] = None
         unavailable = score_usa_decision(missing_vixy, now_ts=NOW)
-        self.assertEqual(unavailable["status"], "DATA_WAIT")
-        self.assertIsNone(unavailable["score"])
+        self.assertEqual(unavailable["status"], "PARTIAL")
+        self.assertIsNotNone(unavailable["score"])
+        self.assertIsNone(unavailable["component_scores"]["VIXY"])
         self.assertTrue(any("VIXY" in item for item in unavailable["missing"]))
 
 
@@ -1530,7 +1546,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(calls, {"kor": 2, "usa": 2})
         self.assertEqual(kor["direction"], "BULLISH")
 
-    def test_duplicate_usa_bar_refresh_keeps_score_when_quote_age_increases(self):
+    def test_duplicate_usa_bar_refresh_rechecks_stale_vixy_reference_input(self):
         snapshot = {
             key: snap(20.0, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
@@ -1545,11 +1561,16 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             value["age_sec"] = 10 * 24 * 3600.0
             value["timestamp"] = NOW - 10 * 24 * 3600.0
 
+        expected_reference = score_usa_decision(snapshot, now_ts=NOW)
         refreshed = engine.evaluate_minute("USA", "same-completed-key", snapshot=snapshot)
-        self.assertEqual(refreshed["status"], "READY")
+        self.assertEqual(refreshed["status"], "PARTIAL")
         self.assertFalse(refreshed["evaluated"])
         self.assertTrue(refreshed["duplicate_bar"])
-        self.assertAlmostEqual(refreshed["score"], first["score"], places=6)
+        self.assertAlmostEqual(refreshed["score"], expected_reference["score"], places=6)
+        details = refreshed["details"]
+        self.assertIsNone(details["component_scores"]["VIXY"])
+        self.assertFalse(details["factor_rows"]["VIXY"]["freshness_ok"])
+        self.assertEqual(details["factor_weights"]["VIXY"], 0.0)
 
 
 if __name__ == "__main__":

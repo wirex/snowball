@@ -140,7 +140,13 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         self.assertIn("다른 시장 [{other_mode}] 보유", telegram)
         self.assertIn("DECISION_ENGINE_USA_BALANCE_NOT_VERIFIED", account)
         self.assertIn("KIS 잔고 미확인/오래된 스냅샷", account)
-        self.assertIn("is_observation_mode() and not _manual_kis_access_active()", account)
+        guard_tokens = (
+            "is_observation_mode()",
+            "not _manual_kis_access_active()",
+            "not _readonly_kis_balance_access_active()",
+        )
+        guard_positions = [account.index(token) for token in guard_tokens]
+        self.assertEqual(guard_positions, sorted(guard_positions))
         self.assertIn("현재 선택 모드: {mode} | 대상 종목: {ticker}", telegram)
         self.assertIn("/mode usa 후 /bu", telegram)
 

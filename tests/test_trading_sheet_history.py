@@ -148,8 +148,18 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_system_version_row = _is_system_version_sheet_row(log_msg)", self.sheet_logger)
         self.assertIn("is_telegram_trade_command_row = _is_telegram_trade_command_sheet_row(log_msg)", self.sheet_logger)
-        self.assertNotIn("startup_direction", self.sheet_logger.lower())
-        expected_gate = "if not (is_trade_signal_row or is_system_version_row or is_telegram_trade_command_row):\n        return False"
+        self.assertIn("is_start_direction_row = bool(", self.sheet_logger)
+        expected_gate = (
+            "if not (\n"
+            "        is_trade_signal_row\n"
+            "        or is_system_version_row\n"
+            "        or is_telegram_trade_command_row\n"
+            "        or is_direction_row\n"
+            "        or is_start_direction_row\n"
+            "        or is_final_direction_row\n"
+            "    ):\n"
+            "        return False"
+        )
         self.assertIn(expected_gate, self.sheet_logger)
         gate_start = self.sheet_logger.index(expected_gate)
         gate_end = self.sheet_logger.index("# Resolve the event market before choosing B열.", gate_start)
@@ -167,7 +177,8 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertFalse(self.is_trade_signal_row(message))
         self.assertNotIn("_is_startup_direction_sheet_row", self.server)
-        self.assertNotIn("is_startup_direction_row", self.sheet_logger)
+        self.assertIn("is_start_direction_row = bool(", self.sheet_logger)
+        self.assertIn("or is_start_direction_row", self.sheet_logger)
 
     def test_observation_mode_keeps_confirmed_trade_decisions_in_the_sheet(self):
         dispatch_start = self.trade_contract.index("def dispatch_trade_event(")
@@ -216,14 +227,14 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertIn("_auto_toggle_command = (", self.telegram_commands)
         self.assertIn('cmd != "/auto" or _auto_toggle_command', self.telegram_commands)
         self.assertIn('cmd in {"/auto1", "/auto2"}', self.telegram_commands)
-        self.assertIn("AUTO / STR+PROB", self.telegram_commands)
+        self.assertIn("AUTO / KIS GATE", self.telegram_commands)
         self.assertIn('f"• 동작: {_trade_target} ON 요청"', self.telegram_commands)
         self.assertIn('f"• 동작: {_trade_target} OFF 요청"', self.telegram_commands)
 
     def test_explicit_telegram_trading_commands_are_allowed_as_sheet_rows(self):
         accepted = (
-            "🕹️ [USA] [TRADE COMMAND] /auto on\n• 동작: AUTO / STR+PROB ON 요청",
-            "🕹️ [KOR] [TRADE COMMAND] /auto off\n• 동작: AUTO / STR+PROB OFF 요청",
+            "🕹️ [USA] [TRADE COMMAND] /auto on\n• 동작: AUTO / KIS GATE ON 요청",
+            "🕹️ [KOR] [TRADE COMMAND] /auto off\n• 동작: AUTO / KIS GATE OFF 요청",
             "🕹️ [KOR] [TRADE COMMAND] /buy lev",
         )
         rejected = (

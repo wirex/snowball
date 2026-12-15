@@ -78,9 +78,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=True)
 
         expected = (
-            "  - 🟡 SOXX 반도체 ETF: 🔴 ",
-            "  - 🟡 VIXY 변동성 ETF: 🟢 ",
-            "  - 🟡 QQQ 나스닥 ETF: 🔴 ",
+            "SOXX 반도체 ETF: 🔴 ",
+            "VIXY 변동성 ETF: 🟢 ",
+            "QQQ 나스닥 ETF: 🔴 ",
         )
         positions = [message.index(line) for line in expected]
         self.assertEqual(positions, sorted(positions), "USA factor rows must follow the configured display order")
@@ -117,10 +117,15 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         score_diagnostic = installed["_market_regime_score_diagnostic_log_message"](
             "USA",
             {
-                "direction_source": "USA_ETF_SCORE_V1",
-                "direction": "NEUTRAL",
+                "direction_source": "PATTERN_DETECT_V1",
+                "direction": "WAIT",
                 "final_trade_signal": "WAIT",
-                "status": "READY",
+                "status": "DATA_WAIT",
+                "pattern_state": "WAIT",
+                "pattern_detect_v1": {"state": "WAIT", "reason": "SOXL pivot confirmation pending"},
+                "usa_etf_score_reference_status": "READY",
+                "usa_etf_score_reference_direction": "WAIT",
+                "usa_etf_score_reference_score": -9.0,
                 "score": -9.0,
                 "details": {
                     "component_values": {
@@ -134,21 +139,29 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 },
             },
         )
-        self.assertIn("score=-9.00/100", score_diagnostic)
+        self.assertIn("참고 점수=-9.00/100", score_diagnostic)
         self.assertIn("+10 BULLISH까지=19.00점", score_diagnostic)
         self.assertIn("-10 BEARISH까지=1.00점", score_diagnostic)
         self.assertIn("BULLISH 합의도=5.00%", score_diagnostic)
         self.assertIn("BEARISH 합의도=85.00%", score_diagnostic)
-        self.assertIn("WAIT 사유=BEARISH 점수 기준(-10.00)까지 1.00점 부족", score_diagnostic)
+        self.assertIn("참고 WAIT 사유=BEARISH 참고 점수 기준까지 1.00점 부족", score_diagnostic)
+        self.assertIn("공식 PATTERN 최종=WAIT", score_diagnostic)
+        self.assertIn("공식 WAIT 사유=PATTERN_DETECT_V1 상태=WAIT: SOXL pivot confirmation pending", score_diagnostic)
 
         decorated_wait_diagnostic = installed[
             "_market_regime_score_diagnostic_log_message"
         ](
             "USA",
             {
-                "direction_source": "USA_ETF_SCORE_V1",
+                "direction_source": "PATTERN_DETECT_V1",
                 "direction": "🟡WAIT",
-                "status": "READY",
+                "final_trade_signal": "WAIT",
+                "status": "DATA_WAIT",
+                "pattern_state": "WAIT",
+                "pattern_detect_v1": {"state": "WAIT", "reason": "SOXL pattern still forming"},
+                "usa_etf_score_reference_status": "READY",
+                "usa_etf_score_reference_direction": "WAIT",
+                "usa_etf_score_reference_score": -9.0,
                 "score": -9.0,
                 "details": {
                     "component_values": {
@@ -162,11 +175,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 },
             },
         )
-        self.assertIn("최종=WAIT", decorated_wait_diagnostic)
-        self.assertIn(
-            "WAIT 사유=BEARISH 점수 기준(-10.00)까지 1.00점 부족",
-            decorated_wait_diagnostic,
-        )
+        self.assertIn("공식 PATTERN 최종=WAIT", decorated_wait_diagnostic)
+        self.assertIn("공식 WAIT 사유=PATTERN_DETECT_V1 상태=WAIT: SOXL pattern still forming", decorated_wait_diagnostic)
 
         error_line = message.split("• 수집 진단: ", 1)[1].splitlines()[0]
         error_positions = [
@@ -211,9 +221,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             2026, 12, 3, 22, 37, tzinfo=timezone(timedelta(hours=9))
         )
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
-        self.assertIn("  - 🟡 QQQ 나스닥 ETF: 🟡 ", message)
-        self.assertIn("  - 🟡 SOXX 반도체 ETF: 🟡 ", message)
-        self.assertIn("  - 🟡 VIXY 변동성 ETF: 🟡 ", message)
+        self.assertIn("QQQ 나스닥 ETF: 🟡 ", message)
+        self.assertIn("SOXX 반도체 ETF: 🟡 ", message)
+        self.assertIn("VIXY 변동성 ETF: 🟡 ", message)
 
 
     def test_rounded_near_zero_contributions_use_yellow(self):
@@ -284,9 +294,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         }
         now_kst = datetime(2026, 12, 4, 22, 37, tzinfo=timezone(timedelta(hours=9)))
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
-        self.assertIn("🟡 SOXX 반도체 ETF: 🟢 +6.0→+6.0", message)
-        self.assertIn("🟢 VIXY 변동성 ETF: 🔴 +20.0→-20.0", message)
-        self.assertIn("첫째=전일 종가 대비 시장방향 환산(역방향 보정 ETF는 반전) | 둘째=시장기여 점수 방향", message)
+        self.assertIn("🟡 🟡 SOXX 반도체 ETF: 🟢 +6.0→+6.0", message)
+        self.assertIn("🟢 🟡 VIXY 변동성 ETF: 🔴 +20.0→-20.0", message)
+        self.assertIn("첫째=전일 종가 대비 시장방향 환산 | 둘째=직전 로그 가격 대비 상승·하락", message)
 
     def test_kor_component_and_us_context_rows_show_matching_traffic_lights(self):
         namespace = {
@@ -505,7 +515,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
         self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
-        self.assertIn("🔴 VIXY 변동성 ETF: 🔴 +47.3→-47.3 | 20% 반영", message)
+        self.assertIn("🔴 🟡 VIXY 변동성 ETF: 🔴 +47.3→-47.3 | 20% 반영", message)
         self.assertIn("$18.32 (+0.22%, +$0.04 vs 12/03 $18.28)", message)
 
 

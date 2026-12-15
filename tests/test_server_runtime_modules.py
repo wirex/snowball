@@ -257,13 +257,16 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(installed["_kis_market_regime_float"]({"close": "1,234.50"}, ["close"]), 1234.5)
 
     def test_usa_current_price_uses_session_specific_exchange_codes(self):
-        server_source = load_server_runtime_source()
-        self.assertIn("def _usa_kis_quote_exchange_code(ticker, session):", server_source)
-        self.assertIn("_usa_kis_exchange_routes_for_symbol(ticker, session)", server_source)
-        start = server_source.index("def fetch_current_price(")
-        end = server_source.index("\ndef _second_thursday", start)
-        fetch_current_price_source = server_source[start:end]
-        self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", fetch_current_price_source)
+        kis_source = (ROOT / "kis_transport_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("def _usa_kis_quote_exchange_code(ticker, session):", kis_source)
+        helper_start = kis_source.index("def _usa_kis_quote_exchange_code(")
+        helper_end = kis_source.index("\ndef fetch_current_price(", helper_start)
+        route_helper = kis_source[helper_start:helper_end]
+        self.assertIn("_usa_kis_exchange_routes_for_symbol(", route_helper)
+        start = kis_source.index("def fetch_current_price(")
+        end = kis_source.index("\ndef _second_thursday", start)
+        fetch_current_price_source = kis_source[start:end]
+        self.assertIn("_usa_kis_quote_exchange_code(ticker_clean, usa_session)", fetch_current_price_source)
         self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', fetch_current_price_source)
 
     def test_kis_token_is_persisted_securely_and_403_diagnostics_are_detailed(self):
