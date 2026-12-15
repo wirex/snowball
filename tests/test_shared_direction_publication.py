@@ -88,6 +88,10 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         }
         self.assertIn("_sheet_direction_decision_value", exported)
 
+    def test_startup_restore_is_a_worksheet_direction_row_with_wait_trade_action(self):
+        self.assertIn('re.search(r"\\[STARTUP DIRECTION\\]", log_msg, flags=re.IGNORECASE)', TELEGRAM)
+        self.assertIn("or is_start_direction_row", TELEGRAM)
+        self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
         for path in (
             "server.py",
