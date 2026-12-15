@@ -135,7 +135,8 @@ def _market_regime_kor_vertex_reset_for_process_start(market_state, process_star
         market_state["restart_display_at"] = str(market_state.get("last_confirmed_at") or market_state.get("restart_display_at") or market_state.get("session_date") or "")
         market_state["restart_display_source_key"] = str(market_state.get("last_confirmed_source_key") or market_state.get("restart_display_source_key") or "")
 
-    fresh_bar_start = float((int(started_at // 60) + 1) * 60)    saved_start = _safe_float(
+    fresh_bar_start = float((int(started_at // 60) + 1) * 60)
+    saved_start = _safe_float(
         market_state.get("kor_vertex_process_start_timestamp"), 0.0
     )
     if saved_start > 0.0 and abs(saved_start - started_at) < 0.5:
