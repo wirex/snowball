@@ -3163,10 +3163,18 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     threshold = 60.0
     bullish_gap = max(0.0, 10.0 - score) if score is not None else None
     bearish_gap = max(0.0, score + 10.0) if score is not None else None
-    direction = str(
+    direction_raw = str(
         result.get("final_trade_signal") or result.get("direction") or "WAIT"
     ).upper().strip()
-    if direction == "NEUTRAL":
+    # Human-facing direction labels may include traffic-light emojis ("🟡WAIT",
+    # "🟢 BULLISH"). Normalize to the machine enum before evaluating the WAIT gate.
+    if "BULLISH" in direction_raw:
+        direction = "BULLISH"
+    elif "BEARISH" in direction_raw:
+        direction = "BEARISH"
+    elif "WAIT" in direction_raw or "NEUTRAL" in direction_raw:
+        direction = "WAIT"
+    else:
         direction = "WAIT"
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
 
