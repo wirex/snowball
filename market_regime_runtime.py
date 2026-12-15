@@ -3065,16 +3065,34 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if bool(send_telegram_message(message, apply_direction_light=False)): telegram_sent_modes.add(mode)
         except Exception as exc:
             log_event_keepalive(f"STARTUP_DIRECTION_NOTICE_ERROR_{mode}", f"⚠️ [{mode}] 재시작 방향 텔레그램 전송 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=60)
-    if mode not in sheet_sent_modes:
+    sheet_pending_modes = LIVE_CONFIG.setdefault("_STARTUP_DIRECTION_SHEET_PENDING", set())
+    if mode not in sheet_sent_modes and mode not in sheet_pending_modes:
         sheet_writer = globals().get("log_to_sheet_col")
         if callable(sheet_writer):
+            sheet_pending_modes.add(mode)
+
+            def _startup_sheet_write_completed(success):
+                sheet_pending_modes.discard(mode)
+                if success:
+                    sheet_sent_modes.add(mode)
+                LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_PENDING"] = sheet_pending_modes
+                LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_SENT"] = sheet_sent_modes
+
             try:
-                queued = sheet_writer(globals().get("COL_SUMM", 14), message, trend_direction=direction)
-                if queued: sheet_sent_modes.add(mode)
+                queued = sheet_writer(
+                    globals().get("COL_SUMM", 14),
+                    message,
+                    trend_direction=direction,
+                    on_complete=_startup_sheet_write_completed,
+                )
+                if not queued:
+                    sheet_pending_modes.discard(mode)
             except Exception as exc:
+                sheet_pending_modes.discard(mode)
                 log_event_keepalive(f"STARTUP_DIRECTION_SHEET_ERROR_{mode}", f"⚠️ [{mode}] 재시작 방향 TRADING 기록 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=60)
         else:
             sheet_sent_modes.add(mode)
+    LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_PENDING"] = sheet_pending_modes
     LIVE_CONFIG["_STARTUP_DIRECTION_TELEGRAM_SENT"] = telegram_sent_modes
     LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_SENT"] = sheet_sent_modes
     if mode not in telegram_sent_modes or mode not in sheet_sent_modes:
