@@ -1,4 +1,4 @@
-"""Regression tests for USA SOXL pattern authority and six-ETF reference scoring."""
+"""Regression tests for the shared KOR/USA engine and USA reference scoring."""
 from pathlib import Path
 import unittest
 
@@ -13,6 +13,7 @@ from forecast_engine import (
     USA_DIRECTION_WEIGHTS,
 )
 from market_regime_runtime import VERSION as REGIME_VERSION
+from common_pattern_engine import ENGINE_ID, PROFILES, PRIORITY, VERSION as COMMON_VERSION
 from forecast_engine import VERSION as FORECAST_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +27,7 @@ EXPECTED_WEIGHTS = {
 }
 
 
-class UsaPatternOfficialDirectionTests(unittest.TestCase):
+class CommonPatternOfficialDirectionTests(unittest.TestCase):
     def test_six_etf_weights_remain_reference_context_only(self):
         self.assertEqual(SIMPLE_US_WEIGHTS, EXPECTED_WEIGHTS)
         self.assertEqual(USA_DIRECTION_WEIGHTS, EXPECTED_WEIGHTS)
@@ -41,37 +42,42 @@ class UsaPatternOfficialDirectionTests(unittest.TestCase):
 
     def test_core_runtime_versions_match_executable_release(self):
         self.assertEqual(
-            {DECISION_VERSION, FORECAST_VERSION, REGIME_VERSION},
-            {"12.15.25"},
+            {DECISION_VERSION, FORECAST_VERSION, REGIME_VERSION, COMMON_VERSION},
+            {"12.16.01"},
         )
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.15.25"', server)
-        self.assertIn("# Version: 12.15.25", server)
+        self.assertIn('VERSION = "12.16.01"', server)
+        self.assertIn("# Version: 12.16.01", server)
+        self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
+        self.assertEqual(PROFILES["KOR"]["symbol"], "069500")
+        self.assertEqual(PROFILES["USA"]["symbol"], "SOXL")
+        self.assertEqual(PRIORITY["RAPID_MOVE"], 100)
 
-    def test_usa_tick_uses_soxl_pattern_as_the_only_official_direction(self):
+    def test_both_markets_use_common_engine_and_usa_score_is_reference_only(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = runtime.index("def _market_regime_usa_tick(")
-        end = runtime.index("\ndef usa_market_regime_thread(", start)
-        tick = runtime[start:end]
-        self.assertIn('DECISION_ENGINE.evaluate_minute(\n        "USA"', tick)
-        self.assertIn('_usa_pattern_detect_v1("SOXL"', tick)
-        self.assertIn('"direction_source": "PATTERN_DETECT_V1"', tick)
-        self.assertIn('"direction": final_direction', tick)
-        self.assertIn('"final_trade_signal": final_direction', tick)
-        self.assertIn('"etf_score_reference_only": True', tick)
-        self.assertIn('_market_regime_apply_direction("USA", result', tick)
-        self.assertNotIn('result["direction_source"] = "USA_ETF_SCORE_V1"', tick)
-        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
-        self.assertNotIn("_market_regime_usa_steady_trend_reversal_direction_result(result)", tick)
+        kor_start = runtime.index("def _market_regime_kor_result(")
+        kor_end = runtime.index("def _market_regime_kor_tick(", kor_start)
+        kor_result = runtime[kor_start:kor_end]
+        usa_start = runtime.index("def _market_regime_usa_tick(")
+        usa_end = runtime.index("\ndef usa_market_regime_thread(", usa_start)
+        usa_tick = runtime[usa_start:usa_end]
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', kor_result)
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "USA"', usa_tick)
+        self.assertIn('_market_regime_common_pattern_direction_fields(', usa_tick)
+        self.assertIn('"etf_score_reference_only": True', usa_tick)
+        self.assertIn("evaluate_usa_entry_risk(", usa_tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', usa_tick)
+        self.assertNotIn('_usa_pattern_detect_v1("SOXL"', usa_tick)
+        self.assertNotIn('result["direction_source"] = "USA_ETF_SCORE_V1"', usa_tick)
 
-    def test_startup_notice_documents_pattern_authority_and_order_targets(self):
+
+    def test_startup_notice_documents_common_authority_and_market_targets(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_startup_direction_notice(")
         end = runtime.index("\ndef _market_regime_publish_status(", start)
         startup = runtime[start:end]
-        self.assertIn("PATTERN DETECTION ENGINE", startup)
-        self.assertIn("SOXL 좌측 시작 피봇 추세", startup)
-        self.assertIn("6개 ETF 종합 점수는 참고값", startup)
+        self.assertIn("COMMON_PATTERN_ENGINE_V1", startup)
+        self.assertIn("KODEX 200 069500 완료 1분봉", startup)
         self.assertIn("BULLISH=SOXL 매수", startup)
         self.assertIn("BEARISH=SOXS 매수", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)

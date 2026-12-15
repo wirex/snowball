@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.15.25
+# Version: 12.16.01
+# 12.16.01: Unify KOR/USA official market direction on COMMON_PATTERN_ENGINE_V1; preserve existing order and risk gates.
 # 12.15.25: Promote SOXL PATTERN_DETECT_V1 to the official USA direction source; keep the six-ETF score as reference only.
 # 12.15.11: Normalize emoji-decorated direction labels before writing exact WAIT reasons to file logs.
 # 12.15.10: Keep score/gap/consensus/WAIT and ETF provenance in file logs only; remove provenance from Telegram/TRADING.
@@ -218,7 +219,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.15.25"
+VERSION = "12.16.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5894,8 +5895,8 @@ if __name__ == "__main__":
     # After restart, independently restore the last saved direction/structure
     # for every market enabled by the current KOR/USA selection. In AUTO +
     # dual-monitor mode this includes both markets; explicit KOR/USA remains
-    # single-market. USA reconstructs its official direction from SOXL pattern detection;
-    # KOR continues to use KODEX 200 Vertex completed 1m bars.
+    # single-market. Both markets rebuild their official direction from fresh
+    # completed bars through COMMON_PATTERN_ENGINE_V1.
     # The notice is informational and never submits an order.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
@@ -5912,9 +5913,9 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
-        "OFFICIAL KOR DIRECTION: VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
-        "OFFICIAL USA DIRECTION: PATTERN DETECTION ENGINE on SOXL; direction uses pivot structure and rapid moves; 120m head-and-shoulders/inverse head-and-shoulders are debugging diagnostics only; ETF score is reference only. "
-        "USA direction uses left-origin pivot and confirmed short-window pattern modules; six-ETF score is reference only. "
+        "OFFICIAL KOR/USA DIRECTION: COMMON_PATTERN_ENGINE_V1 on KODEX 200 (069500) / SOXL completed 1m bars plus completed 5m trend context. "
+        "Rapid move has first priority, followed by pivot/classic structure and 30m trend; 15m countertrend is diagnostic only. "
+        "USA six-ETF score is reference only and cannot override the common direction. "
         "Both markets use one official direction for status, worksheet and order routing. "
         "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
         "KOR 15:15 KST EOD and USA overnight-position policy remain unchanged."

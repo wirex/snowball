@@ -1,4 +1,4 @@
-"""KOR VERTEX and USA SOXL pattern official direction tests."""
+"""Shared KOR/USA common-pattern official direction tests."""
 import unittest
 from pathlib import Path
 
@@ -44,24 +44,20 @@ class UsaScoreOfficialRuntimeTests(unittest.TestCase):
             self.assertTrue(callable(installed.get(name)), name)
         self.assertEqual(installed["USA_STEADY_TREND_REVERSAL_V1_ID"], STR_ID)
 
-    def test_usa_tick_uses_soxl_pattern_as_official_direction(self):
+    def test_usa_tick_uses_common_pattern_engine_as_official_direction(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_usa_tick(")
         end = runtime.index("\ndef usa_market_regime_thread(", start)
         tick = runtime[start:end]
-        self.assertIn("DECISION_ENGINE.evaluate_minute(", tick)
-        self.assertIn('_usa_pattern_detect_v1("SOXL"', tick)
-        self.assertIn('"direction_source": "PATTERN_DETECT_V1"', tick)
+        self.assertIn("_market_regime_common_pattern_snapshot(", tick)
+        self.assertIn('_market_regime_common_pattern_direction_fields(', tick)
+        self.assertIn('"SOXL"', tick)
+        self.assertIn("COMMON_PATTERN_ENGINE_ID", tick)
         self.assertIn('"etf_score_reference_only": True', tick)
         self.assertIn("evaluate_usa_entry_risk(", tick)
-        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
-        self.assertNotIn("_market_regime_usa_vertex_direction_result(result)", tick)
-        self.assertNotIn("_market_regime_abcd_observe(", tick)
-        self.assertNotIn("_market_regime_abcd_direction_result(result)", tick)
-        self.assertNotIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
-        self.assertIn('"final_trade_signal": final_direction', tick)
-        self.assertIn("PATTERN_DETECT_V1", tick)
+        self.assertNotIn("_usa_pattern_detect_v1(\"SOXL\"", tick)
+
 
     def test_legacy_str_snapshot_remains_separate_from_official_score_flow(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -109,28 +105,32 @@ class UsaScoreOfficialRuntimeTests(unittest.TestCase):
         self.assertIn("SELL", adapter)
         self.assertIn("BUY", adapter)
 
-    def test_kor_vertex_and_usa_pattern_are_separate_official_direction_authorities(self):
+    def test_kor_and_usa_share_common_pattern_engine_as_official_direction_authority(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        kor_start = runtime.index("def _market_regime_kor_tick(")
-        kor_end = runtime.index("def _market_regime_usa_flash_crash_snapshot(", kor_start)
-        kor_tick = runtime[kor_start:kor_end]
+        kor_start = runtime.index("def _market_regime_kor_result(")
+        kor_end = runtime.index("def _market_regime_kor_tick(", kor_start)
+        kor_result = runtime[kor_start:kor_end]
         usa_start = runtime.index("def _market_regime_usa_tick(")
         usa_end = runtime.index("def usa_market_regime_thread(", usa_start)
         usa_tick = runtime[usa_start:usa_end]
-        self.assertIn("_market_regime_kor_result(now_kst, market)", kor_tick)
-        self.assertNotIn("_market_regime_abcd_observe(", kor_tick)
-        self.assertNotIn("_market_regime_abcd_direction_result(result)", kor_tick)
-        self.assertIn('_market_regime_apply_direction("KOR", result', kor_tick)
-        self.assertIn("DECISION_ENGINE.evaluate_minute(", usa_tick)
-        self.assertIn('_usa_pattern_detect_v1("SOXL"', usa_tick)
-        self.assertIn('"direction_source": "PATTERN_DETECT_V1"', usa_tick)
-        self.assertIn('"etf_score_reference_only": True', usa_tick)
-        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
-        self.assertNotIn("_market_regime_usa_vertex_direction_result(result)", usa_tick)
-        self.assertNotIn("_market_regime_abcd_observe(", usa_tick)
+        engine = (ROOT / "common_pattern_engine.py").read_text(encoding="utf-8")
+
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', kor_result)
+        self.assertIn('_market_regime_common_pattern_direction_fields(\n            "KOR"', kor_result)
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "USA"', usa_tick)
+        self.assertIn('_market_regime_common_pattern_direction_fields(\n        "USA"', usa_tick)
+        self.assertIn("COMMON_PATTERN_ENGINE_ID", runtime)
+        self.assertIn('"069500"', runtime)
+        self.assertIn('"SOXL"', runtime)
+        self.assertIn('"RAPID_MOVE": 100', engine)
+        self.assertIn('"CLASSIC_PATTERN": 80', engine)
+        self.assertIn('"PIVOT_STRUCTURE": 70', engine)
+        self.assertIn('"TREND_30M": 50', engine)
+        self.assertIn('"COUNTERTREND_15M": 40', engine)
+        self.assertIn('"shadow_only": False', engine)
+        self.assertIn('"broker_order_submitted": False', engine)
+        self.assertIn('_market_regime_apply_direction("KOR", result', runtime)
         self.assertIn('_market_regime_apply_direction("USA", result', usa_tick)
-        self.assertIn('live_config.get("KOR_VERTEX_REVERSAL_PERCENT"), 0.18', runtime)
-        self.assertIn('live_config.get("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"), 0.15', runtime)
 
 
 if __name__ == "__main__":

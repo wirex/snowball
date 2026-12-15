@@ -1,4 +1,4 @@
-"""USA STR V1.1 runtime authority and KOR VERTEX V3 isolation tests."""
+"""USA and KOR shared common-pattern direction tests."""
 import unittest
 from pathlib import Path
 
@@ -38,14 +38,17 @@ class UsaStrRuntimeTests(unittest.TestCase):
         self.assertIn("USA_STR_SOXL_MAX_BAR_AGE_SEC", snapshot)
         self.assertIn("return _wait(", snapshot)
 
-    def test_kor_keeps_its_separate_vertex_v3_direction_builder(self):
+    def test_kor_uses_common_pattern_engine_on_kodex200_completed_bars(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_kor_result(")
         end = runtime.index("\ndef _market_regime_flash_flip_action(", start)
         kor_result = runtime[start:end]
-        self.assertIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
-        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
-        self.assertNotIn("analyze_steady_trend_reversal_v1(", kor_result)
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', kor_result)
+        self.assertIn('_market_regime_common_pattern_direction_fields(\n            "KOR"', kor_result)
+        self.assertIn('index_bars if is_kor_regular and isinstance(index_bars, list)', kor_result)
+        self.assertNotIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
+        self.assertIn("COMMON_PATTERN_ENGINE_ID", runtime)
+        self.assertNotIn('result["direction_source"] = "VERTEX_DETECTION_V3"', kor_result)
 
     @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
     def test_startup_diagnostics_identify_usa_str_and_kor_vertex(self):

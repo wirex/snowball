@@ -1,12 +1,21 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.15.25"
+VERSION = "12.16.01"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
+from zoneinfo import ZoneInfo
+
+COMMON_PATTERN_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
+COMMON_PATTERN_MAX_BAR_AGE_SEC = 180.0
 
 from server_runtime_binding import bind_server_function
+from common_pattern_engine import (
+    ENGINE_ID as COMMON_PATTERN_ENGINE_ID,
+    VERSION as COMMON_PATTERN_ENGINE_VERSION,
+    evaluate_common_pattern,
+)
 from forecast_engine import MARKET_DIRECTION_INVERSE_ETF_KEYS
 from dual_market_routing import is_market_selected
 from kor_flash_crash_guard import evaluate_kor_flash_crash
@@ -73,9 +82,9 @@ USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# KOR official direction remains VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars.
-# USA official direction is PATTERN_DETECT_V1 on SOXL; the six-ETF score is reference-only.
-# Legacy USA Vertex/STR/ABCD helpers cannot publish or override the official direction.
+# KOR and USA official directions use COMMON_PATTERN_ENGINE_V1 on completed 1m bars.
+# KOR profile input: KODEX 200 (069500); USA profile input: SOXL plus derived/completed 5m context.
+# The six-ETF score is reference-only; existing order, account, session and risk guards remain authoritative.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -509,7 +518,7 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist the single canonical KOR VERTEX or USA SOXL pattern direction."""
+    """Persist the single canonical common-pattern direction for KOR and USA."""
     mode = str(mode or "").upper().strip()
     if mode not in {"KOR", "USA"}:
         return False
@@ -778,6 +787,20 @@ def _market_regime_market_state(mode, session_date):
                 previous_direction_snapshot.pop("last_confirmed_sample_count", None)
                 previous_direction_snapshot.pop("last_confirmed_sample_bucket", None)
 
+        previous_common_pattern_state = {}
+        for common_state_key in (
+            "common_pattern_state",
+            "common_pattern_process_start_timestamp",
+            "common_pattern_fresh_bar_start_timestamp",
+        ):
+            common_state_value = market.get(common_state_key)
+            if isinstance(common_state_value, dict):
+                previous_common_pattern_state[common_state_key] = dict(
+                    common_state_value
+                )
+            elif common_state_value is not None:
+                previous_common_pattern_state[common_state_key] = common_state_value
+
         previous_kor_vertex_state = {}
         saved_kor_coordinator = market.get("kor_vertex_coordinator_state")
         if isinstance(saved_kor_coordinator, dict):
@@ -804,6 +827,7 @@ def _market_regime_market_state(mode, session_date):
 
         market = {
             **previous_kor_vertex_state,
+            **previous_common_pattern_state,
             "session_date": str(session_date),
             "last_eval_key": "",
             "last_source_key": "",
@@ -1372,6 +1396,55 @@ def _market_regime_status_message(
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
+    if str(result.get("direction_algorithm") or "") == COMMON_PATTERN_ENGINE_ID:
+        now_kst = _as_kst_datetime(now_kst)
+        common = result.get("common_pattern_engine")
+        common = common if isinstance(common, dict) else {}
+        patterns = common.get("patterns") if isinstance(common.get("patterns"), list) else []
+        selected = str(common.get("selected_pattern") or "NO_TRADE")
+        candidate = str(common.get("candidate_direction") or "WAIT").upper()
+        event = bool(common.get("event"))
+        direction_light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
+        if direction == "WAIT":
+            target = "WAIT"
+        elif mode == "KOR":
+            target = "KODEX 레버리지 BUY" if direction == "BULLISH" else "KODEX 인버스 BUY"
+        else:
+            target = "SOXL BUY" if direction == "BULLISH" else "SOXS BUY"
+        price = _safe_float(common.get("current_price"), None)
+        price_line = (
+            f"• 기준 종목: {common.get('symbol')} | 최신 완료 1분봉 종가={price:,.2f}"
+            if price is not None
+            else f"• 기준 종목: {common.get('symbol')} | 완료 1분봉 가격 대기"
+        )
+        pattern_line = " | ".join(
+            f"{item.get('pattern_id')}={item.get('direction', 'WAIT')}"
+            for item in patterns if isinstance(item, dict)
+        ) or "패턴 검출 대기"
+        rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
+        rapid_line = (
+            f"• 급등락: {rapid.get('direction')} | {rapid.get('reason') or '급등락 기준 미도달'}"
+            if rapid else "• 급등락: 자료 대기"
+        )
+        event_line = (
+            f"• 신규 방향 이벤트: 확정 {candidate} — 중간 제어기 통과"
+            if event else
+            f"• 신규 방향 이벤트: 없음 | 후보={candidate} | 제어={common.get('coordinator_status') or 'WAIT'}"
+        )
+        lines = [
+            f"{direction_light} [{mode}] [DIRECTION] [{COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction}",
+            f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
+            price_line,
+            f"• 선택 패턴: {selected} | 1분봉={common.get('fresh_1m_bar_count', common.get('bar_count', 0))}개 | 추세 편향={common.get('trend_bias') or 'WAIT'}",
+            f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
+            event_line,
+            f"• 세부 검출: {pattern_line}",
+            rapid_line,
+            "• 15분 단기 추세는 참고 전용이며 공식 방향을 단독 변경하지 않습니다.",
+            "• 여섯 ETF 점수는 참고값이며 공식 방향을 덮어쓰지 않습니다.",
+            "• 주문은 기존 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
+        ]
+        return chr(10).join(lines)
     if mode == "USA" and str(result.get("direction_source") or "").upper() == "PATTERN_DETECT_V1":
         now_kst = _as_kst_datetime(now_kst)
         pattern = result.get("pattern_detect_v1") if isinstance(result.get("pattern_detect_v1"), dict) else {}
@@ -3084,25 +3157,26 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
     saved_source_display = (
-        "PATTERN DETECTION ENGINE" if saved_source == "PATTERN_DETECT_V1"
-        else saved_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN DETECTION ENGINE")
+        COMMON_PATTERN_ENGINE_ID
+        if saved_source in {"VERTEX_DETECTION_V3", "PATTERN_DETECT_V1"}
+        else saved_source or COMMON_PATTERN_ENGINE_ID
     )
     light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
     if mode == "USA":
         guidance = (
-            "• 공식 방향 엔진: PATTERN DETECTION ENGINE (SOXL 좌측 시작 피봇 추세 + 단기 패턴)\n"
-            "• 최근 약 100분 완료 1분봉의 좌측부터 고점·저점 순서 추적\n"
-            "• 하락 중 반등은 전체 추세 구조가 전환되기 전까지 무시\n"
+            "• 공식 방향 엔진: COMMON_PATTERN_ENGINE_V1 (SOXL 완료 1분봉 + 5분봉 구조)\n"
+            "• 급등락 우선 감지 후 피봇·고전 패턴·30분 추세를 통합 판정\n"
+            "• 상승/하락 독립 후보는 공통 중간 제어기의 교대·시간 간격 규칙을 통과해야 확정\n"
             "• 6개 ETF 종합 점수는 참고값이며 공식 방향 판정에는 미반영\n"
             "• 방향 매핑: BULLISH=SOXL 매수, BEARISH=SOXS 매수\n"
             "• 패턴 판정: 상승·하락 구조 확인 결과가 최종 방향을 결정\n"
         )
     else:
         guidance = (
-            "• 공식 방향 엔진: VERTEX_DETECTION_V3\n"
-            "• 기준 데이터: KODEX 200 (069500) 재시작 이후 새로 수집한 완료 1분봉\n"
-            "• 역피봇 고점 상승은 BULLISH, 정피봇 저점 하락은 BEARISH 기준\n"
-            "• 과거 1분봉·피봇 이력은 신규 방향 계산에 재사용하지 않습니다.\n"
+            "• 공식 방향 엔진: COMMON_PATTERN_ENGINE_V1 (KODEX 200 069500 완료 1분봉)\n"
+            "• 급등락 우선 감지 후 피봇·고전 패턴·30분 추세를 통합 판정\n"
+            "• 공통 중간 제어기가 방향 교대·중복·최소 간격을 관리합니다.\n"
+            "• 재시작 이전 1분봉은 신규 구조 판정에 재사용하지 않습니다.\n"
         )
     title = "마지막 공식 방향 복원" if saved_direction else "공식 방향 재계산 대기"
     direction_line = f"• 마지막 확정 방향: {light}{direction}" if saved_direction else "• 마지막 확정 방향: 저장된 공식 방향 없음"
@@ -3331,7 +3405,7 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     ).strip()
     official_wait_reason = (
         "해당 없음" if official_direction in {"BULLISH", "BEARISH"}
-        else f"PATTERN_DETECT_V1 상태={pattern_state}: {pattern_reason[:220]}"
+        else f"COMMON_PATTERN_ENGINE_V1 상태={pattern_state}: {pattern_reason[:220]}"
     )
 
     score_text = f"{score:+.2f}/100" if score is not None else "N/A"
@@ -3346,7 +3420,7 @@ def _market_regime_score_diagnostic_log_message(mode, result):
         f"BEARISH 합의도={bearish_consensus:.2f}% | "
         f"참고 합의 기준={consensus_threshold:.2f}% | "
         f"참고 방향={reference_direction} | 참고 WAIT 사유={reference_wait_reason} | "
-        f"공식 PATTERN 최종={official_direction} | 공식 WAIT 사유={official_wait_reason}"
+        f"공식 COMMON_PATTERN 최종={official_direction} | 공식 WAIT 사유={official_wait_reason}"
     )
 
 def _market_regime_publish_status(mode, result, now_kst=None):
@@ -3380,7 +3454,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     )
                     file_logger(
                         "[USA] [MARKET CONTEXT] [DIAGNOSTICS ONLY] "
-                        "6개 ETF 참고 정보 — SOXL PATTERN 공식 방향 및 주문에 미반영\n"
+                        "6개 ETF 참고 정보 — COMMON_PATTERN_ENGINE_V1 공식 방향 및 주문에 미반영\n"
                         + str(diagnostic_message or "")
                     )
                     live_config["_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
@@ -4201,16 +4275,13 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     # ETF trend scores are the only direction inputs; no spot-VIX emergency override.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
+    event_driven_direction = bool(
+        str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
+        or str(result.get("direction_algorithm") or "") == COMMON_PATTERN_ENGINE_ID
+    )
     structure_immediate = bool(
-        (
-            mode == "USA"
-            and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
-        )
-        or (
-            mode == "KOR"
-            and str(result.get("direction_source") or "") == "VERTEX_DETECTION_V3"
-        )
-    ) and bool(result.get("structure_confirmed"))
+        event_driven_direction and result.get("structure_confirmed")
+    )
 
     # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
@@ -4320,10 +4391,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
-        if (
-            str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
-            and not structure_immediate
-        ):
+        if event_driven_direction and not structure_immediate:
             # A completed SELL/CASH_WAIT does not turn a persistent Vertex
             # direction into a new BUY. Wait for a later accepted pivot/rapid event.
             _market_regime_state_save()
@@ -4353,10 +4421,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     # A persistent Vertex direction is status context, never a new trade.
     # Only a newly accepted pivot/rapid event may initiate or reverse a position.
-    if (
-        str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
-        and not structure_immediate
-    ):
+    if event_driven_direction and not structure_immediate:
         market_state["last_direction"] = direction
         _market_regime_state_save()
         return False
@@ -4625,6 +4690,155 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
         now_kst, market_state, signal_key
     )
+
+
+def _market_regime_common_pattern_snapshot(
+    mode, bars_1m, bars_5m=None, now_kst=None
+):
+    """Evaluate the shared official pattern engine using only post-start completed bars."""
+    from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
+    from zoneinfo import ZoneInfo as _ZoneInfo
+    mode = str(mode or "").upper().strip()
+    if mode not in {"KOR", "USA"}:
+        return {
+            "engine_id": COMMON_PATTERN_ENGINE_ID,
+            "version": COMMON_PATTERN_ENGINE_VERSION,
+            "market": mode,
+            "status": "DATA_WAIT",
+            "candidate_direction": "WAIT",
+            "direction": "WAIT",
+            "event": False,
+            "reason": "지원하지 않는 시장 프로파일",
+            "source_key": "",
+            "patterns": [],
+            "shadow_only": False,
+            "broker_order_submitted": False,
+        }
+
+    # Keep the common evaluator usable in isolated runtime tests as well as
+    # the server's rebound namespace; do not assume a server-local datetime helper.
+    kst_zone = _timezone(_timedelta(hours=9))
+    if now_kst is None:
+        now_kst = _datetime.now(kst_zone)
+    elif isinstance(now_kst, _datetime):
+        now_kst = (
+            now_kst.replace(tzinfo=kst_zone)
+            if now_kst.tzinfo is None
+            else now_kst.astimezone(kst_zone)
+        )
+    elif isinstance(now_kst, str):
+        try:
+            parsed = _datetime.fromisoformat(now_kst.replace("Z", "+00:00"))
+            now_kst = (
+                parsed.replace(tzinfo=kst_zone)
+                if parsed.tzinfo is None
+                else parsed.astimezone(kst_zone)
+            )
+        except ValueError:
+            now_kst = _datetime.now(kst_zone)
+    else:
+        now_kst = _datetime.now(kst_zone)
+    now_ts = now_kst.timestamp()
+    session_date = (
+        now_kst.strftime("%Y%m%d")
+        if mode == "KOR"
+        else now_kst.astimezone(_ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    )
+    market_state_getter = globals().get("_market_regime_market_state")
+    market_state = (
+        market_state_getter(mode, session_date)
+        if callable(market_state_getter)
+        else {}
+    )
+    if not isinstance(market_state, dict):
+        return {
+            "engine_id": COMMON_PATTERN_ENGINE_ID,
+            "version": COMMON_PATTERN_ENGINE_VERSION,
+            "market": mode,
+            "status": "DATA_WAIT",
+            "candidate_direction": "WAIT",
+            "direction": "WAIT",
+            "event": False,
+            "reason": "공통 패턴 상태 저장소 확인 실패",
+            "source_key": "",
+            "patterns": [],
+            "shadow_only": False,
+            "broker_order_submitted": False,
+        }
+
+    process_start_ts = float(COMMON_PATTERN_PROCESS_START_TS or 0.0)
+    fresh_bar_start = float((int(process_start_ts // 60) + 1) * 60)
+    state_start_key = "common_pattern_process_start_timestamp"
+    cutoff_key = "common_pattern_fresh_bar_start_timestamp"
+    saved_start = float(market_state.get(state_start_key) or 0.0)
+    if saved_start > 0.0 and abs(saved_start - process_start_ts) < 0.5:
+        fresh_bar_start = float(
+            market_state.get(cutoff_key) or fresh_bar_start
+        )
+    else:
+        previous = market_state.get("common_pattern_state")
+        previous = previous if isinstance(previous, dict) else {}
+        # Preserve the accepted direction/spacing controller, but never restore
+        # old pivot bars or historical pattern snapshots across process restarts.
+        market_state["common_pattern_state"] = {
+            key: previous[key]
+            for key in (
+                "last_accepted_direction",
+                "last_signal_timestamp",
+                "last_candidate_key",
+                "last_signal_pattern",
+            )
+            if key in previous
+        }
+        market_state[state_start_key] = process_start_ts
+        market_state[cutoff_key] = fresh_bar_start
+
+    def _fresh_completed(rows, interval_seconds):
+        selected = {}
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            try:
+                stamp = float(row.get("timestamp") or 0.0)
+                close = float(row.get("close") or 0.0)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if (
+                stamp < fresh_bar_start
+                or stamp <= 0.0
+                or close <= 0.0
+                or stamp + interval_seconds > now_ts
+            ):
+                continue
+            selected[stamp] = dict(row)
+        return [selected[key] for key in sorted(selected)]
+
+    fresh_1m = _fresh_completed(bars_1m, 60.0)
+    fresh_5m = _fresh_completed(bars_5m, 300.0) if isinstance(bars_5m, list) else None
+    prior_state = market_state.get("common_pattern_state")
+    evaluated = evaluate_common_pattern(
+        mode,
+        fresh_1m,
+        fresh_5m,
+        now_ts=now_ts,
+        state=prior_state if isinstance(prior_state, dict) else {},
+    )
+    next_state = evaluated.get("state")
+    if isinstance(next_state, dict):
+        market_state["common_pattern_state"] = dict(next_state)
+    latest_ts = float(evaluated.get("latest_1m_timestamp") or 0.0)
+    source_key = (
+        f"{mode}:COMMON_PATTERN_ENGINE_V1:1m:{int(latest_ts)}"
+        if latest_ts > 0.0 else ""
+    )
+    evaluated["source_key"] = source_key
+    evaluated["fresh_bar_start_timestamp"] = fresh_bar_start
+    evaluated["fresh_1m_bar_count"] = len(fresh_1m)
+    evaluated["fresh_5m_bar_count"] = len(fresh_5m or [])
+    evaluated["shadow_only"] = False
+    evaluated["broker_order_submitted"] = False
+    _market_regime_state_save()
+    return evaluated
 
 
 def _market_regime_kor_vertex_detection_snapshot(domestic, now_kst=None):
@@ -5244,6 +5458,111 @@ def _market_regime_kor_str_observer_snapshot(domestic, now_kst=None):
     }
 
 
+def _market_regime_common_pattern_direction_fields(mode, evaluation):
+    """Adapt the common engine result to the existing one-direction market contract."""
+    mode = str(mode or "").upper().strip()
+    evaluation = evaluation if isinstance(evaluation, dict) else {}
+    direction = str(evaluation.get("direction") or "WAIT").upper().strip()
+    evaluation_status = str(evaluation.get("status") or "DATA_WAIT").upper().strip()
+    if direction not in {"BULLISH", "BEARISH"} or evaluation_status == "DATA_WAIT":
+        direction = "WAIT"
+    candidate = str(evaluation.get("candidate_direction") or "WAIT").upper().strip()
+    if candidate not in {"BULLISH", "BEARISH"}:
+        candidate = "WAIT"
+    event = bool(
+        evaluation.get("event")
+        and candidate in {"BULLISH", "BEARISH"}
+        and candidate == direction
+    )
+    source_key = str(evaluation.get("source_key") or "").strip()
+    common_status = str(evaluation.get("status") or "DATA_WAIT").upper().strip()
+    status = (
+        "READY" if direction in {"BULLISH", "BEARISH"}
+        else "DATA_WAIT" if common_status == "DATA_WAIT" or not source_key
+        else "WAIT"
+    )
+    selected_pattern = str(evaluation.get("selected_pattern") or "NO_TRADE")
+    reason = str(evaluation.get("reason") or "공통 패턴 방향 확인 대기")
+    try:
+        latest_ts = float(evaluation.get("latest_1m_timestamp") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        latest_ts = 0.0
+    previous_direction = str(
+        evaluation.get("previous_direction") or "WAIT"
+    ).upper().strip()
+    if previous_direction not in {"BULLISH", "BEARISH"}:
+        previous_direction = "WAIT"
+    vertex = {
+        "algorithm": COMMON_PATTERN_ENGINE_ID,
+        "direction": direction,
+        "candidate_direction": candidate,
+        "direction_changed": event and previous_direction != direction,
+        "trigger_type": selected_pattern,
+        "reason": reason,
+        "last_confirmed_direction": direction if direction != "WAIT" else previous_direction,
+        "completed_1m_bar_count": evaluation.get("fresh_1m_bar_count", 0),
+        "completed_5m_bar_count": evaluation.get("fresh_5m_bar_count", 0),
+        "completed_1m_bar_timestamp": latest_ts or None,
+        "structure_confirmed": event,
+    }
+    market_direction_payload = {
+        "algorithm": COMMON_PATTERN_ENGINE_ID,
+        "market": mode,
+        "symbol": "069500" if mode == "KOR" else "SOXL",
+        "market_direction": direction,
+        "last_confirmed_direction": vertex["last_confirmed_direction"],
+        "entry_direction": candidate if event else "",
+        "structure_confirmed": event,
+        "reason": reason,
+        "source_key": source_key,
+        "vertex": vertex,
+        "pattern": evaluation,
+    }
+    # Keep the historical source labels as compatibility aliases for existing
+    # persisted state and notification consumers. The actual active algorithm
+    # is always explicitly identified by direction_algorithm below.
+    legacy_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
+    return {
+        "direction_source": legacy_source,
+        "direction_algorithm": COMMON_PATTERN_ENGINE_ID,
+        "common_pattern_engine": evaluation,
+        "vertex_detection": market_direction_payload,
+        "pattern_detect_v1": evaluation if mode == "USA" else None,
+        "pattern_state": common_status,
+        "pattern_valid": direction in {"BULLISH", "BEARISH"},
+        "score_model": {
+            "direction_engine": COMMON_PATTERN_ENGINE_ID,
+            "pattern_detectors": [
+                {
+                    "pattern_id": item.get("pattern_id"),
+                    "priority": item.get("priority"),
+                    "direction": item.get("direction"),
+                }
+                for item in evaluation.get("patterns", [])
+                if isinstance(item, dict)
+            ],
+            "reference_scores_do_not_override": True,
+        },
+        "direction": direction,
+        "market_direction": direction,
+        "final_trade_signal": direction,
+        "last_confirmed_direction": vertex["last_confirmed_direction"],
+        "entry_direction": candidate if event else "",
+        "entry_allowed": event,
+        "structure_confirmed": event,
+        "signal_event": event,
+        "status": status,
+        "confidence": 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0,
+        "data_status": "READY" if source_key else "DATA_WAIT",
+        "data_key": source_key,
+        "bar_key": source_key,
+        "evaluated": bool(source_key),
+        "duplicate_bar": False,
+        "signal_authority": "OFFICIAL",
+        "reason": reason,
+    }
+
+
 def _market_regime_kor_result(now_kst, market):
     """Score only KIS KOSPI200 futures, Samsung, Hynix and the compact US context."""
     now_ts = now_kst.timestamp()
@@ -5346,17 +5665,18 @@ def _market_regime_kor_result(now_kst, market):
         "score": _safe_float(result.get("score"), None),
         "confidence": _safe_float(result.get("confidence"), 0.0),
     }
-    vertex_signal = _market_regime_kor_vertex_detection_snapshot(
-        domestic, now_kst=now_kst
+    # The shared pattern engine now owns official KOR direction. KODEX 200
+    # remains the primary input; old Vertex/STR observers are no longer signal sources.
+    common_evaluation = _market_regime_common_pattern_snapshot(
+        "KOR",
+        index_bars if is_kor_regular and isinstance(index_bars, list) else [],
+        now_kst=now_kst,
     )
-    # The KOR composite score and STR observer remain reference diagnostics.
-    # VERTEX_DETECTION_V3 below supplies the official KODEX 200 direction.
     try:
         kor_str_observation = _market_regime_kor_str_observer_snapshot(
             domestic, now_kst=now_kst
         )
     except Exception as observer_exc:
-        # The diagnostic observer must never impair the official Vertex path.
         kor_str_observation = {
             "engine": "STEADY_TREND_REVERSAL_KOR_V1",
             "status": "DATA_WAIT",
@@ -5364,49 +5684,19 @@ def _market_regime_kor_result(now_kst, market):
             "primary_engine": "NONE",
             "reason": f"KOR STR observer error ({type(observer_exc).__name__})",
         }
-        logger = globals().get("log_event_keepalive")
-        if callable(logger):
-            logger(
-                "KOR_STR_OBSERVER_ERROR",
-                "⚠️ [KOR STR OBSERVER] 병렬 관찰 오류 — 공식 VERTEX 경로 유지 "
-                f"| {type(observer_exc).__name__}: {str(observer_exc)[:120]}",
-                interval_sec=180,
-            )
     result["kor_str_observation"] = kor_str_observation
-    direction = str(vertex_signal.get("market_direction") or "WAIT").upper().strip()
-    source_key = str(vertex_signal.get("source_key") or "").strip()
     result["composite_reference"] = composite_reference
-    result["vertex_detection"] = vertex_signal
-    result["direction_source"] = "VERTEX_DETECTION_V3"
-    result["last_confirmed_direction"] = str(
-        vertex_signal.get("last_confirmed_direction") or "WAIT"
-    ).upper()
-    result["direction"] = direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
-    result["status"] = (
-        "READY" if direction in {"BULLISH", "BEARISH"}
-        else "WAIT" if source_key else "DATA_WAIT"
+    result.update(
+        _market_regime_common_pattern_direction_fields(
+            "KOR", common_evaluation
+        )
     )
-    result["confidence"] = 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
-    result["data_status"] = "READY" if source_key else "DATA_WAIT"
-    result["data_key"] = source_key
-    result["bar_key"] = source_key
-    result["evaluated"] = bool(source_key)
-    result["duplicate_bar"] = False
-    result["structure_confirmed"] = bool(vertex_signal.get("structure_confirmed"))
-    result["market_direction"] = result["direction"]
-    result["final_trade_signal"] = result["direction"]
-    result["entry_direction"] = str(vertex_signal.get("entry_direction") or "").upper().strip()
-    result["entry_allowed"] = bool(result["entry_direction"] in {"BULLISH", "BEARISH"})
-    result["signal_authority"] = "OFFICIAL"
+    if isinstance(result.get("score_model"), dict):
+        result["score_model"]["composite_reference_only"] = True
     config = globals().get("LIVE_CONFIG")
     if isinstance(config, dict):
         config["TREND_DIRECTION"] = result["direction"]
         config["FINAL_SIGNAL_DIRECTION"] = result["direction"]
-    result["reason"] = str(
-        vertex_signal.get("market_direction_reason")
-        or vertex_signal.get("reason")
-        or "KODEX 200 Vertex Detection V3 대기"
-    )
     return result
 
 
@@ -9560,14 +9850,33 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "score": _safe_float(result.get("score"), 0.0),
         "reason": str(result.get("reason") or ""),
     }
-    pattern = _usa_pattern_detect_v1("SOXL", now_ts=now_kst.timestamp())
-    pattern_state = str(pattern.get("state") or "WAIT").upper().strip()
-    pattern_direction = str(pattern.get("direction") or "WAIT").upper().strip()
-    pattern_valid = bool(pattern.get("valid"))
-    final_direction = (
-        pattern_direction
-        if pattern_valid and pattern_direction in {"BULLISH", "BEARISH"}
-        else "WAIT"
+    bar_reader = globals().get("_symbol_market_db_get_bars")
+    common_bars_1m = []
+    common_bars_5m = []
+    if callable(bar_reader):
+        try:
+            common_bars_1m = bar_reader(
+                "SOXL", 1, max_bars=180,
+                now_ts=now_kst.timestamp(), cycle_key=None,
+            )
+        except Exception:
+            common_bars_1m = []
+        try:
+            common_bars_5m = bar_reader(
+                "SOXL", 5, max_bars=36,
+                now_ts=now_kst.timestamp(), cycle_key=None,
+            )
+        except Exception:
+            common_bars_5m = []
+
+    common_evaluation = _market_regime_common_pattern_snapshot(
+        "USA",
+        common_bars_1m,
+        common_bars_5m,
+        now_kst=now_kst,
+    )
+    common_fields = _market_regime_common_pattern_direction_fields(
+        "USA", common_evaluation
     )
     result.update({
         "usa_etf_score_reference_direction": etf_reference["direction"],
@@ -9575,36 +9884,49 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "usa_etf_score_reference_confidence": etf_reference["confidence"],
         "usa_etf_score_reference_score": etf_reference["score"],
         "usa_etf_score_reference_reason": etf_reference["reason"],
-        "pattern_detect_v1": pattern,
-        "pattern_state": pattern_state,
-        "pattern_valid": pattern_valid,
         "score_engine_direction": etf_reference["direction"],
-        "direction": final_direction,
-        "final_trade_signal": final_direction,
-        "direction_source": "PATTERN_DETECT_V1",
-        "status": "READY" if pattern_valid else "DATA_WAIT",
-        "reason": str(pattern.get("reason") or "패턴 데이터 대기"),
+        **common_fields,
     })
-    scoreable_direction = pattern_valid and final_direction in {"BULLISH", "BEARISH"}
-    # Keep downstream order/risk code on the canonical pattern direction.
+    common_pattern = common_evaluation
+    pattern_state = str(common_evaluation.get("coordinator_status") or common_evaluation.get("status") or "WAIT").upper().strip()
+    pattern_valid = bool(result.get("pattern_valid"))
+    final_direction = str(result.get("direction") or "WAIT").upper().strip()
+    scoreable_direction = bool(
+        common_fields.get("signal_event")
+        and final_direction in {"BULLISH", "BEARISH"}
+    )
+    # Only a newly accepted common-engine event reaches the existing entry-risk
+    # adapter. A persistent direction remains status context, never a new entry.
     score_direction = final_direction
-    score_timestamp = _safe_float(pattern.get("latest_ts"), 0.0)
-    scorer_data_key = str(result.get("scorer_data_key") or result.get("data_key") or completed_bar_key or "").strip()
-    score_source_key = (
-        f"PATTERN_DETECT_V1:{int(score_timestamp)}:{pattern.get('selected_pattern', 'WAIT')}:{pattern_state}"
-        if score_timestamp > 0.0
-        else f"PATTERN_DETECT_V1:{scorer_data_key}:{pattern_state}"
+    score_timestamp = _safe_float(
+        common_evaluation.get("latest_1m_timestamp"), 0.0
+    )
+    scorer_data_key = str(
+        result.get("scorer_data_key") or completed_bar_key or ""
+    ).strip()
+    score_source_key = str(
+        common_fields.get("data_key") or
+        f"COMMON_PATTERN_ENGINE_V1:{scorer_data_key}:{pattern_state}"
     )
     result["scorer_data_key"] = scorer_data_key
     result["data_key"] = score_source_key
-    result["score_model"] = {
-        "direction_engine": "PATTERN DETECTION ENGINE",
+    result["bar_key"] = score_source_key
+    result["pattern_state"] = pattern_state
+    result["pattern_valid"] = pattern_valid
+    result["score_model"] = dict(result.get("score_model") or {})
+    result["score_model"].update({
+        "direction_engine": COMMON_PATTERN_ENGINE_ID,
         "pattern_detectors": [
-            {"pattern_id": item.get("pattern_id"), "priority": item.get("priority")}
-            for item in pattern.get("patterns", [])
+            {
+                "pattern_id": item.get("pattern_id"),
+                "priority": item.get("priority"),
+                "direction": item.get("direction"),
+            }
+            for item in common_pattern.get("patterns", [])
+            if isinstance(item, dict)
         ],
         "etf_score_reference_only": True,
-    }
+    })
 
     publish_started = time.perf_counter()
     # Flash-crash is retained only as an independent new-entry/position guard;
@@ -10441,6 +10763,10 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("MARKET_DIRECTION_INVERSE_ETF_KEYS", MARKET_DIRECTION_INVERSE_ETF_KEYS)
     namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
     namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
+    namespace.setdefault("COMMON_PATTERN_ENGINE_ID", COMMON_PATTERN_ENGINE_ID)
+    namespace.setdefault("COMMON_PATTERN_ENGINE_VERSION", COMMON_PATTERN_ENGINE_VERSION)
+    namespace.setdefault("COMMON_PATTERN_PROCESS_START_TS", COMMON_PATTERN_PROCESS_START_TS)
+    namespace.setdefault("evaluate_common_pattern", evaluate_common_pattern)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
     namespace.setdefault("KOR_STR_PROCESS_START_TS", KOR_STR_PROCESS_START_TS)
@@ -10468,6 +10794,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_kor_vertex_reset_for_process_start",
         "_market_regime_kor_vertex_filter_process_bars",
         "_market_regime_kor_vertex_detection_snapshot",
+        "_market_regime_common_pattern_snapshot",
+        "_market_regime_common_pattern_direction_fields",
         "_market_regime_kor_str_observer_snapshot",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
