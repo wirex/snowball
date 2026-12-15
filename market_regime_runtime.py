@@ -3024,8 +3024,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         guidance = (
             "• 공식 방향 엔진: USA_ETF_SCORE_V1 (6개 ETF 종합 점수)\n"
             "• 기준 데이터: QQQ / SOXX / VIXY / USO / IEF / UUP KIS 완료봉\n"
-            "• 가중치: SOXX 40% · VIXY 25% · QQQ 20% · USO/IEF/UUP 각 5%\n"
+            "• 가중치: SOXX 40% · VIXY 25% · QQQ 20% · USO 5% · IEF 5% · UUP 5%\n"
             "• 계산 방식: 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%\n"
+            "• 방향 매핑: BULLISH=SOXL 매수, BEARISH=SOXS 매수\n"
             "• 공식 기준: +10 이상 BULLISH, -10 이하 BEARISH, 중간 구간 WAIT\n"
         )
     else:
