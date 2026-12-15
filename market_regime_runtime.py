@@ -9415,6 +9415,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_direction_ticker", "_market_regime_timing_price_line",
         "_market_regime_log_confirmed_timing_sheet",
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
+        "_market_regime_direction_action",
         "_market_regime_status_message", "_market_regime_read_last_usa_status_message_from_log",
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
