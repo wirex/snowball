@@ -29,6 +29,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         cls.engine_state_functions = _functions(cls.engine_state_source)
         cls.readme = README.read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        cls.telegram_notification_source = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
 
     def test_source_version_matches_current_release(self):
         version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
@@ -48,6 +49,8 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         namespace = {
             "re": re,
             "LIVE_CONFIG": {"RESOLVED_ENGINE": "SESSION_EMA"},
+            "_sheet_event_market_code": "USA",
+            "is_market_timing_row": False,
             "is_choch_observation_row": False,
             "is_ai_api_error_row": False,
             "is_quant_fallback_row": False,
@@ -65,20 +68,71 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         exec(compile(module, "<sheet-direction-label>", "exec"), namespace)
         usa_message = (
             "[USA] [DIRECTION] [DECISION ENGINE] BEARISH\\n"
-            "• 공식 방향 엔진: USA_ETF_SCORE_V1"
+            "• 총점: -14.20/100 | 현재 상태: BEARISH"
         )
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](usa_message),
             "USA_ETF_SCORE_V1",
         )
+        namespace["_sheet_event_market_code"] = "KOR"
         kor_message = (
             "[KOR] [DIRECTION] [DECISION ENGINE] BEARISH\\n"
-            "• 공식 방향 엔진: VERTEX_DETECTION_V3"
+            "• 현재 방향: BEARISH"
         )
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](kor_message),
             "VERTEX_DETECTION_V3",
         )
+
+    def test_direction_rows_use_the_official_market_engine_even_without_engine_text(self):
+        outer = self.functions["log_to_sheet_col"]
+        helper = next(
+            node for node in ast.walk(outer)
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "_sheet_direction_algorithm_for_message"
+        )
+        module = ast.Module(body=[helper], type_ignores=[])
+        namespace = {
+            "re": re,
+            "_sheet_event_market_code": "USA",
+            "is_choch_observation_row": False,
+            "is_ai_api_error_row": False,
+            "is_quant_fallback_row": False,
+            "is_telegram_trade_command_row": False,
+            "is_order_request_row": False,
+            "is_buy_attempt_row": False,
+            "is_confirmed_fill_row": False,
+            "is_order_status_row": False,
+            "is_buy_signal_row": False,
+            "is_trade_signal_row": False,
+            "is_direction_row": False,
+            "is_start_direction_row": False,
+            "is_final_direction_row": False,
+            "is_market_timing_row": True,
+        }
+        exec(compile(module, "<sheet-timing-direction-label>", "exec"), namespace)
+        message = "🟡 [USA] [DIRECTION] [DECISION ENGINE] 총점 +5.43/100 | 현재 상태: WAIT"
+        self.assertEqual(
+            namespace["_sheet_direction_algorithm_for_message"](message),
+            "USA_ETF_SCORE_V1",
+        )
+
+    def test_sheet_direction_decision_maps_bullish_bearish_and_wait(self):
+        tree = ast.parse(self.telegram_notification_source)
+        helper = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "_sheet_direction_decision_value"
+        )
+        module = ast.Module(body=[helper], type_ignores=[])
+        namespace = {}
+        exec(compile(module, "<sheet-direction-decision>", "exec"), namespace)
+        decide = namespace["_sheet_direction_decision_value"]
+        self.assertEqual(decide("BULLISH", True), "BUY")
+        self.assertEqual(decide("BEARISH", True), "SELL")
+        self.assertEqual(decide("WAIT", True), "WAIT")
+        self.assertEqual(decide("NEUTRAL", True), "WAIT")
+        self.assertEqual(decide("BULLISH", False), "")
 
     def test_trade_sheet_rows_use_the_strategy_id_from_the_common_event(self):
         outer = self.functions["log_to_sheet_col"]
