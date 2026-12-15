@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.15.11
+# Version: 12.15.25
+# 12.15.25: Promote SOXL PATTERN_DETECT_V1 to the official USA direction source; keep the six-ETF score as reference only.
 # 12.15.11: Normalize emoji-decorated direction labels before writing exact WAIT reasons to file logs.
 # 12.15.10: Keep score/gap/consensus/WAIT and ETF provenance in file logs only; remove provenance from Telegram/TRADING.
 # 12.15.09: Restore last official KOR/USA direction to Telegram and TRADING after restart; keep display-only until fresh evaluation.

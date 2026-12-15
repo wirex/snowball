@@ -2324,7 +2324,7 @@ def score_usa_decision(
         # VIXY is especially prone to stale venue/API quotes. For that input,
         # gate on the candle timestamp itself (not DB receive time) and fail
         # closed when the latest completed 1m bar is over 10 minutes old.
-        if key == "VIXY":
+        if key == "VIXY" and isinstance(scoring_item, dict):
             vixy_bar_ts = _number(scoring_item.get("timestamp"))
             scoring_item["age_sec"] = (
                 max(0.0, float(now_value) - vixy_bar_ts)
