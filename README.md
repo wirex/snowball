@@ -1,3 +1,5 @@
+**12.15.09:** Restore the last official KOR/USA direction after a process restart. A separate display snapshot is sent as one identical message to Telegram and TRADING; column B restores BULLISH/BEARISH while column M remains WAIT until a fresh live evaluation. KOR still discards old pivot working sets, USA still rejects legacy Vertex/STR directions, and restored labels never trigger orders or change AUTO.
+
 **12.15.08:** Fix the TRADING publisher binding for the BUY/SELL/WAIT decision formatter. The worksheet's asynchronous writer now receives the shared helper in its rebound server namespace, so official direction rows can finish writing M (DECISION) instead of failing with a missing-name error. The canonical Telegram/TRADING message fan-out and all direction/order rules remain unchanged.
 
 **12.15.05:** Refine the STR V1.1 bearish diagnostic setup: a lower-high pivot now requires a completed red 1-minute candle to close at least 0.05% below EMA9; a shared rapid-up classification blocks the bearish candidate. This improves the 15/30-minute direction profile on a 30-session replay while reducing STR candidates by about 8%; it does not replace USA_ETF_SCORE_V1, change official direction authority, modify KIS order gates, or enable AUTO.\n\n**12.15.04:** Publish KOR/USA official direction transitions to TRADING only when direction or evaluation state changes. Record BULLISH, BEARISH, and WAIT in TREND_DIRECTION; classify USA as USA_ETF_SCORE_V1 and KOR as VERTEX_DETECTION_V3. Failed asynchronous sheet writes are eligible for retry. USA six-ETF status messages now show the score engine and thresholds instead of legacy Vertex pivot commentary; scoring, weights, order gates, and AUTO defaults are unchanged.
@@ -20,7 +22,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.15.08
+## Current production architecture — 12.15.09
 
 **Official direction sources:** KOR continues to use `VERTEX_DETECTION_V3` on completed KODEX 200 (069500) 1-minute bars. USA uses one official source only: `USA_ETF_SCORE_V1`, the existing six-ETF weighted forecast score. USA Vertex, STR/PROB, rapid strategy signals, and Market Regime ABCD cannot override that score or publish a competing official direction.
 
