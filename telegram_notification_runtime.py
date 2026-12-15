@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.15.06"
+VERSION = "12.15.07"
 
 from server_runtime_binding import bind_server_function
 
@@ -406,6 +406,7 @@ def send_telegram_message(
         _manual_command_output
         or _verified_trade_fill
         or _telegram_market_timing
+        or _telegram_decision_status
         or _telegram_startup_direction
         or _telegram_kor_crash_warning
         or _telegram_strategy_trade_signal
@@ -419,6 +420,7 @@ def send_telegram_message(
         and not _verified_trade_fill
         and not _telegram_strategy_trade_signal
         and not _telegram_usa_startup_restore
+        and not _telegram_decision_status
     ):
         _filtered_telegram_msg, _inverse_telegram_message = (
             _filter_inverse_etf_telegram_message(msg)
@@ -554,6 +556,7 @@ def send_telegram_message(
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
         and not _telegram_market_timing
+        and not _telegram_decision_status
         and not _telegram_startup_direction
         and not _telegram_kor_crash_warning
         and "[매매]" not in str(msg)
