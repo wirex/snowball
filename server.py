@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.15.04
+# Version: 12.15.05
 # 12.15.03: Adjust official USA six-ETF weights to SOXX 40%, VIXY 25%, QQQ 20%, USO/IEF/UUP 5% each.
 # 12.15.01: Make shared KOR/USA VERTEX_DETECTION_V3 the sole official direction source; ignore ABCD/STR direction paths.
 # 12.14.19: Seed a separate 60+ session calibration store; keep live KIS bars as the only A/B/C signal input.
