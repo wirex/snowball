@@ -104,13 +104,42 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         ]
         self.assertEqual(quality_positions, sorted(quality_positions))
 
-        source_line = message.split("• 데이터 출처: ", 1)[1].splitlines()[0]
+        self.assertNotIn("• 데이터 출처:", message)
+        source_line = installed["_market_regime_data_source_log_message"]("USA", result)
+        self.assertIn("[USA DATA SOURCE]", source_line)
         source_positions = [
             source_line.index("반도체 ETF(SOXX)"),
             source_line.index("변동성 ETF(VIXY)"),
             source_line.index("NASDAQ ETF(QQQ)"),
         ]
         self.assertEqual(source_positions, sorted(source_positions))
+
+        score_diagnostic = installed["_market_regime_score_diagnostic_log_message"](
+            "USA",
+            {
+                "direction_source": "USA_ETF_SCORE_V1",
+                "direction": "NEUTRAL",
+                "final_trade_signal": "WAIT",
+                "status": "READY",
+                "score": -9.0,
+                "details": {
+                    "component_values": {
+                        "SOXX": -0.2, "VIXY": -0.1, "QQQ": -0.3,
+                        "USO": 0.1, "IEF": 0.0, "UUP": 0.0,
+                    },
+                    "unrounded_effective_factor_weights": {
+                        "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+                        "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+                    },
+                },
+            },
+        )
+        self.assertIn("score=-9.00/100", score_diagnostic)
+        self.assertIn("+10 BULLISH까지=19.00점", score_diagnostic)
+        self.assertIn("-10 BEARISH까지=1.00점", score_diagnostic)
+        self.assertIn("BULLISH 합의도=5.00%", score_diagnostic)
+        self.assertIn("BEARISH 합의도=85.00%", score_diagnostic)
+        self.assertIn("WAIT 사유=BEARISH 점수 기준(-10.00)까지 1.00점 부족", score_diagnostic)
 
         error_line = message.split("• 수집 진단: ", 1)[1].splitlines()[0]
         error_positions = [

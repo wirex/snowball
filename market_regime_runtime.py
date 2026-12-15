@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.15.09"
+VERSION = "12.15.10"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -2033,31 +2033,6 @@ def _market_regime_status_message(
         if quality_items:
             lines.append("• 추세 품질 진단: " + " | ".join(quality_items)[:1800])
 
-    # Show actual feed provenance so KIS data and external fallbacks are visible.
-    source_rows = us_rows if mode == "KOR" else rows
-    if isinstance(source_rows, dict):
-        source_items = []
-        source_labels = {
-            "QQQ": "NASDAQ ETF",
-            "SOXX": "반도체 ETF",
-            "VIXY": "변동성 ETF",
-            "USO": "원유 ETF",
-            "IEF": "미국 국채 ETF",
-            "UUP": "달러 ETF",
-        }
-        source_input_keys = (
-            KOR_US_CONTEXT_KEYS if mode == "KOR" else USA_ETF_DISPLAY_ORDER
-        )
-        for key in source_input_keys:
-            row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
-            source = str(row.get("source") or "").strip()
-            symbol = str(row.get("proxy_symbol") or row.get("symbol") or "").strip()
-            if source:
-                label = source_labels.get(key, key)
-                source_items.append(f"{label}({key})={symbol or key}({source})")
-        if source_items:
-            lines.append("• 데이터 출처: " + " | ".join(source_items))
-
     source_errors = details.get("source_errors")
     if isinstance(source_errors, dict) and source_errors:
         diagnostic_items = []
@@ -3105,6 +3080,159 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     log_to_file(f"✅ [{mode}] 재시작 방향 안내 전송 완료 | restored={direction} | 표시 전용 · 매매 결정 WAIT · 신규 주문 없음")
     return True
 
+def _market_regime_data_source_log_message(mode, result):
+    """Return data provenance for the file log only; never append it to published messages."""
+    mode = str(mode or "").upper().strip()
+    result = result if isinstance(result, dict) else {}
+    details = result.get("details") if isinstance(result.get("details"), dict) else {}
+    source_rows = (
+        details.get("us_market_rows")
+        if mode == "KOR"
+        else details.get("factor_rows")
+    )
+    if not isinstance(source_rows, dict):
+        return ""
+    source_labels = {
+        "QQQ": "NASDAQ ETF",
+        "SOXX": "반도체 ETF",
+        "VIXY": "변동성 ETF",
+        "USO": "원유 ETF",
+        "IEF": "미국 국채 ETF",
+        "UUP": "달러 ETF",
+    }
+    source_input_keys = (
+        tuple(globals().get("KOR_US_CONTEXT_KEYS") or ())
+        if mode == "KOR"
+        else tuple(globals().get("USA_ETF_DISPLAY_ORDER") or ())
+    )
+    if not source_input_keys:
+        source_input_keys = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+    source_items = []
+    for key in source_input_keys:
+        row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
+        source = str(row.get("source") or "").strip()
+        symbol = str(row.get("proxy_symbol") or row.get("symbol") or "").strip()
+        if source:
+            label = source_labels.get(key, key)
+            source_items.append(
+                f"{label}({key})={symbol or key}({source})"
+            )
+    if not source_items:
+        return ""
+    return f"🔎 [{mode} DATA SOURCE] " + " | ".join(source_items)
+
+
+def _market_regime_score_diagnostic_log_message(mode, result):
+    """Explain the unchanged USA ETF score gates in the file log only."""
+    mode = str(mode or "").upper().strip()
+    result = result if isinstance(result, dict) else {}
+    if (
+        mode != "USA"
+        or str(result.get("direction_source") or "").upper().strip()
+        != "USA_ETF_SCORE_V1"
+    ):
+        return ""
+
+    details = result.get("details") if isinstance(result.get("details"), dict) else {}
+    score = _safe_float(result.get("score"), None)
+    component_values = details.get("component_values")
+    if not isinstance(component_values, dict):
+        component_values = details.get("component_scores")
+    if not isinstance(component_values, dict):
+        component_values = {}
+    effective_weights = details.get("unrounded_effective_factor_weights")
+    if not isinstance(effective_weights, dict):
+        effective_weights = details.get("effective_factor_weights")
+    if not isinstance(effective_weights, dict):
+        effective_weights = details.get("factor_weights")
+    if not isinstance(effective_weights, dict):
+        effective_weights = {}
+
+    bullish_consensus = 0.0
+    bearish_consensus = 0.0
+    for key, value in component_values.items():
+        signed_value = _safe_float(value, None)
+        if signed_value is None:
+            continue
+        weight = max(0.0, _safe_float(effective_weights.get(key), 0.0) or 0.0)
+        if signed_value > 0.0:
+            bullish_consensus += weight
+        elif signed_value < 0.0:
+            bearish_consensus += weight
+
+    threshold = 60.0
+    bullish_gap = max(0.0, 10.0 - score) if score is not None else None
+    bearish_gap = max(0.0, score + 10.0) if score is not None else None
+    direction = str(
+        result.get("final_trade_signal") or result.get("direction") or "WAIT"
+    ).upper().strip()
+    if direction == "NEUTRAL":
+        direction = "WAIT"
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+
+    if direction != "WAIT":
+        wait_reason = f"해당 없음(최종 방향 {direction})"
+    elif status not in {"READY", "PARTIAL"} or score is None:
+        source_reason = str(result.get("reason") or "산출 가능한 점수 없음").strip()
+        wait_reason = f"데이터 상태 {status}: {source_reason}"
+    else:
+        wait_reasons = []
+        target_direction = (
+            "BEARISH" if score < 0.0
+            else "BULLISH" if score > 0.0
+            else (
+                "BEARISH"
+                if bearish_consensus > bullish_consensus
+                else "BULLISH"
+            )
+        )
+        if score > -10.0 and score < 10.0:
+            if target_direction == "BEARISH":
+                wait_reasons.append(
+                    f"BEARISH 점수 기준(-10.00)까지 {bearish_gap:.2f}점 부족"
+                )
+            else:
+                wait_reasons.append(
+                    f"BULLISH 점수 기준(+10.00)까지 {bullish_gap:.2f}점 부족"
+                )
+        if score >= 10.0 and bullish_consensus < threshold:
+            wait_reasons.append(
+                f"BULLISH 합의도 {bullish_consensus:.2f}% < 기준 {threshold:.2f}%"
+            )
+        elif score <= -10.0 and bearish_consensus < threshold:
+            wait_reasons.append(
+                f"BEARISH 합의도 {bearish_consensus:.2f}% < 기준 {threshold:.2f}%"
+            )
+        elif -10.0 < score < 10.0:
+            target_consensus = (
+                bearish_consensus
+                if target_direction == "BEARISH"
+                else bullish_consensus
+            )
+            if target_consensus < threshold:
+                wait_reasons.append(
+                    f"{target_direction} 합의도 {target_consensus:.2f}% "
+                    f"< 기준 {threshold:.2f}%"
+                )
+        wait_reason = "; ".join(wait_reasons) or str(
+            result.get("reason") or "최종 방향 게이트 미충족"
+        )
+
+    score_text = f"{score:+.2f}/100" if score is not None else "N/A"
+    bullish_gap_text = f"{bullish_gap:.2f}점" if bullish_gap is not None else "N/A"
+    bearish_gap_text = f"{bearish_gap:.2f}점" if bearish_gap is not None else "N/A"
+    return (
+        "🧮 [USA SCORE DIAGNOSTICS] "
+        f"score={score_text} | "
+        f"+10 BULLISH까지={bullish_gap_text} | "
+        f"-10 BEARISH까지={bearish_gap_text} | "
+        f"BULLISH 합의도={bullish_consensus:.2f}% | "
+        f"BEARISH 합의도={bearish_consensus:.2f}% | "
+        f"합의 기준={threshold:.2f}% | 최종={direction} | "
+        f"WAIT 사유={wait_reason}"
+    )
+
+
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Publish one canonical direction/status message to TRADING and Telegram."""
     mode = str(mode or "").upper().strip()
@@ -3259,6 +3387,12 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     # maps its official direction to B/M/C columns; Telegram displays the same
     # direction, action, score, consensus, and rationale from this message.
     log_to_file(message)
+    for _diagnostic_line in (
+        _market_regime_score_diagnostic_log_message(mode, result),
+        _market_regime_data_source_log_message(mode, result),
+    ):
+        if _diagnostic_line:
+            log_to_file(_diagnostic_line)
     if mode in {"KOR", "USA"}:
         live_config = globals().get("LIVE_CONFIG")
         sheet_writer = globals().get("log_to_sheet_col")
@@ -9514,6 +9648,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
         "_market_regime_direction_action",
         "_market_regime_status_message", "_market_regime_read_last_usa_status_message_from_log",
+        "_market_regime_data_source_log_message", "_market_regime_score_diagnostic_log_message",
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
         "_market_regime_usa_vertex_seven_bar_state_log",
