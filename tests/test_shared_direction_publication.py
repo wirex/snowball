@@ -70,6 +70,24 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("or _telegram_decision_status", sender)
         self.assertIn("and not _telegram_decision_status", sender)
 
+    def test_sheet_decision_formatter_is_exported_to_the_rebound_server_namespace(self):
+        tree = ast.parse(TELEGRAM)
+        installer = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "install_telegram_notification_runtime"
+        )
+        names = next(
+            node.value for node in installer.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "names" for target in node.targets)
+        )
+        exported = {
+            item.value for item in names.elts
+            if isinstance(item, ast.Constant) and isinstance(item.value, str)
+        }
+        self.assertIn("_sheet_direction_decision_value", exported)
+
     def test_version_declarations_match_release(self):
         for path in (
             "server.py",
@@ -80,9 +98,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "telegram_notification_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.15.07"', source, path)
+            self.assertIn('VERSION = "12.15.08"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.15.07", server)
+        self.assertIn("# Version: 12.15.08", server)
 
 
 if __name__ == "__main__":
