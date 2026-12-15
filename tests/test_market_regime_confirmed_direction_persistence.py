@@ -198,7 +198,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("PATTERN DETECTION ENGINE", self.messages[0])
+        self.assertIn("COMMON_PATTERN_ENGINE_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -215,7 +215,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertIn("공식 방향 재계산 대기", self.messages[0])
-        self.assertIn("PATTERN DETECTION ENGINE", self.messages[0])
+        self.assertIn("COMMON_PATTERN_ENGINE_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -228,7 +228,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("PATTERN DETECTION ENGINE", self.messages[0])
+        self.assertIn("COMMON_PATTERN_ENGINE_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn("현재 방향: BULLISH", self.messages[0])
         self.assertNotIn("STR legacy result", self.messages[0])

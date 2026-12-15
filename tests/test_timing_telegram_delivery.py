@@ -812,7 +812,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
         self.assertIn("[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("PATTERN DETECTION ENGINE", messages[0])
+        self.assertIn("COMMON_PATTERN_ENGINE_V1", messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, set())

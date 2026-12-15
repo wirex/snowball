@@ -1,5 +1,6 @@
 """Regression tests for one shared official direction event across Telegram and TRADING."""
 import ast
+import re
 from pathlib import Path
 import unittest
 
@@ -8,14 +9,14 @@ REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 TELEGRAM = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
 
 
-def _top_level_function(source, name):
+def _top_level_function(source, name, namespace=None):
     tree = ast.parse(source)
     node = next(
         item for item in tree.body
         if isinstance(item, ast.FunctionDef) and item.name == name
     )
     module = ast.Module(body=[node], type_ignores=[])
-    namespace = {}
+    namespace = dict(namespace or {})
     exec(compile(module, f"<{name}>", "exec"), namespace)
     return namespace[name]
 
@@ -61,14 +62,31 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn('direction_source == "VERTEX_DETECTION_V3"', notifier)
         self.assertIn("return False", notifier)
 
-    def test_telegram_allows_official_direction_rows_and_keeps_bearish_soxs_context(self):
-        sender = _block(
-            TELEGRAM,
-            "def send_telegram_message(",
-            "\ndef _sheet_direction_decision_value(",
+    def test_telegram_and_sheet_allow_common_pattern_direction_status(self):
+        telegram_allow = _top_level_function(
+            TELEGRAM, "_is_telegram_official_direction_status"
         )
-        self.assertIn("or _telegram_decision_status", sender)
-        self.assertIn("and not _telegram_decision_status", sender)
+        sheet_allow = _top_level_function(
+            TELEGRAM, "_is_official_direction_sheet_row", {"re": re}
+        )
+        message = (
+            "🟢 [KOR] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] 공식 방향: BULLISH\n"
+            "• 매매 결정: KODEX 레버리지 BUY"
+        )
+        self.assertTrue(telegram_allow(message))
+        self.assertTrue(sheet_allow(message))
+        self.assertTrue(
+            telegram_allow("🔴 [USA] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] 공식 방향: BEARISH")
+        )
+        self.assertTrue(
+            sheet_allow("🟡 [USA] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] 공식 방향: WAIT")
+        )
+        self.assertFalse(
+            telegram_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
+        )
+        self.assertFalse(
+            sheet_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
+        )
 
     def test_sheet_decision_formatter_is_exported_to_the_rebound_server_namespace(self):
         tree = ast.parse(TELEGRAM)
@@ -88,6 +106,18 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         }
         self.assertIn("_sheet_direction_decision_value", exported)
 
+
+    def test_sheet_direction_algorithm_is_common_for_both_markets(self):
+        classifier = _block(
+            TELEGRAM,
+            "    def _sheet_direction_algorithm_for_message(message):",
+            "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
+        )
+        self.assertIn('if _sheet_event_market_code in {"USA", "KOR"}:', classifier)
+        self.assertIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
+        self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
+        self.assertNotIn('return "VERTEX_DETECTION_V3"', classifier)
+
     def test_startup_restore_is_a_worksheet_direction_row_with_wait_trade_action(self):
         self.assertIn('re.search(r"\\[STARTUP DIRECTION\\]", log_msg, flags=re.IGNORECASE)', TELEGRAM)
         self.assertIn("or is_start_direction_row", TELEGRAM)
@@ -100,11 +130,12 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "market_regime_runtime.py",
             "market_regime_sheet_runtime.py",
             "telegram_notification_runtime.py",
+            "common_pattern_engine.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.15.25"', source, path)
+            self.assertIn('VERSION = "12.16.01"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.15.25", server)
+        self.assertIn("# Version: 12.16.01", server)
 
 
 if __name__ == "__main__":

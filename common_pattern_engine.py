@@ -1,0 +1,492 @@
+"""Shared KOR/USA pattern engine (official direction engine, 12.16.01).
+
+This module is intentionally pure: it reads completed OHLC bars and returns
+a candidate plus coordinator state. It never calls a broker, mutates live
+strategy state, sends notifications, or authorizes orders.
+"""
+from __future__ import annotations
+
+import math
+
+VERSION = "12.16.01"
+ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
+
+PROFILES = {
+    "KOR": {
+        "symbol": "069500",
+        "pivot_reversal_pct": 0.18,
+        "pivot_change_pct": 0.15,
+        "window_bias_pct": 0.40,
+        "bar_max_age_sec": 180.0,
+        "min_signal_gap_sec": 180.0,
+        "rapid_min_gap_sec": 60.0,
+        "rapid_thresholds": ((1, 1.00), (2, 1.25), (3, 1.50)),
+    },
+    "USA": {
+        "symbol": "SOXL",
+        "pivot_reversal_pct": 0.25,
+        "pivot_change_pct": 0.20,
+        "window_bias_pct": 0.40,
+        "bar_max_age_sec": 180.0,
+        "min_signal_gap_sec": 180.0,
+        "rapid_min_gap_sec": 60.0,
+        "rapid_thresholds": ((1, 1.00), (2, 1.25), (3, 1.50)),
+    },
+}
+
+PRIORITY = {
+    "RAPID_MOVE": 100,
+    "CLASSIC_PATTERN": 80,
+    "PIVOT_STRUCTURE": 70,
+    "TREND_30M": 50,
+    "COUNTERTREND_15M": 40,
+}
+
+
+def _number(value, default=None):
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return result if math.isfinite(result) else default
+
+
+def _clean_bars(bars, now_ts=None, bar_seconds=60.0):
+    selected = {}
+    for raw in list(bars or []):
+        if not isinstance(raw, dict):
+            continue
+        stamp = _number(raw.get("timestamp"))
+        close = _number(raw.get("close"))
+        open_price = _number(raw.get("open"), close)
+        high = _number(raw.get("high"), close)
+        low = _number(raw.get("low"), close)
+        volume = _number(raw.get("volume"), 0.0)
+        if (
+            stamp is None or stamp <= 0 or close is None or close <= 0
+            or open_price is None or high is None or low is None
+            or min(open_price, high, low) <= 0
+            or high < max(open_price, close) or low > min(open_price, close)
+            or high < low
+        ):
+            continue
+        # KIS timestamps denote the beginning of a one-minute candle.
+        if now_ts is not None and stamp + float(bar_seconds) > float(now_ts) + 1e-6:
+            continue
+        selected[int(stamp)] = {
+            "timestamp": float(int(stamp)),
+            "open": open_price,
+            "high": high,
+            "low": low,
+            "close": close,
+            "volume": max(0.0, volume or 0.0),
+        }
+    return [selected[key] for key in sorted(selected)]
+
+
+def _aggregate_5m(bars):
+    buckets = {}
+    for bar in bars:
+        stamp = int(bar["timestamp"])
+        bucket = (stamp // 300) * 300
+        buckets.setdefault(bucket, []).append(bar)
+    result = []
+    for bucket, rows in sorted(buckets.items()):
+        rows = sorted(rows, key=lambda item: item["timestamp"])
+        expected = [bucket + offset * 60 for offset in range(5)]
+        if [int(item["timestamp"]) for item in rows] != expected:
+            continue
+        result.append({
+            "timestamp": float(bucket),
+            "open": rows[0]["open"],
+            "high": max(item["high"] for item in rows),
+            "low": min(item["low"] for item in rows),
+            "close": rows[-1]["close"],
+            "volume": sum(item["volume"] for item in rows),
+        })
+    return result
+
+
+def _confirmed_pivots(bars, reversal_pct):
+    """Fractal pivots: three completed bars left, two completed bars right."""
+    highs, lows = [], []
+    left, right = 3, 2
+    reversal = max(0.0, float(reversal_pct)) / 100.0
+    for index in range(left, len(bars) - right):
+        row = bars[index]
+        before = bars[index-left:index]
+        after = bars[index+1:index+right+1]
+        high_neighbors = before + after
+        low_neighbors = high_neighbors
+        is_high = (
+            all(row["high"] >= item["high"] for item in high_neighbors)
+            and any(row["high"] > item["high"] for item in before)
+            and any(row["high"] > item["high"] for item in after)
+        )
+        is_low = (
+            all(row["low"] <= item["low"] for item in low_neighbors)
+            and any(row["low"] < item["low"] for item in before)
+            and any(row["low"] < item["low"] for item in after)
+        )
+        if is_high:
+            retreat = (row["high"] - min(item["close"] for item in after)) / row["high"]
+            if retreat + 1e-12 >= reversal:
+                highs.append({"index": index, "timestamp": row["timestamp"], "price": row["high"]})
+        if is_low:
+            rebound = (max(item["close"] for item in after) - row["low"]) / row["low"]
+            if rebound + 1e-12 >= reversal:
+                lows.append({"index": index, "timestamp": row["timestamp"], "price": row["low"]})
+    return highs, lows
+
+
+def _sequence_direction(points, threshold_pct):
+    if len(points) < 3:
+        return "WAIT"
+    prices = [float(item["price"]) for item in points[-3:]]
+    changes = [right / left - 1.0 for left, right in zip(prices, prices[1:]) if left > 0]
+    if not changes:
+        return "WAIT"
+    required = max(1, math.ceil(len(changes) * 0.60))
+    rising = sum(value > 0 for value in changes)
+    falling = sum(value < 0 for value in changes)
+    net_pct = (prices[-1] / prices[0] - 1.0) * 100.0
+    if net_pct >= threshold_pct and rising >= required:
+        return "BULLISH"
+    if net_pct <= -threshold_pct and falling >= required:
+        return "BEARISH"
+    return "WAIT"
+
+
+def _pivot_structure(bars, profile):
+    window = bars[-100:]
+    if len(window) < 30:
+        return {
+            "pattern_id": "PIVOT_STRUCTURE",
+            "valid": False,
+            "direction": "WAIT",
+            "trend_bias": "WAIT",
+            "reason": f"100분 피봇 분석 봉 부족({len(window)}/30)",
+        }
+    highs, lows = _confirmed_pivots(window, profile["pivot_reversal_pct"])
+    high_trend = _sequence_direction(highs, profile["pivot_change_pct"])
+    low_trend = _sequence_direction(lows, profile["pivot_change_pct"])
+    net_pct = (window[-1]["close"] / window[0]["close"] - 1.0) * 100.0
+    bias = (
+        "BULLISH" if net_pct >= profile["window_bias_pct"]
+        else "BEARISH" if net_pct <= -profile["window_bias_pct"]
+        else "WAIT"
+    )
+    if bias == "BULLISH":
+        direction = "BULLISH"
+        reason = f"최근 100분 가격 구조 상승({net_pct:+.2f}%)"
+    elif bias == "BEARISH":
+        direction = "BEARISH"
+        reason = f"최근 100분 가격 구조 하락({net_pct:+.2f}%)"
+    elif high_trend == low_trend and high_trend in {"BULLISH", "BEARISH"}:
+        direction = high_trend
+        reason = f"역피봇 고점·정피봇 저점 동반 {direction}"
+    else:
+        direction = "WAIT"
+        reason = f"고점/저점 구조 미합의(high={high_trend}, low={low_trend})"
+    return {
+        "pattern_id": "PIVOT_STRUCTURE",
+        "priority": PRIORITY["PIVOT_STRUCTURE"],
+        "valid": True,
+        "direction": direction,
+        "trend_bias": bias,
+        "high_trend": high_trend,
+        "low_trend": low_trend,
+        "net_100m_pct": net_pct,
+        "high_pivots": highs[-3:],
+        "low_pivots": lows[-3:],
+        "reason": reason,
+    }
+
+
+def _classic_pattern(bars):
+    window = bars[-120:]
+    if len(window) < 30:
+        return {"pattern_id": "CLASSIC_PATTERN", "priority": 80, "valid": False, "direction": "WAIT", "reason": "고전 패턴 분석 봉 부족"}
+    highs, lows = _confirmed_pivots(window, 0.10)
+    close = window[-1]["close"]
+    result = {
+        "pattern_id": "CLASSIC_PATTERN",
+        "priority": PRIORITY["CLASSIC_PATTERN"],
+        "valid": True,
+        "direction": "WAIT",
+        "formation": "NONE",
+        "reason": "확정 돌파 패턴 없음",
+    }
+    if len(highs) >= 2:
+        pair = highs[-2:]
+        neck = [item["price"] for item in lows if pair[0]["index"] < item["index"] < pair[1]["index"]]
+        similar = abs(pair[1]["price"] - pair[0]["price"]) / max(pair[0]["price"], pair[1]["price"]) <= 0.003
+        if similar and neck and close < min(neck) * 0.9995:
+            result.update(direction="BEARISH", formation="DOUBLE_TOP", reason="쌍봉 넥라인 종가 하향 이탈")
+    if len(lows) >= 2:
+        pair = lows[-2:]
+        neck = [item["price"] for item in highs if pair[0]["index"] < item["index"] < pair[1]["index"]]
+        similar = abs(pair[1]["price"] - pair[0]["price"]) / max(pair[0]["price"], pair[1]["price"]) <= 0.003
+        if similar and neck and close > max(neck) * 1.0005:
+            result.update(direction="BULLISH", formation="DOUBLE_BOTTOM", reason="쌍바닥 넥라인 종가 상향 돌파")
+    if result["direction"] == "WAIT" and len(highs) >= 3 and len(lows) >= 3:
+        hs, ls = highs[-3:], lows[-3:]
+        high_change = (hs[-1]["price"] / hs[0]["price"] - 1.0) * 100.0
+        low_change = (ls[-1]["price"] / ls[0]["price"] - 1.0) * 100.0
+        high_flat, low_flat = abs(high_change) <= 0.20, abs(low_change) <= 0.20
+        if high_flat and low_change >= 0.20 and close > sum(p["price"] for p in hs) / 3.0 * 1.0005:
+            result.update(direction="BULLISH", formation="ASCENDING_TRIANGLE", reason="상승삼각형 저항 돌파")
+        elif low_flat and high_change <= -0.20 and close < sum(p["price"] for p in ls) / 3.0 * 0.9995:
+            result.update(direction="BEARISH", formation="DESCENDING_TRIANGLE", reason="하락삼각형 지지 이탈")
+        elif high_change <= -0.20 and low_change >= 0.20:
+            if close > hs[-1]["price"] * 1.0005:
+                result.update(direction="BULLISH", formation="SYMMETRICAL_TRIANGLE_UP", reason="대칭삼각형 상향 돌파")
+            elif close < ls[-1]["price"] * 0.9995:
+                result.update(direction="BEARISH", formation="SYMMETRICAL_TRIANGLE_DOWN", reason="대칭삼각형 하향 이탈")
+    if result["direction"] == "WAIT" and len(window) >= 24:
+        pole_pct = (window[-9]["close"] / window[-24]["close"] - 1.0) * 100.0
+        pause = window[-8:]
+        pause_drift = (pause[-1]["close"] / pause[0]["close"] - 1.0) * 100.0
+        pause_high = max(item["high"] for item in pause)
+        pause_low = min(item["low"] for item in pause)
+        if pole_pct >= 1.0 and abs(pause_drift) <= 0.6 and close > pause_high:
+            result.update(direction="BULLISH", formation="BULL_FLAG", reason="상승깃발 상단 돌파")
+        elif pole_pct <= -1.0 and abs(pause_drift) <= 0.6 and close < pause_low:
+            result.update(direction="BEARISH", formation="BEAR_FLAG", reason="하락깃발 하단 이탈")
+    return result
+
+
+def _trend_30m(bars_5m, profile, now_ts):
+    rows = bars_5m[-12:]
+    if len(rows) < 12:
+        return {"pattern_id": "TREND_30M", "priority": 50, "valid": False, "direction": "WAIT", "reason": f"완료 5분봉 부족({len(rows)}/12)"}
+    if now_ts is not None and now_ts - (rows[-1]["timestamp"] + 300.0) > 600.0:
+        return {"pattern_id": "TREND_30M", "priority": 50, "valid": False, "direction": "WAIT", "reason": "최근 완료 5분봉 지연"}
+    gaps = [rows[i]["timestamp"] - rows[i-1]["timestamp"] for i in range(1, len(rows))]
+    if any(gap < 240.0 or gap > 600.0 for gap in gaps):
+        return {"pattern_id": "TREND_30M", "priority": 50, "valid": False, "direction": "WAIT", "reason": "30분 추세 구간에 5분봉 공백"}
+    closes = [item["close"] for item in rows[5:]]
+    n = len(closes)
+    x_mean = (n - 1) / 2.0
+    y_mean = sum(closes) / n
+    denominator = sum((x - x_mean) ** 2 for x in range(n))
+    slope = sum((x - x_mean) * (value - y_mean) for x, value in enumerate(closes)) / denominator if denominator else 0.0
+    slope_pct = slope * (n - 1) / y_mean * 100.0 if y_mean else 0.0
+    direction = "BULLISH" if slope_pct >= 0.05 else "BEARISH" if slope_pct <= -0.05 else "WAIT"
+    return {
+        "pattern_id": "TREND_30M",
+        "priority": PRIORITY["TREND_30M"],
+        "valid": True,
+        "direction": direction,
+        "slope_30m_pct": slope_pct,
+        "reason": f"30분 완료 5분봉 기울기 {slope_pct:+.3f}%",
+    }
+
+
+def _countertrend_15m(bars, now_ts, profile):
+    window = bars[-15:]
+    if len(window) < 10:
+        return {"pattern_id": "COUNTERTREND_15M", "priority": 40, "valid": False, "direction": "WAIT", "reason": "15분 단기 봉 부족"}
+    if now_ts is not None and now_ts - (window[-1]["timestamp"] + 60.0) > profile["bar_max_age_sec"]:
+        return {"pattern_id": "COUNTERTREND_15M", "priority": 40, "valid": False, "direction": "WAIT", "reason": "15분 단기 봉 지연"}
+    gaps = [window[i]["timestamp"] - window[i-1]["timestamp"] for i in range(1, len(window))]
+    if any(gap < 30.0 or gap > 150.0 for gap in gaps):
+        return {"pattern_id": "COUNTERTREND_15M", "priority": 40, "valid": False, "direction": "WAIT", "reason": "15분 단기 구간에 분봉 공백"}
+    change_pct = (window[-1]["close"] / window[0]["close"] - 1.0) * 100.0
+    direction = "BULLISH" if change_pct >= 0.25 else "BEARISH" if change_pct <= -0.25 else "WAIT"
+    return {
+        "pattern_id": "COUNTERTREND_15M",
+        "priority": PRIORITY["COUNTERTREND_15M"],
+        "valid": True,
+        "direction": direction,
+        "change_15m_pct": change_pct,
+        "reason": f"15분 단기 변화 {change_pct:+.2f}% (관찰 전용)",
+    }
+
+
+def _rapid_move(bars, now_ts, profile):
+    if len(bars) < 4:
+        return {"pattern_id": "RAPID_MOVE", "priority": 100, "valid": False, "confirmed": False, "direction": "WAIT", "reason": f"급등락 완료봉 부족({len(bars)}/4)"}
+    recent = bars[-4:]
+    gaps = [recent[i]["timestamp"] - recent[i-1]["timestamp"] for i in range(1, 4)]
+    if any(gap <= 0 or gap > 90.0 for gap in gaps):
+        return {"pattern_id": "RAPID_MOVE", "priority": 100, "valid": False, "confirmed": False, "direction": "WAIT", "reason": "급등락 분봉 공백"}
+    age = now_ts - (recent[-1]["timestamp"] + 60.0) if now_ts is not None else 0.0
+    if age > profile["bar_max_age_sec"]:
+        return {"pattern_id": "RAPID_MOVE", "priority": 100, "valid": False, "confirmed": False, "direction": "WAIT", "reason": f"급등락 최신 완료봉 지연({age:.0f}s)"}
+    closes = [item["close"] for item in recent]
+    moves = {
+        1: (closes[-1] / closes[-2] - 1.0) * 100.0,
+        2: (closes[-1] / closes[-3] - 1.0) * 100.0,
+        3: (closes[-1] / closes[-4] - 1.0) * 100.0,
+    }
+    thresholds = dict(profile["rapid_thresholds"])
+    up = [(minutes, value, thresholds[minutes]) for minutes, value in moves.items() if value >= thresholds[minutes]]
+    down = [(minutes, value, thresholds[minutes]) for minutes, value in moves.items() if value <= -thresholds[minutes]]
+    if up and down:
+        return {"pattern_id": "RAPID_MOVE", "priority": 100, "valid": True, "confirmed": False, "direction": "WAIT", "reason": "1~3분 급등·급락이 동시 충족되어 방향 보류", "moves": moves}
+    hits = down or up
+    if not hits:
+        return {"pattern_id": "RAPID_MOVE", "priority": 100, "valid": True, "confirmed": False, "direction": "WAIT", "reason": "급등락 기준 미도달", "moves": moves}
+    minutes, value, threshold = hits[0]
+    direction = "BEARISH" if down else "BULLISH"
+    return {
+        "pattern_id": "RAPID_MOVE",
+        "priority": PRIORITY["RAPID_MOVE"],
+        "valid": True,
+        "confirmed": True,
+        "direction": direction,
+        "horizon_minutes": minutes,
+        "move_pct": value,
+        "threshold_pct": threshold,
+        "reason": f"{minutes}분 {value:+.2f}% 급변 확정(기준 ±{threshold:.2f}%)",
+    }
+
+
+def evaluate_common_pattern(
+    market, bars_1m, bars_5m=None, *, now_ts=None, state=None
+):
+    """Return the official direction candidate and updated alternation state."""
+    market = str(market or "").upper().strip()
+    if market not in PROFILES:
+        raise ValueError(f"Unsupported market profile: {market}")
+    profile = PROFILES[market]
+    one = _clean_bars(bars_1m, now_ts=now_ts)
+    five = _clean_bars(bars_5m, now_ts=now_ts, bar_seconds=300.0) if bars_5m else _aggregate_5m(one)
+    previous = dict(state) if isinstance(state, dict) else {}
+    last_direction = str(previous.get("last_accepted_direction") or "").upper()
+    if last_direction not in {"BULLISH", "BEARISH"}:
+        last_direction = ""
+    previous_direction = last_direction or "WAIT"
+    latest_ts = one[-1]["timestamp"] if one else 0.0
+    result = {
+        "engine_id": ENGINE_ID,
+        "version": VERSION,
+        "market": market,
+        "symbol": profile["symbol"],
+        "status": "DATA_WAIT",
+        "candidate_direction": "WAIT",
+        "direction": last_direction or "WAIT",
+        "previous_direction": previous_direction,
+        "current_price": one[-1]["close"] if one else None,
+        "bar_count": len(one),
+        "selected_pattern": "NONE",
+        "reason": "완료 1분봉 대기",
+        "patterns": [],
+        "rapid_move": {},
+        "state": previous,
+        "event": False,
+        "latest_1m_timestamp": latest_ts,
+        "shadow_only": False,
+        "broker_order_submitted": False,
+    }
+    if len(one) < 4:
+        result["reason"] = f"급등락 판정용 완료 1분봉 부족({len(one)}/4)"
+        return result
+    latest_age = now_ts - (latest_ts + 60.0) if now_ts is not None else 0.0
+    if latest_age > profile["bar_max_age_sec"]:
+        result["reason"] = f"최신 완료 1분봉 지연({latest_age:.0f}s)"
+        return result
+
+    # RAPID_MOVE is evaluated before the slower structural warm-up. A confirmed
+    # 1m/2m/3m shock can therefore become the first official direction event
+    # without waiting for 30 completed one-minute candles.
+    rapid = _rapid_move(one, now_ts, profile)
+    if len(one) < 30 and not rapid.get("confirmed"):
+        result.update({
+            "rapid_move": rapid,
+            "patterns": [rapid],
+            "reason": (
+                f"구조 패턴 워밍업 중({len(one)}/30) | "
+                + str(rapid.get("reason") or "급등락 기준 미도달")
+            ),
+        })
+        return result
+    if len(one) < 30:
+        pivot = {
+            "pattern_id": "PIVOT_STRUCTURE", "priority": PRIORITY["PIVOT_STRUCTURE"],
+            "valid": False, "direction": "WAIT", "trend_bias": "WAIT",
+            "reason": f"구조 피봇 워밍업 중({len(one)}/30)",
+        }
+        classic = {
+            "pattern_id": "CLASSIC_PATTERN", "priority": PRIORITY["CLASSIC_PATTERN"],
+            "valid": False, "direction": "WAIT", "reason": "고전 패턴 워밍업 중",
+        }
+        slope = {
+            "pattern_id": "TREND_30M", "priority": PRIORITY["TREND_30M"],
+            "valid": False, "direction": "WAIT", "reason": "30분 추세 워밍업 중",
+        }
+        short = _countertrend_15m(one, now_ts, profile)
+    else:
+        pivot = _pivot_structure(one, profile)
+        classic = _classic_pattern(one)
+        slope = _trend_30m(five, profile, now_ts)
+        short = _countertrend_15m(one, now_ts, profile)
+    patterns = [rapid, classic, pivot, slope, short]
+
+    selected = None
+    if rapid.get("confirmed") and rapid.get("direction") in {"BULLISH", "BEARISH"}:
+        selected = dict(rapid)
+    else:
+        structural = [
+            item for item in (classic, pivot, slope)
+            if item.get("valid") and item.get("direction") in {"BULLISH", "BEARISH"}
+        ]
+        structural.sort(key=lambda item: int(item.get("priority", 0)), reverse=True)
+        selected = structural[0] if structural else None
+        bias = str(pivot.get("trend_bias") or "WAIT")
+        if selected and bias in {"BULLISH", "BEARISH"} and selected["direction"] != bias:
+            if pivot.get("direction") == bias:
+                selected = dict(pivot)
+            else:
+                selected = None
+
+    candidate = str((selected or {}).get("direction") or "WAIT").upper()
+    candidate = candidate if candidate in {"BULLISH", "BEARISH"} else "WAIT"
+    selected_pattern = str((selected or {}).get("pattern_id") or "NO_TRADE")
+    reason = str((selected or {}).get("reason") or (
+        pivot.get("reason") or classic.get("reason") or slope.get("reason") or "확정 구조 신호 없음"
+    ))
+    state_out = dict(previous)
+    event = False
+    coordinator_status = "NO_CANDIDATE"
+    if candidate in {"BULLISH", "BEARISH"}:
+        if not last_direction or candidate != last_direction:
+            rapid_selected = selected_pattern == "RAPID_MOVE"
+            min_gap = profile["rapid_min_gap_sec"] if rapid_selected else profile["min_signal_gap_sec"]
+            last_signal_ts = _number(previous.get("last_signal_timestamp"), 0.0) or 0.0
+            elapsed = latest_ts - last_signal_ts if last_signal_ts > 0 else float("inf")
+            candidate_key = f"{market}:{selected_pattern}:{candidate}:{int(latest_ts)}"
+            if previous.get("last_candidate_key") != candidate_key and elapsed >= min_gap:
+                state_out.update({
+                    "last_accepted_direction": candidate,
+                    "last_signal_timestamp": latest_ts,
+                    "last_candidate_key": candidate_key,
+                    "last_signal_pattern": selected_pattern,
+                })
+                last_direction = candidate
+                event = True
+                coordinator_status = "SIGNAL_ACCEPTED"
+            else:
+                coordinator_status = "MIN_INTERVAL_WAIT" if elapsed < min_gap else "DUPLICATE_WAIT"
+        else:
+            coordinator_status = "SAME_DIRECTION_HOLD"
+    result.update({
+        "status": "READY" if candidate in {"BULLISH", "BEARISH"} else "NO_TRADE",
+        "candidate_direction": candidate,
+        "direction": last_direction or "WAIT",
+        "previous_direction": previous_direction,
+        "current_price": one[-1]["close"],
+        "bar_count": len(one),
+        "selected_pattern": selected_pattern,
+        "reason": reason,
+        "patterns": patterns,
+        "rapid_move": rapid,
+        "trend_bias": pivot.get("trend_bias", "WAIT"),
+        "coordinator_status": coordinator_status,
+        "event": event,
+        "state": state_out,
+        "shadow_only": False,
+        "broker_order_submitted": False,
+    })
+    return result

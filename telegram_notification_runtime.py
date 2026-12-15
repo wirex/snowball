@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.15.25"
+VERSION = "12.16.01"
 
 from server_runtime_binding import bind_server_function
 
@@ -323,6 +323,42 @@ def _filter_inverse_etf_telegram_message(message):
     filtered = re.sub(r"\n{3,}", "\n\n", "\n".join(filtered_lines)).strip()
     return (filtered or None), True
 
+def _is_telegram_official_direction_status(message):
+    """Allow only the canonical KOR/USA official direction status line."""
+    lines = str(message or "").splitlines()
+    first_line = lines[0] if lines else ""
+    return bool(
+        "[DIRECTION]" in first_line
+        and any(
+            marker in first_line
+            for marker in (
+                "[DECISION ENGINE]",
+                "[PATTERN DETECTION ENGINE]",
+                "[COMMON_PATTERN_ENGINE_V1]",
+            )
+        )
+    )
+
+
+def _is_official_direction_sheet_row(message):
+    """Recognize official KOR/USA direction rows for TRADING publication."""
+    text = str(message or "")
+    return bool(
+        re.search(
+            r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?"
+            r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
+            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1)\](?:\s|$)",
+            text,
+            flags=re.IGNORECASE,
+        )
+        or re.search(
+            r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
 def send_telegram_message(
     msg,
     manual_command=False,
@@ -367,10 +403,7 @@ def send_telegram_message(
     )
     _telegram_first_line = str(msg or "").splitlines()[0] if str(msg or "").splitlines() else ""
     _telegram_pattern_engine_message = "[PATTERN DETECTION ENGINE]" in _telegram_first_line
-    _telegram_decision_status = (
-        "[DIRECTION]" in _telegram_first_line
-        and ("[DECISION ENGINE]" in _telegram_first_line or _telegram_pattern_engine_message)
-    )
+    _telegram_decision_status = _is_telegram_official_direction_status(msg)
     _telegram_abcd_direction = (
         "[MARKET REGIME ABCD]" in str(msg)
         and "[DIRECTION]" in str(msg)
@@ -1195,18 +1228,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
     # 11.05.22: Confirmed direction state updates are first-class TRADING rows,
     # independent from whether a BUY/SELL timing alert or order was generated.
     is_direction_row = bool(
-        (
-            re.search(
-                r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE)\](?:\s|$)",
-                log_msg,
-                flags=re.IGNORECASE,
-            )
-            or re.search(
-                r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
-                log_msg,
-                flags=re.IGNORECASE,
-            )
-        )
+        _is_official_direction_sheet_row(log_msg)
         and not re.search(r"\[STARTUP DIRECTION\]", log_msg, flags=re.IGNORECASE)
     )
     # 11.13.04: A confirmed startup direction is a first-class direction audit row.
@@ -1441,20 +1463,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
             is_direction_row or is_market_timing_row
             or is_start_direction_row or is_final_direction_row
         ):
-            if _sheet_event_market_code == "USA":
-                return "PATTERN_DETECT_V1"
-            if _sheet_event_market_code == "KOR":
-                return "VERTEX_DETECTION_V3"
+            if _sheet_event_market_code in {"USA", "KOR"}:
+                return "COMMON_PATTERN_ENGINE_V1"
             if (
-                re.search(r"\[\s*USA\b", text, flags=re.IGNORECASE)
-                and "PATTERN_DETECT_V1" in upper
+                re.search(r"\[\s*(?:USA|KOR)\b", text, flags=re.IGNORECASE)
+                and "COMMON_PATTERN_ENGINE_V1" in upper
             ):
-                return "PATTERN_DETECT_V1"
-            if (
-                re.search(r"\[\s*KOR\b", text, flags=re.IGNORECASE)
-                and "VERTEX_DETECTION_V3" in upper
-            ):
-                return "VERTEX_DETECTION_V3"
+                return "COMMON_PATTERN_ENGINE_V1"
             return "DECISION_ENGINE"
 
         # 비방향 관찰 알림에 명시된 전용 관찰 라벨만 별도로 보존한다.
@@ -1860,6 +1875,8 @@ def install_telegram_notification_runtime(namespace):
         "get_gspread_client",
         "sheet_get_records",
         "_is_telegram_usa_vertex_notice",
+        "_is_telegram_official_direction_status",
+        "_is_official_direction_sheet_row",
         "_is_telegram_strategy_trade_signal",
         "_is_trade_signal_sheet_row",
         "_is_telegram_trade_command_sheet_row",

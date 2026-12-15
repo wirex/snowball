@@ -67,21 +67,21 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         }
         exec(compile(module, "<sheet-direction-label>", "exec"), namespace)
         usa_message = (
-            "[USA] [DIRECTION] [PATTERN DETECTION ENGINE] BEARISH\\n"
+            "[USA] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] BEARISH\\n"
             "• 총점: -14.20/100 | 현재 상태: BEARISH"
         )
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](usa_message),
-            "PATTERN_DETECT_V1",
+            "COMMON_PATTERN_ENGINE_V1",
         )
         namespace["_sheet_event_market_code"] = "KOR"
         kor_message = (
-            "[KOR] [DIRECTION] [DECISION ENGINE] BEARISH\\n"
+            "[KOR] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] BEARISH\\n"
             "• 현재 방향: BEARISH"
         )
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](kor_message),
-            "VERTEX_DETECTION_V3",
+            "COMMON_PATTERN_ENGINE_V1",
         )
 
     def test_direction_rows_use_the_official_market_engine_even_without_engine_text(self):
@@ -111,10 +111,10 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             "is_market_timing_row": True,
         }
         exec(compile(module, "<sheet-timing-direction-label>", "exec"), namespace)
-        message = "🟡 [USA] [DIRECTION] [PATTERN DETECTION ENGINE] WAIT | ETF 참고 총점 +5.43/100"
+        message = "🟡 [USA] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] WAIT | ETF 참고 총점 +5.43/100"
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](message),
-            "PATTERN_DETECT_V1",
+            "COMMON_PATTERN_ENGINE_V1",
         )
 
     def test_sheet_direction_decision_maps_bullish_bearish_and_wait(self):

@@ -145,8 +145,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("BULLISH 합의도=5.00%", score_diagnostic)
         self.assertIn("BEARISH 합의도=85.00%", score_diagnostic)
         self.assertIn("참고 WAIT 사유=BEARISH 참고 점수 기준까지 1.00점 부족", score_diagnostic)
-        self.assertIn("공식 PATTERN 최종=WAIT", score_diagnostic)
-        self.assertIn("공식 WAIT 사유=PATTERN_DETECT_V1 상태=WAIT: SOXL pivot confirmation pending", score_diagnostic)
+        self.assertIn("공식 COMMON_PATTERN 최종=WAIT", score_diagnostic)
+        self.assertIn("공식 WAIT 사유=COMMON_PATTERN_ENGINE_V1 상태=WAIT: SOXL pivot confirmation pending", score_diagnostic)
 
         decorated_wait_diagnostic = installed[
             "_market_regime_score_diagnostic_log_message"
@@ -175,8 +175,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 },
             },
         )
-        self.assertIn("공식 PATTERN 최종=WAIT", decorated_wait_diagnostic)
-        self.assertIn("공식 WAIT 사유=PATTERN_DETECT_V1 상태=WAIT: SOXL pattern still forming", decorated_wait_diagnostic)
+        self.assertIn("공식 COMMON_PATTERN 최종=WAIT", decorated_wait_diagnostic)
+        self.assertIn("공식 WAIT 사유=COMMON_PATTERN_ENGINE_V1 상태=WAIT: SOXL pattern still forming", decorated_wait_diagnostic)
 
         error_line = message.split("• 수집 진단: ", 1)[1].splitlines()[0]
         error_positions = [

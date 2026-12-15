@@ -593,13 +593,18 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         }
         installed = runtime.install_market_regime_runtime(namespace)
         namespace.update(installed)
-        # This test isolates flow/FX argument forwarding from the new KOR
-        # Vertex V3 structure reader, which has its own dedicated tests.
-        namespace["_market_regime_kor_vertex_detection_snapshot"] = (
-            lambda _domestic, now_kst=None: {
-                "market_direction": "WAIT",
-                "last_confirmed_direction": "WAIT",
+        # Isolate flow/FX argument forwarding from the common pattern engine.
+        namespace["_market_regime_common_pattern_snapshot"] = (
+            lambda _mode, _bars_1m, bars_5m=None, now_kst=None: {
+                "engine_id": "COMMON_PATTERN_ENGINE_V1",
+                "status": "DATA_WAIT",
+                "candidate_direction": "WAIT",
+                "direction": "WAIT",
+                "previous_direction": "WAIT",
+                "event": False,
+                "state": {},
                 "source_key": "",
+                "patterns": [],
                 "reason": "test snapshot stub",
             }
         )

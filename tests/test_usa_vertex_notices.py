@@ -76,13 +76,13 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertTrue(notify(self._signal(), {}))
         self.assertEqual(messages, [])
 
-    def test_usa_startup_uses_soxl_pattern_and_only_one_official_signal(self):
+    def test_usa_startup_uses_common_engine_and_only_one_official_signal(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
-        self.assertIn("PATTERN DETECTION ENGINE", startup)
-        self.assertIn("SOXL 좌측 시작 피봇 추세", startup)
+        self.assertIn("COMMON_PATTERN_ENGINE_V1", startup)
+        self.assertIn("SOXL 완료 1분봉 + 5분봉 구조", startup)
         self.assertIn("6개 ETF 종합 점수는 참고값", startup)
         self.assertIn("BULLISH=SOXL 매수", startup)
         self.assertIn("BEARISH=SOXS 매수", startup)
@@ -96,12 +96,12 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertIn('direction_source == "PATTERN_DETECT_V1"', timing)
         self.assertIn("return False", timing)
 
-    def test_startup_direction_notice_uses_pattern_wait_until_fresh_evaluation(self):
+    def test_startup_direction_notice_uses_common_wait_until_fresh_evaluation(self):
         source = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
-        self.assertIn("PATTERN DETECTION ENGINE", startup)
+        self.assertIn("COMMON_PATTERN_ENGINE_V1", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
         self.assertIn('official_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"', startup)
         self.assertIn('source == official_source', startup)

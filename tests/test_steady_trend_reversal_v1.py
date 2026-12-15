@@ -292,25 +292,25 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         self.assertIsNone(result["event"])
         self.assertEqual(result["events"], [])
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
-    def test_runtime_routes_official_str_contract_and_keeps_kor_vertex_separate(self):
+    def test_runtime_routes_both_markets_through_the_common_pattern_engine(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = source.index("def _market_regime_usa_tick(")
         end = source.index("\ndef usa_market_regime_thread(", start)
         usa_tick = source[start:end]
-        self.assertIn("analyze_steady_trend_reversal_v1(", source)
-        self.assertIn('"usa_strategy_signal"', usa_tick)
-        self.assertIn("_market_regime_usa_str_make_trade_signal(", source)
-        self.assertIn("_market_regime_abcd_direction_result(result)", usa_tick)
-        self.assertIn('USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO_ENABLED"', source)
-        self.assertNotIn('AUTO2_ENABLED', source)
-        self.assertIn("if not strategy_enabled:", source)
-        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)
+        self.assertIn("_market_regime_common_pattern_snapshot(", usa_tick)
+        self.assertIn('_market_regime_common_pattern_direction_fields(', usa_tick)
+        self.assertIn('COMMON_PATTERN_ENGINE_ID', usa_tick)
+        self.assertNotIn('_usa_pattern_detect_v1("SOXL"', usa_tick)
+        self.assertIn("evaluate_usa_entry_risk(", usa_tick)
         kor_start = source.index("def _market_regime_kor_result(")
         kor_end = source.index("\ndef _market_regime_flash_flip_action(", kor_start)
-        self.assertIn("_market_regime_abcd_observe", source)
-        self.assertIn('result["direction_source"] = "VERTEX_DETECTION_V3"', source[kor_start:kor_end])
+        kor_result = source[kor_start:kor_end]
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', kor_result)
+        self.assertIn('_market_regime_common_pattern_direction_fields(\n            "KOR"', kor_result)
+        self.assertIn("COMMON_PATTERN_ENGINE_ID", source)
+        self.assertNotIn("_market_regime_kor_vertex_detection_snapshot(", kor_result)
+        self.assertIn('if not strategy_enabled:', source)
 
 
 if __name__ == "__main__":
