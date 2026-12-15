@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.15.07
+# Version: 12.15.08
+# 12.15.08: Export the worksheet BUY/SELL/WAIT formatter into the shared runtime namespace.
 # 12.15.07: Publish one identical official BULLISH/BEARISH/WAIT event to Telegram and TRADING.
 # 12.15.06: Record BUY/SELL/WAIT in TRADING DECISION for official direction rows; label USA/KOR rows with their canonical direction engine.
 # 12.15.03: Adjust official USA six-ETF weights to SOXX 40%, VIXY 25%, QQQ 20%, USO/IEF/UUP 5% each.
@@ -213,7 +214,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.15.07"
+VERSION = "12.15.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
