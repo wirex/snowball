@@ -1,6 +1,6 @@
 """Official KOR/USA direction persistence and restart display restoration."""
 import unittest
-from datetime import datetime
+from datetime import datetime, time as dtime
 from zoneinfo import ZoneInfo
 
 from market_regime_runtime import install_market_regime_runtime
@@ -48,6 +48,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "log_to_file": lambda message: self.logs.append(str(message)),
             "log_event_keepalive": lambda *_args, **_kwargs: None,
             "KOR_HOLIDAYS": set(),
+            "dtime": dtime,
             "COL_SUMM": 14,
             "log_to_sheet_col": lambda column, message, **kwargs: (self.sheet_rows.append({"column": column, "message": message, **kwargs}) or True),
         }
