@@ -126,8 +126,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = set()', startup)
         wait_notice_call = startup.index("_market_regime_startup_direction_notice(")
         wait_notice_at = startup.index("_startup_mode, None", wait_notice_call)
-        self.assertLess(wait_notice_at, startup.index("t_kor_decision.start()"))
-        self.assertLess(wait_notice_at, startup.index("t_usa_regime.start()"))
+        self.assertGreater(wait_notice_at, startup.index("t_kor_decision.start()"))
+        self.assertGreater(wait_notice_at, startup.index("t_usa_regime.start()"))
         self.assertLess(
             startup.index('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] ='),
             startup.index("t_kor_decision.start()"),
@@ -250,6 +250,10 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "send_telegram_message": lambda message, **_kwargs: (
                 sent_messages.append(message) or next(send_results)
             ),
+            "log_to_sheet_col": lambda *_args, **kwargs: (
+                kwargs.get("on_complete", lambda *_a, **_k: None)(True) or True
+            ),
+            "COL_SUMM": 14,
             "log_to_file": lambda _message: None,
             "log_event_keepalive": lambda *_args, **_kwargs: None,
         }
@@ -810,14 +814,16 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("분석시간=24시간 (00:00~24:00 KST)", SERVER)
 
     def test_telegram_allows_confirmed_market_timing_regardless_of_session(self):
-        start = SERVER.index("def send_telegram_message(")
-        end = SERVER.index("def ", start + 10)
-        send = SERVER[start:end]
+        telegram_runtime = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
+        start = telegram_runtime.index("def send_telegram_message(")
+        end = telegram_runtime.index("def ", start + 10)
+        send = telegram_runtime[start:end]
         self.assertIn("_telegram_market_timing", send)
         self.assertIn("or _telegram_market_timing", send)
         self.assertIn("not _telegram_market_timing", send)
         self.assertNotIn("or _telegram_session_boundary", send)
         self.assertIn("or _telegram_decision_status", send)
+        self.assertIn("and not _telegram_decision_status", send)
 
     def test_status_output_is_score_first_and_contains_factor_breakdown(self):
         self.assertIn("[{mode}] [DIRECTION] [DECISION ENGINE] 총점", REGIME)

@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.15.11
+# Version: 12.15.25
+# 12.15.25: Promote SOXL PATTERN_DETECT_V1 to the official USA direction source; keep the six-ETF score as reference only.
 # 12.15.11: Normalize emoji-decorated direction labels before writing exact WAIT reasons to file logs.
 # 12.15.10: Keep score/gap/consensus/WAIT and ETF provenance in file logs only; remove provenance from Telegram/TRADING.
 # 12.15.09: Restore last official KOR/USA direction to Telegram and TRADING after restart; keep display-only until fresh evaluation.
@@ -217,7 +218,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.15.11"
+VERSION = "12.15.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1255,6 +1256,11 @@ def is_observation_mode() -> bool:
 def _manual_kis_access_active() -> bool:
     """True only inside the serialized, explicit Telegram manual-order scope."""
     return bool(getattr(ORDER_RESULT_LOCAL, "manual_kis_access", False))
+
+
+def _readonly_kis_balance_access_active() -> bool:
+    """True only inside the Telegram read-only balance-query scope."""
+    return bool(getattr(ORDER_RESULT_LOCAL, "readonly_kis_balance_access", False))
 
 
 # ==============================================================================
@@ -3762,19 +3768,33 @@ def build_usa_after_to_day_backtest(thresholds=None):
 from telegram_commands_runtime import install_telegram_commands as _install_telegram_commands
 globals().update(_install_telegram_commands(globals()))
 
-# AUTO OFF blocks background KIS access, but explicit Telegram manual-order
-# commands get a narrowly scoped, serialized exception for their own pre/post
-# balance reads, order submit, and fill verification. The scope is thread-local
-# and is always removed when the command handler returns or raises.
+# AUTO OFF blocks background KIS access. Explicit manual orders get a narrow
+# scoped exception for balance/order/fill checks; /balance gets read-only balance
+# access only. The thread-local scope always ends when the command returns.
 _HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE = handle_telegram_command
 _MANUAL_KIS_ORDER_COMMANDS = frozenset({
     "/b", "/bu", "/buy", "/sell", "/se", "/sw", "/switch", "/swich",
 })
+_READONLY_KIS_BALANCE_COMMANDS = frozenset({"/bal", "/balance"})
 
 
 def handle_telegram_command(text, chat_id):
     command = str(text or "").strip().split(maxsplit=1)
     command = command[0].split("@", 1)[0].lower() if command else ""
+
+    if command in _READONLY_KIS_BALANCE_COMMANDS and is_observation_mode():
+        # This thread-local permission allows only account-balance GET requests.
+        with ORDER_TRANSACTION_LOCK:
+            previous = bool(getattr(ORDER_RESULT_LOCAL, "readonly_kis_balance_access", False))
+            ORDER_RESULT_LOCAL.readonly_kis_balance_access = True
+            try:
+                log_to_file(
+                    f"🔎 [READ-ONLY KIS SCOPE] AUTO OFF 잔고 조회만 허용 — {command}"
+                )
+                return _HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE(text, chat_id)
+            finally:
+                ORDER_RESULT_LOCAL.readonly_kis_balance_access = previous
+
     if command not in _MANUAL_KIS_ORDER_COMMANDS:
         return _HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE(text, chat_id)
 
@@ -5874,8 +5894,8 @@ if __name__ == "__main__":
     # After restart, independently restore the last saved direction/structure
     # for every market enabled by the current KOR/USA selection. In AUTO +
     # dual-monitor mode this includes both markets; explicit KOR/USA remains
-    # single-market. USA reconstructs its official direction from current six-ETF
-    # KIS scores; KOR continues to use KODEX 200 Vertex completed 1m bars.
+    # single-market. USA reconstructs its official direction from SOXL pattern detection;
+    # KOR continues to use KODEX 200 Vertex completed 1m bars.
     # The notice is informational and never submits an order.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
@@ -5893,8 +5913,8 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
         "OFFICIAL KOR DIRECTION: VERTEX_DETECTION_V3 on KODEX 200 completed 1m bars. "
-        "OFFICIAL USA DIRECTION: USA_ETF_SCORE_V1 with SOXX 40%, VIXY 25%, QQQ 20%, USO 5%, IEF 5%, UUP 5%; completed trend 60% + confirmed 1m/5m/15m momentum 40%; score >= +10 BULLISH -> SOXL BUY, <= -10 BEARISH -> SOXS BUY, otherwise WAIT. "
-        "USA Vertex, STR/PROB and Market Regime ABCD do not override the six-ETF score. "
+        "OFFICIAL USA DIRECTION: PATTERN DETECTION ENGINE on SOXL; direction uses pivot structure and rapid moves; 120m head-and-shoulders/inverse head-and-shoulders are debugging diagnostics only; ETF score is reference only. "
+        "USA direction uses left-origin pivot and confirmed short-window pattern modules; six-ETF score is reference only. "
         "Both markets use one official direction for status, worksheet and order routing. "
         "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
         "KOR 15:15 KST EOD and USA overnight-position policy remain unchanged."
@@ -5914,17 +5934,19 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
+    t_usa_30m_pattern_filter = threading.Thread(
+        target=usa_30m_pattern_filter_thread,
+        name="USA30MinutePatternFilter",
+        daemon=True,
+    )
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_tele.start()
-    for _startup_mode in sorted(_startup_direction_markets):
-        _market_regime_startup_direction_notice(
-            _startup_mode, None, now_kst=_as_kst_datetime()
-        )
     t_kor_decision.start()
     t_stop.start()
     t_decision_exit.start()
     t_usa_regime.start()
+    t_usa_30m_pattern_filter.start()
     if USA_ADAPTIVE_WEIGHTS_ENABLED:
         t_adaptive_weights = threading.Thread(
             target=usa_adaptive_weight_thread,
@@ -5939,6 +5961,11 @@ if __name__ == "__main__":
         )
     t_manual_guard.start()
     t_range_guard.start()
+    # Announce the restored previous state only after all selected engines started.
+    for _startup_mode in sorted(_startup_direction_markets):
+        _market_regime_startup_direction_notice(
+            _startup_mode, None, now_kst=_as_kst_datetime()
+        )
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "

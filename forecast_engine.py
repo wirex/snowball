@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.15.11"
-# USA official direction is derived from this fixed six-ETF score.
+VERSION = "12.15.25"
+# USA inputs are prioritized QQQ, SOXX, VIXY, then supporting ETFs.
 # KOR continues to use its separate domestic direction engine.
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
-USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
 USA_SUPPORT_ETF_KEYS = frozenset({"VIXY", "USO", "IEF", "UUP"})
 # IEF/UUP are low-frequency macro context; use their completed trend only.
 USA_SLOW_CONTEXT_ETF_KEYS = frozenset({"IEF", "UUP"})
@@ -1358,7 +1357,7 @@ def _factor_signal(
     momentum_weight=MOMENTUM_WEIGHT,
     momentum_horizon_weights=None,
 ):
-    """Build a KIS signal; age gating is optional and never used by USA scoring."""
+    """Build a factor signal with optional source and age gating."""
     row = {
         "score": None,
         "trend_score": None,
@@ -2322,12 +2321,21 @@ def score_usa_decision(
                 if key in USA_SLOW_CONTEXT_ETF_KEYS:
                     scoring_item["source_frequency"] = "5m"
 
+        # VIXY is especially prone to stale venue/API quotes. For that input,
+        # gate on the candle timestamp itself (not DB receive time) and fail
+        # closed when the latest completed 1m bar is over 10 minutes old.
+        if key == "VIXY" and isinstance(scoring_item, dict):
+            vixy_bar_ts = _number(scoring_item.get("timestamp"))
+            scoring_item["age_sec"] = (
+                max(0.0, float(now_value) - vixy_bar_ts)
+                if vixy_bar_ts is not None else None
+            )
         signal, row, reason = _factor_signal(
             key,
             scoring_item,
             now_ts=now_value,
-            max_age_sec=None,
-            enforce_freshness=False,
+            max_age_sec=600.0 if key == "VIXY" else None,
+            enforce_freshness=(key == "VIXY"),
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
             # Every directional ETF can use its latest confirmed 1m momentum
@@ -2495,9 +2503,32 @@ def score_usa_decision(
             consensus_weights[key] = 0.0
         rows[key] = row
 
-    primary_missing = [
-        key for key in USA_CORE_ETF_KEYS if key not in values
-    ]
+    missing_weight_keys = [key for key in usa_weights if key not in values]
+    missing_weight_total = sum(float(usa_weights.get(key, 0.0)) for key in missing_weight_keys)
+    vixy_excluded = "VIXY" in missing_weight_keys
+    if missing_weight_keys and values:
+        # Reassign every unavailable ETF's weight to the highest-priority valid
+        # input: QQQ, SOXX, VIXY, then IEF and the remaining support ETFs.
+        priority_targets = ("QQQ", "SOXX", "VIXY", "IEF", "USO", "UUP")
+        transfer_target = next(
+            (key for key in priority_targets if key in values), None
+        )
+        if transfer_target is not None:
+            usa_weights[transfer_target] = (
+                float(usa_weights.get(transfer_target, 0.0)) + missing_weight_total
+            )
+        for key in missing_weight_keys:
+            usa_weights[key] = 0.0
+        consensus_weights = {
+            key: (
+                float(usa_weights.get(key, 0.0))
+                * max(0.0, min(1.0, _number(rows.get(key, {}).get("signal_quality_factor"), 1.0) or 0.0))
+                if key in values else 0.0
+            )
+            for key in usa_weights
+        }
+
+    primary_missing = [] if values else ["유효한 USA ETF 입력"]
     component_scores = {
         key: round(raw_values[key] * 100.0, 2) if key in raw_values else None
         for key in usa_weights
@@ -2541,11 +2572,11 @@ def score_usa_decision(
 
     if primary_missing:
         required_missing = [
-            "핵심 ETF 입력 누락: " + ", ".join(primary_missing)
+            "유효한 ETF 입력 없음: " + ", ".join(primary_missing)
         ]
         return _missing_result(
             "USA",
-            "USA 3대 핵심 ETF(QQQ/SOXX/VIXY) 입력 부족: "
+            "USA 유효 ETF 입력 부족: "
             + "; ".join(required_missing)
             + (" | " + "; ".join(missing) if missing else ""),
             weights=usa_weights,
@@ -2555,15 +2586,19 @@ def score_usa_decision(
             extra=extra,
         )
 
-    # Missing optional inputs retain zero contribution at their fixed weights.
-    # No time-based decay or age-based confidence adjustment is applied.
+    # Missing ETF weights are transferred to the highest-priority valid input.
     if (
         len(values) < len(usa_weights)
         or fallbacks or trend_fallbacks or structure_fallbacks
     ):
         reasons = []
         if missing:
-            reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
+            reasons.append("미수신 입력: " + "; ".join(missing))
+            reasons.append(
+                "결측 ETF 비중 재배분 순서=QQQ→SOXX→VIXY→IEF→USO→UUP"
+            )
+        if vixy_excluded:
+            reasons.append("VIXY 제외 — 캔들 신선도 기준 미충족 또는 데이터 없음")
         if fallbacks:
             reasons.append("모멘텀 입력 부족은 추세 점수만 사용: " + ", ".join(fallbacks))
         if trend_fallbacks:

@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.15.11"
+VERSION = "12.15.25"
 
 from server_runtime_binding import bind_server_function
 
@@ -365,9 +365,11 @@ def send_telegram_message(
         "[BOOT]" in str(msg)
         or ("[SYSTEM]" in str(msg) and "SnowBall Engine 시작" in str(msg))
     )
+    _telegram_first_line = str(msg or "").splitlines()[0] if str(msg or "").splitlines() else ""
+    _telegram_pattern_engine_message = "[PATTERN DETECTION ENGINE]" in _telegram_first_line
     _telegram_decision_status = (
-        "[DECISION ENGINE]" in str(msg)
-        and "[DIRECTION]" in str(msg)
+        "[DIRECTION]" in _telegram_first_line
+        and ("[DECISION ENGINE]" in _telegram_first_line or _telegram_pattern_engine_message)
     )
     _telegram_abcd_direction = (
         "[MARKET REGIME ABCD]" in str(msg)
@@ -386,12 +388,19 @@ def send_telegram_message(
         or _telegram_abcd_direction
     )
     _telegram_startup_direction = (
-        "[STARTUP DIRECTION]" in str(msg)
-        and _telegram_decision_status
+        (
+            "[STARTUP DIRECTION]" in str(msg)
+            and _telegram_decision_status
+        )
+        or (
+            "[SYSTEM RESTART]" in str(msg)
+            and "[STARTUP DIRECTION]" in str(msg)
+        )
     )
     _telegram_kor_crash_warning = (
         "[KOR] [CRASH EARLY WARNING]" in str(msg)
     )
+    _telegram_30m_pattern_filter = "[30분 패턴 필터]" in _telegram_first_line or _telegram_pattern_engine_message
     # Standard confirmed strategy events are the one platform-owned trade message
     # format shared by every algorithm and are distinct from generic market chatter.
     _telegram_strategy_trade_signal = _is_telegram_strategy_trade_signal(msg)
@@ -409,6 +418,7 @@ def send_telegram_message(
         or _telegram_decision_status
         or _telegram_startup_direction
         or _telegram_kor_crash_warning
+        or _telegram_30m_pattern_filter
         or _telegram_strategy_trade_signal
     ):
         return False
@@ -508,6 +518,7 @@ def send_telegram_message(
         and not _telegram_decision_status
         and not _telegram_market_timing
         and not _telegram_kor_crash_warning
+        and not _telegram_30m_pattern_filter
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA NY20:00~21:00 (KST 09:00~10:00 DST / 10:00~11:00 ST) 일반 알림 억제 "
@@ -559,6 +570,7 @@ def send_telegram_message(
         and not _telegram_decision_status
         and not _telegram_startup_direction
         and not _telegram_kor_crash_warning
+        and not _telegram_30m_pattern_filter
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
@@ -1185,7 +1197,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
     is_direction_row = bool(
         (
             re.search(
-                r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[DECISION ENGINE\](?:\s|$)",
+                r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE)\](?:\s|$)",
                 log_msg,
                 flags=re.IGNORECASE,
             )
@@ -1430,14 +1442,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
             or is_start_direction_row or is_final_direction_row
         ):
             if _sheet_event_market_code == "USA":
-                return "USA_ETF_SCORE_V1"
+                return "PATTERN_DETECT_V1"
             if _sheet_event_market_code == "KOR":
                 return "VERTEX_DETECTION_V3"
             if (
                 re.search(r"\[\s*USA\b", text, flags=re.IGNORECASE)
-                and "USA_ETF_SCORE_V1" in upper
+                and "PATTERN_DETECT_V1" in upper
             ):
-                return "USA_ETF_SCORE_V1"
+                return "PATTERN_DETECT_V1"
             if (
                 re.search(r"\[\s*KOR\b", text, flags=re.IGNORECASE)
                 and "VERTEX_DETECTION_V3" in upper

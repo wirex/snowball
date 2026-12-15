@@ -14,11 +14,10 @@ class LocalProjectPathTests(unittest.TestCase):
     def test_usa_buffer_is_stored_under_project_root(self):
         self.assertIn('BUFFER_FILE = os.path.join(SYS_DIR, "usa_buffer.json")', SERVER)
 
-    def test_legacy_report_defaults_to_project_root_not_user_home(self):
-        source = (ROOT / "old" / "ai_impact_report_v3.py").read_text(encoding="utf-8")
-        self.assertIn('PROJECT_DIR = Path(__file__).resolve().parents[1]', source)
-        self.assertIn('PROJECT_DIR / "kis_csv_data"', source)
-        self.assertNotIn('Path.home() / "src" / "trading"', source)
+    def test_retired_legacy_report_is_not_part_of_the_active_project(self):
+        self.assertFalse((ROOT / "old" / "ai_impact_report_v3.py").exists())
+        server = SERVER
+        self.assertNotIn("ai_impact_report_v3", server)
 
     def test_backtest_config_defaults_to_project_root(self):
         source = (ROOT / "scripts" / "backtests" / "daymarket_afterhours_backtest.py").read_text(encoding="utf-8")

@@ -57,7 +57,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "def _market_regime_notify_direction_change(",
             "\ndef _market_regime_publish_status(",
         )
-        self.assertIn('direction_source == "USA_ETF_SCORE_V1"', notifier)
+        self.assertIn('direction_source == "PATTERN_DETECT_V1"', notifier)
         self.assertIn('direction_source == "VERTEX_DETECTION_V3"', notifier)
         self.assertIn("return False", notifier)
 
@@ -102,9 +102,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "telegram_notification_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.15.11"', source, path)
+            self.assertIn('VERSION = "12.15.25"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.15.11", server)
+        self.assertIn("# Version: 12.15.25", server)
 
 
 if __name__ == "__main__":

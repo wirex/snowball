@@ -697,7 +697,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(sheet_rows, [])
 
     def test_telegram_gate_does_not_allow_session_or_full_status_messages(self):
-        source = load_server_runtime_source()
+        source = (Path(__file__).resolve().parents[1] / "telegram_notification_runtime.py").read_text(encoding="utf-8")
         start = source.index("def send_telegram_message(")
         gate_start = source.index("    if not (", start)
         gate_end = source.index("    # 11.30.02:", gate_start)
@@ -797,6 +797,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "send_telegram_message": lambda message, **kwargs: (
                 messages.append(message) or True
             ),
+            "log_to_sheet_col": lambda *_args, **kwargs: (
+                kwargs.get("on_complete", lambda *_a, **_k: None)(True) or True
+            ),
+            "COL_SUMM": 14,
             "log_event_keepalive": lambda *args, **kwargs: None,
             "log_to_file": lambda *args, **kwargs: None,
         }
@@ -807,7 +811,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         notice = installed["_market_regime_startup_direction_notice"]
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("[USA] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
+        self.assertIn("[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION]", messages[0])
+        self.assertIn("PATTERN DETECTION ENGINE", messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, set())
@@ -817,7 +822,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "VERTEX_DETECTION_V3",
+            "direction_source": "PATTERN_DETECT_V1",
             "composite_reference": {"score": -13.95, "confidence": 45.0},
             "usa_timing_5m_bucket": 401,
         }

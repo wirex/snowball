@@ -32,11 +32,14 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
 
     def test_balance_reads_are_cache_only_unless_manual_command_scope_is_active(self):
         balance = _function(ACCOUNT, "account_balance")
-        self.assertIn(
-            "if is_observation_mode() and not _manual_kis_access_active():",
-            balance,
+        guard_tokens = (
+            "is_observation_mode()",
+            "not _manual_kis_access_active()",
+            "not _readonly_kis_balance_access_active()",
         )
-        gate = balance.index("if is_observation_mode() and not _manual_kis_access_active():")
+        guard_positions = [balance.index(token) for token in guard_tokens]
+        self.assertEqual(guard_positions, sorted(guard_positions))
+        gate = guard_positions[0]
         cache_return = balance.index('BALANCE_CACHE.get("KOR", {})', gate)
         account_impl = balance.index("_account_balance_impl(mode=mode, force=force)")
         self.assertLess(gate, cache_return)
