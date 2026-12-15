@@ -1,3 +1,5 @@
+**12.15.10:** Keep the USA official score formula, ETF weights, 60/40 trend-momentum blend, ±10 thresholds, and 60% consensus gate unchanged. Add a file-log-only diagnostic with the exact score, points remaining to both thresholds, separate BULLISH/BEARISH consensus percentages, and the exact WAIT reason. Keep ETF data-source provenance in file logs only; remove it from the Telegram and TRADING shared status message.
+
 **12.15.09:** Restore the last official KOR/USA direction after a process restart. A separate display snapshot is sent as one identical message to Telegram and TRADING; column B restores BULLISH/BEARISH while column M remains WAIT until a fresh live evaluation. KOR still discards old pivot working sets, USA still rejects legacy Vertex/STR directions, and restored labels never trigger orders or change AUTO.
 
 **12.15.08:** Fix the TRADING publisher binding for the BUY/SELL/WAIT decision formatter. The worksheet's asynchronous writer now receives the shared helper in its rebound server namespace, so official direction rows can finish writing M (DECISION) instead of failing with a missing-name error. The canonical Telegram/TRADING message fan-out and all direction/order rules remain unchanged.
@@ -22,7 +24,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.15.09
+## Current production architecture — 12.15.10
 
 **Official direction sources:** KOR continues to use `VERTEX_DETECTION_V3` on completed KODEX 200 (069500) 1-minute bars. USA uses one official source only: `USA_ETF_SCORE_V1`, the existing six-ETF weighted forecast score. USA Vertex, STR/PROB, rapid strategy signals, and Market Regime ABCD cannot override that score or publish a competing official direction.
 
