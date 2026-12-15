@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.15.05"
+VERSION = "12.15.06"
 
 from server_runtime_binding import bind_server_function
 
@@ -786,6 +786,20 @@ def send_telegram_message(
         )
         return False
 
+def _sheet_direction_decision_value(direction, is_official_direction_row=False):
+    """Map the official direction to a worksheet action, not an order/fill status."""
+    if not is_official_direction_row:
+        return ""
+    normalized = str(direction or "").upper().strip()
+    if normalized == "BULLISH":
+        return "BUY"
+    if normalized == "BEARISH":
+        return "SELL"
+    if normalized in {"WAIT", "NEUTRAL"}:
+        return "WAIT"
+    return ""
+
+
 def log_to_all(column, log_msgs, trend_direction=None):
     """중요 로그를 파일과 Google Sheets에 기록한다.
 
@@ -1403,8 +1417,17 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 return strategy_match.group(1).upper()
             return "DECISION_ENGINE"
 
-        # Official direction rows identify the authority that actually produced the signal.
-        if is_direction_row:
+        # Direction and timing rows use the official engine selected for their market.
+        # Do not require the internal engine ID to be repeated in the human-readable
+        # Telegram title; the market's canonical source is authoritative.
+        if (
+            is_direction_row or is_market_timing_row
+            or is_start_direction_row or is_final_direction_row
+        ):
+            if _sheet_event_market_code == "USA":
+                return "USA_ETF_SCORE_V1"
+            if _sheet_event_market_code == "KOR":
+                return "VERTEX_DETECTION_V3"
             if (
                 re.search(r"\[\s*USA\b", text, flags=re.IGNORECASE)
                 and "USA_ETF_SCORE_V1" in upper
@@ -1415,10 +1438,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 and "VERTEX_DETECTION_V3" in upper
             ):
                 return "VERTEX_DETECTION_V3"
-            return "DECISION_ENGINE"
-
-        # Other start/final/timing notifications retain the shared display label.
-        if is_start_direction_row or is_final_direction_row or is_market_timing_row:
             return "DECISION_ENGINE"
 
         # 비방향 관찰 알림에 명시된 전용 관찰 라벨만 별도로 보존한다.
@@ -1713,12 +1732,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 new_row_data[9] = ""
                 new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
                 new_row_data[11] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
-                timing_decision = (
-                    "BUY" if event_trend_direction == "BULLISH"
-                    else "SELL" if event_trend_direction == "BEARISH"
-                    else ""
-                ) if is_market_timing_row else ""
-                new_row_data[12] = timing_decision
+                is_official_direction_row = bool(
+                    is_direction_row or is_market_timing_row
+                    or is_start_direction_row or is_final_direction_row
+                )
+                new_row_data[12] = _sheet_direction_decision_value(
+                    event_trend_direction,
+                    is_official_direction_row,
+                )
                 new_row_data[target_col_idx - 1] = str(log_msg)
 
                 sheet.insert_row(
