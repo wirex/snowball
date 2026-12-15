@@ -3045,6 +3045,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     message = (
         f"[{mode}] 🧭 [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 {title}\n"
         f"• 복원 표시 방향: {light}{direction}\n"
+        f"• 최종 매매신호: 🟡WAIT (재시작 후 새 데이터로 확인 전)\n"
         f"{direction_line}\n"
         + guidance
         + ("\n".join(detail_lines) + "\n" if detail_lines else "")
