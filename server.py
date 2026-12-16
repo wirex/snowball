@@ -6,7 +6,8 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.16.04
-# 12.16.04: Use rolling 120-minute bars across timezone midnight; prioritize latest confirmed pivot sequence over endpoint return.\n# 12.16.03: Preserve full same-session pattern lookback across restarts; require 100 bars and pivot-sequence agreement for 100m structure.
+# 12.16.04: Use rolling 120-minute bars across timezone midnight; prioritize latest confirmed pivot sequence over endpoint return.
+# 12.16.03: Preserve full same-session pattern lookback across restarts; require 100 bars and pivot-sequence agreement for 100m structure.
 # 12.16.02: Label KOR crash-warning score direction as reference-only, separate from official pattern direction.
 # 12.16.01: Unify KOR/USA official market direction on COMMON_PATTERN_ENGINE_V1; preserve existing order and risk gates.
 # 12.15.25: Promote SOXL PATTERN_DETECT_V1 to the official USA direction source; keep the six-ETF score as reference only.
