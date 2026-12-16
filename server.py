@@ -5897,7 +5897,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
         "OFFICIAL KOR/USA DIRECTION: COMMON_PATTERN_ENGINE_V1 on KODEX 200 (069500) / SOXL completed 1m bars plus completed 5m trend context. "
-        "Rapid move has first priority, followed by pivot/classic structure and 30m trend; 15m countertrend is diagnostic only. "
+        "Confirmed pivot structure and 30m trend lead; countertrend one-minute rapid moves are diagnostic only. "
         "USA six-ETF score is reference only and cannot override the common direction. "
         "Both markets use one official direction for status, worksheet and order routing. "
         "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
