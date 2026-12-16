@@ -10333,7 +10333,8 @@ def _usa_pattern_detect_v1_pivots(symbol, bars, now_value):
         "state": state, "direction": direction, "reason": reason,
         "inverse_pivot_highs": high_pair, "regular_pivot_lows": low_pair,
         "inverse_pivot_trend": high_trend, "regular_pivot_trend": low_trend,
-        "trend_bias": trend_bias, "window_change_pct": window_change_pct,\n        "window_return_bias": window_return_bias,
+        "trend_bias": trend_bias, "window_change_pct": window_change_pct,
+        "window_return_bias": window_return_bias,
         "latest_ts": parsed[-1]["timestamp"], "current_price": parsed[-1]["close"],
     }
 
