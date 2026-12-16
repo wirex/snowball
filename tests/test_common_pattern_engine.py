@@ -51,7 +51,7 @@ class CommonPatternEngineTests(unittest.TestCase):
         self.assertFalse(result["shadow_only"])
         self.assertFalse(result["broker_order_submitted"])
 
-    def test_rapid_move_has_priority_over_structure(self):
+    def test_rapid_move_has_priority_over_kor_structure(self):
         bars = make_bars()
         previous = bars[-1]["close"]
         stamp = bars[-1]["timestamp"] + 60.0
@@ -74,6 +74,28 @@ class CommonPatternEngineTests(unittest.TestCase):
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["event"])
+
+    def test_usa_countertrend_rapid_move_does_not_override_structure(self):
+        bars = make_bars(change_pct=-0.05)
+        stamp = bars[-1]["timestamp"] + 60.0
+        previous = bars[-1]["close"]
+        bars.append({
+            "timestamp": stamp,
+            "open": previous,
+            "high": previous * 1.012,
+            "low": previous * 0.999,
+            "close": previous * 1.011,
+            "volume": 12000.0,
+        })
+        result = evaluate_common_pattern(
+            "USA", bars, now_ts=stamp + 60.0,
+            state={"last_accepted_direction": "BEARISH", "last_signal_timestamp": stamp - 600.0},
+        )
+        self.assertEqual(result["rapid_move"]["direction"], "BULLISH")
+        self.assertEqual(result["selected_pattern"], "TREND_30M")
+        self.assertEqual(result["candidate_direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["event"])
 
     def test_rapid_move_can_decide_before_structural_warmup(self):
         bars = make_bars(count=4, change_pct=0.0)
