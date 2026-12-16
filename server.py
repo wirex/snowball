@@ -4288,9 +4288,6 @@ def _daily_single_trade_adopt_matching_account_holding(mode, state, direction, n
     direction = str(direction or "").upper().strip()
     if mode != "USA" or direction not in ("BULLISH", "BEARISH"):
         return False
-    # AUTO OFF skips automatic account reconciliation; this is not a KIS failure.
-    if is_observation_mode():
-        return False
     if not isinstance(state, dict) or bool(state.get("state_load_error")):
         return False
 
@@ -4397,9 +4394,6 @@ def _daily_single_trade_adopt_opposite_account_holding(mode, state, direction, n
     mode = str(mode or "").upper().strip()
     direction = str(direction or "").upper().strip()
     if mode != "USA" or direction not in ("BULLISH", "BEARISH"):
-        return False
-    # AUTO OFF disables background account reads and strategy position adoption.
-    if is_observation_mode():
         return False
     if not isinstance(state, dict) or bool(state.get("state_load_error")):
         return False
