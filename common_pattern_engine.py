@@ -435,7 +435,9 @@ def evaluate_common_pattern(
     ]
     structural.sort(key=lambda item: int(item.get("priority", 0)), reverse=True)
     structural_selected = structural[0] if structural else None
-    bias = str(pivot.get("trend_bias") or "WAIT")
+    bias = str(pivot.get("trend_bias") or "WAIT").upper()
+    if bias not in {"BULLISH", "BEARISH"}:
+        bias = str(slope.get("direction") or "WAIT").upper()
     if (
         structural_selected
         and bias in {"BULLISH", "BEARISH"}
