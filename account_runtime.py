@@ -621,27 +621,33 @@ def _account_adopt_startup_strategy_holding(mode, state, now_kst=None):
         return False
 
     ticker, actual_qty, info = present[0]
-    try:
-        manual_state = _manual_position_get_state() or {}
-        manual_tickers = {
-            str(item).upper().strip()
-            for item in ((manual_state.get("positions") or {}).keys())
-        }
-        protected_tickers = {
-            str(item).upper().strip()
-            for item in (MANUAL_PROTECTED_TICKERS or [])
-        }
-    except Exception as exc:
-        _block("MANUAL_STATE_UNVERIFIED", [ticker])
-        log_event_keepalive(
-            f"STARTUP_ACCOUNT_ADOPTION_MANUAL_STATE_{mode}",
-            f"⚠️ [STARTUP POSITION] [{mode}] 수동 보호 상태 확인 실패 — {ticker} 인수 보류: {exc}",
-            interval_sec=120,
-        )
-        return False
-    if ticker in manual_tickers or ticker in protected_tickers:
-        _block("ALREADY_MANUAL_MANAGED", [ticker])
-        return False
+    manual_tickers = set()
+    protected_tickers = set()
+    # USA /b holdings are reconciled by the same direction/three-minute
+    # transition policy as every other account holding. Keep KOR's legacy
+    # manual-protection behavior unchanged.
+    if mode != "USA":
+        try:
+            manual_state = _manual_position_get_state() or {}
+            manual_tickers = {
+                str(item).upper().strip()
+                for item in ((manual_state.get("positions") or {}).keys())
+            }
+            protected_tickers = {
+                str(item).upper().strip()
+                for item in (MANUAL_PROTECTED_TICKERS or [])
+            }
+        except Exception as exc:
+            _block("MANUAL_STATE_UNVERIFIED", [ticker])
+            log_event_keepalive(
+                f"STARTUP_ACCOUNT_ADOPTION_MANUAL_STATE_{mode}",
+                f"⚠️ [STARTUP POSITION] [{mode}] 수동 보호 상태 확인 실패 — {ticker} 인수 보류: {exc}",
+                interval_sec=120,
+            )
+            return False
+        if ticker in manual_tickers or ticker in protected_tickers:
+            _block("ALREADY_MANUAL_MANAGED", [ticker])
+            return False
 
     entry_price = _safe_float(
         info.get("avg_price") or info.get("pchs_avg_pric") or info.get("avg_buy_price"),
