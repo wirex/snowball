@@ -1,4 +1,4 @@
-"""Shared KOR/USA pattern engine (official direction engine, 12.16.03).
+"""Shared KOR/USA pattern engine (official direction engine, 12.16.05).
 
 This module is intentionally pure: it reads completed OHLC bars and returns
 a candidate plus coordinator state. It never calls a broker, mutates live
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.16.04"
+VERSION = "12.16.05"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {

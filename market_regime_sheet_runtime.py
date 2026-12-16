@@ -7,7 +7,7 @@ from threading import Lock, Thread
 from server_runtime_binding import bind_server_function
 from telegram_direction_light import format_direction_labels
 
-VERSION = "12.16.04"
+VERSION = "12.16.05"
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.

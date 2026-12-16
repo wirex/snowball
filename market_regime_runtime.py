@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.16.04"
+VERSION = "12.16.05"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -15,6 +15,10 @@ from common_pattern_engine import (
     ENGINE_ID as COMMON_PATTERN_ENGINE_ID,
     VERSION as COMMON_PATTERN_ENGINE_VERSION,
     evaluate_common_pattern,
+)
+from soxl_diagnostic_runtime import (
+    VERSION as SOXL_DIAGNOSTIC_VERSION,
+    observe_soxl_diagnostic,
 )
 from forecast_engine import MARKET_DIRECTION_INVERSE_ETF_KEYS
 from dual_market_routing import is_market_selected
@@ -9934,6 +9938,53 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "etf_score_reference_only": True,
     })
 
+    # Observer-only diagnostics: capture completed SOXL bars and compare the
+    # live official direction with each component and later realized price moves.
+    # This code has no path to the signal result, Telegram, worksheet, or broker.
+    try:
+        soxl_diagnostic = observe_soxl_diagnostic(
+            common_bars_1m,
+            common_evaluation,
+            result,
+            now_ts=now_kst.timestamp(),
+            log_dir=globals().get("LOG_DIR"),
+        )
+        write_reason = str(soxl_diagnostic.get("reason") or "")
+        if write_reason.startswith("DIAGNOSTIC_WRITE_ERROR"):
+            diagnostic_error_logger = globals().get("log_event_keepalive")
+            if callable(diagnostic_error_logger):
+                diagnostic_error_logger(
+                    "SOXL_DIAGNOSTIC_WRITE_ERROR",
+                    "⚠️ [SOXL AUTO DIAGNOSTICS] JSONL 기록 실패 — 공식 방향·주문 경로는 유지 "
+                    f"| {write_reason[:200]}",
+                    interval_sec=300,
+                )
+        if soxl_diagnostic.get("should_alert"):
+            diagnostic_logger = globals().get("log_to_file")
+            if callable(diagnostic_logger):
+                diagnostic_logger(
+                    "🧪 [SOXL AUTO DIAGNOSTICS] "
+                    f"version={SOXL_DIAGNOSTIC_VERSION} "
+                    f"| direction={result.get('direction')} "
+                    f"| pattern={common_evaluation.get('selected_pattern')} "
+                    f"| issues={soxl_diagnostic.get('alert_summary')} "
+                    f"| detail="
+                    + " | ".join(
+                        f"{item.get('code')}: {item.get('detail')}"
+                        for item in soxl_diagnostic.get("issues", [])
+                        if isinstance(item, dict)
+                    )[:900]
+                )
+    except Exception as diagnostic_exc:
+        diagnostic_error_logger = globals().get("log_event_keepalive")
+        if callable(diagnostic_error_logger):
+            diagnostic_error_logger(
+                "SOXL_DIAGNOSTIC_RUNTIME_ERROR",
+                "⚠️ [SOXL AUTO DIAGNOSTICS] 기록 오류 — 공식 방향·주문 경로는 유지 "
+                f"| {type(diagnostic_exc).__name__}: {str(diagnostic_exc)[:160]}",
+                interval_sec=300,
+            )
+
     publish_started = time.perf_counter()
     # Flash-crash is retained only as an independent new-entry/position guard;
     # it cannot override the single SOXL pattern direction.
@@ -10781,6 +10832,8 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("COMMON_PATTERN_ENGINE_ID", COMMON_PATTERN_ENGINE_ID)
     namespace.setdefault("COMMON_PATTERN_ENGINE_VERSION", COMMON_PATTERN_ENGINE_VERSION)
     namespace.setdefault("COMMON_PATTERN_PROCESS_START_TS", COMMON_PATTERN_PROCESS_START_TS)
+    namespace.setdefault("SOXL_DIAGNOSTIC_VERSION", SOXL_DIAGNOSTIC_VERSION)
+    namespace.setdefault("observe_soxl_diagnostic", observe_soxl_diagnostic)
     namespace.setdefault("evaluate_common_pattern", evaluate_common_pattern)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
