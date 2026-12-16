@@ -174,7 +174,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         str(item).upper().strip()
         for item in (MANUAL_PROTECTED_TICKERS or [])
     }
-    if ticker in manual_tickers or ticker in protected_tickers:
+    if (ticker in manual_tickers or ticker in protected_tickers) and not bool(position.get("account_adopted")):
         log_event_keepalive(
             f"DECISION_MANUAL_EXIT_BLOCK_{mode}_{ticker}",
             f"🔐 [추세 청산 차단] {ticker}는 수동 보호 대상",

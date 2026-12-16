@@ -553,7 +553,7 @@ def manual_position_guard_thread():
 
     log_to_file(
         "🛡️ [MANUAL POSITION GUARD] 시작 "
-        "| /b 전용 | AUTO ON에서만 KIS 잔고조회·손절/익절 주문 허용"
+        "| /b 전용 | AUTO ON에서 계좌 방향 대조에 인계 | USA 개별 익절/손절 청산 안 함"
     )
 
     while True:
@@ -672,6 +672,14 @@ def manual_position_guard_thread():
                         position["last_order_fill_price"] = float(fill.get("avg_fill_price", 0) or 0)
                         _manual_position_save_state(state)
                     # Accepted/uncertain SELL is not blindly duplicated; wait for zero balance.
+                    continue
+
+                if mode == "USA" and bool(LIVE_CONFIG.get("AUTO_ENABLED", False)):
+                    log_event_keepalive(
+                        f"MANUAL_POSITION_DIRECTION_MANAGED_{ticker}",
+                        f"ℹ️ [MANUAL POSITION] {ticker} USA AUTO ON — 익절/손절 개별 청산을 생략하고 계좌 방향 대조 및 3분 전환 정책에 맡깁니다.",
+                        interval_sec=300,
+                    )
                     continue
 
                 if avg_price <= 0:

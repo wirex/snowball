@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.16.06"
+VERSION = "12.16.07"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
@@ -429,22 +429,35 @@ def evaluate_common_pattern(
         short = _countertrend_15m(one, now_ts, profile)
     patterns = [rapid, classic, pivot, slope, short]
 
+    structural = [
+        item for item in (classic, pivot, slope)
+        if item.get("valid") and item.get("direction") in {"BULLISH", "BEARISH"}
+    ]
+    structural.sort(key=lambda item: int(item.get("priority", 0)), reverse=True)
+    structural_selected = structural[0] if structural else None
+    bias = str(pivot.get("trend_bias") or "WAIT").upper()
+    if bias not in {"BULLISH", "BEARISH"}:
+        bias = str(slope.get("direction") or "WAIT").upper()
+    if (
+        structural_selected
+        and bias in {"BULLISH", "BEARISH"}
+        and structural_selected["direction"] != bias
+    ):
+        structural_selected = (
+            dict(pivot) if pivot.get("direction") == bias else None
+        )
+
     selected = None
     if rapid.get("confirmed") and rapid.get("direction") in {"BULLISH", "BEARISH"}:
-        selected = dict(rapid)
+        rapid_direction = str(rapid.get("direction") or "WAIT").upper()
+        if market == "USA" and bias in {"BULLISH", "BEARISH"} and rapid_direction != bias:
+            # A one-minute countertrend shock is diagnostic only. It cannot
+            # reverse the confirmed multi-bar structure by itself.
+            selected = structural_selected
+        else:
+            selected = dict(rapid)
     else:
-        structural = [
-            item for item in (classic, pivot, slope)
-            if item.get("valid") and item.get("direction") in {"BULLISH", "BEARISH"}
-        ]
-        structural.sort(key=lambda item: int(item.get("priority", 0)), reverse=True)
-        selected = structural[0] if structural else None
-        bias = str(pivot.get("trend_bias") or "WAIT")
-        if selected and bias in {"BULLISH", "BEARISH"} and selected["direction"] != bias:
-            if pivot.get("direction") == bias:
-                selected = dict(pivot)
-            else:
-                selected = None
+        selected = structural_selected
 
     candidate = str((selected or {}).get("direction") or "WAIT").upper()
     candidate = candidate if candidate in {"BULLISH", "BEARISH"} else "WAIT"

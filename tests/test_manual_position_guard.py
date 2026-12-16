@@ -68,6 +68,8 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn('pending_side": "SELL_SUBMITTING"', SOURCE)
 
     def test_guard_runs_independently_and_global_stop_skips_manual_tickers(self):
+        self.assertIn('if mode == "USA" and bool(LIVE_CONFIG.get("AUTO_ENABLED", False)):', SOURCE)
+        self.assertIn('계좌 방향 대조 및 3분 전환 정책에 맡깁니다', SOURCE)
         self.assertIn('t_manual_guard.start()', SOURCE)
         self.assertIn('if ticker in _manual_guard_tickers:', SOURCE)
         self.assertIn('MANUAL_PROTECTED_TICKERS.add(ticker)', SOURCE)

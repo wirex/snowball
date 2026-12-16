@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.16.06
+# Version: 12.16.07
+# 12.16.07: USA account positions, including /b holdings, use direction reconciliation; countertrend 1m shocks do not override confirmed structure.
 # 12.16.06: Treat AUTO OFF balance-check skips as expected; do not run automatic KIS account checks or adoption.
 # 12.16.05: Add observer-only SOXL diagnostics with delayed 1/3/5/10-minute outcome tracking.
 # 12.16.04: Use rolling 120-minute bars across timezone midnight; prioritize latest confirmed pivot sequence over endpoint return.
@@ -224,7 +225,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.16.06"
+VERSION = "12.16.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4297,18 +4298,6 @@ def _daily_single_trade_adopt_matching_account_holding(mode, state, direction, n
         return False
 
     ticker = USA_LEV if direction == "BULLISH" else USA_INV
-    manual_state = _manual_position_get_state() or {}
-    manual_tickers = {
-        str(item).upper().strip()
-        for item in ((manual_state.get("positions") or {}).keys())
-    }
-    protected_tickers = {
-        str(item).upper().strip()
-        for item in (MANUAL_PROTECTED_TICKERS or [])
-    }
-    if ticker in manual_tickers or ticker in protected_tickers:
-        return False
-
     holdings = _decision_engine_market_holdings("USA")
     if holdings is None:
         log_event_keepalive(
@@ -4406,23 +4395,6 @@ def _daily_single_trade_adopt_opposite_account_holding(mode, state, direction, n
     target_ticker = USA_LEV if direction == "BULLISH" else USA_INV
     opposite_ticker = USA_INV if direction == "BULLISH" else USA_LEV
     opposite_direction = "BEARISH" if opposite_ticker == USA_INV else "BULLISH"
-
-    manual_state = _manual_position_get_state() or {}
-    manual_tickers = {
-        str(item).upper().strip()
-        for item in ((manual_state.get("positions") or {}).keys())
-    }
-    protected_tickers = {
-        str(item).upper().strip()
-        for item in (MANUAL_PROTECTED_TICKERS or [])
-    }
-    if opposite_ticker in manual_tickers or opposite_ticker in protected_tickers:
-        log_event_keepalive(
-            f"DAILY_SINGLE_TRADE_OPPOSITE_MANUAL_BLOCK_{opposite_ticker}",
-            f"🔐 [DECISION ENGINE] AUTO 반전 청산 보류 | {opposite_ticker}는 수동 보호 대상",
-            interval_sec=120,
-        )
-        return False
 
     holdings = _decision_engine_market_holdings("USA")
     if holdings is None:
@@ -5925,7 +5897,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
         "OFFICIAL KOR/USA DIRECTION: COMMON_PATTERN_ENGINE_V1 on KODEX 200 (069500) / SOXL completed 1m bars plus completed 5m trend context. "
-        "Rapid move has first priority, followed by pivot/classic structure and 30m trend; 15m countertrend is diagnostic only. "
+        "Confirmed pivot structure and 30m trend lead; countertrend one-minute rapid moves are diagnostic only. "
         "USA six-ETF score is reference only and cannot override the common direction. "
         "Both markets use one official direction for status, worksheet and order routing. "
         "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "

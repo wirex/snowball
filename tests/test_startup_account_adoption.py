@@ -104,11 +104,15 @@ class StartupAccountAdoptionTests(unittest.TestCase):
         self.assertIsNone(self.state["positions"]["USA"])
         self.assertEqual(self.namespace["LIVE_CONFIG"]["_ACCOUNT_ADOPTION_BLOCKS"]["USA"]["reason"], "LONG_AND_INVERSE_BOTH_HELD")
 
-    def test_manual_tracked_holding_is_not_taken_over_by_strategy(self):
+    def test_manual_tracked_usa_holding_is_reconciled_by_strategy_direction(self):
         self.manual_state["positions"]["SOXL"] = {"mode": "USA", "qty": 7}
-        self.assertFalse(self.namespace["_account_adopt_startup_strategy_holding"]("USA", self.state, self.now))
-        self.assertIsNone(self.state["positions"]["USA"])
-        self.assertEqual(self.namespace["LIVE_CONFIG"]["_ACCOUNT_ADOPTION_BLOCKS"]["USA"]["reason"], "ALREADY_MANUAL_MANAGED")
+        self.namespace["MANUAL_PROTECTED_TICKERS"].add("SOXL")
+        self.assertTrue(self.namespace["_account_adopt_startup_strategy_holding"]("USA", self.state, self.now))
+        position = self.state["positions"]["USA"]
+        self.assertEqual(position["ticker"], "SOXL")
+        self.assertEqual(position["qty"], 7)
+        self.assertTrue(position["account_adopted"])
+        self.assertNotIn("USA", self.namespace["LIVE_CONFIG"].get("_ACCOUNT_ADOPTION_BLOCKS", {}))
 
     def test_missing_average_cost_does_not_create_a_fictitious_entry_price(self):
         self.holdings["USA"]["SOXL"]["avg_price"] = 0
