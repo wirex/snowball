@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.16.05
+# Version: 12.16.06
+# 12.16.06: Treat AUTO OFF balance-check skips as expected; do not run automatic KIS account checks or adoption.
 # 12.16.05: Add observer-only SOXL diagnostics with delayed 1/3/5/10-minute outcome tracking.
 # 12.16.04: Use rolling 120-minute bars across timezone midnight; prioritize latest confirmed pivot sequence over endpoint return.
 # 12.16.03: Preserve full same-session pattern lookback across restarts; require 100 bars and pivot-sequence agreement for 100m structure.
@@ -4287,6 +4288,9 @@ def _daily_single_trade_adopt_matching_account_holding(mode, state, direction, n
     direction = str(direction or "").upper().strip()
     if mode != "USA" or direction not in ("BULLISH", "BEARISH"):
         return False
+    # AUTO OFF skips automatic account reconciliation; this is not a KIS failure.
+    if is_observation_mode():
+        return False
     if not isinstance(state, dict) or bool(state.get("state_load_error")):
         return False
 
@@ -4394,7 +4398,9 @@ def _daily_single_trade_adopt_opposite_account_holding(mode, state, direction, n
     direction = str(direction or "").upper().strip()
     if mode != "USA" or direction not in ("BULLISH", "BEARISH"):
         return False
-    # Account adoption is read-only reconciliation and must continue in AUTO OFF.
+    # AUTO OFF disables background account reads and strategy position adoption.
+    if is_observation_mode():
+        return False
     if not isinstance(state, dict) or bool(state.get("state_load_error")):
         return False
 
@@ -5457,6 +5463,13 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     ticker = str(ticker or "").upper().strip()
     direction = str(direction or "").upper().strip()
     if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH") or not signal_key:
+        return False
+    if is_observation_mode():
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_AUTO_OFF_SKIP_{mode}",
+            f"ℹ️ [DAILY SINGLE TRADE] {mode} AUTO OFF — KIS 잔고조회·자동매수 사전검증 생략 (신호 관찰만)",
+            interval_sec=300,
+        )
         return False
     if BUY_DISABLED or TRADING_SHUTDOWN_TODAY or STOP_LOSS_IN_PROGRESS:
         log_event_keepalive(
