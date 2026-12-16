@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.16.01
+# Version: 12.16.03
+# 12.16.03: Preserve full same-session pattern lookback across restarts; require 100 bars and pivot-sequence agreement for 100m structure.
+# 12.16.02: Label KOR crash-warning score direction as reference-only, separate from official pattern direction.
 # 12.16.01: Unify KOR/USA official market direction on COMMON_PATTERN_ENGINE_V1; preserve existing order and risk gates.
 # 12.15.25: Promote SOXL PATTERN_DETECT_V1 to the official USA direction source; keep the six-ETF score as reference only.
 # 12.15.11: Normalize emoji-decorated direction labels before writing exact WAIT reasons to file logs.
@@ -219,7 +221,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.16.01"
+VERSION = "12.16.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
