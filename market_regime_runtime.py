@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.16.06"
+VERSION = "12.16.07"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -10735,9 +10735,7 @@ def usa_30m_pattern_filter_thread():
                 result = results[symbol]
                 classic = next((item for item in result.get("patterns", []) if isinstance(item, dict) and item.get("pattern_id") == "USA_CLASSIC_30M_V1"), {})
                 is_hs = str(classic.get("formation") or "").upper() in {"HEAD_AND_SHOULDERS", "INVERSE_HEAD_AND_SHOULDERS"}
-                if is_hs:
-                    detail = classic.get("reason") or "헤드앤숄더 목선 확인 대기"
-                elif result.get("low") is None:
+                if result.get("low") is None:
                     detail = result.get("reason") or "자료 부족"
                 else:
                     detail = (
@@ -10748,6 +10746,10 @@ def usa_30m_pattern_filter_thread():
                         f"{result['reason']}"
                     )
                 lines.append(f"• {symbol}: {labels.get(result['state'], result['state'])} — {detail}")
+                if is_hs:
+                    hs_direction = "상승형" if str(classic.get("formation") or "").upper() == "INVERSE_HEAD_AND_SHOULDERS" else "하락형"
+                    hs_detail = classic.get("reason") or "목선 확인 대기"
+                    lines.append(f"  - 고전 패턴 참고({hs_direction}): {hs_detail}")
                 rapid_event = result.get("rapid_move") if isinstance(result.get("rapid_move"), dict) else {}
                 rapid_direction = str(rapid_event.get("direction") or "WAIT").upper()
                 selected_direction = str(result.get("direction") or "WAIT").upper()
