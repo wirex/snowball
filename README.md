@@ -28,11 +28,11 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.16.01
+## Current production architecture — 12.16.03
 
 **Official direction source:** KOR and USA both use `COMMON_PATTERN_ENGINE_V1`. KOR reads completed KODEX 200 (069500) 1-minute candles; USA reads completed SOXL 1-minute candles and completed 5-minute context. The shared engine evaluates 1m/2m/3m rapid moves first, then pivot structure and classic patterns, then 30-minute trend. The 15-minute countertrend observer is diagnostic-only. Market profiles keep separate reversal, direction-change, and timing thresholds.
 
-**Direction controller:** Both markets use the same controller semantics: one canonical BULLISH/BEARISH/WAIT direction, no repeated same-side event, opposite-side alternation, duplicate suppression, and minimum signal spacing. A fresh process discards pre-start pivot bars and rebuilds structure from newly completed candles. Only the last accepted direction/controller watermark is retained; broker holdings and pending orders remain under the existing account-state owners.
+**Direction controller:** Both markets use the same controller semantics: one canonical BULLISH/BEARISH/WAIT direction, no repeated same-side event, opposite-side alternation, duplicate suppression, and minimum signal spacing. A fresh process retains completed bars from the current session for rolling pattern analysis, while signal freshness still requires a recent completed candle. Only the last accepted direction/controller watermark is retained; broker holdings and pending orders remain under the existing account-state owners.
 
 **USA reference scoring:** The six-ETF score remains available as supporting context with SOXX 40%, VIXY 25%, QQQ 20%, USO 5%, IEF 5%, and UUP 5%. Each ETF retains the completed-bar trend 60% + confirmed 1-minute/5-minute/15-minute momentum 40% blend. This reference score and consensus cannot override COMMON_PATTERN_ENGINE_V1 or authorize a competing trade signal. Missing VIXY reference data is handled as a missing/partial input rather than a runtime exception.
 

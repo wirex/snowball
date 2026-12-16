@@ -43,11 +43,11 @@ class CommonPatternOfficialDirectionTests(unittest.TestCase):
     def test_core_runtime_versions_match_executable_release(self):
         self.assertEqual(
             {DECISION_VERSION, FORECAST_VERSION, REGIME_VERSION, COMMON_VERSION},
-            {"12.16.01"},
+            {"12.16.03"},
         )
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.16.01"', server)
-        self.assertIn("# Version: 12.16.01", server)
+        self.assertIn('VERSION = "12.16.03"', server)
+        self.assertIn("# Version: 12.16.03", server)
         self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
         self.assertEqual(PROFILES["KOR"]["symbol"], "069500")
         self.assertEqual(PROFILES["USA"]["symbol"], "SOXL")
