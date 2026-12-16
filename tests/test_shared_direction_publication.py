@@ -131,11 +131,12 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "market_regime_sheet_runtime.py",
             "telegram_notification_runtime.py",
             "common_pattern_engine.py",
+            "soxl_diagnostic_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.16.04"', source, path)
+            self.assertIn('VERSION = "12.16.05"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.16.04", server)
+        self.assertIn("# Version: 12.16.05", server)
 
 
 if __name__ == "__main__":

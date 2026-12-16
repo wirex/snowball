@@ -1,3 +1,5 @@
+**12.16.05:** Add SOXL_DIAGNOSTIC_V1 as an observer-only diagnostics stream. Each new completed SOXL 1-minute bar records the actual price, recent returns, HH/HL/LH/LL structure, RAPID/CLASSIC/PIVOT/TREND_30M/COUNTERTREND_15M component states, final official direction, data freshness, and detected conflicts to a daily JSONL file under logs/diagnostics/. Each directional snapshot is subsequently labeled against realized 1/3/5/10-minute forward returns. Diagnostic issue summaries are written to server.log only; no Telegram or worksheet additions, no signal/threshold changes, and no broker/order calls. Findings require an explicit user instruction before strategy-source modifications.
+
 **12.15.25:** Promote `PATTERN_DETECT_V1` on SOXL to the sole official USA direction source. The detector uses confirmed SOXL structure/pattern state and rapid-move evidence; the six-ETF score remains reference-only and cannot overwrite the official direction or authorize a competing order. KOR continues to use `VERTEX_DETECTION_V3` on completed KODEX 200 1-minute bars. Keep one canonical BULLISH/BEARISH/WAIT result for status, Telegram, TRADING, and order routing. Guard missing VIXY reference input so it produces a partial/missing diagnostic rather than a `NoneType` exception.
 
 **12.15.11:** Normalize emoji-decorated direction values such as `🟡WAIT` before writing the file-log score diagnostic, so WAIT is not mistaken for a non-WAIT direction. This is a diagnostic formatting correction only; USA score inputs, ETF weights, trend/momentum blend, ±10 thresholds, 60% consensus gate, and order routing remain unchanged.
@@ -28,7 +30,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.16.04
+## Current production architecture — 12.16.05
 
 **Official direction source:** KOR and USA both use `COMMON_PATTERN_ENGINE_V1`. KOR reads completed KODEX 200 (069500) 1-minute candles; USA reads completed SOXL 1-minute candles and completed 5-minute context. The shared engine evaluates 1m/2m/3m rapid moves first, then pivot structure and classic patterns, then 30-minute trend. The 15-minute countertrend observer is diagnostic-only. Market profiles keep separate reversal, direction-change, and timing thresholds.
 
