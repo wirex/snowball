@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.16.03"
+VERSION = "12.16.04"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -4695,7 +4695,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 def _market_regime_common_pattern_snapshot(
     mode, bars_1m, bars_5m=None, now_kst=None
 ):
-    """Evaluate the shared official pattern engine using only post-start completed bars."""
+    """Evaluate the shared engine on recent completed bars in a rolling 120-minute window."""
     from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
     from zoneinfo import ZoneInfo as _ZoneInfo
     mode = str(mode or "").upper().strip()
@@ -4795,6 +4795,8 @@ def _market_regime_common_pattern_snapshot(
 
     session_zone = kst_zone if mode == "KOR" else _ZoneInfo("America/New_York")
 
+    rolling_lookback_seconds = 120.0 * 60.0
+
     def _fresh_completed(rows, interval_seconds):
         selected = {}
         for row in rows if isinstance(rows, list) else []:
@@ -4805,17 +4807,12 @@ def _market_regime_common_pattern_snapshot(
                 close = float(row.get("close") or 0.0)
             except (TypeError, ValueError, OverflowError):
                 continue
-            # Keep the full current-session lookback across a process restart.
-            # Only completed bars from this market session are eligible; the
-            # common engine separately rejects a stale latest bar.
-            try:
-                bar_session = _datetime.fromtimestamp(stamp, session_zone).strftime("%Y%m%d")
-            except (OverflowError, OSError, ValueError):
-                continue
+            # Use elapsed time rather than calendar date: USA KIS sessions can
+            # cross both KST and New York midnight without a trading-session break.
             if (
                 stamp <= 0.0
                 or close <= 0.0
-                or bar_session != session_date
+                or stamp < now_ts - rolling_lookback_seconds
                 or stamp + interval_seconds > now_ts
             ):
                 continue
@@ -10289,7 +10286,8 @@ def _usa_pattern_detect_v1_pivots(symbol, bars, now_value):
     def _pivot_sequence_trend(points):
         if len(points) < 3:
             return None
-        prices = [point["price"] for point in points]
+        # Judge the latest three confirmed swings so an older rally cannot mask a current turn.
+        prices = [point["price"] for point in points[-3:]]
         changes = [right_price - left_price for left_price, right_price in zip(prices, prices[1:])]
         rising = sum(change > 0 for change in changes)
         falling = sum(change < 0 for change in changes)
@@ -10303,32 +10301,40 @@ def _usa_pattern_detect_v1_pivots(symbol, bars, now_value):
     high_trend = _pivot_sequence_trend(highs)
     low_trend = _pivot_sequence_trend(lows)
     window_change_pct = (window[-1]["close"] / window[0]["close"] - 1.0) * 100.0
-    trend_bias = "WAIT"
-    if window_change_pct <= -0.40:
-        trend_bias = "BEARISH"
-    elif window_change_pct >= 0.40:
+    window_return_bias = (
+        "BULLISH" if window_change_pct >= 0.40
+        else "BEARISH" if window_change_pct <= -0.40
+        else "WAIT"
+    )
+    if high_trend == "UP" and low_trend == "UP":
         trend_bias = "BULLISH"
-    if trend_bias == "BULLISH":
         state, direction = "UP", "BULLISH"
-        reason = f"좌측부터 100분 순서형 추세 상승 ({window_change_pct:+.2f}%; 중간 하락은 추세 전환으로 보지 않음)"
-    elif trend_bias == "BEARISH":
-        state, direction = "DOWN", "BEARISH"
-        reason = f"좌측부터 100분 순서형 추세 하락 ({window_change_pct:+.2f}%; 중간 반등은 추세 전환으로 보지 않음)"
-    elif high_trend == "UP" and low_trend == "UP":
-        state, direction = "UP", "BULLISH"
-        reason = "역피봇 고점 상승 + 정피봇 저점 상승 (고점·저점 동반 상승)"
+        reason = (
+            f"최근 확정 고점·저점 순서 상승 "
+            f"(최근 100분 순변화 {window_change_pct:+.2f}%; 중간 하락은 구조 전환 전까지 무시)"
+        )
     elif high_trend == "DOWN" and low_trend == "DOWN":
+        trend_bias = "BEARISH"
         state, direction = "DOWN", "BEARISH"
-        reason = "역피봇 고점 하락 + 정피봇 저점 하락 (고점·저점 동반 하락)"
+        reason = (
+            f"최근 확정 고점·저점 순서 하락 "
+            f"(최근 100분 순변화 {window_change_pct:+.2f}%; 중간 반등은 구조 전환 전까지 무시)"
+        )
     else:
+        trend_bias = "WAIT"
         state, direction = "NEUTRAL", "WAIT"
-        reason = f"피봇 구조 미확정/엇갈림 (역피봇 고점={high_trend or '대기'}, 정피봇 저점={low_trend or '대기'})"
+        reason = (
+            f"최근 확정 피봇 구조 미합의 "
+            f"(고점={high_trend or '대기'}, 저점={low_trend or '대기'}; "
+            f"100분 순변화={window_change_pct:+.2f}% 참고={window_return_bias})"
+        )
     return {
         "pattern_id": "USA_PIVOT_STRUCTURE_V1", "valid": True,
         "state": state, "direction": direction, "reason": reason,
         "inverse_pivot_highs": high_pair, "regular_pivot_lows": low_pair,
         "inverse_pivot_trend": high_trend, "regular_pivot_trend": low_trend,
         "trend_bias": trend_bias, "window_change_pct": window_change_pct,
+        "window_return_bias": window_return_bias,
         "latest_ts": parsed[-1]["timestamp"], "current_price": parsed[-1]["close"],
     }
 
