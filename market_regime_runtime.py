@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.16.01"
+VERSION = "12.16.03"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -4793,6 +4793,8 @@ def _market_regime_common_pattern_snapshot(
         market_state[state_start_key] = process_start_ts
         market_state[cutoff_key] = fresh_bar_start
 
+    session_zone = kst_zone if mode == "KOR" else _ZoneInfo("America/New_York")
+
     def _fresh_completed(rows, interval_seconds):
         selected = {}
         for row in rows if isinstance(rows, list) else []:
@@ -4803,10 +4805,17 @@ def _market_regime_common_pattern_snapshot(
                 close = float(row.get("close") or 0.0)
             except (TypeError, ValueError, OverflowError):
                 continue
+            # Keep the full current-session lookback across a process restart.
+            # Only completed bars from this market session are eligible; the
+            # common engine separately rejects a stale latest bar.
+            try:
+                bar_session = _datetime.fromtimestamp(stamp, session_zone).strftime("%Y%m%d")
+            except (OverflowError, OSError, ValueError):
+                continue
             if (
-                stamp < fresh_bar_start
-                or stamp <= 0.0
+                stamp <= 0.0
                 or close <= 0.0
+                or bar_session != session_date
                 or stamp + interval_seconds > now_ts
             ):
                 continue
