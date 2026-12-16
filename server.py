@@ -224,7 +224,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.16.05"
+VERSION = "12.16.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
