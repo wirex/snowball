@@ -448,7 +448,7 @@ def evaluate_common_pattern(
     selected = None
     if rapid.get("confirmed") and rapid.get("direction") in {"BULLISH", "BEARISH"}:
         rapid_direction = str(rapid.get("direction") or "WAIT").upper()
-        if bias in {"BULLISH", "BEARISH"} and rapid_direction != bias:
+        if market == "USA" and bias in {"BULLISH", "BEARISH"} and rapid_direction != bias:
             # A one-minute countertrend shock is diagnostic only. It cannot
             # reverse the confirmed multi-bar structure by itself.
             selected = structural_selected
