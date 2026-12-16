@@ -1,3 +1,5 @@
+**12.16.07:** USA account holdings, including `/b` holdings, follow direction reconciliation: keep same-direction positions and wait through the configured three-minute mismatch grace before selling. The independent USA `/b` price stop/take-profit guard is suppressed while AUTO is on. Countertrend one-minute rapid moves cannot override a confirmed structural bias. Inverse head-and-shoulders diagnostics are reported separately from the broader trend.
+
 **12.16.06:** When AUTO is OFF, automatic account adoption and entry preflight skip KIS balance reads and log an explicit observation-only skip instead of a balance failure. Explicit `/balance` remains read-only; KIS order gates and the SOXL diagnostics stream are unchanged.
 
 **12.16.05:** Add SOXL_DIAGNOSTIC_V1 as an observer-only diagnostics stream. Each new completed SOXL 1-minute bar records the actual price, recent returns, HH/HL/LH/LL structure, RAPID/CLASSIC/PIVOT/TREND_30M/COUNTERTREND_15M component states, final official direction, data freshness, and detected conflicts to a daily JSONL file under logs/diagnostics/. Each directional snapshot is subsequently labeled against realized 1/3/5/10-minute forward returns. Diagnostic issue summaries are written to server.log only; no Telegram or worksheet additions, no signal/threshold changes, and no broker/order calls. Findings require an explicit user instruction before strategy-source modifications.
@@ -32,7 +34,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.16.06
+## Current production architecture — 12.16.07
 
 **Official direction source:** KOR and USA both use `COMMON_PATTERN_ENGINE_V1`. KOR reads completed KODEX 200 (069500) 1-minute candles; USA reads completed SOXL 1-minute candles and completed 5-minute context. The shared engine evaluates 1m/2m/3m rapid moves first, then pivot structure and classic patterns, then 30-minute trend. The 15-minute countertrend observer is diagnostic-only. Market profiles keep separate reversal, direction-change, and timing thresholds.
 
