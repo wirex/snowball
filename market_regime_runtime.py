@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.16.07"
+VERSION = "12.17.02"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -1408,6 +1408,9 @@ def _market_regime_status_message(
         selected = str(common.get("selected_pattern") or "NO_TRADE")
         candidate = str(common.get("candidate_direction") or "WAIT").upper()
         event = bool(common.get("event"))
+        trade_cycle_event = bool(common.get("trade_cycle_event"))
+        trade_cycle_kind = str(common.get("trade_cycle_kind") or "").upper()
+        trade_cycle_slot = common.get("trade_cycle_slot")
         direction_light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
         if direction == "WAIT":
             target = "WAIT"
@@ -1416,10 +1419,11 @@ def _market_regime_status_message(
         else:
             target = "SOXL BUY" if direction == "BULLISH" else "SOXS BUY"
         price = _safe_float(common.get("current_price"), None)
+        price_interval = "10분봉" if mode == "USA" else "1분봉"
         price_line = (
-            f"• 기준 종목: {common.get('symbol')} | 최신 완료 1분봉 종가={price:,.2f}"
+            f"• 기준 종목: {common.get('symbol')} | 최신 완료 {price_interval} 종가={price:,.2f}"
             if price is not None
-            else f"• 기준 종목: {common.get('symbol')} | 완료 1분봉 가격 대기"
+            else f"• 기준 종목: {common.get('symbol')} | 완료 {price_interval} 가격 대기"
         )
         pattern_line = " | ".join(
             f"{item.get('pattern_id')}={item.get('direction', 'WAIT')}"
@@ -1430,17 +1434,39 @@ def _market_regime_status_message(
             f"• 급등락: {rapid.get('direction')} | {rapid.get('reason') or '급등락 기준 미도달'}"
             if rapid else "• 급등락: 자료 대기"
         )
-        event_line = (
-            f"• 신규 방향 이벤트: 확정 {candidate} — 중간 제어기 통과"
-            if event else
-            f"• 신규 방향 이벤트: 없음 | 후보={candidate} | 제어={common.get('coordinator_status') or 'WAIT'}"
-        )
+        if mode == "KOR" and trade_cycle_event:
+            if trade_cycle_kind == "RAPID_EXTRA":
+                cycle_label = "급등락 추가 매매 1회"
+            else:
+                cycle_label = {
+                    1: "장초반 정규 매매 1/3",
+                    2: "11:30 정규 매매 2/3",
+                    3: "14:30 정규 매매 3/3",
+                }.get(trade_cycle_slot, "정규 매매 사이클")
+            event_line = (
+                f"• 매매 사이클: {cycle_label} | {candidate} "
+                "— 기존 보유 매도 → KIS 잔고 0주 확인 → 재매수"
+            )
+        elif event:
+            event_line = f"• 신규 방향 이벤트: 확정 {candidate} — 중간 제어기 통과"
+        else:
+            event_line = (
+                f"• 신규 방향 이벤트: 없음 | 후보={candidate} "
+                f"| 제어={common.get('coordinator_status') or 'WAIT'}"
+            )
         lines = [
             f"{direction_light} [{mode}] [DIRECTION] [{COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction}",
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
-            f"• 선택 패턴: {selected} | 1분봉={common.get('fresh_1m_bar_count', common.get('bar_count', 0))}개 | 추세 편향={common.get('trend_bias') or 'WAIT'}",
+            f"• 선택 패턴: {selected} | {('완료 10분봉=' + str(common.get('completed_10m_bars') or 0) + '개') if mode == 'USA' else ('1분봉=' + str(common.get('fresh_1m_bar_count', common.get('bar_count', 0))) + '개')} | 추세 편향={common.get('trend_bias') or 'WAIT'}",
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
+            *([
+                f"• 방향 안정화: 반대 완료 10분봉 {common.get('pending_confirmation_count', 0)}/2 확인 | 당일 변경 {common.get('daily_direction_change_count', 0)}/2회"
+                + (" + 정규장 급반등 예외 사용" if common.get("exception_flip_used") else " | 정규장 급반등 시 추가 1회 가능")
+            ] if mode == "USA" else [
+                f"• 방향 변경 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회)"
+                + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
+            ]),
             event_line,
             f"• 세부 검출: {pattern_line}",
             rapid_line,
@@ -3721,6 +3747,17 @@ def _market_regime_try_buy(
     """Submit a BUY only after mode-specific final entry authorization."""
     if direction not in ("BULLISH", "BEARISH"):
         return False
+    mode = str(mode or "").upper().strip()
+    if mode == "KOR":
+        cycle_kind = str(market_state.get("kor_pending_cycle_kind") or "NORMAL_SLOT").upper()
+        normal_used = int(_safe_float(market_state.get("kor_normal_cycles_started"), 0) or 0)
+        rapid_used = int(_safe_float(market_state.get("kor_rapid_cycles_started"), 0) or 0)
+        if cycle_kind == "RAPID_EXTRA" and rapid_used >= 1:
+            log_event_keepalive("KOR_RAPID_CYCLE_LIMIT", "🛡️ [KOR] 급등락 추가 매매 1회 한도 사용 — 추가 주문 차단", interval_sec=300)
+            return False
+        if cycle_kind != "RAPID_EXTRA" and normal_used >= 3:
+            log_event_keepalive("KOR_NORMAL_CYCLE_LIMIT", "🛡️ [KOR] 정규 매매 3회 한도 사용 — 추가 주문 차단", interval_sec=300)
+            return False
     if str(mode or "").upper().strip() == "USA":
         context = market_state.get("usa_active_entry_context")
         context = context if isinstance(context, dict) else {}
@@ -3813,6 +3850,27 @@ def _market_regime_try_buy(
     accepted_or_pending = bool(submitted or isinstance(position, dict) or isinstance(pending, dict))
     if accepted_or_pending:
         market_state["last_trade_direction"] = direction
+        if mode == "KOR":
+            cycle_kind = str(market_state.get("kor_pending_cycle_kind") or "NORMAL_SLOT").upper()
+            counted_key = str(market_state.get("kor_last_counted_cycle_key") or "")
+            if counted_key != str(signal_key):
+                if cycle_kind == "RAPID_EXTRA":
+                    market_state["kor_rapid_cycles_started"] = int(_safe_float(market_state.get("kor_rapid_cycles_started"), 0) or 0) + 1
+                else:
+                    market_state["kor_normal_cycles_started"] = int(_safe_float(market_state.get("kor_normal_cycles_started"), 0) or 0) + 1
+                market_state["kor_last_counted_cycle_key"] = str(signal_key)
+            market_state["kor_pending_cycle_kind"] = ""
+            market_state["kor_pending_cycle_signal_key"] = ""
+            market_state["kor_pending_cycle_reason"] = ""
+            cycle_logger = globals().get("log_to_file")
+            if callable(cycle_logger):
+                cycle_logger(
+                    "✅ [KOR TRADE CYCLE] BUY 접수/대기 확인 "
+                    f"| kind={cycle_kind} | direction={direction} | "
+                    f"정규={int(_safe_float(market_state.get('kor_normal_cycles_started'), 0) or 0)}/3 "
+                    f"| 급등락 추가={int(_safe_float(market_state.get('kor_rapid_cycles_started'), 0) or 0)}/1 "
+                    f"| signal={signal_key}"
+                )
         if str(mode or "").upper().strip() == "USA":
             context = market_state.get("usa_active_entry_context") or {}
             usa_state = usa_record_entry_pending(
@@ -4180,6 +4238,23 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     market_state = _market_regime_market_state(mode, session_date)
     if market_state is None:
         return False
+
+    def _discard_unexecuted_kor_cycle_when_auto_off():
+        if mode != "KOR" or not bool(globals().get("OBSERVATION_MODE", False)):
+            return False
+        market_state["kor_pending_cycle_kind"] = ""
+        market_state["kor_pending_cycle_signal_key"] = ""
+        market_state["kor_pending_cycle_reason"] = ""
+        market_state["pending_flip_direction"] = ""
+        market_state["pending_flip_reason"] = ""
+        _market_regime_state_save()
+        log_event_keepalive(
+            "KOR_TRADE_CYCLE_AUTO_OFF_DISCARDED",
+            "ℹ️ [KOR TRADE CYCLE] AUTO OFF — 미실행 매매 사이클 폐기, AUTO ON 후 과거 신호 재생 금지",
+            interval_sec=300,
+        )
+        return True
+
     if mode == "KOR" and str(result.get("direction_source") or "").upper() == MARKET_REGIME_ABCD_ID:
         # Retire the previous Vertex-era KOR flash-flip latch. ABCD D now owns
         # rapid/sideways no-entry decisions; stale legacy latches must not
@@ -4285,6 +4360,16 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     )
     structure_immediate = bool(
         event_driven_direction and result.get("structure_confirmed")
+    )
+
+    # A scheduled KOR cycle survives the SELL/reconciliation boundary. It is
+    # consumed only by the corresponding accepted BUY or explicitly discarded
+    # when AUTO is OFF; it never needs a second event from the already-used slot.
+    kor_cycle_pending = bool(
+        mode == "KOR"
+        and str(market_state.get("kor_pending_cycle_signal_key") or "").strip()
+        and str(market_state.get("kor_pending_cycle_kind") or "").upper()
+            in {"NORMAL_SLOT", "RAPID_EXTRA"}
     )
 
     # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
@@ -4395,9 +4480,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
-        if event_driven_direction and not structure_immediate:
-            # A completed SELL/CASH_WAIT does not turn a persistent Vertex
-            # direction into a new BUY. Wait for a later accepted pivot/rapid event.
+        if event_driven_direction and not structure_immediate and not kor_cycle_pending:
+            # USA and ordinary KOR direction changes still require a fresh accepted
+            # event. A persisted KOR scheduled cycle is the exception: its SELL
+            # already consumed the slot, so the reconciled-flat BUY must resume.
             _market_regime_state_save()
             return False
 
@@ -4417,8 +4503,16 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return True
-        signal_key = f"{mode}:{session_date}:REGIME_FLIP:{source_key}:{pending_flip}"
-        reason = str(market_state.get("pending_flip_reason") or result.get("reason") or "종합 시장점수 반전")
+        if kor_cycle_pending and _discard_unexecuted_kor_cycle_when_auto_off():
+            return False
+        signal_key = (
+            str(market_state.get("kor_pending_cycle_signal_key") or "").strip()
+            if kor_cycle_pending else ""
+        ) or f"{mode}:{session_date}:REGIME_FLIP:{source_key}:{pending_flip}"
+        reason = (
+            str(market_state.get("kor_pending_cycle_reason") or "").strip()
+            if kor_cycle_pending else ""
+        ) or str(market_state.get("pending_flip_reason") or result.get("reason") or "종합 시장점수 반전")
         return _market_regime_try_buy(
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
@@ -4585,6 +4679,40 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
         if direction == held_direction:
+            if mode == "KOR" and bool(result.get("trade_cycle_event")):
+                cycle_kind = str(result.get("trade_cycle_kind") or "NORMAL_SLOT").upper()
+                normal_used = int(_safe_float(market_state.get("kor_normal_cycles_started"), 0) or 0)
+                rapid_used = int(_safe_float(market_state.get("kor_rapid_cycles_started"), 0) or 0)
+                if (cycle_kind == "RAPID_EXTRA" and rapid_used >= 1) or (
+                    cycle_kind != "RAPID_EXTRA" and normal_used >= 3
+                ):
+                    _market_regime_state_save()
+                    return False
+                signal_key = (
+                    f"KOR:{session_date}:CYCLE:{cycle_kind}:"
+                    f"{result.get('trade_cycle_slot') or 'RAPID'}:{source_key}:{direction}"
+                )
+                market_state["kor_pending_cycle_kind"] = cycle_kind
+                market_state["kor_pending_cycle_signal_key"] = signal_key
+                market_state["kor_pending_cycle_reason"] = (
+                    f"KOR {'급등락 추가' if cycle_kind == 'RAPID_EXTRA' else '정규 시간대'} "
+                    f"재매매 — {result.get('trade_cycle_slot') or 'rapid'}"
+                )
+                market_state["pending_flip_direction"] = direction
+                market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
+                market_state["candidate_direction"] = ""
+                market_state["candidate_count"] = 0
+                ticker = str(position.get("ticker") or "").upper().strip()
+                log_event_keepalive(
+                    f"KOR_TRADE_CYCLE_SELL_{cycle_kind}_{session_date}",
+                    f"🔁 [KOR TRADE CYCLE] {cycle_kind} | {ticker} 매도 요청 → 실제 잔고 0주 확인 후 {direction} 재매수",
+                    interval_sec=30,
+                )
+                _decision_engine_process_exit(
+                    "KOR", ticker, "KOR_SCHEDULED_TRADE_CYCLE", now_kst
+                )
+                _market_regime_state_save()
+                return False
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             _market_regime_state_save()
@@ -4606,7 +4734,26 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             return False
 
         market_state["pending_flip_direction"] = direction
-        market_state["pending_flip_reason"] = str(result.get("reason") or "서로 다른 데이터 표본에서 반대 방향 2회 확인")
+        if mode == "KOR" and bool(result.get("trade_cycle_event")):
+            cycle_kind = str(result.get("trade_cycle_kind") or "NORMAL_SLOT").upper()
+            normal_used = int(_safe_float(market_state.get("kor_normal_cycles_started"), 0) or 0)
+            rapid_used = int(_safe_float(market_state.get("kor_rapid_cycles_started"), 0) or 0)
+            if (cycle_kind == "RAPID_EXTRA" and rapid_used >= 1) or (
+                cycle_kind != "RAPID_EXTRA" and normal_used >= 3
+            ):
+                market_state["pending_flip_direction"] = ""
+                _market_regime_state_save()
+                return False
+            signal_key = (
+                f"KOR:{session_date}:CYCLE:{cycle_kind}:"
+                f"{result.get('trade_cycle_slot') or 'RAPID'}:{source_key}:{direction}"
+            )
+            market_state["kor_pending_cycle_kind"] = cycle_kind
+            market_state["kor_pending_cycle_signal_key"] = signal_key
+            market_state["kor_pending_cycle_reason"] = str(result.get("reason") or "KOR 방향 전환")
+            market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
+        else:
+            market_state["pending_flip_reason"] = str(result.get("reason") or "서로 다른 데이터 표본에서 반대 방향 2회 확인")
         _market_regime_state_save()
         ticker = str(position.get("ticker") or "").upper().strip()
         _decision_engine_process_exit(
@@ -4626,6 +4773,33 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     last_trade_direction = str(market_state.get("last_trade_direction") or "").upper().strip()
     if last_trade_direction in ("BULLISH", "BEARISH") and direction == last_trade_direction:
+        if mode == "KOR" and bool(result.get("trade_cycle_event")):
+            cycle_kind = str(result.get("trade_cycle_kind") or "NORMAL_SLOT").upper()
+            normal_used = int(_safe_float(market_state.get("kor_normal_cycles_started"), 0) or 0)
+            rapid_used = int(_safe_float(market_state.get("kor_rapid_cycles_started"), 0) or 0)
+            if (cycle_kind == "RAPID_EXTRA" and rapid_used >= 1) or (
+                cycle_kind != "RAPID_EXTRA" and normal_used >= 3
+            ):
+                _market_regime_state_save()
+                return False
+            signal_key = (
+                f"KOR:{session_date}:CYCLE:{cycle_kind}:"
+                f"{result.get('trade_cycle_slot') or 'RAPID'}:{source_key}:{direction}"
+            )
+            market_state["kor_pending_cycle_kind"] = cycle_kind
+            market_state["kor_pending_cycle_signal_key"] = signal_key
+            market_state["kor_pending_cycle_reason"] = (
+                f"KOR {'급등락 추가' if cycle_kind == 'RAPID_EXTRA' else '정규 시간대'} 재진입"
+            )
+            market_state["pending_flip_direction"] = direction
+            market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
+            if _discard_unexecuted_kor_cycle_when_auto_off():
+                return False
+            _market_regime_state_save()
+            return _market_regime_try_buy(
+                mode, direction, market_state["kor_pending_cycle_reason"],
+                now_kst, market_state, signal_key,
+            )
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         _market_regime_state_save()
@@ -4645,7 +4819,26 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
         market_state["pending_flip_direction"] = direction
-        market_state["pending_flip_reason"] = str(result.get("reason") or "청산 후 반대 방향 2회 확인")
+        if mode == "KOR" and bool(result.get("trade_cycle_event")):
+            cycle_kind = str(result.get("trade_cycle_kind") or "NORMAL_SLOT").upper()
+            normal_used = int(_safe_float(market_state.get("kor_normal_cycles_started"), 0) or 0)
+            rapid_used = int(_safe_float(market_state.get("kor_rapid_cycles_started"), 0) or 0)
+            if (cycle_kind == "RAPID_EXTRA" and rapid_used >= 1) or (
+                cycle_kind != "RAPID_EXTRA" and normal_used >= 3
+            ):
+                market_state["pending_flip_direction"] = ""
+                _market_regime_state_save()
+                return False
+            signal_key = (
+                f"KOR:{session_date}:CYCLE:{cycle_kind}:"
+                f"{result.get('trade_cycle_slot') or 'RAPID'}:{source_key}:{direction}"
+            )
+            market_state["kor_pending_cycle_kind"] = cycle_kind
+            market_state["kor_pending_cycle_signal_key"] = signal_key
+            market_state["kor_pending_cycle_reason"] = str(result.get("reason") or "KOR 방향 전환")
+            market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
+        else:
+            market_state["pending_flip_reason"] = str(result.get("reason") or "청산 후 반대 방향 2회 확인")
         _market_regime_state_save()
         if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
@@ -4660,9 +4853,18 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return True
+        reentry_key = (
+            str(market_state.get("kor_pending_cycle_signal_key") or "").strip()
+            if mode == "KOR" else ""
+        ) or f"{mode}:{session_date}:REGIME_REENTRY:{source_key}:{direction}"
+        reentry_reason = (
+            str(market_state.get("kor_pending_cycle_reason") or "").strip()
+            if mode == "KOR" else ""
+        ) or market_state["pending_flip_reason"]
+        if mode == "KOR" and _discard_unexecuted_kor_cycle_when_auto_off():
+            return False
         return _market_regime_try_buy(
-            mode, direction, market_state["pending_flip_reason"], now_kst,
-            market_state, f"{mode}:{session_date}:REGIME_REENTRY:{source_key}:{direction}"
+            mode, direction, reentry_reason, now_kst, market_state, reentry_key
         )
 
     # Ordinary Decision Engine entries need two completed samples. A newly
@@ -4690,6 +4892,15 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
     signal_key = f"{mode}:{session_date}:REGIME_INITIAL:{source_key}:{direction}"
+    if mode == "KOR" and _discard_unexecuted_kor_cycle_when_auto_off():
+        return False
+    if mode == "KOR":
+        market_state["kor_pending_cycle_kind"] = "NORMAL_SLOT"
+        market_state["kor_pending_cycle_signal_key"] = signal_key
+        market_state["kor_pending_cycle_reason"] = str(result.get("reason") or "KOR 최초 진입")
+        market_state["pending_flip_direction"] = direction
+        market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
+        _market_regime_state_save()
     return _market_regime_try_buy(
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
         now_kst, market_state, signal_key
@@ -4697,7 +4908,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
 
 def _market_regime_common_pattern_snapshot(
-    mode, bars_1m, bars_5m=None, now_kst=None
+    mode, bars_1m, bars_5m=None, now_kst=None, regular_session=False
 ):
     """Evaluate the shared engine on recent completed bars in a rolling 120-minute window."""
     from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
@@ -4791,6 +5002,13 @@ def _market_regime_common_pattern_snapshot(
                 "last_signal_timestamp",
                 "last_candidate_key",
                 "last_signal_pattern",
+                "direction_change_window_key",
+                "direction_change_count",
+                "direction_change_slots_used",
+                "exception_flip_used",
+                "last_10m_processed_timestamp",
+                "pending_10m_direction",
+                "pending_10m_count",
             )
             if key in previous
         }
@@ -4798,6 +5016,21 @@ def _market_regime_common_pattern_snapshot(
         market_state[cutoff_key] = fresh_bar_start
 
     session_zone = kst_zone if mode == "KOR" else _ZoneInfo("America/New_York")
+
+    change_window_key = ""
+    change_window_active = True
+    if mode == "USA":
+        local_clock = now_kst.time().replace(tzinfo=None)
+        if local_clock.hour >= 11:
+            change_window_date = now_kst.date()
+        elif local_clock.hour < 10:
+            change_window_date = now_kst.date() - _timedelta(days=1)
+        else:
+            # The requested cap window is exactly 23 hours: 11:00 through
+            # 09:59:59 KST. Hold reversals during the 10:00–10:59 gap.
+            change_window_date = now_kst.date()
+            change_window_active = False
+        change_window_key = change_window_date.strftime("%Y%m%d")
 
     rolling_lookback_seconds = 120.0 * 60.0
 
@@ -4832,6 +5065,15 @@ def _market_regime_common_pattern_snapshot(
         fresh_5m,
         now_ts=now_ts,
         state=prior_state if isinstance(prior_state, dict) else {},
+        session_date=session_date,
+        direction_change_window_key=change_window_key or session_date,
+        change_window_active=change_window_active,
+        regular_session=bool(regular_session),
+        kor_entry_start_minutes=(
+            get_trade_allowed_windows(LIVE_CONFIG)["KOR"]["start"].hour * 60
+            + get_trade_allowed_windows(LIVE_CONFIG)["KOR"]["start"].minute
+            if mode == "KOR" else 9 * 60
+        ),
     )
     next_state = evaluated.get("state")
     if isinstance(next_state, dict):
@@ -5484,6 +5726,12 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         and candidate in {"BULLISH", "BEARISH"}
         and candidate == direction
     )
+    trade_cycle_event = bool(
+        mode == "KOR"
+        and evaluation.get("trade_cycle_event")
+        and candidate in {"BULLISH", "BEARISH"}
+        and candidate == direction
+    )
     source_key = str(evaluation.get("source_key") or "").strip()
     common_status = str(evaluation.get("status") or "DATA_WAIT").upper().strip()
     status = (
@@ -5512,8 +5760,16 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "last_confirmed_direction": direction if direction != "WAIT" else previous_direction,
         "completed_1m_bar_count": evaluation.get("fresh_1m_bar_count", 0),
         "completed_5m_bar_count": evaluation.get("fresh_5m_bar_count", 0),
+        "completed_10m_bar_count": evaluation.get("completed_10m_bars", 0),
+        "pending_direction": evaluation.get("pending_direction", ""),
+        "pending_confirmation_count": evaluation.get("pending_confirmation_count", 0),
+        "daily_direction_change_count": evaluation.get("daily_direction_change_count", 0),
+        "exception_flip_used": evaluation.get("exception_flip_used", False),
         "completed_1m_bar_timestamp": latest_ts or None,
         "structure_confirmed": event,
+        "trade_cycle_event": trade_cycle_event,
+        "trade_cycle_kind": str(evaluation.get("trade_cycle_kind") or ""),
+        "trade_cycle_slot": evaluation.get("trade_cycle_slot"),
     }
     market_direction_payload = {
         "algorithm": COMMON_PATTERN_ENGINE_ID,
@@ -5561,6 +5817,9 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "entry_allowed": event,
         "structure_confirmed": event,
         "signal_event": event,
+        "trade_cycle_event": trade_cycle_event,
+        "trade_cycle_kind": str(evaluation.get("trade_cycle_kind") or ""),
+        "trade_cycle_slot": evaluation.get("trade_cycle_slot"),
         "status": status,
         "confidence": 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0,
         "data_status": "READY" if source_key else "DATA_WAIT",
@@ -9884,6 +10143,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         common_bars_1m,
         common_bars_5m,
         now_kst=now_kst,
+        regular_session=(session == "REGULAR"),
     )
     common_fields = _market_regime_common_pattern_direction_fields(
         "USA", common_evaluation
