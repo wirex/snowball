@@ -36,7 +36,7 @@
 
 ## Current production architecture — 12.16.07
 
-**Official direction source:** KOR and USA both use `COMMON_PATTERN_ENGINE_V1`. KOR reads completed KODEX 200 (069500) 1-minute candles; USA reads completed SOXL 1-minute candles and completed 5-minute context. The shared engine evaluates 1m/2m/3m rapid moves first, then pivot structure and classic patterns, then 30-minute trend. The 15-minute countertrend observer is diagnostic-only. Market profiles keep separate reversal, direction-change, and timing thresholds.
+**Official direction source:** KOR and USA both use `COMMON_PATTERN_ENGINE_V1`. KOR reads completed KODEX 200 (069500) 1-minute candles; USA reads completed SOXL 1-minute candles and completed 5-minute context. The shared engine evaluates 1m/2m/3m rapid moves and structural patterns; for USA, a rapid move that opposes confirmed pivot/30-minute structure is diagnostic-only and cannot change the official direction. The 15-minute countertrend observer is diagnostic-only. Market profiles keep separate reversal, direction-change, and timing thresholds.
 
 **Direction controller:** Both markets use the same controller semantics: one canonical BULLISH/BEARISH/WAIT direction, no repeated same-side event, opposite-side alternation, duplicate suppression, and minimum signal spacing. A fresh process uses recent completed bars in an elapsed-time rolling lookback, including across KST/New York midnight; signal freshness still requires a recent completed candle. Only the last accepted direction/controller watermark is retained; broker holdings and pending orders remain under the existing account-state owners.
 
