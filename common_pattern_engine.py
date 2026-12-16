@@ -1,4 +1,4 @@
-"""Shared KOR/USA pattern engine (official direction engine, 12.16.01).
+"""Shared KOR/USA pattern engine (official direction engine, 12.16.03).
 
 This module is intentionally pure: it reads completed OHLC bars and returns
 a candidate plus coordinator state. It never calls a broker, mutates live
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.16.01"
+VERSION = "12.16.03"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
@@ -159,35 +159,39 @@ def _sequence_direction(points, threshold_pct):
 
 def _pivot_structure(bars, profile):
     window = bars[-100:]
-    if len(window) < 30:
+    if len(window) < 100:
         return {
             "pattern_id": "PIVOT_STRUCTURE",
             "valid": False,
             "direction": "WAIT",
             "trend_bias": "WAIT",
-            "reason": f"100분 피봇 분석 봉 부족({len(window)}/30)",
+            "reason": f"100분 피봇 분석 봉 부족({len(window)}/100)",
         }
     highs, lows = _confirmed_pivots(window, profile["pivot_reversal_pct"])
     high_trend = _sequence_direction(highs, profile["pivot_change_pct"])
     low_trend = _sequence_direction(lows, profile["pivot_change_pct"])
     net_pct = (window[-1]["close"] / window[0]["close"] - 1.0) * 100.0
-    bias = (
+    # Endpoint return is diagnostic only. A positive/negative net move can be
+    # caused by a single rebound and must not override the confirmed swing sequence.
+    net_bias = (
         "BULLISH" if net_pct >= profile["window_bias_pct"]
         else "BEARISH" if net_pct <= -profile["window_bias_pct"]
         else "WAIT"
     )
-    if bias == "BULLISH":
-        direction = "BULLISH"
-        reason = f"최근 100분 가격 구조 상승({net_pct:+.2f}%)"
-    elif bias == "BEARISH":
-        direction = "BEARISH"
-        reason = f"최근 100분 가격 구조 하락({net_pct:+.2f}%)"
-    elif high_trend == low_trend and high_trend in {"BULLISH", "BEARISH"}:
+    if high_trend == low_trend and high_trend in {"BULLISH", "BEARISH"}:
         direction = high_trend
-        reason = f"역피봇 고점·정피봇 저점 동반 {direction}"
+        bias = high_trend
+        reason = (
+            f"최근 100분 확정 고점·저점 순서 {direction} "
+            f"(순변화 {net_pct:+.2f}%, 참고 {net_bias})"
+        )
     else:
         direction = "WAIT"
-        reason = f"고점/저점 구조 미합의(high={high_trend}, low={low_trend})"
+        bias = "WAIT"
+        reason = (
+            f"최근 100분 고점/저점 구조 미합의 "
+            f"(high={high_trend}, low={low_trend}, 순변화={net_pct:+.2f}%)"
+        )
     return {
         "pattern_id": "PIVOT_STRUCTURE",
         "priority": PRIORITY["PIVOT_STRUCTURE"],
@@ -197,6 +201,7 @@ def _pivot_structure(bars, profile):
         "high_trend": high_trend,
         "low_trend": low_trend,
         "net_100m_pct": net_pct,
+        "net_return_bias": net_bias,
         "high_pivots": highs[-3:],
         "low_pivots": lows[-3:],
         "reason": reason,
