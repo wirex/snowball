@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.18.01"
+VERSION = "12.18.02"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -3652,11 +3652,11 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             )
             last_write_ts = _safe_float(last_write_timestamps.get(mode), 0.0)
             now_write_ts = now_kst.timestamp()
-            # A constant WAIT/DATA_WAIT signature must not make the TRADING
-            # worksheet appear dead while the KOR cash session is still open.
-            # Keep transition-only publication for normal READY states, but
-            # refresh a stale-data row every five minutes during KOR regular
-            # hours. This does not change Telegram cadence or order decisions.
+            # Keep TRADING visibly alive when the official direction is
+            # unchanged. KOR DATA_WAIT is refreshed only during its cash
+            # session; USA READY/DATA_WAIT is refreshed every five minutes
+            # because its analysis spans the overnight session. This affects
+            # worksheet cadence only, never Telegram cadence or order logic.
             kor_data_wait_heartbeat = bool(
                 mode == "KOR"
                 and publication_status == "DATA_WAIT"
@@ -3667,9 +3667,16 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                 < dtime(15, 30)
                 and now_write_ts - last_write_ts >= 300.0
             )
+            usa_direction_heartbeat = bool(
+                mode == "USA"
+                and publication_status in {"READY", "DATA_WAIT"}
+                and now_write_ts - last_write_ts >= 300.0
+            )
             signature_changed = last_signatures.get(mode) != publication_signature
             should_write_direction_row = bool(
-                signature_changed or kor_data_wait_heartbeat
+                signature_changed
+                or kor_data_wait_heartbeat
+                or usa_direction_heartbeat
             )
             if (
                 should_write_direction_row
@@ -3688,7 +3695,9 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                         if callable(sheet_logger):
                             heartbeat_label = (
                                 " | heartbeat=300s"
-                                if kor_data_wait_heartbeat and not signature_changed
+                                if (
+                                    kor_data_wait_heartbeat or usa_direction_heartbeat
+                                ) and not signature_changed
                                 else ""
                             )
                             sheet_logger(
