@@ -1,4 +1,4 @@
-"""Shared KOR/USA pattern engine (official direction engine, 12.17.03).
+"""Shared KOR/USA pattern engine (official direction engine, 12.17.04).
 
 This module is intentionally pure: it reads completed OHLC bars and returns
 a candidate plus coordinator state. It never calls a broker, mutates live
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.17.03"
+VERSION = "12.17.04"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
@@ -755,6 +755,9 @@ def evaluate_common_pattern(
                 change_slot = 2
             elif 14 * 60 + 30 <= minute_of_day < 15 * 60 + 30:
                 change_slot = 3
+        pending_direction = str(state_out.get("kor_pending_direction") or "").upper()
+        pending_count = int(_number(state_out.get("kor_pending_count"), 0) or 0)
+        pending_timestamp = _number(state_out.get("kor_pending_timestamp"), 0.0) or 0.0
         if candidate in {"BULLISH", "BEARISH"}:
             candidate_key = f"KOR:{selected_pattern}:{candidate}:{int(latest_ts)}"
             previous_key = str(previous.get("last_candidate_key") or "")
@@ -763,22 +766,26 @@ def evaluate_common_pattern(
                 and str(rapid.get("direction") or "").upper() == candidate
             )
             slot_available = change_slot is not None and change_slot not in used_change_slots
-            if not last_direction and slot_available:
+            last_signal_ts = _number(previous.get("last_signal_timestamp"), 0.0) or 0.0
+            elapsed = latest_ts - last_signal_ts if last_signal_ts > 0 else float("inf")
+
+            if not last_direction:
                 state_out.update({
                     "last_accepted_direction": candidate,
                     "last_signal_timestamp": latest_ts,
                     "last_candidate_key": candidate_key,
                     "last_signal_pattern": selected_pattern,
                 })
-                used_change_slots.append(change_slot)
                 last_direction = candidate
                 event = True
-                trade_cycle_event = True
-                trade_cycle_kind = "NORMAL_SLOT"
                 coordinator_status = "INITIAL_DIRECTION_ACCEPTED"
-            elif last_direction and candidate == last_direction:
-                last_signal_ts = _number(previous.get("last_signal_timestamp"), 0.0) or 0.0
-                elapsed = latest_ts - last_signal_ts if last_signal_ts > 0 else float("inf")
+                pending_direction, pending_count, pending_timestamp = "", 0, 0.0
+                if slot_available:
+                    used_change_slots.append(change_slot)
+                    trade_cycle_event = True
+                    trade_cycle_kind = "NORMAL_SLOT"
+            elif candidate == last_direction:
+                pending_direction, pending_count, pending_timestamp = "", 0, 0.0
                 if (
                     rapid_for_candidate and not exception_flip_used
                     and bool(regular_session)
@@ -797,76 +804,99 @@ def evaluate_common_pattern(
                     trade_cycle_kind = "RAPID_EXTRA"
                     coordinator_status = "KOR_RAPID_MOVE_EXTRA"
                 elif slot_available:
-                    min_gap = profile["min_signal_gap_sec"]
-                    if elapsed >= min_gap:
-                        used_change_slots.append(change_slot)
-                        state_out.update({
-                            "last_signal_timestamp": latest_ts,
-                            "last_candidate_key": candidate_key,
-                            "last_signal_pattern": f"SCHEDULED_TRADE_CYCLE_{change_slot}",
-                        })
-                        trade_cycle_event = True
-                        trade_cycle_kind = "NORMAL_SLOT"
-                        event = True
-                        coordinator_status = "SCHEDULED_TRADE_CYCLE"
-                    else:
-                        coordinator_status = "MIN_INTERVAL_WAIT"
+                    used_change_slots.append(change_slot)
+                    state_out.update({
+                        "last_signal_timestamp": latest_ts,
+                        "last_candidate_key": candidate_key,
+                        "last_signal_pattern": f"SCHEDULED_TRADE_CYCLE_{change_slot}",
+                    })
+                    trade_cycle_event = True
+                    trade_cycle_kind = "NORMAL_SLOT"
+                    event = True
+                    coordinator_status = "SCHEDULED_TRADE_CYCLE"
                 else:
                     coordinator_status = "SAME_DIRECTION_HOLD"
-            elif last_direction and candidate != last_direction:
-                last_signal_ts = _number(previous.get("last_signal_timestamp"), 0.0) or 0.0
-                elapsed = latest_ts - last_signal_ts if last_signal_ts > 0 else float("inf")
-                if (
-                    rapid_for_candidate and not exception_flip_used
-                    and bool(regular_session)
-                    and elapsed >= profile["rapid_min_gap_sec"]
-                    and previous_key != candidate_key
-                ):
+            else:
+                if rapid_for_candidate and elapsed >= profile["rapid_min_gap_sec"]:
                     state_out.update({
                         "last_accepted_direction": candidate,
                         "last_signal_timestamp": latest_ts,
                         "last_candidate_key": candidate_key,
-                        "last_signal_pattern": f"RAPID_MOVE_EXTRA_{selected_pattern}",
-                        "exception_flip_used": True,
+                        "last_signal_pattern": f"RAPID_MOVE_{selected_pattern}",
                     })
                     last_direction = candidate
-                    exception_flip_used = True
                     event = True
-                    trade_cycle_event = True
-                    trade_cycle_kind = "RAPID_EXTRA"
-                    coordinator_status = "KOR_RAPID_MOVE_EXTRA"
-                elif slot_available and elapsed >= profile["min_signal_gap_sec"] and previous_key != candidate_key:
+                    pending_direction, pending_count, pending_timestamp = "", 0, 0.0
+                    if bool(regular_session) and not exception_flip_used:
+                        exception_flip_used = True
+                        state_out["exception_flip_used"] = True
+                        trade_cycle_event = True
+                        trade_cycle_kind = "RAPID_EXTRA"
+                        coordinator_status = "KOR_RAPID_MOVE_EXTRA"
+                    elif slot_available:
+                        used_change_slots.append(change_slot)
+                        trade_cycle_event = True
+                        trade_cycle_kind = "NORMAL_SLOT"
+                        coordinator_status = "SCHEDULED_DIRECTION_CHANGE"
+                    else:
+                        coordinator_status = "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT"
+                else:
+                    if candidate == pending_direction and latest_ts > pending_timestamp:
+                        pending_count += 1
+                    else:
+                        pending_direction, pending_count = candidate, 1
+                    pending_timestamp = latest_ts
+                if not event and pending_count >= 2 and elapsed >= profile["min_signal_gap_sec"]:
                     state_out.update({
                         "last_accepted_direction": candidate,
                         "last_signal_timestamp": latest_ts,
                         "last_candidate_key": candidate_key,
                         "last_signal_pattern": selected_pattern,
                     })
-                    used_change_slots.append(change_slot)
                     last_direction = candidate
                     event = True
-                    trade_cycle_event = True
-                    trade_cycle_kind = "NORMAL_SLOT"
-                    coordinator_status = "SCHEDULED_DIRECTION_CHANGE"
-                elif not slot_available:
-                    coordinator_status = "SCHEDULED_SLOT_USED" if change_slot else "OUTSIDE_CHANGE_SLOTS"
+                    pending_direction, pending_count, pending_timestamp = "", 0, 0.0
+                    if (
+                        rapid_for_candidate and not exception_flip_used
+                        and bool(regular_session)
+                    ):
+                        exception_flip_used = True
+                        state_out["exception_flip_used"] = True
+                        trade_cycle_event = True
+                        trade_cycle_kind = "RAPID_EXTRA"
+                        coordinator_status = "KOR_RAPID_MOVE_EXTRA"
+                    elif slot_available:
+                        used_change_slots.append(change_slot)
+                        trade_cycle_event = True
+                        trade_cycle_kind = "NORMAL_SLOT"
+                        coordinator_status = "SCHEDULED_DIRECTION_CHANGE"
+                    else:
+                        coordinator_status = "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT"
                 else:
-                    coordinator_status = (
-                        "MIN_INTERVAL_WAIT"
-                        if elapsed < profile["min_signal_gap_sec"] else "DUPLICATE_WAIT"
-                    )
-            else:
-                coordinator_status = "SAME_DIRECTION_HOLD"
+                    coordinator_status = "DIRECTION_REVERSAL_CONFIRMATION_WAIT"
+        else:
+            pending_direction, pending_count, pending_timestamp = "", 0, 0.0
+            coordinator_status = "NO_CANDIDATE"
+
+        state_out.update({
+            "kor_pending_direction": pending_direction,
+            "kor_pending_count": pending_count,
+            "kor_pending_timestamp": pending_timestamp,
+        })
         daily_change_count = len(set(used_change_slots))
         state_out.update({
             "direction_change_count": daily_change_count,
             "direction_change_slots_used": sorted(set(used_change_slots)),
             "exception_flip_used": exception_flip_used,
         })
-        if coordinator_status == "SCHEDULED_SLOT_USED":
-            reason = f"{reason} | KOR 예정 변경 구간 {change_slot}/3회 이미 사용; 다음 시간대 대기"
+        if coordinator_status == "DIRECTION_REVERSAL_CONFIRMATION_WAIT":
+            reason = f"{reason} | 반대 방향 완료 1분봉 확인 {pending_count}/2; 공식 방향은 확인 후 갱신"
+        elif coordinator_status == "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT":
+            reason = f"{reason} | 반대 방향 2개 완료봉 확인으로 공식 방향 갱신; 매매는 다음 허용 시간대 대기"
+        elif coordinator_status == "SCHEDULED_SLOT_USED":
+            reason = f"{reason} | KOR 예정 매매 구간 {change_slot}/3회 이미 사용; 다음 시간대 대기"
         elif coordinator_status == "OUTSIDE_CHANGE_SLOTS":
-            reason = f"{reason} | KOR 방향 변경 허용 시간(09:00~11:30, 11:30~14:30, 14:30~15:30) 외; 기존 방향 유지"
+            reason = f"{reason} | KOR 매매 허용 시간 외; 공식 방향만 갱신"
         elif coordinator_status == "SCHEDULED_TRADE_CYCLE":
             slot_label = {1: "장초반", 2: "11:30", 3: "14:30"}.get(change_slot, "정규 시간대")
             reason = f"{reason} | KOR {slot_label} 정규 매매 사이클 — 동일 방향이어도 매도·잔고 0 확인 후 재매수"

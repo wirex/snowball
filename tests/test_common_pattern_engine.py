@@ -30,7 +30,7 @@ def make_bars(count=120, start=1_800_000_000, change_pct=0.04, initial=100.0):
 
 class CommonPatternEngineTests(unittest.TestCase):
     def test_version_profiles_and_engine_identity(self):
-        self.assertEqual(VERSION, "12.17.03")
+        self.assertEqual(VERSION, "12.17.04")
         self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
         self.assertNotEqual(
             PROFILES["KOR"]["pivot_reversal_pct"],
@@ -338,6 +338,71 @@ class CommonPatternEngineTests(unittest.TestCase):
         self.assertEqual(result["selected_pattern"], "NO_TRADE")
         self.assertEqual(result["patterns"][-1]["score"], 1)
         self.assertFalse(result["event"])
+
+
+    def test_kor_off_slot_reversal_updates_official_direction_but_waits_for_trade_slot(self):
+        kst = timezone(timedelta(hours=9))
+
+        def evaluate_at(now, state):
+            bars = make_bars(count=120, start=int(now - 120 * 60))
+            with (
+                patch("common_pattern_engine._rapid_move", return_value={
+                    "pattern_id": "RAPID_MOVE", "valid": True,
+                    "confirmed": False, "direction": "WAIT", "reason": "none",
+                }),
+                patch("common_pattern_engine._classic_pattern", return_value={
+                    "pattern_id": "CLASSIC_PATTERN", "priority": 80,
+                    "valid": True, "direction": "BEARISH", "reason": "confirmed bearish pattern",
+                }),
+                patch("common_pattern_engine._pivot_structure", return_value={
+                    "pattern_id": "PIVOT_STRUCTURE", "priority": 70,
+                    "valid": True, "direction": "BEARISH", "trend_bias": "BEARISH",
+                    "reason": "pivot bearish",
+                }),
+                patch("common_pattern_engine._trend_30m", return_value={
+                    "pattern_id": "TREND_30M", "priority": 50,
+                    "valid": True, "direction": "BEARISH", "reason": "trend bearish",
+                }),
+                patch("common_pattern_engine._countertrend_15m", return_value={
+                    "pattern_id": "COUNTERTREND_15M", "priority": 40,
+                    "valid": True, "direction": "BEARISH", "reason": "short bearish",
+                }),
+            ):
+                return evaluate_common_pattern(
+                    "KOR", bars, now_ts=now, state=state,
+                    session_date="20261217", kor_entry_start_minutes=630,
+                )
+
+        now1 = datetime(2026, 12, 17, 10, 44, tzinfo=kst).timestamp()
+        state = {
+            "last_accepted_direction": "BULLISH",
+            "last_signal_timestamp": now1 - 600,
+            "last_candidate_key": "KOR:PREVIOUS:BULLISH:1",
+            "direction_change_window_key": "20261217",
+            "direction_change_slots_used": [1],
+        }
+        first = evaluate_at(now1, state)
+        self.assertEqual(first["direction"], "BULLISH")
+        self.assertEqual(first["candidate_direction"], "BEARISH")
+        self.assertEqual(first["coordinator_status"], "DIRECTION_REVERSAL_CONFIRMATION_WAIT")
+        self.assertEqual(first["pending_confirmation_count"], 1)
+        self.assertFalse(first["trade_cycle_event"])
+
+        now2 = datetime(2026, 12, 17, 10, 45, tzinfo=kst).timestamp()
+        second = evaluate_at(now2, first["state"])
+        self.assertEqual(second["direction"], "BEARISH")
+        self.assertTrue(second["event"])
+        self.assertEqual(second["coordinator_status"], "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT")
+        self.assertFalse(second["trade_cycle_event"])
+        self.assertEqual(second["direction_change_slots_used"], [1])
+
+        now3 = datetime(2026, 12, 17, 11, 30, tzinfo=kst).timestamp()
+        third = evaluate_at(now3, second["state"])
+        self.assertEqual(third["direction"], "BEARISH")
+        self.assertTrue(third["trade_cycle_event"])
+        self.assertEqual(third["trade_cycle_kind"], "NORMAL_SLOT")
+        self.assertEqual(third["trade_cycle_slot"], 2)
+        self.assertEqual(third["direction_change_slots_used"], [1, 2])
 
     def test_stale_completed_bars_fail_closed_without_erasing_direction(self):
         bars = make_bars()

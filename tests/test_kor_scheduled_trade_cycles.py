@@ -166,6 +166,9 @@ class KorScheduledTradeCycleTests(unittest.TestCase):
         self.assertIn("kor_cycle_pending = bool(", apply_direction)
         self.assertIn("and not kor_cycle_pending", apply_direction)
         self.assertIn('market_state.get("kor_pending_cycle_signal_key")', apply_direction)
+        self.assertIn('bool(result.get("signal_event"))', apply_direction)
+        self.assertIn('not bool(result.get("trade_cycle_event"))', apply_direction)
+        self.assertIn('KOR_DIRECTION_UPDATE_NO_TRADE_', apply_direction)
 
 
 if __name__ == "__main__":
