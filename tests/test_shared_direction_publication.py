@@ -52,6 +52,22 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("_DIRECTION_TELEGRAM_LAST_SIGNATURES", publisher)
         self.assertIn("_DIRECTION_TELEGRAM_PENDING_SIGNATURES", publisher)
 
+    def test_kor_data_wait_direction_rows_have_five_minute_regular_session_heartbeat(self):
+        publisher = _block(
+            REGIME,
+            "def _market_regime_publish_status(",
+            "\ndef _market_regime_try_buy(",
+        )
+        self.assertIn('"_DIRECTION_SHEET_LAST_WRITE_TS"', publisher)
+        self.assertIn('publication_status == "DATA_WAIT"', publisher)
+        self.assertIn("now_write_ts - last_write_ts >= 300.0", publisher)
+        self.assertIn("now_kst.weekday() < 5", publisher)
+        self.assertIn('now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS', publisher)
+        self.assertIn("dtime(9, 0)", publisher)
+        self.assertIn("dtime(15, 30)", publisher)
+        self.assertIn("signature_changed or kor_data_wait_heartbeat", publisher)
+        self.assertIn("last_write_timestamps[mode] = now_write_ts", publisher)
+
     def test_official_direction_does_not_emit_a_separate_timing_message(self):
         notifier = _block(
             REGIME,
@@ -134,9 +150,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "soxl_diagnostic_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.17.04"', source, path)
+            self.assertIn('VERSION = "12.18.01"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.17.04", server)
+        self.assertIn("# Version: 12.18.01", server)
 
 
 if __name__ == "__main__":

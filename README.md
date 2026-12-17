@@ -1,3 +1,5 @@
+**12.18.01:** KOR official direction rows with unchanged DATA_WAIT status are refreshed in the TRADING worksheet every 5 minutes during the KOR regular session. This prevents the worksheet from appearing blank after the first WAIT transition when completed 1-minute data becomes stale; normal READY direction publication remains transition-based and Telegram/order cadence is unchanged.
+
 **12.17.04:** KOR official direction updates after two distinct completed opposite 1m-bar confirmations, independent of the three daily scheduled trade cycles and one rapid extra cycle. When a direction reversal is confirmed outside a permitted trade slot, the official direction changes but no order is sent; the next permitted slot may execute the cycle. SQLite freshness and weighted structural consensus from 12.17.03 remain in force.
 
 **12.17.03:** KOR official direction now reads the freshest completed 069500 SQLite minute bars when newer than the in-memory snapshot. KOR structural direction uses weighted confirmation (CLASSIC×3, completed 30m trend×2, 100m pivot×1); pivot alone cannot force the official side, and unresolved conflict returns WAIT. USA selection and execution are unchanged.
@@ -42,7 +44,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.17.04
+## Current production architecture — 12.18.01
 
 **Official direction source:** KOR and USA both use `COMMON_PATTERN_ENGINE_V1`. KOR prefers the freshest completed KODEX 200 (069500) 1-minute candles from SQLite when they are at least as recent as the in-memory feed. Its structural direction is confirmed by weighted evidence (CLASSIC_PATTERN ×3, completed 30-minute trend ×2, 100-minute pivot ×1); a lone pivot cannot force the official direction, and unresolved opposing evidence yields WAIT. Official KOR direction updates independently of order-cycle limits after two distinct opposite completed 1m bars; actual KOR orders remain limited to the three scheduled slots plus one confirmed rapid extra cycle. USA direction uses complete SOXL 10-minute candles over a 100-minute window; a reversal requires two distinct opposite 10-minute evaluations. The normal cap is two changes per KST 11:00–10:00 23-hour window, with one extra change permitted only for a confirmed bullish rapid rebound during US regular hours after the same structural confirmation. One-minute rapid moves and older 1m/5m structures remain diagnostics for USA and cannot independently reverse its official direction. The 15-minute countertrend observer remains diagnostic-only.
 
