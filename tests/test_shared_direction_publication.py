@@ -134,9 +134,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "soxl_diagnostic_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.17.02"', source, path)
+            self.assertIn('VERSION = "12.17.03"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.17.02", server)
+        self.assertIn("# Version: 12.17.03", server)
 
 
 if __name__ == "__main__":

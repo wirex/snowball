@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.17.02"
+VERSION = "12.17.03"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -5089,6 +5089,16 @@ def _market_regime_common_pattern_snapshot(
     evaluated["fresh_5m_bar_count"] = len(fresh_5m or [])
     evaluated["shadow_only"] = False
     evaluated["broker_order_submitted"] = False
+    if mode == "KOR":
+        log_event_keepalive(
+            "KOR_COMMON_PATTERN_DATA_SOURCE",
+            "📡 [KOR DIRECTION] 공통엔진 데이터 출처 "
+            f"| source={evaluated.get('bar_source', 'KIS_MEMORY')} "
+            f"| 1m={evaluated.get('fresh_1m_bar_count', 0)} "
+            f"| 5m={evaluated.get('fresh_5m_bar_count', 0)} "
+            f"| latest={latest_ts:.0f}",
+            interval_sec=60,
+        )
     _market_regime_state_save()
     return evaluated
 
@@ -5936,11 +5946,53 @@ def _market_regime_kor_result(now_kst, market):
     }
     # The shared pattern engine now owns official KOR direction. KODEX 200
     # remains the primary input; old Vertex/STR observers are no longer signal sources.
+    # Prefer the cumulative KODEX 200 SQLite feed over the short in-memory
+    # domestic snapshot. The latter can lag even while the symbol DB already
+    # contains the latest completed minute; never silently evaluate that stale
+    # copy when a newer persisted candle is available.
+    common_index_bars = (
+        index_bars if is_kor_regular and isinstance(index_bars, list) else []
+    )
+    common_bar_reader = globals().get("_symbol_market_db_get_bars")
+    common_db_bar_count = 0
+    common_db_latest_ts = 0.0
+    common_memory_latest_ts = _safe_float(
+        (common_index_bars[-1] if common_index_bars else {}).get("timestamp"), 0.0
+    )
+    if is_kor_regular and callable(common_bar_reader):
+        try:
+            db_bars = common_bar_reader(
+                "069500", 1, max_bars=180,
+                now_ts=now_kst.timestamp(), cycle_key=None,
+                source_session="REGULAR",
+            )
+            if isinstance(db_bars, list):
+                common_db_bar_count = len(db_bars)
+                common_db_latest_ts = _safe_float(
+                    (db_bars[-1] if db_bars else {}).get("timestamp"), 0.0
+                )
+                if common_db_latest_ts >= common_memory_latest_ts and db_bars:
+                    common_index_bars = db_bars
+        except Exception as db_exc:
+            log_event_keepalive(
+                "KOR_COMMON_PATTERN_DB_READ_ERROR",
+                f"⚠️ [KOR DIRECTION] 069500 SQLite 조회 실패 "
+                f"| {type(db_exc).__name__}: {str(db_exc)[:120]} "
+                "| 기존 KIS 메모리 봉 사용",
+                interval_sec=300,
+            )
     common_evaluation = _market_regime_common_pattern_snapshot(
         "KOR",
-        index_bars if is_kor_regular and isinstance(index_bars, list) else [],
+        common_index_bars,
         now_kst=now_kst,
     )
+    common_evaluation["bar_source"] = (
+        "069500_SQLITE" if common_db_latest_ts >= common_memory_latest_ts
+        and common_db_latest_ts > 0 else "KIS_MEMORY"
+    )
+    common_evaluation["db_bar_count"] = common_db_bar_count
+    common_evaluation["db_latest_1m_timestamp"] = common_db_latest_ts
+    common_evaluation["memory_latest_1m_timestamp"] = common_memory_latest_ts
     try:
         kor_str_observation = _market_regime_kor_str_observer_snapshot(
             domestic, now_kst=now_kst

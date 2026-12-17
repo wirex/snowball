@@ -1,6 +1,7 @@
 """Tests for the shared pattern engine's SHADOW-only signal contract."""
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from common_pattern_engine import (
     ENGINE_ID,
@@ -29,7 +30,7 @@ def make_bars(count=120, start=1_800_000_000, change_pct=0.04, initial=100.0):
 
 class CommonPatternEngineTests(unittest.TestCase):
     def test_version_profiles_and_engine_identity(self):
-        self.assertEqual(VERSION, "12.17.02")
+        self.assertEqual(VERSION, "12.17.03")
         self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
         self.assertNotEqual(
             PROFILES["KOR"]["pivot_reversal_pct"],
@@ -263,6 +264,80 @@ class CommonPatternEngineTests(unittest.TestCase):
         self.assertEqual(result["trade_cycle_kind"], "RAPID_EXTRA")
         self.assertTrue(result["exception_flip_used"])
         self.assertEqual(result["direction_change_slots_used"], [1])
+
+
+    def test_kor_classic_and_30m_trend_can_overrule_opposing_pivot(self):
+        kst = timezone(timedelta(hours=9))
+        now = datetime(2026, 12, 17, 10, 31, tzinfo=kst).timestamp()
+        bars = make_bars(count=120, start=int(now - 120 * 60))
+        with (
+            patch("common_pattern_engine._rapid_move", return_value={
+                "pattern_id": "RAPID_MOVE", "valid": True,
+                "confirmed": False, "direction": "WAIT", "reason": "none",
+            }),
+            patch("common_pattern_engine._classic_pattern", return_value={
+                "pattern_id": "CLASSIC_PATTERN", "priority": 80,
+                "valid": True, "direction": "BULLISH",
+                "reason": "쌍바닥 넥라인 종가 상향 돌파",
+            }),
+            patch("common_pattern_engine._pivot_structure", return_value={
+                "pattern_id": "PIVOT_STRUCTURE", "priority": 70,
+                "valid": True, "direction": "BEARISH", "trend_bias": "BEARISH",
+                "reason": "100분 피봇 하락",
+            }),
+            patch("common_pattern_engine._trend_30m", return_value={
+                "pattern_id": "TREND_30M", "priority": 50,
+                "valid": True, "direction": "BULLISH", "slope_30m_pct": 0.12,
+                "reason": "30분 추세 상승",
+            }),
+            patch("common_pattern_engine._countertrend_15m", return_value={
+                "pattern_id": "COUNTERTREND_15M", "priority": 40,
+                "valid": True, "direction": "BULLISH",
+                "reason": "15분 단기 반등",
+            }),
+        ):
+            result = evaluate_common_pattern("KOR", bars, now_ts=now)
+        self.assertEqual(result["candidate_direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["selected_pattern"], "KOR_STRUCTURAL_CONSENSUS")
+        self.assertEqual(result["patterns"][-1]["score"], 4)
+        self.assertTrue(result["event"])
+
+    def test_kor_conflicting_30m_and_pivot_without_classic_breakout_returns_wait(self):
+        kst = timezone(timedelta(hours=9))
+        now = datetime(2026, 12, 17, 10, 31, tzinfo=kst).timestamp()
+        bars = make_bars(count=120, start=int(now - 120 * 60))
+        with (
+            patch("common_pattern_engine._rapid_move", return_value={
+                "pattern_id": "RAPID_MOVE", "valid": True,
+                "confirmed": False, "direction": "WAIT", "reason": "none",
+            }),
+            patch("common_pattern_engine._classic_pattern", return_value={
+                "pattern_id": "CLASSIC_PATTERN", "priority": 80,
+                "valid": True, "direction": "WAIT", "reason": "no breakout",
+            }),
+            patch("common_pattern_engine._pivot_structure", return_value={
+                "pattern_id": "PIVOT_STRUCTURE", "priority": 70,
+                "valid": True, "direction": "BEARISH", "trend_bias": "BEARISH",
+                "reason": "100분 피봇 하락",
+            }),
+            patch("common_pattern_engine._trend_30m", return_value={
+                "pattern_id": "TREND_30M", "priority": 50,
+                "valid": True, "direction": "BULLISH", "slope_30m_pct": 0.12,
+                "reason": "30분 추세 상승",
+            }),
+            patch("common_pattern_engine._countertrend_15m", return_value={
+                "pattern_id": "COUNTERTREND_15M", "priority": 40,
+                "valid": True, "direction": "BULLISH",
+                "reason": "15분 단기 반등",
+            }),
+        ):
+            result = evaluate_common_pattern("KOR", bars, now_ts=now)
+        self.assertEqual(result["candidate_direction"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["selected_pattern"], "NO_TRADE")
+        self.assertEqual(result["patterns"][-1]["score"], 1)
+        self.assertFalse(result["event"])
 
     def test_stale_completed_bars_fail_closed_without_erasing_direction(self):
         bars = make_bars()
