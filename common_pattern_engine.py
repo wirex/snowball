@@ -1,4 +1,4 @@
-"""Shared KOR/USA pattern engine (official direction engine, 12.17.02).
+"""Shared KOR/USA pattern engine (official direction engine, 12.17.03).
 
 This module is intentionally pure: it reads completed OHLC bars and returns
 a candidate plus coordinator state. It never calls a broker, mutates live
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.17.02"
+VERSION = "12.17.03"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
@@ -520,17 +520,55 @@ def evaluate_common_pattern(
     ]
     structural.sort(key=lambda item: int(item.get("priority", 0)), reverse=True)
     structural_selected = structural[0] if structural else None
+
+    # KOR must not let the 100-minute pivot alone veto a confirmed reversal
+    # pattern or a fresh 30-minute trend. The pivot is a lower-weight structure
+    # reference; classic breakout patterns and completed 5m trend carry more
+    # weight. Conflicting evidence is WAIT rather than a forced pivot direction.
+    kor_consensus = None
+    if market == "KOR":
+        weights = (
+            (classic, 3, "CLASSIC_PATTERN"),
+            (slope, 2, "TREND_30M"),
+            (pivot, 1, "PIVOT_STRUCTURE"),
+        )
+        score = 0
+        evidence = []
+        for item, weight, label in weights:
+            item_direction = str(item.get("direction") or "WAIT").upper()
+            if item.get("valid") and item_direction in {"BULLISH", "BEARISH"}:
+                score += weight if item_direction == "BULLISH" else -weight
+                evidence.append(f"{label}={item_direction}({weight})")
+            else:
+                evidence.append(f"{label}=WAIT")
+        consensus_direction = (
+            "BULLISH" if score >= 2
+            else "BEARISH" if score <= -2
+            else "WAIT"
+        )
+        kor_consensus = {
+            "pattern_id": "KOR_STRUCTURAL_CONSENSUS",
+            "priority": 85,
+            "valid": consensus_direction in {"BULLISH", "BEARISH"},
+            "direction": consensus_direction,
+            "score": score,
+            "evidence": evidence,
+            "reason": (
+                f"KOR 구조 합의 점수 {score:+d} "
+                f"(CLASSIC×3 + TREND_30M×2 + PIVOT×1) | "
+                + ", ".join(evidence)
+            ),
+        }
+        structural_selected = (
+            dict(kor_consensus)
+            if consensus_direction in {"BULLISH", "BEARISH"}
+            else None
+        )
+        patterns.append(kor_consensus)
+
     bias = str(pivot.get("trend_bias") or "WAIT").upper()
     if bias not in {"BULLISH", "BEARISH"}:
         bias = str(slope.get("direction") or "WAIT").upper()
-    if (
-        structural_selected
-        and bias in {"BULLISH", "BEARISH"}
-        and structural_selected["direction"] != bias
-    ):
-        structural_selected = (
-            dict(pivot) if pivot.get("direction") == bias else None
-        )
 
     selected = None
     if rapid.get("confirmed") and rapid.get("direction") in {"BULLISH", "BEARISH"}:
