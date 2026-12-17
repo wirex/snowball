@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.17.04"
+VERSION = "12.18.01"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -3647,8 +3647,32 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             pending_signatures = live_config.setdefault(
                 "_DIRECTION_SHEET_PENDING_SIGNATURES", {}
             )
+            last_write_timestamps = live_config.setdefault(
+                "_DIRECTION_SHEET_LAST_WRITE_TS", {}
+            )
+            last_write_ts = _safe_float(last_write_timestamps.get(mode), 0.0)
+            now_write_ts = now_kst.timestamp()
+            # A constant WAIT/DATA_WAIT signature must not make the TRADING
+            # worksheet appear dead while the KOR cash session is still open.
+            # Keep transition-only publication for normal READY states, but
+            # refresh a stale-data row every five minutes during KOR regular
+            # hours. This does not change Telegram cadence or order decisions.
+            kor_data_wait_heartbeat = bool(
+                mode == "KOR"
+                and publication_status == "DATA_WAIT"
+                and now_kst.weekday() < 5
+                and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+                and dtime(9, 0)
+                <= now_kst.time().replace(tzinfo=None)
+                < dtime(15, 30)
+                and now_write_ts - last_write_ts >= 300.0
+            )
+            signature_changed = last_signatures.get(mode) != publication_signature
+            should_write_direction_row = bool(
+                signature_changed or kor_data_wait_heartbeat
+            )
             if (
-                last_signatures.get(mode) != publication_signature
+                should_write_direction_row
                 and pending_signatures.get(mode) != publication_signature
             ):
                 pending_signatures[mode] = publication_signature
@@ -3659,11 +3683,18 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     pending_signatures.pop(mode, None)
                     if success:
                         last_signatures[mode] = publication_signature
+                        last_write_timestamps[mode] = now_write_ts
                         sheet_logger = globals().get("log_to_file")
                         if callable(sheet_logger):
+                            heartbeat_label = (
+                                " | heartbeat=300s"
+                                if kor_data_wait_heartbeat and not signature_changed
+                                else ""
+                            )
                             sheet_logger(
                                 f"✅ [{mode}] 공식 방향 TRADING 워크시트 기록 완료 "
                                 f"| direction={publication_direction} | status={publication_status}"
+                                f"{heartbeat_label}"
                             )
                     else:
                         event_logger = globals().get("log_event_keepalive")
