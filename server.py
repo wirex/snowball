@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.17.03
-# 12.17.03: Prefer freshest KOR 069500 SQLite completed bars; weighted structural consensus prevents a lone 100m pivot from forcing direction.
+# Version: 12.17.04
+# 12.17.04: Separate confirmed KOR official-direction updates from scheduled trade-cycle quotas; require two distinct opposite completed 1m bars.
 # 12.17.01: Use 100m SOXL 10m structure, two-bar reversal confirmation, a KST 11:00–10:00 23h cap window, and one RTH rapid-rebound exception.
 # 12.16.07: USA account positions, including /b holdings, use direction reconciliation; countertrend 1m shocks do not override confirmed structure.
 # 12.16.06: Treat AUTO OFF balance-check skips as expected; do not run automatic KIS account checks or adoption.
@@ -227,7 +227,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.17.03"
+VERSION = "12.17.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.17.03"
+VERSION = "12.17.04"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -1464,7 +1464,7 @@ def _market_regime_status_message(
                 f"• 방향 안정화: 반대 완료 10분봉 {common.get('pending_confirmation_count', 0)}/2 확인 | 당일 변경 {common.get('daily_direction_change_count', 0)}/2회"
                 + (" + 정규장 급반등 예외 사용" if common.get("exception_flip_used") else " | 정규장 급반등 시 추가 1회 가능")
             ] if mode == "USA" else [
-                f"• 방향 변경 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회)"
+                f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
             ]),
             event_line,
@@ -4362,6 +4362,23 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         event_driven_direction and result.get("structure_confirmed")
     )
 
+    if (
+        mode == "KOR"
+        and event_driven_direction
+        and bool(result.get("signal_event"))
+        and not bool(result.get("trade_cycle_event"))
+    ):
+        market_state["last_direction"] = direction
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        log_event_keepalive(
+            f"KOR_DIRECTION_UPDATE_NO_TRADE_{direction}",
+            f"🧭 [KOR DIRECTION] 공식 방향 {direction} 갱신 — 이번 시간대 매매 횟수 제한 유지, 주문 없음",
+            interval_sec=60,
+        )
+        _market_regime_state_save()
+        return False
+
     # A scheduled KOR cycle survives the SELL/reconciliation boundary. It is
     # consumed only by the corresponding accepted BUY or explicitly discarded
     # when AUTO is OFF; it never needs a second event from the already-used slot.
@@ -5009,6 +5026,9 @@ def _market_regime_common_pattern_snapshot(
                 "last_10m_processed_timestamp",
                 "pending_10m_direction",
                 "pending_10m_count",
+                "kor_pending_direction",
+                "kor_pending_count",
+                "kor_pending_timestamp",
             )
             if key in previous
         }
@@ -5089,16 +5109,6 @@ def _market_regime_common_pattern_snapshot(
     evaluated["fresh_5m_bar_count"] = len(fresh_5m or [])
     evaluated["shadow_only"] = False
     evaluated["broker_order_submitted"] = False
-    if mode == "KOR":
-        log_event_keepalive(
-            "KOR_COMMON_PATTERN_DATA_SOURCE",
-            "📡 [KOR DIRECTION] 공통엔진 데이터 출처 "
-            f"| source={evaluated.get('bar_source', 'KIS_MEMORY')} "
-            f"| 1m={evaluated.get('fresh_1m_bar_count', 0)} "
-            f"| 5m={evaluated.get('fresh_5m_bar_count', 0)} "
-            f"| latest={latest_ts:.0f}",
-            interval_sec=60,
-        )
     _market_regime_state_save()
     return evaluated
 
@@ -5993,6 +6003,17 @@ def _market_regime_kor_result(now_kst, market):
     common_evaluation["db_bar_count"] = common_db_bar_count
     common_evaluation["db_latest_1m_timestamp"] = common_db_latest_ts
     common_evaluation["memory_latest_1m_timestamp"] = common_memory_latest_ts
+    source_logger = globals().get("log_event_keepalive")
+    if callable(source_logger):
+        source_logger(
+            "KOR_COMMON_PATTERN_DATA_SOURCE",
+            "📡 [KOR DIRECTION] 공통엔진 데이터 출처 "
+            f"| source={common_evaluation['bar_source']} "
+            f"| DB={common_db_bar_count} bars/{common_db_latest_ts:.0f} "
+            f"| memory={common_memory_latest_ts:.0f} "
+            f"| selected={_safe_float((common_index_bars[-1] if common_index_bars else {}).get('timestamp'), 0.0):.0f}",
+            interval_sec=60,
+        )
     try:
         kor_str_observation = _market_regime_kor_str_observer_snapshot(
             domestic, now_kst=now_kst
