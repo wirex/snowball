@@ -93,7 +93,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         timing_start = source.index("def _market_regime_notify_direction_change(")
         timing_end = source.find("\ndef ", timing_start + 1)
         timing = source[timing_start:timing_end]
-        self.assertIn('direction_source == "PATTERN_DETECT_V1"', timing)
+        self.assertIn('direction_source in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"}', timing)
         self.assertIn("return False", timing)
 
     def test_startup_direction_notice_uses_common_wait_until_fresh_evaluation(self):

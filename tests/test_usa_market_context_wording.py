@@ -53,7 +53,7 @@ class UsaScoreOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('_market_regime_common_pattern_direction_fields(', tick)
         self.assertIn('"SOXL"', tick)
         self.assertIn("COMMON_PATTERN_ENGINE_ID", tick)
-        self.assertIn('"etf_score_reference_only": True', tick)
+        self.assertIn('"etf_score_reference_only": False', tick)
         self.assertIn("evaluate_usa_entry_risk(", tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
         self.assertNotIn("_usa_pattern_detect_v1(\"SOXL\"", tick)

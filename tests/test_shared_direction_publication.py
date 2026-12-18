@@ -89,7 +89,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "def _market_regime_notify_direction_change(",
             "\ndef _market_regime_publish_status(",
         )
-        self.assertIn('direction_source == "PATTERN_DETECT_V1"', notifier)
+        self.assertIn('direction_source in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"}', notifier)
         self.assertIn('direction_source == "VERTEX_DETECTION_V3"', notifier)
         self.assertIn("return False", notifier)
 
@@ -165,9 +165,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "soxl_diagnostic_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.18.02"', source, path)
+            self.assertIn('VERSION = "12.19.01"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.18.02", server)
+        self.assertIn("# Version: 12.19.01", server)
 
 
 if __name__ == "__main__":

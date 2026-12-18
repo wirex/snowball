@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.18.02"
+VERSION = "12.19.01"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -534,10 +534,10 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     direction = str(
         result.get("final_trade_signal") or result.get("direction") or "WAIT"
     ).upper().strip()
-    is_usa_score = mode == "USA" and direction_source == "PATTERN_DETECT_V1"
+    is_usa_score = mode == "USA" and direction_source in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"}
     score_status_ready = status == "READY" and bool(result.get("pattern_valid"))
     if mode == "USA":
-        # PATTERN_DETECT_V1 is the sole official direction; ETF score is reference only.
+        # USA_ETF_CONSENSUS_V1 is the sole official direction authority.
         valid_confirmation = is_usa_score and score_status_ready
     else:
         valid_confirmation = (
@@ -716,7 +716,7 @@ def _market_regime_market_state(mode, session_date):
             )
         previous_direction = str(market.get("last_confirmed_direction") or "").upper().strip()
         previous_direction_source = str(market.get("last_confirmed_direction_source") or "").upper().strip()
-        official_direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
+        official_direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_CONSENSUS_V1"
         restart_display_direction = str(market.get("restart_display_direction") or "").upper().strip()
         restart_display_source = str(market.get("restart_display_direction_source") or "").upper().strip()
         if not (previous_direction in {"BULLISH", "BEARISH"} and previous_direction_source == official_direction_source):
@@ -767,9 +767,9 @@ def _market_regime_market_state(mode, session_date):
                 "last_confirmed_at": str(
                     market.get("last_confirmed_at") or ""
                 ),
-                "last_confirmed_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1")),
+                "last_confirmed_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_CONSENSUS_V1")),
                 "restart_display_direction": previous_direction,
-                "restart_display_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1")),
+                "restart_display_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "USA_ETF_CONSENSUS_V1")),
                 "restart_display_status": str(market.get("last_confirmed_status") or market.get("restart_display_status") or "RESTORED"),
                 "restart_display_score": _safe_float(market.get("last_confirmed_score"), _safe_float(market.get("restart_display_score"), None)),
                 "restart_display_confidence": _safe_float(market.get("last_confirmed_confidence"), _safe_float(market.get("restart_display_confidence"), None)),
@@ -1475,7 +1475,7 @@ def _market_regime_status_message(
             "• 주문은 기존 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
         ]
         return chr(10).join(lines)
-    if mode == "USA" and str(result.get("direction_source") or "").upper() == "PATTERN_DETECT_V1":
+    if mode == "USA" and str(result.get("direction_source") or "").upper() in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"}:
         now_kst = _as_kst_datetime(now_kst)
         pattern = result.get("pattern_detect_v1") if isinstance(result.get("pattern_detect_v1"), dict) else {}
         state = str(pattern.get("state") or "WAIT").upper()
@@ -2448,7 +2448,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     # Telegram and TRADING, avoiding separate timing messages with different text.
     if (
         (mode == "KOR" and direction_source == "VERTEX_DETECTION_V3")
-        or (mode == "USA" and direction_source == "PATTERN_DETECT_V1")
+        or (mode == "USA" and direction_source in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"})
     ):
         return False
     is_abcd_signal = direction_source == MARKET_REGIME_ABCD_ID
@@ -2600,7 +2600,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     kor_vertex_entry = str(kor_vertex_signal.get("entry_direction") or "").upper().strip()
     is_usa_score_direction = (
         mode == "USA"
-        and direction_source == "PATTERN_DETECT_V1"
+        and direction_source in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"}
     )
     if mode == "USA" and not (is_usa_vertex_direction or is_usa_score_direction):
         fast_sent, suppress_main_alert = _market_regime_notify_fast_usa_timing(
@@ -3340,13 +3340,13 @@ def _market_regime_data_source_log_message(mode, result):
 
 
 def _market_regime_score_diagnostic_log_message(mode, result):
-    """Log six-ETF reference-score diagnostics without treating them as official USA direction."""
+    """Log USA six-ETF score, weighted consensus, and the official WAIT reason."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if (
         mode != "USA"
         or str(result.get("direction_source") or "").upper().strip()
-        != "PATTERN_DETECT_V1"
+        not in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"}
     ):
         return ""
 
@@ -10258,9 +10258,105 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         now_kst=now_kst,
         regular_session=(session == "REGULAR"),
     )
+    # COMMON_PATTERN_ENGINE_ID remains the SOXL structure diagnostic adapter;
+    # USA_ETF_CONSENSUS_V1 is now the sole official direction authority.
+    # USA official direction is decided by the six-ETF weighted consensus.
+    # The SOXL 10m structure remains diagnostic context only; it cannot delay,
+    # cap, or contradict a qualified consensus signal.
+    score_details = result.get("details") if isinstance(result.get("details"), dict) else {}
+    component_values = score_details.get("component_values")
+    if not isinstance(component_values, dict):
+        component_values = score_details.get("component_scores")
+    if not isinstance(component_values, dict):
+        component_values = {}
+    effective_weights = score_details.get("unrounded_effective_factor_weights")
+    if not isinstance(effective_weights, dict):
+        effective_weights = score_details.get("effective_factor_weights")
+    if not isinstance(effective_weights, dict):
+        effective_weights = score_details.get("factor_weights")
+    if not isinstance(effective_weights, dict):
+        effective_weights = {}
+    bullish_consensus = bearish_consensus = 0.0
+    for component_key, component_value in component_values.items():
+        signed_value = _safe_float(component_value, None)
+        weight = max(0.0, _safe_float(effective_weights.get(component_key), 0.0) or 0.0)
+        if signed_value is not None and signed_value > 0:
+            bullish_consensus += weight
+        elif signed_value is not None and signed_value < 0:
+            bearish_consensus += weight
+    consensus_score = _safe_float(etf_reference["score"], None)
+    consensus_status = str(etf_reference["status"] or "DATA_WAIT").upper()
+    consensus_direction = "WAIT"
+    consensus_reason = "합의도 또는 점수 기준 미충족"
+    if consensus_score is not None and consensus_status in {"READY", "PARTIAL"}:
+        if consensus_score >= 10.0 and bullish_consensus >= 60.0:
+            consensus_direction = "BULLISH"
+            consensus_reason = f"BULLISH 점수 {consensus_score:+.2f}, 합의도 {bullish_consensus:.2f}%"
+        elif consensus_score <= -10.0 and bearish_consensus >= 60.0:
+            consensus_direction = "BEARISH"
+            consensus_reason = f"BEARISH 점수 {consensus_score:+.2f}, 합의도 {bearish_consensus:.2f}%"
+        elif consensus_score >= 10.0:
+            consensus_reason = f"BULLISH 합의도 부족 {bullish_consensus:.2f}%/60%"
+        elif consensus_score <= -10.0:
+            consensus_reason = f"BEARISH 합의도 부족 {bearish_consensus:.2f}%/60%"
+        else:
+            consensus_reason = f"점수 기준 미달 {consensus_score:+.2f}/±10"
+    latest_consensus_bar = _safe_float(common_evaluation.get("latest_1m_timestamp"), 0.0)
+    consensus_state = common_evaluation.get("state")
+    consensus_state = consensus_state if isinstance(consensus_state, dict) else {}
+    previous_consensus = str(consensus_state.get("last_consensus_direction") or "WAIT").upper()
+    accepted_consensus = str(consensus_state.get("last_accepted_direction") or "").upper()
+    consensus_bar_key = f"USA:ETF_CONSENSUS:{int(latest_consensus_bar)}" if latest_consensus_bar > 0 else ""
+    previous_consensus_key = str(consensus_state.get("last_consensus_bar_key") or "")
+    consensus_event = bool(
+        consensus_direction in {"BULLISH", "BEARISH"}
+        and latest_consensus_bar > 0
+        and consensus_bar_key != previous_consensus_key
+        and (consensus_direction != accepted_consensus or previous_consensus == "WAIT")
+    )
+    if consensus_direction in {"BULLISH", "BEARISH"} and latest_consensus_bar > 0:
+        consensus_state.update({
+            "last_accepted_direction": consensus_direction,
+            "last_consensus_direction": consensus_direction,
+            "last_consensus_bar_key": consensus_bar_key,
+            "last_signal_timestamp": latest_consensus_bar if consensus_event else consensus_state.get("last_signal_timestamp", latest_consensus_bar),
+            "last_candidate_key": consensus_bar_key,
+            "last_signal_pattern": "USA_ETF_CONSENSUS_V1",
+        })
+    else:
+        consensus_state["last_consensus_direction"] = "WAIT"
+    common_evaluation.update({
+        "candidate_direction": consensus_direction,
+        "direction": consensus_direction,
+        "previous_direction": accepted_consensus or "WAIT",
+        "status": "READY" if consensus_direction in {"BULLISH", "BEARISH"} else "NO_TRADE",
+        "event": consensus_event,
+        "coordinator_status": "USA_ETF_CONSENSUS_ACCEPTED" if consensus_event else ("USA_ETF_CONSENSUS_HOLD" if consensus_direction in {"BULLISH", "BEARISH"} else "USA_ETF_CONSENSUS_WAIT"),
+        "reason": consensus_reason,
+        "consensus_score": consensus_score,
+        "bullish_consensus": round(bullish_consensus, 4),
+        "bearish_consensus": round(bearish_consensus, 4),
+        "consensus_threshold": 60.0,
+        "direction_change_limit": None,
+        "daily_direction_change_count": 0,
+        "pending_direction": "",
+        "pending_confirmation_count": 0,
+        "state": consensus_state,
+        "selected_pattern": "USA_ETF_CONSENSUS_V1",
+    })
+    market_date_for_state = _market_regime_local_clock("USA", now_kst)[2]
+    consensus_market_state = _market_regime_market_state("USA", market_date_for_state)
+    if isinstance(consensus_market_state, dict):
+        consensus_market_state["common_pattern_state"] = dict(consensus_state)
+        consensus_market_state["usa_official_direction_source"] = "USA_ETF_CONSENSUS_V1"
+        _market_regime_state_save()
     common_fields = _market_regime_common_pattern_direction_fields(
         "USA", common_evaluation
     )
+    common_fields["direction_source"] = "USA_ETF_CONSENSUS_V1"
+    common_fields["direction_algorithm"] = "USA_ETF_CONSENSUS_V1"
+    common_fields["score_model"]["etf_score_reference_only"] = False
+    common_fields["score_model"]["direction_engine"] = "USA_ETF_CONSENSUS_V1"
     result.update({
         "usa_etf_score_reference_direction": etf_reference["direction"],
         "usa_etf_score_reference_status": etf_reference["status"],
@@ -10298,7 +10394,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result["pattern_valid"] = pattern_valid
     result["score_model"] = dict(result.get("score_model") or {})
     result["score_model"].update({
-        "direction_engine": COMMON_PATTERN_ENGINE_ID,
+        "direction_engine": "USA_ETF_CONSENSUS_V1",
         "pattern_detectors": [
             {
                 "pattern_id": item.get("pattern_id"),
@@ -10308,7 +10404,11 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             for item in common_pattern.get("patterns", [])
             if isinstance(item, dict)
         ],
-        "etf_score_reference_only": True,
+        "etf_score_reference_only": False,
+        "official_direction_basis": "USA_ETF_CONSENSUS_V1",
+        "bullish_consensus": round(bullish_consensus, 4),
+        "bearish_consensus": round(bearish_consensus, 4),
+        "consensus_threshold": 60.0,
     })
 
     # Observer-only diagnostics: capture completed SOXL bars and compare the
@@ -10376,13 +10476,13 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         # broker orders, verified-exit state, and risk guards. Do not clear the
         # score engine's own two-sample confirmation counter on later ticks.
         usa_market_state.pop("usa_active_entry_context", None)
-        if str(usa_market_state.get("usa_official_direction_source") or "") != "PATTERN_DETECT_V1":
+        if str(usa_market_state.get("usa_official_direction_source") or "") != "USA_ETF_CONSENSUS_V1":
             usa_market_state.pop("pending_flip_direction", None)
             usa_market_state.pop("pending_flip_reason", None)
             usa_market_state.pop("pending_initial_direction", None)
             usa_market_state["candidate_direction"] = ""
             usa_market_state["candidate_count"] = 0
-            usa_market_state["usa_official_direction_source"] = "PATTERN_DETECT_V1"
+            usa_market_state["usa_official_direction_source"] = "USA_ETF_CONSENSUS_V1"
 
         if scoreable_direction and score_timestamp > 0.0:
             try:
