@@ -1,3 +1,5 @@
+**12.19.02:** Limit KOR market analysis to KOR trading days, 08:00–15:30 KST. Limit USA Decision Engine and its SOXL diagnostic observer to valid USA DAY/PREMARKET/REGULAR/AFTER sessions; stop at the AFTER→GAP boundary (10:00 KST in standard time, 09:00 KST during daylight time), including weekends and exchange holidays. Keep the server, Telegram command worker, position/exit protection, and independent safety checks running. Align USA's official direction label and publication across logs, Telegram, and TRADING to `USA_ETF_CONSENSUS_V1`; SOXL structure remains diagnostic-only. AUTO remains OFF unless explicitly enabled.
+
 **12.19.01:** Make USA weighted ETF score plus directional consensus the sole official direction authority. Require score >= +10 and bullish consensus >= 60% for BULLISH, or score <= -10 and bearish consensus >= 60% for BEARISH; otherwise publish WAIT. Remove USA daily direction-change caps, 10-minute two-bar reversal confirmation, and the KST reversal pause. Opposite qualified consensus takes effect immediately. Keep SOXL structure diagnostic-only and preserve KIS position sequencing, AUTO authorization, session, quote, and risk protections. KOR logic is unchanged.
 
 **12.18.02:** KOR official direction rows with unchanged DATA_WAIT status are refreshed in the TRADING worksheet every 5 minutes during the KOR regular session. This prevents the worksheet from appearing blank after the first WAIT transition when completed 1-minute data becomes stale; normal READY direction publication remains transition-based and Telegram/order cadence is unchanged.
@@ -46,7 +48,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.19.01
+## Current production architecture — 12.19.02
 
 **Official direction source:** USA uses `USA_ETF_CONSENSUS_V1`. The six-ETF weighted score and directional consensus are the single official USA direction authority. BULLISH requires score >= +10 and bullish weighted consensus >= 60%; BEARISH requires score <= -10 and bearish weighted consensus >= 60%. If neither side passes both gates, the official direction is WAIT. Opposite qualified consensus changes direction immediately; no daily direction-change cap, 10-minute two-bar reversal wait, or 23-hour change window applies. SOXL completed-bar structure remains diagnostic context only. KOR continues to use `COMMON_PATTERN_ENGINE_V1` on completed KODEX 200 (069500) bars and retains its existing scheduled trade-cycle controls.
 
@@ -713,3 +715,5 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 - KOSPI200 futures: **40 points**; Samsung Electronics: **20 points**; SK hynix: **20 points**; U.S. ETF context: **20 points**.
 - The 20-point U.S. context group uses the same six-ETF trend mix as the USA scorer: QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8% within that group. Raw U.S. semiconductor indexes, Nasdaq futures, spot VIX, yield series, and dollar index symbols are not inputs.
 - Domestic KOSPI200 futures, Korean stock trends, investor flow, and USD/KRW remain domestic inputs. This ETF-only change applies to U.S. market context; it does not replace domestic futures with U.S. ETFs.
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
