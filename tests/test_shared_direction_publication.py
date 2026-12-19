@@ -107,10 +107,10 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertTrue(telegram_allow(message))
         self.assertTrue(sheet_allow(message))
         self.assertTrue(
-            telegram_allow("🔴 [USA] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] 공식 방향: BEARISH")
+            telegram_allow("🔴 [USA] [DIRECTION] [USA_ETF_CONSENSUS_V1] 공식 방향: BEARISH")
         )
         self.assertTrue(
-            sheet_allow("🟡 [USA] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] 공식 방향: WAIT")
+            sheet_allow("🟡 [USA] [DIRECTION] [USA_ETF_CONSENSUS_V1] 공식 방향: WAIT")
         )
         self.assertFalse(
             telegram_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
@@ -138,13 +138,15 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("_sheet_direction_decision_value", exported)
 
 
-    def test_sheet_direction_algorithm_is_common_for_both_markets(self):
+    def test_sheet_direction_algorithm_uses_market_specific_official_engine(self):
         classifier = _block(
             TELEGRAM,
             "    def _sheet_direction_algorithm_for_message(message):",
             "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
         )
-        self.assertIn('if _sheet_event_market_code in {"USA", "KOR"}:', classifier)
+        self.assertIn('if _sheet_event_market_code == "USA":', classifier)
+        self.assertIn('return "USA_ETF_CONSENSUS_V1"', classifier)
+        self.assertIn('if _sheet_event_market_code == "KOR":', classifier)
         self.assertIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
         self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
         self.assertNotIn('return "VERTEX_DETECTION_V3"', classifier)
@@ -165,10 +167,12 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "soxl_diagnostic_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.19.01"', source, path)
+            self.assertIn('VERSION = "12.19.02"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.19.01", server)
+        self.assertIn("# Version: 12.19.02", server)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
