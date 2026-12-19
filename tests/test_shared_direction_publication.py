@@ -89,7 +89,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "def _market_regime_notify_direction_change(",
             "\ndef _market_regime_publish_status(",
         )
-        self.assertIn('direction_source in {"PATTERN_DETECT_V1", "USA_ETF_CONSENSUS_V1"}', notifier)
+        self.assertIn('direction_source in {"PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"}', notifier)
         self.assertIn('direction_source == "VERTEX_DETECTION_V3"', notifier)
         self.assertIn("return False", notifier)
 
@@ -107,10 +107,10 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertTrue(telegram_allow(message))
         self.assertTrue(sheet_allow(message))
         self.assertTrue(
-            telegram_allow("🔴 [USA] [DIRECTION] [USA_ETF_CONSENSUS_V1] 공식 방향: BEARISH")
+            telegram_allow("🔴 [USA] [DIRECTION] [USA_RAPID_FIRST_CONSENSUS_V1] 공식 방향: BEARISH")
         )
         self.assertTrue(
-            sheet_allow("🟡 [USA] [DIRECTION] [USA_ETF_CONSENSUS_V1] 공식 방향: WAIT")
+            sheet_allow("🟡 [USA] [DIRECTION] [USA_RAPID_FIRST_CONSENSUS_V1] 공식 방향: WAIT")
         )
         self.assertFalse(
             telegram_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
@@ -145,7 +145,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
         )
         self.assertIn('if _sheet_event_market_code == "USA":', classifier)
-        self.assertIn('return "USA_ETF_CONSENSUS_V1"', classifier)
+        self.assertIn('return "USA_RAPID_FIRST_CONSENSUS_V1"', classifier)
         self.assertIn('if _sheet_event_market_code == "KOR":', classifier)
         self.assertIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
         self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
@@ -167,9 +167,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "soxl_diagnostic_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.19.02"', source, path)
+            self.assertIn('VERSION = "12.19.03"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.19.02", server)
+        self.assertIn("# Version: 12.19.03", server)
 
 
 if __name__ == "__main__":
