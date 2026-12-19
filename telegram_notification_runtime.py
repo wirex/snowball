@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.19.02"
+VERSION = "12.19.03"
 
 from server_runtime_binding import bind_server_function
 
@@ -335,7 +335,7 @@ def _is_telegram_official_direction_status(message):
                 "[DECISION ENGINE]",
                 "[PATTERN DETECTION ENGINE]",
                 "[COMMON_PATTERN_ENGINE_V1]",
-                "[USA_ETF_CONSENSUS_V1]",
+                "[USA_RAPID_FIRST_CONSENSUS_V1]",
             )
         )
     )
@@ -348,7 +348,7 @@ def _is_official_direction_sheet_row(message):
         re.search(
             r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?"
             r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
-            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_ETF_CONSENSUS_V1)\](?:\s|$)",
+            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_RAPID_FIRST_CONSENSUS_V1)\](?:\s|$)",
             text,
             flags=re.IGNORECASE,
         )
@@ -1465,7 +1465,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
             or is_start_direction_row or is_final_direction_row
         ):
             if _sheet_event_market_code == "USA":
-                return "USA_ETF_CONSENSUS_V1"
+                return "USA_RAPID_FIRST_CONSENSUS_V1"
             if _sheet_event_market_code == "KOR":
                 return "COMMON_PATTERN_ENGINE_V1"
             if (
