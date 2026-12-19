@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.19.02
+# Version: 12.19.03
 # 12.19.01: Refresh unchanged KOR DATA_WAIT official direction rows every 5 minutes during regular session.
 # 12.17.01: Use 100m SOXL 10m structure, two-bar reversal confirmation, a KST 11:00–10:00 23h cap window, and one RTH rapid-rebound exception.
 # 12.16.07: USA account positions, including /b holdings, use direction reconciliation; countertrend 1m shocks do not override confirmed structure.
@@ -227,7 +227,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.19.02"
+VERSION = "12.19.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5908,8 +5908,8 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
         "OFFICIAL KOR DIRECTION=COMMON_PATTERN_ENGINE_V1 on KODEX 200 (069500) completed 1m bars. "
-        "OFFICIAL USA DIRECTION=USA_ETF_CONSENSUS_V1 on six-ETF weighted score and bullish/bearish consensus. "
-        "SOXL structure/pivot/rapid-move analytics are diagnostic only and cannot override USA consensus. "
+        "OFFICIAL USA DIRECTION=USA_RAPID_FIRST_CONSENSUS_V1: confirmed SOXL 1m/2m/3m rapid move first, six-ETF weighted score and directional consensus fallback. "
+        "Confirmed SOXL 1m/2m/3m RAPID_MOVE overrides the ETF consensus fallback; 10m structure remains diagnostic context. "
         "Each market uses one official direction for logs, Telegram, worksheet and order routing. "
         "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
         "KOR 15:15 KST EOD and USA overnight-position policy remain unchanged."
