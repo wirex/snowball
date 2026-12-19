@@ -595,7 +595,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         namespace.update(installed)
         # Isolate flow/FX argument forwarding from the common pattern engine.
         namespace["_market_regime_common_pattern_snapshot"] = (
-            lambda _mode, _bars_1m, bars_5m=None, now_kst=None: {
+            lambda _mode, _bars_1m, bars_5m=None, now_kst=None, **_kwargs: {
                 "engine_id": "COMMON_PATTERN_ENGINE_V1",
                 "status": "DATA_WAIT",
                 "candidate_direction": "WAIT",
