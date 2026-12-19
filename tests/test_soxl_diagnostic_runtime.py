@@ -180,7 +180,7 @@ class SoxlDiagnosticRuntimeTests(unittest.TestCase):
         snapshot = records[0]
         self.assertEqual(snapshot["diagnostic_engine"], ENGINE_ID)
         self.assertEqual(snapshot["version"], VERSION)
-        self.assertEqual(VERSION, "12.19.01")
+        self.assertEqual(VERSION, "12.19.02")
         self.assertEqual(snapshot["market_structure"]["high_sequence"], "LH")
         self.assertEqual(snapshot["market_structure"]["low_sequence"], "LL")
         self.assertEqual(snapshot["official"]["direction"], "BULLISH")
@@ -278,3 +278,5 @@ class SoxlDiagnosticRuntimeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
