@@ -8,7 +8,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-VERSION = "12.19.03"
+VERSION = "12.19.04"
 ENGINE_ID = "SOXL_DIAGNOSTIC_V1"
 HORIZONS_MINUTES = (1, 3, 5, 10)
 RAPID_THRESHOLDS_PCT = {1: 1.00, 2: 1.25, 3: 1.50}
@@ -497,4 +497,3 @@ def _reset_diagnostic_state_for_tests():
         _LAST_SNAPSHOT_SIGNATURE = ""
         _LAST_ISSUE_SIGNATURE = ()
         _PENDING = []
-

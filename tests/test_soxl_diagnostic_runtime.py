@@ -180,7 +180,7 @@ class SoxlDiagnosticRuntimeTests(unittest.TestCase):
         snapshot = records[0]
         self.assertEqual(snapshot["diagnostic_engine"], ENGINE_ID)
         self.assertEqual(snapshot["version"], VERSION)
-        self.assertEqual(VERSION, "12.19.03")
+        self.assertEqual(VERSION, "12.19.04")
         self.assertEqual(snapshot["market_structure"]["high_sequence"], "LH")
         self.assertEqual(snapshot["market_structure"]["low_sequence"], "LL")
         self.assertEqual(snapshot["official"]["direction"], "BULLISH")
@@ -278,4 +278,3 @@ class SoxlDiagnosticRuntimeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

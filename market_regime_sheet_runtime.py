@@ -7,7 +7,7 @@ from threading import Lock, Thread
 from server_runtime_binding import bind_server_function
 from telegram_direction_light import format_direction_labels
 
-VERSION = "12.19.03"
+VERSION = "12.19.04"
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.
@@ -296,4 +296,3 @@ def install_market_regime_sheet_runtime(namespace):
         name: bind_server_function(globals()[name], namespace)
         for name in names
     }
-

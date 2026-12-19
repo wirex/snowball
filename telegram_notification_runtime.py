@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.19.03"
+VERSION = "12.19.04"
 
 from server_runtime_binding import bind_server_function
 
@@ -1890,4 +1890,3 @@ def install_telegram_notification_runtime(namespace):
         "log_event_keepalive",
     )
     return {name: bind_server_function(globals()[name], namespace) for name in names}
-

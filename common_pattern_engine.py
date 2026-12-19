@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.19.03"
+VERSION = "12.19.04"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
@@ -19,8 +19,9 @@ PROFILES = {
         "window_bias_pct": 0.40,
         "bar_max_age_sec": 180.0,
         "min_signal_gap_sec": 180.0,
-        "rapid_min_gap_sec": 60.0,
-        "rapid_thresholds": ((1, 1.00), (2, 1.25), (3, 1.50)),
+        "rapid_min_gap_sec": 180.0,
+        "rapid_thresholds": ((1, 0.46), (2, 0.63), (3, 0.80)),
+        "rapid_followthrough_pct": 0.10,
     },
     "USA": {
         "symbol": "SOXL",
@@ -389,6 +390,115 @@ def _countertrend_15m(bars, now_ts, profile):
 
 
 def _rapid_move(bars, now_ts, profile):
+    followthrough_threshold = _number(
+        profile.get("rapid_followthrough_pct"), 0.0
+    ) or 0.0
+    if followthrough_threshold > 0.0:
+        # KOR 069500 rapid candidates use a stricter two-step confirmation:
+        # the shock bar must cross its calibrated threshold, then the next
+        # completed minute must continue in the same direction.
+        if len(bars) < 5:
+            return {
+                "pattern_id": "RAPID_MOVE", "priority": 100, "valid": False,
+                "confirmed": False, "direction": "WAIT",
+                "reason": f"급등락/후속 확인 완료봉 부족({len(bars)}/5)",
+            }
+        recent = bars[-5:]
+        gaps = [
+            recent[i]["timestamp"] - recent[i - 1]["timestamp"]
+            for i in range(1, 5)
+        ]
+        if any(gap <= 0 or gap > 90.0 for gap in gaps):
+            return {
+                "pattern_id": "RAPID_MOVE", "priority": 100, "valid": False,
+                "confirmed": False, "direction": "WAIT",
+                "reason": "급등락 후속 확인 분봉 공백",
+            }
+        age = (
+            now_ts - (recent[-1]["timestamp"] + 60.0)
+            if now_ts is not None else 0.0
+        )
+        if age > profile["bar_max_age_sec"]:
+            return {
+                "pattern_id": "RAPID_MOVE", "priority": 100, "valid": False,
+                "confirmed": False, "direction": "WAIT",
+                "reason": f"급등락 후속 완료봉 지연({age:.0f}s)",
+            }
+        impulse_bars = recent[:-1]
+        closes = [item["close"] for item in impulse_bars]
+        moves = {
+            1: (closes[-1] / closes[-2] - 1.0) * 100.0,
+            2: (closes[-1] / closes[-3] - 1.0) * 100.0,
+            3: (closes[-1] / closes[-4] - 1.0) * 100.0,
+        }
+        thresholds = dict(profile["rapid_thresholds"])
+        up = [
+            (minutes, value, thresholds[minutes])
+            for minutes, value in moves.items()
+            if value >= thresholds[minutes]
+        ]
+        down = [
+            (minutes, value, thresholds[minutes])
+            for minutes, value in moves.items()
+            if value <= -thresholds[minutes]
+        ]
+        if up and down:
+            return {
+                "pattern_id": "RAPID_MOVE", "priority": 100, "valid": True,
+                "confirmed": False, "direction": "WAIT",
+                "reason": "1~3분 급등·급락이 동시 충족되어 방향 보류",
+                "moves": moves,
+            }
+        hits = down or up
+        if not hits:
+            return {
+                "pattern_id": "RAPID_MOVE", "priority": 100, "valid": True,
+                "confirmed": False, "direction": "WAIT",
+                "reason": "KOR 급등락 보정 기준 미도달",
+                "moves": moves,
+            }
+        minutes, value, threshold = hits[0]
+        direction = "BEARISH" if down else "BULLISH"
+        followthrough_pct = (
+            (recent[-1]["close"] / impulse_bars[-1]["close"] - 1.0) * 100.0
+        )
+        aligned_followthrough = (
+            followthrough_pct if direction == "BULLISH" else -followthrough_pct
+        )
+        details = {
+            "pattern_id": "RAPID_MOVE",
+            "priority": PRIORITY["RAPID_MOVE"],
+            "valid": True,
+            "confirmed": False,
+            "direction": "WAIT",
+            "impulse_direction": direction,
+            "horizon_minutes": minutes,
+            "move_pct": value,
+            "threshold_pct": threshold,
+            "followthrough_pct": followthrough_pct,
+            "followthrough_threshold_pct": followthrough_threshold,
+            "impulse_bar_timestamp": impulse_bars[-1]["timestamp"],
+            "confirmation_bar_timestamp": recent[-1]["timestamp"],
+            "moves": moves,
+        }
+        if aligned_followthrough < followthrough_threshold:
+            details["reason"] = (
+                f"{minutes}분 {value:+.2f}% 급변 감지; 다음 완료 1분봉 "
+                f"후속 확인 {aligned_followthrough:+.2f}%/"
+                f"{followthrough_threshold:.2f}% 미달"
+            )
+            return details
+        details.update({
+            "confirmed": True,
+            "direction": direction,
+            "reason": (
+                f"{minutes}분 {value:+.2f}% 급변 + 다음 완료 1분봉 "
+                f"후속 {aligned_followthrough:+.2f}% 확인"
+            ),
+        })
+        return details
+
+    # USA keeps the original same-bar confirmation rule.
     if len(bars) < 4:
         return {"pattern_id": "RAPID_MOVE", "priority": 100, "valid": False, "confirmed": False, "direction": "WAIT", "reason": f"급등락 완료봉 부족({len(bars)}/4)"}
     recent = bars[-4:]
@@ -426,12 +536,12 @@ def _rapid_move(bars, now_ts, profile):
         "reason": f"{minutes}분 {value:+.2f}% 급변 확정(기준 ±{threshold:.2f}%)",
     }
 
-
 def evaluate_common_pattern(
     market, bars_1m, bars_5m=None, *, now_ts=None, state=None,
     session_date=None, direction_change_window_key=None,
     change_window_active=True, regular_session=False,
     kor_entry_start_minutes=540,
+    kor_entry_end_minutes=15 * 60 + 20,
 ):
     """Return the official direction candidate and updated alternation state."""
     market = str(market or "").upper().strip()
@@ -740,6 +850,7 @@ def evaluate_common_pattern(
         ]
         used_change_slots = sorted(set(used_change_slots))
         exception_flip_used = bool(state_out.get("exception_flip_used"))
+        trade_window_active = False
         if now_ts is not None:
             # now_ts is an absolute epoch; Korean local time is UTC+9.
             from datetime import datetime, timedelta, timezone
@@ -749,11 +860,16 @@ def evaluate_common_pattern(
                 opening_minute = max(0, min(23 * 60 + 59, int(kor_entry_start_minutes)))
             except (TypeError, ValueError, OverflowError):
                 opening_minute = 9 * 60
-            if opening_minute <= minute_of_day < 11 * 60 + 30:
+            try:
+                closing_minute = max(0, min(23 * 60 + 59, int(kor_entry_end_minutes)))
+            except (TypeError, ValueError, OverflowError):
+                closing_minute = 15 * 60 + 20
+            trade_window_active = opening_minute <= minute_of_day < closing_minute
+            if opening_minute <= minute_of_day < min(11 * 60 + 30, closing_minute):
                 change_slot = 1
-            elif 11 * 60 + 30 <= minute_of_day < 14 * 60 + 30:
+            elif max(opening_minute, 11 * 60 + 30) <= minute_of_day < min(14 * 60 + 30, closing_minute):
                 change_slot = 2
-            elif 14 * 60 + 30 <= minute_of_day < 15 * 60 + 30:
+            elif max(opening_minute, 14 * 60 + 30) <= minute_of_day < closing_minute:
                 change_slot = 3
         pending_direction = str(state_out.get("kor_pending_direction") or "").upper()
         pending_count = int(_number(state_out.get("kor_pending_count"), 0) or 0)
@@ -788,7 +904,7 @@ def evaluate_common_pattern(
                 pending_direction, pending_count, pending_timestamp = "", 0, 0.0
                 if (
                     rapid_for_candidate and not exception_flip_used
-                    and bool(regular_session)
+                    and bool(regular_session) and bool(trade_window_active)
                     and elapsed >= profile["rapid_min_gap_sec"]
                     and previous_key != candidate_key
                 ):
@@ -827,7 +943,7 @@ def evaluate_common_pattern(
                     last_direction = candidate
                     event = True
                     pending_direction, pending_count, pending_timestamp = "", 0, 0.0
-                    if bool(regular_session) and not exception_flip_used:
+                    if bool(regular_session) and bool(trade_window_active) and not exception_flip_used:
                         exception_flip_used = True
                         state_out["exception_flip_used"] = True
                         trade_cycle_event = True
@@ -846,34 +962,35 @@ def evaluate_common_pattern(
                     else:
                         pending_direction, pending_count = candidate, 1
                     pending_timestamp = latest_ts
-                if not event and pending_count >= 2 and elapsed >= profile["min_signal_gap_sec"]:
-                    state_out.update({
-                        "last_accepted_direction": candidate,
-                        "last_signal_timestamp": latest_ts,
-                        "last_candidate_key": candidate_key,
-                        "last_signal_pattern": selected_pattern,
-                    })
-                    last_direction = candidate
-                    event = True
-                    pending_direction, pending_count, pending_timestamp = "", 0, 0.0
-                    if (
-                        rapid_for_candidate and not exception_flip_used
-                        and bool(regular_session)
-                    ):
-                        exception_flip_used = True
-                        state_out["exception_flip_used"] = True
-                        trade_cycle_event = True
-                        trade_cycle_kind = "RAPID_EXTRA"
-                        coordinator_status = "KOR_RAPID_MOVE_EXTRA"
-                    elif slot_available:
-                        used_change_slots.append(change_slot)
-                        trade_cycle_event = True
-                        trade_cycle_kind = "NORMAL_SLOT"
-                        coordinator_status = "SCHEDULED_DIRECTION_CHANGE"
+                if not event:
+                    if pending_count >= 2 and elapsed >= profile["min_signal_gap_sec"]:
+                        state_out.update({
+                            "last_accepted_direction": candidate,
+                            "last_signal_timestamp": latest_ts,
+                            "last_candidate_key": candidate_key,
+                            "last_signal_pattern": selected_pattern,
+                        })
+                        last_direction = candidate
+                        event = True
+                        pending_direction, pending_count, pending_timestamp = "", 0, 0.0
+                        if (
+                            rapid_for_candidate and not exception_flip_used
+                            and bool(regular_session) and bool(trade_window_active)
+                        ):
+                            exception_flip_used = True
+                            state_out["exception_flip_used"] = True
+                            trade_cycle_event = True
+                            trade_cycle_kind = "RAPID_EXTRA"
+                            coordinator_status = "KOR_RAPID_MOVE_EXTRA"
+                        elif slot_available:
+                            used_change_slots.append(change_slot)
+                            trade_cycle_event = True
+                            trade_cycle_kind = "NORMAL_SLOT"
+                            coordinator_status = "SCHEDULED_DIRECTION_CHANGE"
+                        else:
+                            coordinator_status = "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT"
                     else:
-                        coordinator_status = "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT"
-                else:
-                    coordinator_status = "DIRECTION_REVERSAL_CONFIRMATION_WAIT"
+                        coordinator_status = "DIRECTION_REVERSAL_CONFIRMATION_WAIT"
         else:
             pending_direction, pending_count, pending_timestamp = "", 0, 0.0
             coordinator_status = "NO_CANDIDATE"
@@ -964,4 +1081,3 @@ def evaluate_common_pattern(
         "broker_order_submitted": False,
     })
     return result
-

@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.19.03"
+VERSION = "12.19.04"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -5155,6 +5155,19 @@ def _market_regime_common_pattern_snapshot(
     fresh_1m = _fresh_completed(bars_1m, 60.0)
     fresh_5m = _fresh_completed(bars_5m, 300.0) if isinstance(bars_5m, list) else None
     prior_state = market_state.get("common_pattern_state")
+    kor_windows = {}
+    if mode == "KOR":
+        try:
+            kor_windows = get_trade_allowed_windows(LIVE_CONFIG).get("KOR", {})
+        except Exception:
+            kor_windows = {}
+
+    def _clock_minutes(value, fallback):
+        try:
+            return int(value.hour) * 60 + int(value.minute)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return fallback
+
     evaluated = evaluate_common_pattern(
         mode,
         fresh_1m,
@@ -5165,11 +5178,8 @@ def _market_regime_common_pattern_snapshot(
         direction_change_window_key=change_window_key or session_date,
         change_window_active=change_window_active,
         regular_session=bool(regular_session),
-        kor_entry_start_minutes=(
-            get_trade_allowed_windows(LIVE_CONFIG)["KOR"]["start"].hour * 60
-            + get_trade_allowed_windows(LIVE_CONFIG)["KOR"]["start"].minute
-            if mode == "KOR" else 9 * 60
-        ),
+        kor_entry_start_minutes=_clock_minutes(kor_windows.get("start"), 9 * 60),
+        kor_entry_end_minutes=_clock_minutes(kor_windows.get("end"), 15 * 60 + 20),
     )
     next_state = evaluated.get("state")
     if isinstance(next_state, dict):
@@ -6071,6 +6081,7 @@ def _market_regime_kor_result(now_kst, market):
         "KOR",
         common_index_bars,
         now_kst=now_kst,
+        regular_session=is_kor_regular,
     )
     common_evaluation["bar_source"] = (
         "069500_SQLITE" if common_db_latest_ts >= common_memory_latest_ts
@@ -11643,4 +11654,3 @@ def install_market_regime_runtime(namespace):
             for name in names
         },
     }
-

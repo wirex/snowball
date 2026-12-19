@@ -7,6 +7,7 @@ from common_pattern_engine import (
     ENGINE_ID,
     PROFILES,
     VERSION,
+    _rapid_move,
     evaluate_common_pattern,
 )
 
@@ -30,8 +31,15 @@ def make_bars(count=120, start=1_800_000_000, change_pct=0.04, initial=100.0):
 
 class CommonPatternEngineTests(unittest.TestCase):
     def test_version_profiles_and_engine_identity(self):
-        self.assertEqual(VERSION, "12.19.03")
+        self.assertEqual(VERSION, "12.19.04")
         self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
+        self.assertEqual(
+            PROFILES["KOR"]["rapid_thresholds"],
+            ((1, 0.46), (2, 0.63), (3, 0.80)),
+        )
+        self.assertEqual(PROFILES["KOR"]["rapid_followthrough_pct"], 0.10)
+        self.assertEqual(PROFILES["KOR"]["rapid_min_gap_sec"], 180.0)
+        self.assertEqual(PROFILES["USA"]["rapid_thresholds"], ((1, 1.00), (2, 1.25), (3, 1.50)))
         self.assertNotEqual(
             PROFILES["KOR"]["pivot_reversal_pct"],
             PROFILES["USA"]["pivot_reversal_pct"],
@@ -69,12 +77,21 @@ class CommonPatternEngineTests(unittest.TestCase):
             "close": previous * 0.988,
             "volume": 10000.0,
         })
+        impulse_close = bars[-1]["close"]
+        bars.append({
+            "timestamp": stamp + 60.0,
+            "open": impulse_close,
+            "high": impulse_close * 1.0002,
+            "low": impulse_close * 0.998,
+            "close": impulse_close * 0.9985,
+            "volume": 10000.0,
+        })
         prior_state = {
             "last_accepted_direction": "BULLISH",
             "last_signal_timestamp": stamp - 600.0,
         }
         result = evaluate_common_pattern(
-            "KOR", bars, now_ts=stamp + 60.0, state=prior_state,
+            "KOR", bars, now_ts=stamp + 120.0, state=prior_state,
             kor_entry_start_minutes=630,
         )
         self.assertEqual(result["selected_pattern"], "RAPID_MOVE")
@@ -109,23 +126,64 @@ class CommonPatternEngineTests(unittest.TestCase):
     def test_rapid_move_can_decide_before_structural_warmup(self):
         kst = timezone(timedelta(hours=9))
         now = datetime(2026, 12, 17, 10, 31, tzinfo=kst).timestamp()
-        bars = make_bars(count=4, start=int(now - 4 * 60), change_pct=0.0)
-        previous = bars[-2]["close"]
-        bars[-1].update({
+        bars = make_bars(count=5, start=int(now - 5 * 60), change_pct=0.0)
+        previous = bars[-3]["close"]
+        bars[-2].update({
             "open": previous,
             "high": previous * 1.0002,
             "low": previous * 0.984,
             "close": previous * 0.985,
         })
+        impulse_close = bars[-2]["close"]
+        bars[-1].update({
+            "open": impulse_close,
+            "high": impulse_close * 1.0002,
+            "low": impulse_close * 0.998,
+            "close": impulse_close * 0.9985,
+        })
         result = evaluate_common_pattern(
-            "KOR", bars, now_ts=now, kor_entry_start_minutes=630,
+            "KOR", bars, now_ts=bars[-1]["timestamp"] + 60.0,
+            kor_entry_start_minutes=630,
         )
-        self.assertEqual(result["bar_count"], 4)
+        self.assertEqual(result["bar_count"], 5)
         self.assertEqual(result["selected_pattern"], "RAPID_MOVE")
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["event"])
         self.assertFalse(result["broker_order_submitted"])
+
+    def test_kor_rapid_requires_next_completed_bar_followthrough(self):
+        start = 1_800_000_000.0
+        prices = [100.0, 100.0, 100.0, 99.50, 99.38]
+        bars = [
+            {
+                "timestamp": start + index * 60.0,
+                "open": price, "high": price * 1.0002,
+                "low": price * 0.9998, "close": price,
+                "volume": 1000.0,
+            }
+            for index, price in enumerate(prices)
+        ]
+        confirmed = _rapid_move(
+            bars, bars[-1]["timestamp"] + 60.0, PROFILES["KOR"]
+        )
+        self.assertTrue(confirmed["confirmed"])
+        self.assertEqual(confirmed["direction"], "BEARISH")
+        self.assertAlmostEqual(confirmed["followthrough_pct"], -0.12, places=2)
+        self.assertEqual(confirmed["impulse_bar_timestamp"], bars[-2]["timestamp"])
+        self.assertEqual(
+            confirmed["confirmation_bar_timestamp"], bars[-1]["timestamp"]
+        )
+
+        bars[-1]["close"] = 99.45
+        bars[-1]["high"] = 99.46
+        bars[-1]["low"] = 99.44
+        pending = _rapid_move(
+            bars, bars[-1]["timestamp"] + 60.0, PROFILES["KOR"]
+        )
+        self.assertFalse(pending["confirmed"])
+        self.assertEqual(pending["direction"], "WAIT")
+        self.assertIn("후속 확인", pending["reason"])
 
     def test_coordinator_holds_same_direction_and_requires_alternation(self):
         bars = make_bars()
@@ -195,6 +253,33 @@ class CommonPatternEngineTests(unittest.TestCase):
         self.assertTrue(at_open["trade_cycle_event"])
         self.assertEqual(at_open["trade_cycle_slot"], 1)
 
+    def test_kor_final_trade_slot_respects_configured_close_exclusive(self):
+        kst = timezone(timedelta(hours=9))
+        state = {
+            "last_accepted_direction": "BULLISH",
+            "last_signal_timestamp": 0.0,
+            "direction_change_window_key": "20261217",
+            "direction_change_slots_used": [1, 2],
+        }
+        before_close = datetime(2026, 12, 17, 15, 19, tzinfo=kst).timestamp()
+        bars = make_bars(count=120, start=int(before_close - 120 * 60))
+        allowed = evaluate_common_pattern(
+            "KOR", bars, now_ts=before_close, state=state,
+            session_date="20261217", kor_entry_start_minutes=630,
+            kor_entry_end_minutes=920,
+        )
+        self.assertEqual(allowed["direction_change_slot"], 3)
+        self.assertTrue(allowed["trade_cycle_event"])
+
+        at_close = datetime(2026, 12, 17, 15, 20, tzinfo=kst).timestamp()
+        bars = make_bars(count=120, start=int(at_close - 120 * 60))
+        blocked = evaluate_common_pattern(
+            "KOR", bars, now_ts=at_close, state=state,
+            session_date="20261217", kor_entry_start_minutes=630,
+            kor_entry_end_minutes=920,
+        )
+        self.assertIsNone(blocked["direction_change_slot"])
+        self.assertFalse(blocked["trade_cycle_event"])
 
     def test_kor_confirmed_rapid_reversal_uses_one_extra_cycle(self):
         kst = timezone(timedelta(hours=9))
@@ -210,8 +295,17 @@ class CommonPatternEngineTests(unittest.TestCase):
             "close": previous * 0.988,
             "volume": 10000.0,
         })
+        impulse_close = bars[-1]["close"]
+        bars.append({
+            "timestamp": stamp + 60.0,
+            "open": impulse_close,
+            "high": impulse_close * 1.0002,
+            "low": impulse_close * 0.998,
+            "close": impulse_close * 0.9985,
+            "volume": 10000.0,
+        })
         result = evaluate_common_pattern(
-            "KOR", bars, now_ts=stamp + 60.0,
+            "KOR", bars, now_ts=stamp + 120.0,
             state={
                 "last_accepted_direction": "BULLISH",
                 "last_signal_timestamp": now - 3600,
@@ -245,8 +339,17 @@ class CommonPatternEngineTests(unittest.TestCase):
             "close": previous * 1.015,
             "volume": 10000.0,
         })
+        impulse_close = bars[-1]["close"]
+        bars.append({
+            "timestamp": stamp + 60.0,
+            "open": impulse_close,
+            "high": impulse_close * 1.002,
+            "low": impulse_close * 0.999,
+            "close": impulse_close * 1.0012,
+            "volume": 10000.0,
+        })
         result = evaluate_common_pattern(
-            "KOR", bars, now_ts=stamp + 60.0,
+            "KOR", bars, now_ts=stamp + 120.0,
             state={
                 "last_accepted_direction": "BULLISH",
                 "last_signal_timestamp": now - 3600,
@@ -265,6 +368,92 @@ class CommonPatternEngineTests(unittest.TestCase):
         self.assertTrue(result["exception_flip_used"])
         self.assertEqual(result["direction_change_slots_used"], [1])
 
+
+    def test_kor_rapid_extra_cycle_waits_for_180_second_gap(self):
+        kst = timezone(timedelta(hours=9))
+        now = datetime(2026, 12, 17, 12, 0, tzinfo=kst).timestamp()
+        bars = make_bars(count=120, start=int(now - 120 * 60), change_pct=0.04)
+        previous = bars[-1]["close"]
+        impulse_ts = bars[-1]["timestamp"] + 60.0
+        bars.append({
+            "timestamp": impulse_ts,
+            "open": previous,
+            "high": previous * 1.016,
+            "low": previous * 0.999,
+            "close": previous * 1.015,
+            "volume": 10000.0,
+        })
+        impulse_close = bars[-1]["close"]
+        confirm_ts = impulse_ts + 60.0
+        bars.append({
+            "timestamp": confirm_ts,
+            "open": impulse_close,
+            "high": impulse_close * 1.002,
+            "low": impulse_close * 0.999,
+            "close": impulse_close * 1.0012,
+            "volume": 10000.0,
+        })
+        result = evaluate_common_pattern(
+            "KOR", bars, now_ts=confirm_ts + 60.0,
+            state={
+                "last_accepted_direction": "BULLISH",
+                "last_signal_timestamp": confirm_ts - 120.0,
+                "direction_change_window_key": "20261217",
+                "direction_change_slots_used": [1, 2],
+                "exception_flip_used": False,
+            },
+            session_date="20261217", regular_session=True,
+            kor_entry_start_minutes=630, kor_entry_end_minutes=920,
+        )
+        self.assertEqual(result["candidate_direction"], "BULLISH")
+        self.assertFalse(result["trade_cycle_event"])
+        self.assertFalse(result["event"])
+        self.assertEqual(result["coordinator_status"], "SAME_DIRECTION_HOLD")
+
+    def test_kor_rapid_extra_cycle_is_blocked_outside_configured_order_window(self):
+        kst = timezone(timedelta(hours=9))
+        now = datetime(2026, 12, 17, 10, 0, tzinfo=kst).timestamp()
+        bars = make_bars(count=120, start=int(now - 120 * 60), change_pct=0.04)
+        previous = bars[-1]["close"]
+        impulse_ts = bars[-1]["timestamp"] + 60.0
+        bars.append({
+            "timestamp": impulse_ts,
+            "open": previous,
+            "high": previous * 1.0002,
+            "low": previous * 0.985,
+            "close": previous * 0.988,
+            "volume": 10000.0,
+        })
+        impulse_close = bars[-1]["close"]
+        confirm_ts = impulse_ts + 60.0
+        bars.append({
+            "timestamp": confirm_ts,
+            "open": impulse_close,
+            "high": impulse_close * 1.0002,
+            "low": impulse_close * 0.998,
+            "close": impulse_close * 0.9985,
+            "volume": 10000.0,
+        })
+        result = evaluate_common_pattern(
+            "KOR", bars, now_ts=confirm_ts + 60.0,
+            state={
+                "last_accepted_direction": "BULLISH",
+                "last_signal_timestamp": now - 3600.0,
+                "direction_change_window_key": "20261217",
+                "direction_change_slots_used": [],
+                "exception_flip_used": False,
+            },
+            session_date="20261217", regular_session=True,
+            kor_entry_start_minutes=630, kor_entry_end_minutes=920,
+        )
+        self.assertEqual(result["candidate_direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["event"])
+        self.assertFalse(result["trade_cycle_event"])
+        self.assertEqual(
+            result["coordinator_status"],
+            "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT",
+        )
 
     def test_kor_classic_and_30m_trend_can_overrule_opposing_pivot(self):
         kst = timezone(timedelta(hours=9))
@@ -427,4 +616,3 @@ class CommonPatternEngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
