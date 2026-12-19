@@ -62,27 +62,53 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("_fetch_kis_usa_instrument_snapshot", installed)
         self.assertTrue(callable(installed["_fetch_kis_usa_simple_snapshot"]))
 
-    def test_kor_and_usa_analysis_are_active_24_hours(self):
+    def test_market_analysis_windows_follow_exchange_sessions_and_calendar(self):
+        from zoneinfo import ZoneInfo
+        from usa_market_time import usa_session_from_kst
+
+        kst = ZoneInfo("Asia/Seoul")
+        ny = ZoneInfo("America/New_York")
+        kor_holidays = {"2026-12-25"}
+        usa_holidays = {"2026-12-25"}
+
+        def calendar_open(mode, now_kst=None):
+            if mode == "KOR":
+                date_key = now_kst.strftime("%Y-%m-%d")
+                return (now_kst.weekday() < 5 and date_key not in kor_holidays, "test calendar")
+            exchange_date = now_kst.astimezone(ny).date()
+            return (exchange_date.weekday() < 5 and exchange_date.isoformat() not in usa_holidays, "test calendar")
+
         namespace = {
             "_as_kst_datetime": lambda value=None: value,
             "dtime": dtime,
+            "is_trading_day": calendar_open,
+            "get_usa_session": usa_session_from_kst,
         }
         installed = _install_market_regime_runtime(namespace)
         is_active = installed["_market_regime_engine_window_active"]
-        kst = timezone(timedelta(hours=9))
 
-        def at(hour, minute=0, second=0):
-            return datetime(2026, 11, 30, hour, minute, second, tzinfo=kst)
+        def at(year, month, day, hour, minute=0):
+            return datetime(year, month, day, hour, minute, tzinfo=kst)
 
-        # Analysis is continuously active for both markets; this is not an order schedule.
-        for mode in ("KOR", "USA"):
-            for hour in range(24):
-                self.assertTrue(is_active(mode, at(hour)), f"{mode} {hour:02d}:00")
-            self.assertTrue(is_active(mode, at(0, 0)))
-            self.assertTrue(is_active(mode, at(7, 59, 59)))
-            self.assertTrue(is_active(mode, at(16, 0)))
-            self.assertTrue(is_active(mode, at(23, 59, 59)))
-        self.assertFalse(is_active("WAIT", at(12, 0)))
+        # KOR: valid weekday, 08:00 inclusive through 15:30 exclusive.
+        self.assertTrue(is_active("KOR", at(2026, 12, 21, 8, 0)))
+        self.assertTrue(is_active("KOR", at(2026, 12, 21, 15, 29)))
+        self.assertFalse(is_active("KOR", at(2026, 12, 21, 7, 59)))
+        self.assertFalse(is_active("KOR", at(2026, 12, 21, 15, 30)))
+        self.assertFalse(is_active("KOR", at(2026, 12, 19, 9, 0)))
+        self.assertFalse(is_active("KOR", at(2026, 12, 25, 9, 0)))
+
+        # Friday NY AFTER remains eligible on Saturday KST until 09:59 ST.
+        self.assertTrue(is_active("USA", at(2026, 12, 19, 9, 59)))
+        self.assertFalse(is_active("USA", at(2026, 12, 19, 10, 0)))  # NY 20:00 GAP
+        self.assertFalse(is_active("USA", at(2026, 12, 19, 11, 0)))  # GAP continues
+        self.assertFalse(is_active("USA", at(2026, 12, 20, 22, 30)))  # Sunday closed
+        self.assertFalse(is_active("USA", at(2026, 12, 25, 23, 30)))  # US holiday
+        self.assertFalse(is_active("WAIT", at(2026, 12, 21, 12, 0)))
+
+        # During daylight time, Friday AFTER ends at 09:00 KST.
+        self.assertTrue(is_active("USA", at(2026, 7, 18, 8, 59)))
+        self.assertFalse(is_active("USA", at(2026, 7, 18, 9, 0)))
 
 
     def test_kor_scoring_receives_usa_session_and_session_changes_advance_bar_key(self):
@@ -95,7 +121,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("snapshot['usa_session']", kor_result)
         self.assertIn("completed_bar_key = f\"{session_key}:{data_bar_key}\"", kor_result)
 
-    def test_kor_worker_and_direct_engine_ticks_run_24h_without_order_schedule(self):
+    def test_kor_worker_and_direct_engine_ticks_are_session_gated(self):
         worker_start = SERVER.index("def kor_decision_engine_thread():")
         worker_end = SERVER.index("DECISION_EXIT_POLL_LOCK =", worker_start)
         worker = SERVER[worker_start:worker_end]
@@ -107,14 +133,14 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         tick = REGIME[tick_start:tick_end]
 
         self.assertIn('"_market_regime_engine_window_active"', REGIME)
-        self.assertNotIn("window_active", worker)
-        self.assertIn("분석시간=24시간", worker)
-        self.assertNotIn("08:00~16:00", worker)
+        self.assertIn('window_active = _market_regime_engine_window_active("KOR", now_kst)', worker)
+        self.assertIn("분석시간=한국 거래일 08:00~15:30 KST", worker)
+        self.assertIn('if not window_active or not _market_regime_mode_selected("KOR"):', worker)
         self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', tick)
         self.assertIn('if not _market_regime_mode_selected("KOR"):', strategy)
         self.assertIn('if not _market_regime_mode_selected("KOR"):', tick)
-        self.assertIn('if not _market_regime_mode_selected("KOR"):', worker)
+        self.assertIn('if not window_active or not _market_regime_mode_selected("KOR"):', worker)
         self.assertIn("_market_regime_engine_window_wait_result", strategy)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn("run_kor_decision_engine_tick_serialized(", worker)
@@ -301,8 +327,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("KOR_VWAP_STATE_PATH", SERVER)
         self.assertIn('kor_vwap_strategy_state.json', SERVER)
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
-    def test_usa_worker_and_direct_tick_run_24h_and_route_supported_sessions(self):
+    def test_usa_worker_and_direct_tick_are_limited_to_valid_exchange_sessions(self):
         start = REGIME.index("def usa_market_regime_thread():")
         end = REGIME.index("def install_market_regime_runtime(", start)
         worker = REGIME[start:end]
@@ -310,11 +335,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         tick_end = REGIME.index("def usa_market_regime_thread(", tick_start)
         tick = REGIME[tick_start:tick_end]
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', worker)
-        self.assertIn("분석시간=24시간", worker)
+        self.assertIn("USA 거래일 DAY/PREMARKET/REGULAR/AFTER 세션만", worker)
+        self.assertIn("if not window_active:", worker)
+        self.assertIn("time.sleep(5.0)", worker)
         self.assertIn('session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}', tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
-        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
-        self.assertNotIn("_market_regime_apply_usa_strategy_signal(", tick)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
 
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
@@ -800,6 +825,18 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_decision_engine_poll_positions("USA", now_kst)', worker)
         self.assertIn("while True:", worker)
 
+    def test_weekend_market_window_gate_does_not_disable_exit_monitor_or_telegram(self):
+        worker_start = SERVER.index("def decision_engine_exit_monitor_thread():")
+        worker_end = SERVER.index("def ", worker_start + 10)
+        exit_worker = SERVER[worker_start:worker_end]
+        main_start = SERVER.index('if __name__ == "__main__":')
+        startup = SERVER[main_start:]
+        self.assertIn('t_tele = threading.Thread(target=telegram_command_thread', startup)
+        self.assertIn('t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread', startup)
+        self.assertIn('t_tele.start()', startup)
+        self.assertIn('t_decision_exit.start()', startup)
+        self.assertNotIn("_market_regime_engine_window_active", exit_worker)
+
     def test_startup_session_notices_are_file_only_not_trading_sheet(self):
         self.assertGreaterEqual(SERVER.count("notify_market_session_boundaries()"), 3)
         notice_start = SERVER.index("def notify_market_session_boundaries():")
@@ -811,7 +848,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn('("SHEET",)', notice)
         self.assertIn("channels=FILE", notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
-        self.assertIn("분석시간=24시간 (00:00~24:00 KST)", SERVER)
+        self.assertIn("KOR 분석=거래일 08:00~15:30", SERVER)
+        self.assertIn("USA 분석=DAY/PRE/REG/AFTER 세션만", SERVER)
+        self.assertIn("서버·Telegram·보유포지션 보호/청산 감시는 계속 유지", SERVER)
 
     def test_telegram_allows_confirmed_market_timing_regardless_of_session(self):
         telegram_runtime = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
@@ -953,3 +992,5 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
