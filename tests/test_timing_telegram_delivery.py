@@ -812,7 +812,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
         self.assertIn("[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("COMMON_PATTERN_ENGINE_V1", messages[0])
+        self.assertIn("USA_ETF_CONSENSUS_V1", messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, set())
@@ -1118,3 +1118,4 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
