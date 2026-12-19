@@ -28,13 +28,13 @@ EXPECTED_WEIGHTS = {
 
 
 class CommonPatternOfficialDirectionTests(unittest.TestCase):
-    def test_six_etf_weights_remain_reference_context_only(self):
+    def test_official_usa_direction_uses_six_weighted_etf_inputs(self):
         self.assertEqual(SIMPLE_US_WEIGHTS, EXPECTED_WEIGHTS)
         self.assertEqual(USA_DIRECTION_WEIGHTS, EXPECTED_WEIGHTS)
         self.assertEqual(USA_ADAPTIVE_BASE_PROFILE["etf_weights"], EXPECTED_WEIGHTS)
         self.assertAlmostEqual(sum(EXPECTED_WEIGHTS.values()), 100.0)
 
-    def test_six_etf_reference_blend_and_thresholds_remain_unchanged(self):
+    def test_official_usa_score_blend_and_direction_thresholds_remain_unchanged(self):
         self.assertAlmostEqual(TREND_WEIGHT, 0.60)
         self.assertAlmostEqual(MOMENTUM_WEIGHT, 0.40)
         self.assertEqual(BULLISH_THRESHOLD, 10.0)
@@ -43,17 +43,17 @@ class CommonPatternOfficialDirectionTests(unittest.TestCase):
     def test_core_runtime_versions_match_executable_release(self):
         self.assertEqual(
             {DECISION_VERSION, FORECAST_VERSION, REGIME_VERSION, COMMON_VERSION},
-            {"12.19.01"},
+            {"12.19.02"},
         )
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.19.01"', server)
-        self.assertIn("# Version: 12.19.01", server)
+        self.assertIn('VERSION = "12.19.02"', server)
+        self.assertIn("# Version: 12.19.02", server)
         self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
         self.assertEqual(PROFILES["KOR"]["symbol"], "069500")
         self.assertEqual(PROFILES["USA"]["symbol"], "SOXL")
         self.assertEqual(PRIORITY["RAPID_MOVE"], 100)
 
-    def test_both_markets_use_common_engine_and_usa_score_is_reference_only(self):
+    def test_kor_uses_common_engine_while_usa_uses_consensus_with_structure_diagnostics(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         kor_start = runtime.index("def _market_regime_kor_result(")
         kor_end = runtime.index("def _market_regime_kor_tick(", kor_start)
@@ -71,7 +71,7 @@ class CommonPatternOfficialDirectionTests(unittest.TestCase):
         self.assertNotIn('result["direction_source"] = "USA_ETF_SCORE_V1"', usa_tick)
 
 
-    def test_startup_notice_documents_common_authority_and_market_targets(self):
+    def test_startup_notice_documents_usa_consensus_authority_and_market_targets(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_startup_direction_notice(")
         end = runtime.index("\ndef _market_regime_publish_status(", start)
@@ -85,3 +85,5 @@ class CommonPatternOfficialDirectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
