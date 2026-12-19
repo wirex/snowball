@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.19.01
+# Version: 12.19.02
 # 12.19.01: Refresh unchanged KOR DATA_WAIT official direction rows every 5 minutes during regular session.
 # 12.17.01: Use 100m SOXL 10m structure, two-bar reversal confirmation, a KST 11:00–10:00 23h cap window, and one RTH rapid-rebound exception.
 # 12.16.07: USA account positions, including /b holdings, use direction reconciliation; countertrend 1m shocks do not override confirmed structure.
@@ -227,7 +227,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.19.01"
+VERSION = "12.19.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4221,14 +4221,15 @@ def run_kor_decision_engine_tick_serialized(df_lev, now_kst=None, allow_new_entr
 
 
 def kor_decision_engine_thread():
-    """Run KOR Decision Engine analysis continuously, 24 hours a day."""
+    """Run KOR Decision Engine only during Korean trading days and analysis hours."""
     log_to_file(
         "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
-        "| 분석시간=24시간 (00:00~24:00 KST) "
+        "| 분석시간=한국 거래일 08:00~15:30 KST (주말·공휴일·장외 중단) "
         "| 데이터 이용 가능 시 매분 KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 분석 "
         "| 실제 주문은 /auto ON + KOR 10:30~15:20 KST + 거래소·리스크 게이트 통과 시에만 허용"
     )
     last_minute_key = ""
+    last_window_active = None
     while True:
         try:
             if not IS_ENGINE_RUNNING:
@@ -4236,9 +4237,17 @@ def kor_decision_engine_thread():
                 continue
 
             now_kst = _as_kst_datetime()
-            if not _market_regime_mode_selected("KOR"):
+            window_active = _market_regime_engine_window_active("KOR", now_kst)
+            if window_active != last_window_active:
+                status = "ACTIVE" if window_active else "SUSPENDED"
+                log_to_file(
+                    f"🇰🇷 [KOR DECISION ENGINE] {status} "
+                    f"| 거래일·분석시간 기준 | 현재={now_kst:%Y-%m-%d %H:%M:%S} KST"
+                )
+                last_window_active = window_active
+            if not window_active or not _market_regime_mode_selected("KOR"):
                 last_minute_key = ""
-                time.sleep(1.0)
+                time.sleep(5.0)
                 continue
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
@@ -5898,10 +5907,10 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
-        "OFFICIAL KOR/USA DIRECTION: COMMON_PATTERN_ENGINE_V1 on KODEX 200 (069500) / SOXL completed 1m bars plus completed 5m trend context. "
-        "Confirmed pivot structure and 30m trend lead; countertrend one-minute rapid moves are diagnostic only. "
-        "USA six-ETF score is reference only and cannot override the common direction. "
-        "Both markets use one official direction for status, worksheet and order routing. "
+        "OFFICIAL KOR DIRECTION=COMMON_PATTERN_ENGINE_V1 on KODEX 200 (069500) completed 1m bars. "
+        "OFFICIAL USA DIRECTION=USA_ETF_CONSENSUS_V1 on six-ETF weighted score and bullish/bearish consensus. "
+        "SOXL structure/pivot/rapid-move analytics are diagnostic only and cannot override USA consensus. "
+        "Each market uses one official direction for logs, Telegram, worksheet and order routing. "
         "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
         "KOR 15:15 KST EOD and USA overnight-position policy remain unchanged."
     )
@@ -5958,7 +5967,8 @@ if __name__ == "__main__":
         "| USA 23시간 세션: DAY 11:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
         "| USA 청산1 05:50~06:00 / 청산2 09:50~10:00(ST)·08:50~09:00(DST) "
         "| AFTER 06:00~09:50(ST)/05:00~08:50(DST) / GAP 10:00~11:00(ST)·09:00~10:00(DST) "
-        "| KOR 10:30~15:20 | 시장 분석·모니터링은 24시간 유지"
+        "| KOR 분석=거래일 08:00~15:30 | USA 분석=DAY/PRE/REG/AFTER 세션만, AFTER 종료 후 GAP·주말·휴장일 중단 "
+        "| 서버·Telegram·보유포지션 보호/청산 감시는 계속 유지"
     )
     log_to_file(_system_start_msg)
     _system_start_sheet_row = f"🚀 [SYSTEM] Starting SnowBall Engine Control System ({VERSION})..."
@@ -6091,3 +6101,5 @@ if __name__ == "__main__":
             log_to_file(f"❌ [MAIN LOOP ERROR] {e}")
 
         time.sleep(1)
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
