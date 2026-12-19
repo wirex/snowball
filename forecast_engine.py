@@ -2653,4 +2653,3 @@ def score_market_forecast(market, snapshot, now_ts=None):
         return score_usa_decision(snapshot, now_ts=now_ts)
     raise ValueError("market must be 'KOR' or 'USA'")
 
-[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
