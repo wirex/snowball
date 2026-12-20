@@ -6,7 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.20.01
-# 12.20.01: Confirm opposite USA ETF consensus on two distinct SOXL completed minutes; retain rapid-first reversal exception.
+# 12.20.01: Confirm opposite USA ETF consensus on two consecutive SOXL completed minutes; retain rapid-first reversal exception.
 # 12.19.01: Refresh unchanged KOR DATA_WAIT official direction rows every 5 minutes during regular session.
 # 12.17.01: Use 100m SOXL 10m structure, two-bar reversal confirmation, a KST 11:00–10:00 23h cap window, and one RTH rapid-rebound exception.
 # 12.16.07: USA account positions, including /b holdings, use direction reconciliation; countertrend 1m shocks do not override confirmed structure.

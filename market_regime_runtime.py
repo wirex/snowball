@@ -1558,7 +1558,7 @@ def _market_regime_status_message(
             f"• 방향 전환 확인: {pending_direction} {pending_count}/2 완료 1분봉 "
             f"| 현재 공식 방향 {direction} 유지"
             if pending_direction in {"BULLISH", "BEARISH"} and pending_count > 0
-            else "• 방향 안정화: 일반 ETF 반대 합의는 서로 다른 완료 1분봉 2회 확인; 확정 RAPID_MOVE는 신속 전환 예외"
+            else "• 방향 안정화: 일반 ETF 반대 합의는 90초 이내 연속 완료 1분봉 2회 확인; 확정 RAPID_MOVE는 신속 전환 예외"
         )
         lines = [
             f"{light} [USA] [DIRECTION] [USA_RAPID_FIRST_CONSENSUS_V1] 공식 방향: {direction}",
@@ -10179,7 +10179,7 @@ def _market_regime_usa_direction_priority(
     """Choose one canonical USA direction: confirmed rapid first, ETF consensus second.
 
     A confirmed rapid impulse remains the fast reversal exception. Ordinary ETF
-    consensus reversals require the same opposite candidate on two distinct
+    consensus reversals require the same opposite candidate on two consecutive
     completed SOXL 1-minute bars. Repeated evaluations of one bar never advance
     confirmation, and all pending confirmation state is persisted by the caller.
     """
