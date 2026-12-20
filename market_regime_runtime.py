@@ -3466,7 +3466,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
     }
     lines = [
         f"📊 [KOR ETF UNIVERSE] {now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} | 상태={status}",
-        f"• 국장 방향 기준 ETF: KODEX 200(069500)={kor_price_text} | 출처={kor_source}",
+        f"• 국장 방향 기준 ETF: KODEX 200(069500)={kor_price_text}",
         "• 국장 매매 ETF 매핑: 상승=BULLISH → KODEX 200(069500) BUY | 하락=BEARISH → KODEX 인버스(114800) BUY",
         "• KODEX 인버스(114800): 공식 방향 입력이 아닌 매매 대상 | 별도 시세 미수집은 N/A 처리",
         "• 미국시장 참고 ETF 6종 (국장 공식 방향·주문 판정에는 미반영)",
