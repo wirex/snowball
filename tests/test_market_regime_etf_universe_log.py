@@ -85,6 +85,7 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
             self.assertIn(symbol, message)
         self.assertIn("국장 공식 방향·주문 판정에는 미반영", message)
         self.assertIn("STALE", message)
+        self.assertIn("USD 100.00", message)
 
     def test_snapshot_logger_is_throttled_per_market_to_five_minute_buckets(self):
         logs = []
