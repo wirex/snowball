@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.19.04"
+VERSION = "12.20.01"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -1552,6 +1552,14 @@ def _market_regime_status_message(
             or "USA_DIRECTION_HOLD"
         )
         reason = str(result.get("reason") or "급등락·ETF 합의 기준 확인 대기")
+        pending_direction = str(common.get("pending_direction") or "").upper().strip()
+        pending_count = int(_safe_float(common.get("pending_confirmation_count"), 0) or 0)
+        reversal_line = (
+            f"• 방향 전환 확인: {pending_direction} {pending_count}/2 완료 1분봉 "
+            f"| 현재 공식 방향 {direction} 유지"
+            if pending_direction in {"BULLISH", "BEARISH"} and pending_count > 0
+            else "• 방향 안정화: 일반 ETF 반대 합의는 서로 다른 완료 1분봉 2회 확인; 확정 RAPID_MOVE는 신속 전환 예외"
+        )
         lines = [
             f"{light} [USA] [DIRECTION] [USA_RAPID_FIRST_CONSENSUS_V1] 공식 방향: {direction}",
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
@@ -1559,6 +1567,7 @@ def _market_regime_status_message(
             rapid_line,
             consensus_line,
             f"• 판정 근거: {reason}",
+            reversal_line,
             "• 공식 우선순위: 확정 RAPID_MOVE(완료 SOXL 1/2/3분봉) → ETF 6종 점수·방향 합의도",
             "• ETF 대체 기준: 점수 +10 이상 및 BULLISH 합의도 60% 이상 / 점수 -10 이하 및 BEARISH 합의도 60% 이상",
             "• 확정 방향이 없을 때는 마지막으로 확정된 공식 방향을 유지하고, 데이터가 유효하지 않으면 WAIT 합니다.",
@@ -10167,7 +10176,13 @@ def _market_regime_usa_direction_priority(
     latest_bar_timestamp,
     state=None,
 ):
-    """Choose one canonical USA direction: confirmed SOXL rapid move first, ETF consensus second."""
+    """Choose one canonical USA direction: confirmed rapid first, ETF consensus second.
+
+    A confirmed rapid impulse remains the fast reversal exception. Ordinary ETF
+    consensus reversals require the same opposite candidate on two distinct
+    completed SOXL 1-minute bars. Repeated evaluations of one bar never advance
+    confirmation, and all pending confirmation state is persisted by the caller.
+    """
     state_out = dict(state) if isinstance(state, dict) else {}
     latest_ts = _safe_float(latest_bar_timestamp, 0.0) or 0.0
     status_in = str(score_status or "DATA_WAIT").upper().strip()
@@ -10177,6 +10192,7 @@ def _market_regime_usa_direction_priority(
     accepted = str(state_out.get("last_accepted_direction") or "").upper().strip()
     if accepted not in {"BULLISH", "BEARISH"}:
         accepted = ""
+
     rapid = rapid_move if isinstance(rapid_move, dict) else {}
     rapid_direction = str(rapid.get("direction") or "").upper().strip()
     rapid_ts = _safe_float(rapid.get("timestamp"), 0.0) or 0.0
@@ -10207,13 +10223,13 @@ def _market_regime_usa_direction_priority(
         if score_value >= 10.0 and bull_weight >= 60.0:
             candidate = "BULLISH"
             reason = (
-                f"ETF 합의 확정: 점수 {score_value:+.2f}/100, "
+                f"ETF 합의 후보: 점수 {score_value:+.2f}/100, "
                 f"BULLISH 합의도 {bull_weight:.2f}%"
             )
         elif score_value <= -10.0 and bear_weight >= 60.0:
             candidate = "BEARISH"
             reason = (
-                f"ETF 합의 확정: 점수 {score_value:+.2f}/100, "
+                f"ETF 합의 후보: 점수 {score_value:+.2f}/100, "
                 f"BEARISH 합의도 {bear_weight:.2f}%"
             )
         elif score_value >= 10.0:
@@ -10227,28 +10243,76 @@ def _market_regime_usa_direction_priority(
 
     previous_direction = accepted or "WAIT"
     event = False
+    pending_direction = str(
+        state_out.get("usa_official_pending_reversal_direction") or ""
+    ).upper().strip()
+    if pending_direction not in {"BULLISH", "BEARISH"}:
+        pending_direction = ""
+    pending_count = max(0, int(_safe_float(
+        state_out.get("usa_official_pending_reversal_count"), 0
+    ) or 0))
+    pending_ts = _safe_float(
+        state_out.get("usa_official_pending_reversal_bar_timestamp"), 0.0
+    ) or 0.0
+
+    direction = "WAIT"
+    status = "DATA_WAIT" if status_in not in {"READY", "PARTIAL"} else "WAIT"
+    coordinator_status = "USA_DIRECTION_WAIT"
     if candidate in {"BULLISH", "BEARISH"} and latest_ts > 0.0:
-        event = candidate != accepted
-        event_key = f"USA:{selected_pattern}:{candidate}:{int(latest_ts)}"
-        state_out.update({
-            "last_accepted_direction": candidate,
-            "last_official_direction": candidate,
-            "last_official_event_key": event_key,
-            "last_official_source_pattern": selected_pattern,
-            "last_signal_timestamp": latest_ts if event else state_out.get("last_signal_timestamp", latest_ts),
-            "last_candidate_key": event_key if event else state_out.get("last_candidate_key", event_key),
-            "last_signal_pattern": selected_pattern if event else state_out.get("last_signal_pattern", selected_pattern),
-        })
-        direction = candidate
-        status = "READY"
-        coordinator_status = (
-            "RAPID_MOVE_PRIORITY_ACCEPTED" if event and rapid_fresh
-            else "RAPID_MOVE_PRIORITY_HOLD" if rapid_fresh
-            else "ETF_CONSENSUS_ACCEPTED" if event
-            else "ETF_CONSENSUS_HOLD"
-        )
-        if not event and accepted == candidate:
+        if not accepted:
+            # Startup direction is published immediately; the existing entry
+            # risk/confirmation gates still decide whether an order is allowed.
+            event = True
+            direction = candidate
+            status = "READY"
+            coordinator_status = (
+                "RAPID_MOVE_PRIORITY_ACCEPTED" if rapid_fresh
+                else "ETF_CONSENSUS_INITIAL_ACCEPTED"
+            )
+            pending_direction, pending_count, pending_ts = "", 0, 0.0
+        elif candidate == accepted:
+            direction = accepted
+            status = "READY"
+            coordinator_status = (
+                "RAPID_MOVE_PRIORITY_HOLD" if rapid_fresh
+                else "ETF_CONSENSUS_HOLD"
+            )
+            pending_direction, pending_count, pending_ts = "", 0, 0.0
             reason = f"{reason} | 기존 공식 방향 유지; 중복 진입 이벤트 없음"
+        elif rapid_fresh:
+            # A rapid signal is already based on a completed 1m/2m/3m impulse;
+            # retain its fast-reversal priority over the slower ETF fallback.
+            event = True
+            direction = candidate
+            status = "READY"
+            coordinator_status = "RAPID_MOVE_REVERSAL_ACCEPTED"
+            pending_direction, pending_count, pending_ts = "", 0, 0.0
+        else:
+            # Advance only once per newly completed SOXL minute. A repeated
+            # scorer poll on the same candle cannot satisfy the 2-bar rule.
+            if latest_ts > pending_ts:
+                sample_gap = latest_ts - pending_ts if pending_ts > 0.0 else 0.0
+                if pending_direction == candidate and 0.0 < sample_gap <= 90.0:
+                    pending_count += 1
+                else:
+                    # A missing-minute gap breaks the consecutive confirmation.
+                    pending_direction, pending_count = candidate, 1
+                pending_ts = latest_ts
+            if pending_count >= 2:
+                event = True
+                direction = candidate
+                status = "READY"
+                coordinator_status = "ETF_REVERSAL_CONFIRMED"
+                pending_direction, pending_count, pending_ts = "", 0, 0.0
+                reason = f"{reason} | 반대 방향 완료 1분봉 2회 확인"
+            else:
+                direction = accepted
+                status = "READY"
+                coordinator_status = "ETF_REVERSAL_CONFIRMATION_WAIT"
+                reason = (
+                    f"반대 ETF 합의 확인 대기 {pending_count}/2 완료봉 "
+                    f"| 기존 공식 방향 {accepted} 유지 | {reason}"
+                )
     elif status_in in {"READY", "PARTIAL"} and accepted:
         direction = accepted
         status = "READY"
@@ -10260,14 +10324,35 @@ def _market_regime_usa_direction_priority(
             f"새로운 반대 확정 신호 없음 — 마지막 공식 방향 {accepted} 유지 "
             f"| {reason}"
         )
-        state_out["last_official_direction"] = accepted
+        pending_direction, pending_count, pending_ts = "", 0, 0.0
     else:
+        # A data gap invalidates an unfinished two-bar confirmation.
         direction = "WAIT"
         status = "DATA_WAIT" if status_in not in {"READY", "PARTIAL"} else "WAIT"
         coordinator_status = "USA_DIRECTION_WAIT"
+        pending_direction, pending_count, pending_ts = "", 0, 0.0
+
+    if direction in {"BULLISH", "BEARISH"}:
+        if event:
+            event_key = f"USA:{selected_pattern}:{direction}:{int(latest_ts)}"
+            state_out.update({
+                "last_accepted_direction": direction,
+                "last_official_direction": direction,
+                "last_official_event_key": event_key,
+                "last_official_source_pattern": selected_pattern,
+                "last_signal_timestamp": latest_ts,
+                "last_candidate_key": event_key,
+                "last_signal_pattern": selected_pattern,
+            })
+        else:
+            state_out["last_official_direction"] = direction
+    else:
         state_out["last_official_direction"] = accepted or "WAIT"
 
     state_out.update({
+        "usa_official_pending_reversal_direction": pending_direction,
+        "usa_official_pending_reversal_count": pending_count,
+        "usa_official_pending_reversal_bar_timestamp": pending_ts,
         "last_consensus_direction": candidate,
         "last_official_evaluated_bar_timestamp": latest_ts,
     })
@@ -10284,8 +10369,10 @@ def _market_regime_usa_direction_priority(
         "bearish_consensus": round(bear_weight, 4),
         "consensus_threshold": 60.0,
         "selected_pattern": selected_pattern,
-        "rapid_override": rapid_fresh,
-        "rapid_move": dict(rapid) if rapid_fresh else {},
+        "rapid_override": rapid_fresh and direction == rapid_direction,
+        "rapid_move": dict(rapid) if rapid_fresh and direction == rapid_direction else {},
+        "pending_direction": pending_direction,
+        "pending_confirmation_count": pending_count,
         "state": state_out,
     }
 

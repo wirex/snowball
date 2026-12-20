@@ -1,6 +1,8 @@
 """Regression tests for rapid-first official USA direction publication."""
 import unittest
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import market_regime_runtime
 from market_regime_runtime import _market_regime_usa_direction_priority
@@ -106,6 +108,94 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         self.assertFalse(bullish["rapid_override"])
         self.assertFalse(bearish["rapid_override"])
 
+    def test_opposite_etf_consensus_waits_for_two_distinct_completed_bars(self):
+        first = _market_regime_usa_direction_priority(
+            -18.0, "READY", 10.0, 80.0, {}, 1_800_000_240,
+            {"last_accepted_direction": "BULLISH"},
+        )
+        self.assertEqual(first["candidate_direction"], "BEARISH")
+        self.assertEqual(first["direction"], "BULLISH")
+        self.assertFalse(first["event"])
+        self.assertEqual(first["coordinator_status"], "ETF_REVERSAL_CONFIRMATION_WAIT")
+        self.assertEqual(first["pending_confirmation_count"], 1)
+
+        second = _market_regime_usa_direction_priority(
+            -19.0, "READY", 8.0, 84.0, {}, 1_800_000_300,
+            first["state"],
+        )
+        self.assertEqual(second["candidate_direction"], "BEARISH")
+        self.assertEqual(second["direction"], "BEARISH")
+        self.assertTrue(second["event"])
+        self.assertEqual(second["coordinator_status"], "ETF_REVERSAL_CONFIRMED")
+        self.assertEqual(second["state"]["last_accepted_direction"], "BEARISH")
+
+    def test_repeated_poll_of_same_bar_does_not_advance_etf_reversal(self):
+        first = _market_regime_usa_direction_priority(
+            -18.0, "READY", 10.0, 80.0, {}, 1_800_000_240,
+            {"last_accepted_direction": "BULLISH"},
+        )
+        repeated = _market_regime_usa_direction_priority(
+            -19.0, "READY", 8.0, 84.0, {}, 1_800_000_240,
+            first["state"],
+        )
+        self.assertEqual(repeated["direction"], "BULLISH")
+        self.assertFalse(repeated["event"])
+        self.assertEqual(repeated["pending_confirmation_count"], 1)
+
+    def test_gap_between_opposite_etf_bars_restarts_confirmation_at_one(self):
+        first = _market_regime_usa_direction_priority(
+            -18.0, "READY", 10.0, 80.0, {}, 1_800_000_240,
+            {"last_accepted_direction": "BULLISH"},
+        )
+        after_gap = _market_regime_usa_direction_priority(
+            -19.0, "READY", 8.0, 84.0, {}, 1_800_000_360,
+            first["state"],
+        )
+        self.assertEqual(after_gap["direction"], "BULLISH")
+        self.assertFalse(after_gap["event"])
+        self.assertEqual(after_gap["pending_confirmation_count"], 1)
+
+    def test_etf_reversal_candidate_resets_when_consensus_returns_to_accepted_side(self):
+        first = _market_regime_usa_direction_priority(
+            -18.0, "READY", 10.0, 80.0, {}, 1_800_000_240,
+            {"last_accepted_direction": "BULLISH"},
+        )
+        same_side = _market_regime_usa_direction_priority(
+            16.0, "READY", 78.0, 12.0, {}, 1_800_000_300,
+            first["state"],
+        )
+        self.assertEqual(same_side["direction"], "BULLISH")
+        self.assertEqual(same_side["pending_confirmation_count"], 0)
+        self.assertEqual(same_side["pending_direction"], "")
+
+    def test_confirmed_rapid_move_remains_fast_reversal_exception(self):
+        first = _market_regime_usa_direction_priority(
+            -18.0, "READY", 10.0, 80.0, {}, 1_800_000_240,
+            {"last_accepted_direction": "BULLISH"},
+        )
+        rapid = self.rapid("BEARISH", 1_800_000_300)
+        result = _market_regime_usa_direction_priority(
+            18.0, "READY", 80.0, 10.0, rapid, 1_800_000_300,
+            first["state"],
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["event"])
+        self.assertTrue(result["rapid_override"])
+        self.assertEqual(result["pending_confirmation_count"], 0)
+
+    def test_data_wait_clears_unfinished_etf_reversal_confirmation(self):
+        first = _market_regime_usa_direction_priority(
+            -18.0, "READY", 10.0, 80.0, {}, 1_800_000_240,
+            {"last_accepted_direction": "BULLISH"},
+        )
+        waiting = _market_regime_usa_direction_priority(
+            None, "DATA_WAIT", 0.0, 0.0, {}, 1_800_000_300,
+            first["state"],
+        )
+        self.assertEqual(waiting["direction"], "WAIT")
+        self.assertEqual(waiting["pending_confirmation_count"], 0)
+        self.assertEqual(waiting["pending_direction"], "")
+
     def test_unqualified_valid_score_holds_last_confirmed_direction_without_reentry(self):
         result = _market_regime_usa_direction_priority(
             3.0, "READY", 48.0, 44.0, {}, 1_800_000_240,
@@ -166,6 +256,35 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         installer = source[source.index("def install_market_regime_runtime("):]
         self.assertIn('"_market_regime_usa_direction_priority"', installer)
 
+    def test_status_message_exposes_pending_etf_reversal_progress(self):
+        now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone(timedelta(hours=9)))
+        with patch.object(market_regime_runtime, "_as_kst_datetime", lambda value=None: value, create=True):
+            message = market_regime_runtime._market_regime_status_message(
+                "USA",
+                {
+                    "direction_source": "USA_RAPID_FIRST_CONSENSUS_V1",
+                    "direction": "BULLISH",
+                    "status": "READY",
+                    "score": 0.0,
+                    "reason": "반대 ETF 합의 확인 대기 1/2 완료봉",
+                    "score_model": {
+                        "bullish_consensus": 10.0,
+                        "bearish_consensus": 80.0,
+                        "consensus_threshold": 60.0,
+                        "rapid_move_priority": True,
+                        "rapid_override": False,
+                    },
+                    "common_pattern_engine": {
+                        "pending_direction": "BEARISH",
+                        "pending_confirmation_count": 1,
+                        "selected_pattern": "USA_ETF_CONSENSUS_FALLBACK_V1",
+                    },
+                },
+                now_kst=now,
+            )
+        self.assertIn("BEARISH 1/2 완료 1분봉", message)
+        self.assertIn("현재 공식 방향 BULLISH 유지", message)
+
     def test_status_message_exposes_rapid_priority_and_score_fallback(self):
         source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
         start = source.index("def _market_regime_status_message(")
@@ -178,4 +297,3 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
