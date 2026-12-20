@@ -48,7 +48,7 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertIn("+1.01%", message)
         self.assertIn("10.0점", message)
         self.assertIn("40%", message)
-        self.assertIn("KIS OpenAPI", message)
+        self.assertNotIn("KIS OpenAPI", message)
         self.assertIn("SOXL", message)
         self.assertIn("SOXS", message)
 
@@ -86,6 +86,8 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertIn("국장 공식 방향·주문 판정에는 미반영", message)
         self.assertIn("STALE", message)
         self.assertIn("USD 100.00", message)
+        self.assertNotIn("출처=", message)
+        self.assertNotIn("KIS OpenAPI", message)
 
     def test_change_lights_and_source_is_omitted(self):
         namespace = self._namespace()
