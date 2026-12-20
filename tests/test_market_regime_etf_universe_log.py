@@ -87,6 +87,33 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertIn("STALE", message)
         self.assertIn("USD 100.00", message)
 
+    def test_change_lights_and_source_is_omitted(self):
+        namespace = self._namespace()
+        installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        rows = {
+            "VIXY": {"last_value": 18.54, "previous_close": 19.48, "freshness_ok": False, "source": "KIS OpenAPI per-symbol SQLite"},
+            "SOXX": {"last_value": 148.49, "previous_close": 148.74, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
+            "QQQ": {"last_value": 678.60, "previous_close": 667.52, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
+            "USO": {"last_value": 137.00, "previous_close": 135.97, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
+            "IEF": {"last_value": 90.96, "previous_close": 91.14, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
+            "UUP": {"last_value": 30.56, "previous_close": 30.34, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
+        }
+        result = {"status": "READY", "direction": "WAIT", "details": {
+            "us_market_rows": rows,
+            "us_market_scores": {},
+            "us_market_weights": {},
+        }}
+        message = installed["_market_regime_etf_universe_log_message"]("KOR", result)
+        self.assertIn("🔴 전일대비=-4.83%", message)
+        self.assertIn("🔴 전일대비=-0.17%", message)
+        self.assertIn("🟢 전일대비=+1.66%", message)
+        self.assertIn("🟢 전일대비=+0.76%", message)
+        self.assertIn("🔴 전일대비=-0.20%", message)
+        self.assertIn("🟢 전일대비=+0.73%", message)
+        self.assertNotIn("출처=", message)
+        self.assertNotIn("KIS OpenAPI", message)
+
     def test_snapshot_logger_is_throttled_per_market_to_five_minute_buckets(self):
         logs = []
         namespace = self._namespace(logs)
