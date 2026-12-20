@@ -3402,10 +3402,9 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             else "QUOTE" if price is not None else "NO_DATA"
         )
         source = str(row.get("source") or row.get("source_exchange") or "UNKNOWN").strip()
-        price_text = (
-            f"USD {price:,.2f}" if mode == "USA" and price is not None
-            else f"KRW {price:,.0f}" if price is not None else "N/A"
-        )
+        # These rows are always the six U.S.-listed reference ETFs, including
+        # when they are embedded in the KOR market context.
+        price_text = f"USD {price:,.2f}" if price is not None else "N/A"
         change_text = f"{change_pct:+.2f}%" if change_pct is not None else "N/A"
         score_text = f"{score:+.1f}점" if score is not None else "N/A"
         weight_text = f"{weight:.0f}%" if weight is not None else "N/A"
