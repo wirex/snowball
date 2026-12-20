@@ -1,0 +1,111 @@
+"""File-log-only ETF universe diagnostics for KOR and USA."""
+import unittest
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import market_regime_runtime as runtime
+
+
+class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
+    def _namespace(self, logs=None):
+        return {
+            "log_to_file": (logs if logs is not None else []).append,
+            "LIVE_CONFIG": {},
+            "_as_kst_datetime": lambda value=None: value or datetime(
+                2026, 12, 21, 12, 1, tzinfo=ZoneInfo("Asia/Seoul")
+            ),
+        }
+
+    def test_usa_log_lists_all_six_etf_inputs_and_trade_pair(self):
+        namespace = self._namespace()
+        installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        rows = {
+            key: {
+                "last_value": 100.0, "previous_close": 99.0,
+                "freshness_ok": True, "source": "KIS OpenAPI",
+                "source_exchange": "NASD", "age_sec": 15.0,
+            }
+            for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+        }
+        result = {
+            "status": "READY", "direction": "BULLISH",
+            "common_pattern_engine": {"current_price": 35.25},
+            "details": {
+                "factor_rows": rows,
+                "component_scores": {key: 10.0 for key in rows},
+                "factor_weights": {
+                    "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+                    "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+                },
+            },
+        }
+        message = installed["_market_regime_etf_universe_log_message"]("USA", result)
+        self.assertIn("[USA ETF UNIVERSE]", message)
+        for symbol in ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP"):
+            self.assertIn(symbol, message)
+        self.assertIn("USD 100.00", message)
+        self.assertIn("+1.01%", message)
+        self.assertIn("10.0점", message)
+        self.assertIn("40%", message)
+        self.assertIn("KIS OpenAPI", message)
+        self.assertIn("SOXL", message)
+        self.assertIn("SOXS", message)
+
+    def test_kor_log_lists_domestic_pair_and_us_context_as_reference_only(self):
+        namespace = self._namespace()
+        installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        us_rows = {
+            key: {
+                "last_value": 100.0, "previous_close": 101.0,
+                "freshness_ok": False, "source": "KIS OpenAPI",
+            }
+            for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+        }
+        result = {
+            "status": "READY", "direction": "BEARISH",
+            "common_pattern_engine": {
+                "symbol": "069500", "current_price": 51200.0,
+                "bar_source": "069500_SQLITE",
+            },
+            "details": {
+                "us_market_rows": us_rows,
+                "us_market_scores": {key: -5.0 for key in us_rows},
+                "us_market_weights": {key: 10.0 for key in us_rows},
+            },
+        }
+        message = installed["_market_regime_etf_universe_log_message"]("KOR", result)
+        self.assertIn("[KOR ETF UNIVERSE]", message)
+        self.assertIn("KODEX 200(069500)", message)
+        self.assertIn("KRW 51,200", message)
+        self.assertIn("KODEX 인버스(114800)", message)
+        self.assertIn("미국시장 참고 ETF 6종", message)
+        for symbol in ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP"):
+            self.assertIn(symbol, message)
+        self.assertIn("국장 공식 방향·주문 판정에는 미반영", message)
+        self.assertIn("STALE", message)
+        self.assertIn("USD 100.00", message)
+
+    def test_snapshot_logger_is_throttled_per_market_to_five_minute_buckets(self):
+        logs = []
+        namespace = self._namespace(logs)
+        namespace["log_to_file"] = logs.append
+        installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        logger = installed["_market_regime_log_etf_universe_snapshot"]
+        result = {"status": "DATA_WAIT", "direction": "WAIT"}
+        first = datetime(2026, 12, 21, 12, 1, tzinfo=ZoneInfo("Asia/Seoul"))
+        same_bucket = datetime(2026, 12, 21, 12, 4, tzinfo=ZoneInfo("Asia/Seoul"))
+        next_bucket = datetime(2026, 12, 21, 12, 5, tzinfo=ZoneInfo("Asia/Seoul"))
+        self.assertTrue(logger("USA", result, first))
+        self.assertFalse(logger("USA", result, same_bucket))
+        self.assertTrue(logger("USA", result, next_bucket))
+        self.assertTrue(logger("KOR", result, same_bucket))
+        self.assertEqual(len(logs), 3)
+        self.assertEqual(sum("[USA ETF UNIVERSE]" in item for item in logs), 2)
+        self.assertEqual(sum("[KOR ETF UNIVERSE]" in item for item in logs), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

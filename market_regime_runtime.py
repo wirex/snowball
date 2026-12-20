@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.20.01"
+VERSION = "12.21.01"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -3371,6 +3371,134 @@ def _market_regime_data_source_log_message(mode, result):
     return f"🔎 [{mode} DATA SOURCE] " + " | ".join(source_items)
 
 
+def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
+    """Build a file-log-only inventory of each market's ETF inputs and trade pair."""
+    mode = str(mode or "").upper().strip()
+    if mode not in {"KOR", "USA"}:
+        return ""
+    result = result if isinstance(result, dict) else {}
+    details = result.get("details") if isinstance(result.get("details"), dict) else {}
+    common = result.get("common_pattern_engine")
+    common = common if isinstance(common, dict) else {}
+    now_kst = _as_kst_datetime(now_kst)
+    direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper().strip()
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+
+    def _row_text(key, row, scores, weights, names):
+        row = row if isinstance(row, dict) else {}
+        price = _safe_float(row.get("last_value"), None)
+        previous_close = _safe_float(row.get("previous_close"), None)
+        change_pct = ((price / previous_close - 1.0) * 100.0) if (
+            price is not None and previous_close is not None and previous_close > 0
+        ) else None
+        score = _safe_float(
+            scores.get(key) if isinstance(scores, dict) else None,
+            _safe_float(row.get("score"), _safe_float(row.get("raw_signal_score"), None)),
+        )
+        weight = _safe_float(weights.get(key), None) if isinstance(weights, dict) else None
+        freshness = (
+            "STALE" if row.get("freshness_ok") is False
+            else "FRESH" if row.get("freshness_ok") is True
+            else "QUOTE" if price is not None else "NO_DATA"
+        )
+        source = str(row.get("source") or row.get("source_exchange") or "UNKNOWN").strip()
+        # These rows are always the six U.S.-listed reference ETFs, including
+        # when they are embedded in the KOR market context.
+        price_text = f"USD {price:,.2f}" if price is not None else "N/A"
+        change_text = f"{change_pct:+.2f}%" if change_pct is not None else "N/A"
+        score_text = f"{score:+.1f}점" if score is not None else "N/A"
+        weight_text = f"{weight:.0f}%" if weight is not None else "N/A"
+        age = _safe_float(row.get("age_sec"), None)
+        age_text = f"{age:.0f}s" if age is not None else "N/A"
+        return (
+            f"{names.get(key, key)}({key})={price_text} | 전일대비={change_text} "
+            f"| 점수={score_text} | 가중치={weight_text} | 신선도={freshness} "
+            f"| 경과={age_text} | 출처={source}"
+        )
+
+    if mode == "USA":
+        keys = tuple(globals().get("USA_ETF_DISPLAY_ORDER") or (
+            "SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP"
+        ))
+        rows = details.get("factor_rows") if isinstance(details.get("factor_rows"), dict) else {}
+        scores = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
+        if not scores:
+            scores = details.get("component_values") if isinstance(details.get("component_values"), dict) else {}
+        weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
+        names = {
+            "QQQ": "나스닥", "SOXX": "반도체", "VIXY": "변동성",
+            "USO": "원유", "IEF": "미국채", "UUP": "달러",
+        }
+        lines = [
+            f"📊 [USA ETF UNIVERSE] {now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} | 상태={status}",
+            "• 점수/합의 참고 ETF 6종 (주문 방향은 공식 방향 엔진이 별도 결정)",
+        ]
+        lines.extend("  - " + _row_text(key, rows.get(key), scores, weights, names) for key in keys)
+        soxl_price = _safe_float(common.get("current_price"), None)
+        soxl_text = f"USD {soxl_price:,.2f}" if soxl_price is not None else "N/A"
+        lines.append(
+            f"• 매매 ETF 매핑: SOXL(상승 방향 BUY, 기준 시세={soxl_text}) "
+            "| SOXS(하락 방향 BUY, 이 진단의 별도 시세 입력 없음)"
+        )
+        return "\n".join(lines)
+
+    kor_price = _safe_float(common.get("current_price"), None)
+    if kor_price is None:
+        vertex = result.get("vertex_detection")
+        vertex = vertex if isinstance(vertex, dict) else {}
+        instrument = vertex.get("instrument")
+        instrument = instrument if isinstance(instrument, dict) else {}
+        kor_price = _safe_float(instrument.get("price"), None)
+    kor_price_text = f"KRW {kor_price:,.0f}" if kor_price is not None else "N/A"
+    kor_source = str(common.get("bar_source") or common.get("source") or "KIS/SQLite 1m").strip()
+    us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
+    us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
+    us_weights = details.get("us_market_weights") if isinstance(details.get("us_market_weights"), dict) else {}
+    us_keys = tuple(globals().get("KOR_US_CONTEXT_DISPLAY_ORDER") or (
+        "VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP"
+    ))
+    us_names = {
+        "QQQ": "나스닥", "SOXX": "반도체", "VIXY": "변동성",
+        "USO": "원유", "IEF": "미국채", "UUP": "달러",
+    }
+    lines = [
+        f"📊 [KOR ETF UNIVERSE] {now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} | 상태={status}",
+        f"• 국장 방향 기준 ETF: KODEX 200(069500)={kor_price_text} | 출처={kor_source}",
+        "• 국장 매매 ETF 매핑: 상승=BULLISH → KODEX 200(069500) BUY | 하락=BEARISH → KODEX 인버스(114800) BUY",
+        "• KODEX 인버스(114800): 공식 방향 입력이 아닌 매매 대상 | 별도 시세 미수집은 N/A 처리",
+        "• 미국시장 참고 ETF 6종 (국장 공식 방향·주문 판정에는 미반영)",
+    ]
+    lines.extend("  - " + _row_text(key, us_rows.get(key), us_scores, us_weights, us_names) for key in us_keys)
+    return "\n".join(lines)
+
+
+def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
+    """Write one ETF-universe diagnostic per market every five minutes, file log only."""
+    mode = str(mode or "").upper().strip()
+    if mode not in {"KOR", "USA"}:
+        return False
+    logger = globals().get("log_to_file")
+    if not callable(logger):
+        return False
+    now_kst = _as_kst_datetime(now_kst)
+    bucket = now_kst.replace(minute=(now_kst.minute // 5) * 5, second=0, microsecond=0).strftime("%Y%m%d%H%M")
+    live_config = globals().get("LIVE_CONFIG")
+    if not isinstance(live_config, dict):
+        live_config = {}
+    buckets = live_config.setdefault("_ETF_UNIVERSE_LOG_BUCKETS", {})
+    if not isinstance(buckets, dict):
+        buckets = {}
+        live_config["_ETF_UNIVERSE_LOG_BUCKETS"] = buckets
+    if str(buckets.get(mode) or "") == bucket:
+        return False
+    message = _market_regime_etf_universe_log_message(mode, result, now_kst=now_kst)
+    if not message:
+        return False
+    logger(message)
+    buckets[mode] = bucket
+    return True
+
+
 def _market_regime_score_diagnostic_log_message(mode, result):
     """Log USA six-ETF score, weighted consensus, and the official WAIT reason."""
     mode = str(mode or "").upper().strip()
@@ -3503,6 +3631,19 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
+
+    if mode in {"KOR", "USA"}:
+        try:
+            _market_regime_log_etf_universe_snapshot(mode, result, now_kst=now_kst)
+        except Exception as etf_log_error:
+            logger = globals().get("log_event_keepalive")
+            if callable(logger):
+                logger(
+                    f"ETF_UNIVERSE_LOG_ERROR_{mode}",
+                    f"⚠️ [{mode}] ETF 진단 파일 로그 실패 | "
+                    f"{type(etf_log_error).__name__}: {str(etf_log_error)[:120]}",
+                    interval_sec=300,
+                )
 
     if mode in {"KOR", "USA"}:
         _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
@@ -11637,6 +11778,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_direction_action",
         "_market_regime_status_message", "_market_regime_read_last_usa_status_message_from_log",
         "_market_regime_data_source_log_message", "_market_regime_score_diagnostic_log_message",
+        "_market_regime_etf_universe_log_message", "_market_regime_log_etf_universe_snapshot",
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
         "_market_regime_usa_vertex_seven_bar_state_log",
