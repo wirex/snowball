@@ -145,10 +145,10 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
         )
         self.assertIn('if _sheet_event_market_code == "USA":', classifier)
-        self.assertIn('return "USA_RAPID_FIRST_CONSENSUS_V1"', classifier)
+        self.assertIn('return "PATTERN_DETECT_V1"', classifier)
         self.assertIn('if _sheet_event_market_code == "KOR":', classifier)
         self.assertIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
-        self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
+        self.assertIn('return "PATTERN_DETECT_V1"', classifier)
         self.assertNotIn('return "VERTEX_DETECTION_V3"', classifier)
 
     def test_startup_restore_is_a_worksheet_direction_row_with_wait_trade_action(self):
@@ -167,9 +167,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "soxl_diagnostic_runtime.py",
         ):
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.21.04"', source, path)
+            self.assertIn('VERSION = "12.21.05"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.21.04", server)
+        self.assertIn("# Version: 12.21.05", server)
 
 
 if __name__ == "__main__":
