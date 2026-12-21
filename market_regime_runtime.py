@@ -11021,8 +11021,8 @@ def usa_market_regime_thread():
         "🇺🇸 [USA STRATEGY PLUGIN] 실행 예약 시작 "
         "| 분석시간=USA 거래일 DAY/PREMARKET/REGULAR/AFTER 세션만 "
         "| AFTER 종료(ST 10:00 KST / DST 09:00 KST)부터 GAP·주말·휴장일 분석 중단 "
-        "| 공식 우선순위=SOXL RAPID_MOVE(완료 1/2/3분봉) → ETF 6종 점수·합의도 "
-        "| 마지막 확정 방향 유지, 데이터 오류·지연 시 WAIT "
+        "| 공식 방향=trading_strategy.py 단일 모듈 | 미등록 시 WAIT "
+        "| AUTO·계좌·주문·청산·손절·위험 게이트는 기존 실행 런타임이 담당 "
         "| AUTO=/auto 단일 스위치 (기본 OFF) "
         "| 주문·청산·잔고·미체결·위험 보호 루프는 별도 유지"
     )
