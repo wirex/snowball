@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.21.08"
+VERSION = "12.21.09"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -10842,19 +10842,16 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
     pattern_data_valid = bool(pattern_result.get("valid") and not pattern_result.get("diagnostic_only"))
     risk_off = bool(pattern_result.get("risk_off"))
-    # Risk-off is deliberately not a bearish reversal: it publishes WAIT and
-    # blocks new SOXL BUYs while retaining the last confirmed direction only
-    # as stored context. A later structural/rapid confirmation can reverse it.
-    pattern_valid = bool(risk_off or candidate_valid or (pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}))
-    pattern_direction = (
-        "WAIT" if risk_off else pattern_candidate if candidate_valid
-        else previous_pattern_direction if pattern_data_valid else "WAIT"
-    )
+    # Never carry a previous BULLISH/BEARISH value into the current official
+    # signal when the current completed-bar pattern has no directional proof.
+    # A stale direction here previously leaked into Telegram/worksheet as BUY.
+    pattern_valid = bool(risk_off or candidate_valid)
+    pattern_direction = pattern_candidate if candidate_valid else "WAIT"
     pattern_event = bool(
         candidate_valid and pattern_direction != previous_pattern_direction
     )
-    pattern_status = "READY" if pattern_valid else (
-        "WAIT" if pattern_data_valid else "DATA_WAIT"
+    pattern_status = "READY" if candidate_valid else (
+        "WAIT" if pattern_data_valid or risk_off else "DATA_WAIT"
     )
     selected_source_pattern = str(
         pattern_result.get("selected_pattern") or "PATTERN_DETECT_V1"
@@ -10863,9 +10860,13 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         pattern_result.get("reason") or "SOXL 확정 구조 패턴 확인 대기"
     )
     if risk_off:
-        pattern_reason += f" | 직전 방향 {previous_pattern_direction}은 참고 상태로 보존; 공식 신호 WAIT"
-    elif not candidate_valid and pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}:
-        pattern_reason += f" | 반대 구조 미확정 — 기존 {previous_pattern_direction} 유지"
+        pattern_reason += f" | 직전 방향 {previous_pattern_direction}은 기록용 참고일 뿐, 공식 신호 WAIT"
+    elif not candidate_valid and pattern_data_valid:
+        pattern_reason += (
+            f" | 현재 구조 방향 미확정(30분={str(slope_basis.get('direction') or 'WAIT').upper()}, "
+            f"15분={str(short_basis.get('direction') or 'WAIT').upper()}); "
+            f"직전 {previous_pattern_direction} 재사용 금지 — 공식 신호 WAIT"
+        )
     pattern_source_key = (
         f"USA:PATTERN_DETECT_V1:{selected_source_pattern}:"
         f"{int(latest_consensus_bar)}" if latest_consensus_bar > 0 else ""
@@ -10890,7 +10891,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "status": pattern_status,
         "event": pattern_event,
         "coordinator_status": (
-            "RISK_OFF_WAIT" if risk_off else "PATTERN_CONFIRMED" if candidate_valid else "DIRECTION_HOLD" if pattern_valid else "PATTERN_WAIT"
+            "RISK_OFF_WAIT" if risk_off else "PATTERN_CONFIRMED" if candidate_valid else "PATTERN_WAIT"
         ),
         "reason": pattern_reason,
         "latest_1m_timestamp": latest_consensus_bar,
