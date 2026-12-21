@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.21.05"
+VERSION = "12.22.01"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -11000,7 +11000,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
     total_elapsed = time.perf_counter() - tick_started
     log_to_file(
-        f"⏱️ [USA DECISION ENGINE TIMING] {now_kst:%Y-%m-%d %H:%M:%S} KST "
+        f"⏱️ [USA STRATEGY PLUGIN TIMING] {now_kst:%Y-%m-%d %H:%M:%S} KST "
         f"| fetch={fetch_elapsed:.2f}s"
         f" | score={score_elapsed:.2f}s"
         f" | shadow={shadow_elapsed:.2f}s"
@@ -11016,9 +11016,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     )
     return result
 def usa_market_regime_thread():
-    """Run USA Decision Engine only during valid exchange sessions."""
+    """Run the single registered strategy plug-in only during valid exchange sessions."""
     log_to_file(
-        "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
+        "🇺🇸 [USA STRATEGY PLUGIN] 실행 예약 시작 "
         "| 분석시간=USA 거래일 DAY/PREMARKET/REGULAR/AFTER 세션만 "
         "| AFTER 종료(ST 10:00 KST / DST 09:00 KST)부터 GAP·주말·휴장일 분석 중단 "
         "| 공식 우선순위=SOXL RAPID_MOVE(완료 1/2/3분봉) → ETF 6종 점수·합의도 "
@@ -11035,7 +11035,7 @@ def usa_market_regime_thread():
             if window_active != last_window_active:
                 status = "ACTIVE" if window_active else "SUSPENDED"
                 log_to_file(
-                    f"🇺🇸 [USA DECISION ENGINE] {status} "
+                    f"🇺🇸 [USA STRATEGY PLUGIN] {status} "
                     f"| 거래 세션 기준 | 현재={now_kst:%Y-%m-%d %H:%M:%S} KST"
                 )
                 last_window_active = window_active
