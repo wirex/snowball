@@ -3194,7 +3194,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             markets = state.get("markets")
             market = markets.get(mode) if isinstance(markets, dict) else None
             market = market if isinstance(market, dict) else {}
-            official_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
+            official_source = COMMON_PATTERN_ENGINE_ID
             accepted_sources = {official_source}
             snapshots = (
                 (market.get("last_confirmed_direction"), market.get("last_confirmed_direction_source"), market.get("last_confirmed_status"), market.get("last_confirmed_score"), market.get("last_confirmed_confidence"), market.get("last_confirmed_at"), market.get("last_confirmed_source_key")),
@@ -3211,15 +3211,6 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                     saved_at = str(snapshot[5] or "")
                     saved_source_key = str(snapshot[6] or "")
                     break
-            # Older KOR V3 state kept its direction in last_direction. Restore only its label.
-            if not saved_direction and mode == "KOR" and bool(market.get("kor_vertex_v3_migration_complete")):
-                for key in ("last_direction", "last_result_direction", "last_notified_direction"):
-                    candidate = str(market.get(key) or "").upper().strip()
-                    if candidate in {"BULLISH", "BEARISH"}:
-                        saved_direction, saved_source = candidate, official_source
-                        saved_status = "RESTORED"
-                        saved_at = str(market.get("session_date") or "")
-                        break
     except Exception as exc:
         log_event_keepalive(f"STARTUP_DIRECTION_STATE_READ_ERROR_{mode}", f"⚠️ [{mode}] 마지막 공식 방향 상태 읽기 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=120)
 
@@ -3227,25 +3218,21 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         "REGULAR" if now_kst.weekday() < 5 and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30) else "CLOSED"
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
-    saved_source_display = (
-        COMMON_PATTERN_ENGINE_ID
-        if mode == "KOR"
-        else "PATTERN_DETECT_V1"
-    )
+    saved_source_display = COMMON_PATTERN_ENGINE_ID
     light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
     if mode == "USA":
         guidance = (
-            "• 공식 방향 엔진: PATTERN_DETECT_V1 (SOXL 확정 패턴·피봇·30분 구조)\n"
-            "• 확정 구조 패턴 방향을 공식 방향으로 사용하며 ETF 점수는 참고값입니다.\n"
-            "• 급등락은 구조 방향과 별도 관찰값이며 단독으로 공식 방향을 덮어쓰지 않습니다.\n"
+            "• 공식 방향 엔진: STRATEGY_PLUGIN_V1 (trading_strategy.py)\n"
+            "• 전략 모듈의 완료봉 분석 결과만 공식 방향으로 사용합니다.\n"
+            "• 전략 모듈이 없거나 결과가 유효하지 않으면 WAIT이며 신규 자동진입은 없습니다.\n"
             "• 방향 매핑: BULLISH=SOXL 매수, BEARISH=SOXS 매수\n"
         )
     else:
         guidance = (
-            "• 공식 방향 엔진: COMMON_PATTERN_ENGINE_V1 (KODEX 200 069500 완료 1분봉)\n"
-            "• 급등락 우선 감지 후 피봇·고전 패턴·30분 추세를 통합 판정\n"
-            "• 공통 중간 제어기가 방향 교대·중복·최소 간격을 관리합니다.\n"
-            "• 재시작 이전 1분봉은 신규 구조 판정에 재사용하지 않습니다.\n"
+            "• 공식 방향 엔진: STRATEGY_PLUGIN_V1 (trading_strategy.py)\n"
+            "• KOR/USA는 같은 표준 인터페이스를 사용하며 시장별 완료봉을 전달합니다.\n"
+            "• 전략 모듈이 없거나 결과가 유효하지 않으면 WAIT이며 신규 자동진입은 없습니다.\n"
+            "• 계좌·세션·AUTO·주문·손절·위험 관리는 별도 실행 런타임이 유지합니다.\n"
         )
     title = "마지막 공식 방향 복원" if saved_direction else "공식 방향 재계산 대기"
     direction_line = f"• 마지막 확정 방향: {light}{direction}" if saved_direction else "• 마지막 확정 방향: 저장된 공식 방향 없음"
