@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.21.02
+# Version: 12.21.03
 # 12.20.01: Confirm opposite USA ETF consensus on two consecutive SOXL completed minutes; retain rapid-first reversal exception.
 # 12.21.01: Add file-only five-minute ETF universe snapshots for KOR and USA.
 # 12.19.01: Refresh unchanged KOR DATA_WAIT official direction rows every 5 minutes during regular session.
