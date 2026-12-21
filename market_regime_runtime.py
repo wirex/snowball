@@ -6244,9 +6244,18 @@ def _market_regime_kor_result(now_kst, market):
         )
     else:
         completed_bar_key = f"{session_key}:{data_bar_key}"
-    result = DECISION_ENGINE.evaluate_minute(
-        "KOR", completed_bar_key, snapshot=snapshot
-    )
+    result = {
+        "market": "KOR",
+        "direction": "WAIT",
+        "status": "WAIT" if completed_bar_key else "DATA_WAIT",
+        "score": None,
+        "confidence": 0.0,
+        "reason": "NO_STRATEGY_REGISTERED",
+        "data_key": completed_bar_key,
+        "bar_key": completed_bar_key,
+        "evaluated": bool(completed_bar_key),
+        "score_model": {},
+    }
     # Independent KOR crash-risk assessment; never changes the baseline score.
     assessor = globals().get("_kor_crash_warning_assess")
     if callable(assessor) and isinstance(result, dict):
@@ -6349,19 +6358,12 @@ def _market_regime_kor_result(now_kst, market):
             f"| selected={_safe_float((common_index_bars[-1] if common_index_bars else {}).get('timestamp'), 0.0):.0f}",
             interval_sec=60,
         )
-    try:
-        kor_str_observation = _market_regime_kor_str_observer_snapshot(
-            domestic, now_kst=now_kst
-        )
-    except Exception as observer_exc:
-        kor_str_observation = {
-            "engine": "STEADY_TREND_REVERSAL_KOR_V1",
-            "status": "DATA_WAIT",
-            "observed_direction": "WAIT",
-            "primary_engine": "NONE",
-            "reason": f"KOR STR observer error ({type(observer_exc).__name__})",
-        }
-    result["kor_str_observation"] = kor_str_observation
+    result["kor_str_observation"] = {
+        "status": "DISABLED",
+        "observed_direction": "WAIT",
+        "primary_engine": "NONE",
+        "reason": "STRATEGY_PLUGIN_ONLY",
+    }
     result["composite_reference"] = composite_reference
     result.update(
         _market_regime_common_pattern_direction_fields(
