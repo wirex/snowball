@@ -271,7 +271,7 @@ MARKET_REGIME_TRADING_ENABLED = True
 USA_ADAPTIVE_WEIGHTS_ENABLED = False
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
-DECISION_ENGINE_TREND = "DECISION_ENGINE"
+DECISION_ENGINE_TREND = "STRATEGY_PLUGIN_V1"
 
 # Telegram command replies are isolated to the polling thread so background alerts
 # cannot accidentally inherit the manual-command bypass during USA GAP.
@@ -4226,7 +4226,7 @@ def run_kor_decision_engine_tick_serialized(df_lev, now_kst=None, allow_new_entr
 def kor_decision_engine_thread():
     """Run KOR Decision Engine only during Korean trading days and analysis hours."""
     log_to_file(
-        "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
+        "🇰🇷 [KOR STRATEGY PLUGIN] 실행 예약 시작 "
         "| 분석시간=한국 거래일 08:00~15:30 KST (주말·공휴일·장외 중단) "
         "| 데이터 이용 가능 시 매분 KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 분석 "
         "| 실제 주문은 /auto ON + KOR 10:30~15:20 KST + 거래소·리스크 게이트 통과 시에만 허용"
@@ -4244,7 +4244,7 @@ def kor_decision_engine_thread():
             if window_active != last_window_active:
                 status = "ACTIVE" if window_active else "SUSPENDED"
                 log_to_file(
-                    f"🇰🇷 [KOR DECISION ENGINE] {status} "
+                    f"🇰🇷 [KOR STRATEGY PLUGIN] {status} "
                     f"| 거래일·분석시간 기준 | 현재={now_kst:%Y-%m-%d %H:%M:%S} KST"
                 )
                 last_window_active = window_active
@@ -4281,7 +4281,7 @@ def kor_decision_engine_thread():
             time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
-                "KOR_DECISION_DATA_THREAD_ERROR",
+                "KOR_STRATEGY_PLUGIN_THREAD_ERROR",
                 f"⚠️ [KOR DECISION ENGINE] 평가 오류 "
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=60,
