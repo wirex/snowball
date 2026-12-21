@@ -11772,6 +11772,7 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("SOXL_DIAGNOSTIC_VERSION", SOXL_DIAGNOSTIC_VERSION)
     namespace.setdefault("observe_soxl_diagnostic", observe_soxl_diagnostic)
     namespace.setdefault("evaluate_common_pattern", evaluate_common_pattern)
+    namespace.setdefault("strategy_is_registered", strategy_is_registered)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
     namespace.setdefault("KOR_STR_PROCESS_START_TS", KOR_STR_PROCESS_START_TS)
