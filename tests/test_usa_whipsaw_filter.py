@@ -6,13 +6,13 @@ import market_regime_runtime as runtime
 
 
 class UsaWhipsawFilterTests(unittest.TestCase):
-    def evaluate(self, classic, pivot, slope=None, rapid=None):
+    def evaluate(self, classic, pivot, slope=None, rapid=None, short=None):
         patterns = {
             "USA_RAPID_MOVE_V1": rapid or {"valid": True, "confirmed": False, "direction": "WAIT", "reason": "no rapid"},
             "USA_CLASSIC_30M_V1": classic,
             "USA_PIVOT_STRUCTURE_V1": pivot,
             "USA_30M_SLOPE_V1": slope or {"valid": True, "direction": "WAIT", "reason": "flat"},
-            "USA_SHORT_TERM_15M_V1": {"valid": True, "direction": "WAIT", "reason": "15m reference"},
+            "USA_SHORT_TERM_15M_V1": short or {"valid": True, "direction": "WAIT", "reason": "15m reference"},
         }
         registrations = tuple(
             {"pattern_id": key, "priority": priority, "bar_interval": 1,
@@ -61,6 +61,19 @@ class UsaWhipsawFilterTests(unittest.TestCase):
             {"valid": True, "direction": "BULLISH", "trend_bias": "BULLISH", "reason": "HH HL"},
         )
         self.assertEqual(result["direction"], "BULLISH")
+
+
+    def test_simultaneous_15m_and_30m_bearish_suppresses_buy_without_falsely_declaring_bearish(self):
+        result = self.evaluate(
+            {"valid": True, "direction": "WAIT", "reason": "no breakout"},
+            {"valid": True, "direction": "WAIT", "trend_bias": "WAIT", "reason": "no pivot"},
+            {"valid": True, "direction": "BEARISH", "reason": "30m down"},
+            short={"valid": True, "direction": "BEARISH", "reason": "15m down"},
+        )
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertTrue(result["risk_off"])
+        self.assertEqual(result["state"], "RISK_OFF_WAIT")
+        self.assertIn("신규 SOXL BUY 차단", result["reason"])
 
     def test_confirmed_rapid_move_is_the_immediate_exception(self):
         result = self.evaluate(

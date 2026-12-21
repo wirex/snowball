@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.21.06"
+VERSION = "12.21.07"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -1478,10 +1478,21 @@ def _market_regime_status_message(
             for item in patterns if isinstance(item, dict)
         ) or "패턴 검출 대기"
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
-        rapid_line = (
-            f"• 급등락: {rapid.get('direction')} | {rapid.get('reason') or '급등락 기준 미도달'}"
-            if rapid else "• 급등락: 자료 대기"
-        )
+        if rapid:
+            rapid_changes = " | ".join(
+                f"{label} {_safe_float(rapid.get(key), 0.0):+.2f}%"
+                for label, key in (("1m", "change_1m_pct"), ("2m", "change_2m_pct"),
+                                   ("3m", "change_3m_pct"), ("5m", "change_5m_pct"),
+                                   ("10m", "change_10m_pct"))
+                if rapid.get(key) is not None
+            )
+            rapid_line = (
+                f"• 급등락: {rapid.get('direction') or 'WAIT'} | "
+                f"{rapid.get('reason') or '급등락 기준 미도달'}"
+                + (f" | {rapid_changes}" if rapid_changes else "")
+            )
+        else:
+            rapid_line = "• 급등락: 자료 대기"
         if mode == "KOR" and trade_cycle_event:
             if trade_cycle_kind == "RAPID_EXTRA":
                 cycle_label = "급등락 추가 매매 1회"
@@ -1570,9 +1581,10 @@ def _market_regime_status_message(
             consensus_line,
             f"• 판정 근거: {reason}",
             reversal_line,
-            "• 공식 우선순위: 확정 RAPID_MOVE(완료 SOXL 1/2/3분봉) → ETF 6종 점수·방향 합의도",
+            "• 공식 우선순위: 확정 RAPID_MOVE(완료 SOXL 1/2/3/5/10분 변화율) → 구조 패턴 확인",
             "• ETF 대체 기준: 점수 +10 이상 및 BULLISH 합의도 60% 이상 / 점수 -10 이하 및 BEARISH 합의도 60% 이상",
-            "• 확정 방향이 없을 때는 마지막으로 확정된 공식 방향을 유지하고, 데이터가 유효하지 않으면 WAIT 합니다.",
+            "• 15분·30분 동시 하락 시 신규 SOXL BUY를 차단하고 WAIT; 구조 하락 확정 전에는 BEARISH로 단정하지 않습니다.",
+            "• 확정 방향이 없을 때는 마지막 방향을 참고 상태로 보존하되, 하락 위험 감지 시 BUY 대신 WAIT 합니다.",
             "• 주문은 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
         ]
         return chr(10).join(lines)
@@ -2937,7 +2949,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             else "• 최초 방향 확정: 공식 방향 ETF 매수 신호"
         )
         trigger = str(vertex.get("trigger_type") or "")
-        event_label = "급변 1~3분 override" if "RAPID" in trigger else "확정 피봇 구조"
+        event_label = "급변 1~3/5/10분 override" if "RAPID" in trigger else "확정 피봇 구조"
         lines = [
             f"{action_icon} [KOR] [DIRECTION] [VERTEX DETECTION V3] {direction} 방향 확정",
             f"• 공식 기준: {structure_label}",
@@ -10829,11 +10841,13 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         previous_pattern_direction = "WAIT"
 
     pattern_data_valid = bool(pattern_result.get("valid") and not pattern_result.get("diagnostic_only"))
-    # When the market data is fresh but no reversal has structural agreement,
-    # retain the last confirmed side instead of flipping to WAIT or the opposite side.
-    pattern_valid = bool(candidate_valid or (pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}))
+    risk_off = bool(pattern_result.get("risk_off"))
+    # Risk-off is deliberately not a bearish reversal: it publishes WAIT and
+    # blocks new SOXL BUYs while retaining the last confirmed direction only
+    # as stored context. A later structural/rapid confirmation can reverse it.
+    pattern_valid = bool(risk_off or candidate_valid or (pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}))
     pattern_direction = (
-        pattern_candidate if candidate_valid
+        "WAIT" if risk_off else pattern_candidate if candidate_valid
         else previous_pattern_direction if pattern_data_valid else "WAIT"
     )
     pattern_event = bool(
@@ -10848,14 +10862,16 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     pattern_reason = str(
         pattern_result.get("reason") or "SOXL 확정 구조 패턴 확인 대기"
     )
-    if not candidate_valid and pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}:
+    if risk_off:
+        pattern_reason += f" | 직전 방향 {previous_pattern_direction}은 참고 상태로 보존; 공식 신호 WAIT"
+    elif not candidate_valid and pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}:
         pattern_reason += f" | 반대 구조 미확정 — 기존 {previous_pattern_direction} 유지"
     pattern_source_key = (
         f"USA:PATTERN_DETECT_V1:{selected_source_pattern}:"
         f"{int(latest_consensus_bar)}" if latest_consensus_bar > 0 else ""
     )
     if isinstance(pattern_market_state, dict):
-        if pattern_valid:
+        if pattern_valid and pattern_direction in {"BULLISH", "BEARISH"}:
             pattern_state_store.update({
                 "last_official_direction": pattern_direction,
                 "last_official_pattern": selected_source_pattern,
@@ -10874,7 +10890,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "status": pattern_status,
         "event": pattern_event,
         "coordinator_status": (
-            "PATTERN_CONFIRMED" if candidate_valid else "DIRECTION_HOLD" if pattern_valid else "PATTERN_WAIT"
+            "RISK_OFF_WAIT" if risk_off else "PATTERN_CONFIRMED" if candidate_valid else "DIRECTION_HOLD" if pattern_valid else "PATTERN_WAIT"
         ),
         "reason": pattern_reason,
         "latest_1m_timestamp": latest_consensus_bar,
@@ -11099,7 +11115,7 @@ def usa_market_regime_thread():
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
         "| 분석시간=USA 거래일 DAY/PREMARKET/REGULAR/AFTER 세션만 "
         "| AFTER 종료(ST 10:00 KST / DST 09:00 KST)부터 GAP·주말·휴장일 분석 중단 "
-        "| 공식 우선순위=SOXL RAPID_MOVE(완료 1/2/3분봉) → ETF 6종 점수·합의도 "
+        "| 공식 우선순위=SOXL RAPID_MOVE(완료 1/2/3/5/10분 변화율) → ETF 6종 점수·합의도 "
         "| 마지막 확정 방향 유지, 데이터 오류·지연 시 WAIT "
         "| AUTO=/auto 단일 스위치 (기본 OFF) "
         "| 주문·청산·잔고·미체결·위험 보호 루프는 별도 유지"
@@ -11636,6 +11652,21 @@ def _usa_pattern_detect_v1(symbol, now_ts=None):
     )
     trend_bias = str(pivot_basis.get("trend_bias") or "WAIT").upper()
     classic_direction = str(classic_basis.get("direction") or "WAIT").upper()
+    slope_basis = next(
+        (item for item in patterns if item.get("pattern_id") == "USA_30M_SLOPE_V1"),
+        {},
+    )
+    short_basis = next(
+        (item for item in patterns if item.get("pattern_id") == "USA_SHORT_TERM_15M_V1"),
+        {},
+    )
+    # A simultaneous bearish 15m momentum + 30m slope is a risk-off guard:
+    # suppress BUY while waiting for the structural bearish reversal signal.
+    risk_off = bool(
+        short_basis.get("valid") and slope_basis.get("valid")
+        and str(short_basis.get("direction") or "WAIT").upper() == "BEARISH"
+        and str(slope_basis.get("direction") or "WAIT").upper() == "BEARISH"
+    )
 
     if bool(rapid_event.get("confirmed")) and rapid_direction in {"BULLISH", "BEARISH"}:
         selected = dict(rapid_event)
@@ -11653,13 +11684,15 @@ def _usa_pattern_detect_v1(symbol, now_ts=None):
         )
         selected["rapid_override"] = False
     else:
-        # Slope and 15m momentum cannot create an official direction.
-        # Keep the current structural bias visible as WAIT until both
-        # independent structural confirmations agree.
+        # Slope and 15m momentum cannot create BEARISH, but when both turn
+        # down together they immediately disable the stale BULLISH/BUY state.
+        # Official direction stays WAIT until structural bearish confirmation.
         selected = {
-            "pattern_id": "PATTERN_DETECT_V1", "valid": bool(pivot_basis.get("valid") or classic_basis.get("valid")),
-            "state": "WAIT", "direction": "WAIT", "rapid_override": False,
+            "pattern_id": "PATTERN_DETECT_V1", "valid": bool(pivot_basis.get("valid") or classic_basis.get("valid") or risk_off),
+            "state": "RISK_OFF_WAIT" if risk_off else "WAIT", "direction": "WAIT", "risk_off": risk_off, "rapid_override": False,
             "reason": (
+                "하락 위험 감지: 15분 모멘텀과 30분 기울기 동시 BEARISH — 신규 SOXL BUY 차단, 피봇·고전패턴 하락 확정 대기"
+                if risk_off else
                 f"구조 확인 대기: 피봇={trend_bias}, 고전패턴={classic_direction}; "
                 "30분 회귀 기울기·15분 모멘텀은 참고 전용"
             ),
@@ -11678,6 +11711,7 @@ def _usa_pattern_detect_v1(symbol, now_ts=None):
         "selected_pattern": str(selected.get("pattern_id") or "PATTERN_DETECT_V1"),
         "latest_ts": selected_ts,
         "rapid_move": next((p for p in patterns if p.get("pattern_id") == "USA_RAPID_MOVE_V1"), {}),
+        "risk_off": bool(selected.get("risk_off")),
         "slope_pattern": next((p for p in patterns if p.get("pattern_id") == "USA_30M_SLOPE_V1"), {}),
         "pivot_pattern": next((p for p in patterns if p.get("pattern_id") == "USA_PIVOT_STRUCTURE_V1"), {}),
         "short_term_pattern": next((p for p in patterns if p.get("pattern_id") == "USA_SHORT_TERM_15M_V1"), {}),
