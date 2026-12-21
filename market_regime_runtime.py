@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.21.02"
+VERSION = "12.21.03"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -3406,16 +3406,24 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         # when they are embedded in the KOR market context.
         price_text = f"USD {price:,.2f}" if price is not None else "N/A"
         change_text = f"{change_pct:+.2f}%" if change_pct is not None else "N/A"
+        inverse_adjustment = key in MARKET_DIRECTION_INVERSE_ETF_KEYS
         change_light = (
-            "🟢" if change_pct > 0 else "🔴" if change_pct < 0 else "🟡"
-        ) if change_pct is not None else "⚪"
+            _price_direction_light(
+                price, previous_close, inverse_adjustment=inverse_adjustment
+            )
+            if price is not None and previous_close is not None and previous_close > 0
+            else "⚪"
+        )
+        score_light = (
+            "🟢" if score > 0 else "🔴" if score < 0 else "🟡"
+        ) if score is not None else "⚪"
         score_text = f"{score:+.1f}점" if score is not None else "N/A"
         weight_text = f"{weight:.0f}%" if weight is not None else "N/A"
         age = _safe_float(row.get("age_sec"), None)
         age_text = f"{age:.0f}s" if age is not None else "N/A"
         return (
             f"{names.get(key, key)}({key})={price_text} | {change_light} 전일대비={change_text} "
-            f"| 점수={score_text} | 가중치={weight_text} | 신선도={freshness} "
+            f"| {score_light} 점수={score_text} | 가중치={weight_text} | 신선도={freshness} "
             f"| 경과={age_text}"
         )
 
