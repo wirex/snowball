@@ -103,16 +103,19 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         }
         result = {"status": "READY", "direction": "WAIT", "details": {
             "us_market_rows": rows,
-            "us_market_scores": {},
+            "us_market_scores": {
+                "VIXY": 4.0, "SOXX": -4.0, "QQQ": 4.0,
+                "USO": -4.0, "IEF": -4.0, "UUP": -4.0,
+            },
             "us_market_weights": {},
         }}
         message = installed["_market_regime_etf_universe_log_message"]("KOR", result)
-        self.assertIn("🔴 전일대비=-4.83%", message)
-        self.assertIn("🔴 전일대비=-0.17%", message)
-        self.assertIn("🟢 전일대비=+1.66%", message)
-        self.assertIn("🟢 전일대비=+0.76%", message)
-        self.assertIn("🔴 전일대비=-0.20%", message)
-        self.assertIn("🟢 전일대비=+0.73%", message)
+        self.assertIn("🟢 전일대비=-4.83% | 🟢 점수=+4.0점", message)
+        self.assertIn("🔴 전일대비=-0.17% | 🔴 점수=-4.0점", message)
+        self.assertIn("🟢 전일대비=+1.66% | 🟢 점수=+4.0점", message)
+        self.assertIn("🔴 전일대비=+0.76% | 🔴 점수=-4.0점", message)
+        self.assertIn("🔴 전일대비=-0.20% | 🔴 점수=-4.0점", message)
+        self.assertIn("🔴 전일대비=+0.73% | 🔴 점수=-4.0점", message)
         self.assertNotIn("출처=", message)
         self.assertNotIn("KIS OpenAPI", message)
 
