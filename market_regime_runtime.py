@@ -17,6 +17,7 @@ from strategy_plugin import (
     ENGINE_ID as COMMON_PATTERN_ENGINE_ID,
     VERSION as COMMON_PATTERN_ENGINE_VERSION,
     evaluate_strategy_plugin as evaluate_common_pattern,
+    strategy_is_registered,
 )
 from soxl_diagnostic_runtime import (
     VERSION as SOXL_DIAGNOSTIC_VERSION,
@@ -3159,7 +3160,7 @@ def _market_regime_read_last_usa_status_message_from_log():
 
 
 def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
-    """Restore the last official direction for display only after process restart."""
+    """Restore a direction only when the single strategy plug-in is registered."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in {"KOR", "USA"} or not isinstance(pending, set) or mode not in pending or not _market_regime_mode_selected(mode):
@@ -3172,6 +3173,16 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     if mode in wait_sent:
         pending.discard(mode)
         LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        return False
+
+    if not strategy_is_registered():
+        wait_sent.add(mode)
+        pending.discard(mode)
+        LIVE_CONFIG["_STARTUP_DIRECTION_WAIT_NOTICE_SENT"] = wait_sent
+        LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+        log_to_file(
+            f"⏸️ [{mode}] [STARTUP DIRECTION] 전략 모듈 미등록 — 이전 알고리즘 방향 복원 생략 | 공식 방향=WAIT"
+        )
         return False
 
     saved_direction = saved_source = saved_source_key = saved_at = ""
