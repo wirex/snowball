@@ -4655,6 +4655,18 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     direction = str(result.get("direction") or "WAIT").upper().strip()
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
+    strategy_entry_allowed = bool(result.get("entry_allowed"))
+
+    def _strategy_entry_gate():
+        if strategy_entry_allowed:
+            return False
+        log_event_keepalive(
+            f"{mode}_STRATEGY_ENTRY_NOT_ALLOWED",
+            f"⏸️ [{mode}] 전략 방향은 확인됐지만 플러그인이 entry_allowed=True를 명시하지 않아 신규 BUY 보류",
+            interval_sec=60,
+        )
+        _market_regime_state_save()
+        return True
     scoreable_status = status in {"READY", "PARTIAL"} and (
         status != "PARTIAL" or confidence >= 60.0
     )
@@ -4844,6 +4856,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             str(market_state.get("kor_pending_cycle_reason") or "").strip()
             if kor_cycle_pending else ""
         ) or str(market_state.get("pending_flip_reason") or result.get("reason") or "종합 시장점수 반전")
+        if _strategy_entry_gate():
+            return False
         return _market_regime_try_buy(
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
@@ -5127,6 +5141,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             if _discard_unexecuted_kor_cycle_when_auto_off():
                 return False
             _market_regime_state_save()
+        if _strategy_entry_gate():
+            return False
             return _market_regime_try_buy(
                 mode, direction, market_state["kor_pending_cycle_reason"],
                 now_kst, market_state, signal_key,
@@ -5194,6 +5210,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         ) or market_state["pending_flip_reason"]
         if mode == "KOR" and _discard_unexecuted_kor_cycle_when_auto_off():
             return False
+        if _strategy_entry_gate():
+            return False
         return _market_regime_try_buy(
             mode, direction, reentry_reason, now_kst, market_state, reentry_key
         )
@@ -5232,6 +5250,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
         _market_regime_state_save()
+        if _strategy_entry_gate():
+            return False
     return _market_regime_try_buy(
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
         now_kst, market_state, signal_key
@@ -6073,6 +6093,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
     trade_cycle_event = bool(
         mode == "KOR"
         and evaluation.get("trade_cycle_event")
+        and evaluation.get("entry_allowed")
         and candidate in {"BULLISH", "BEARISH"}
         and candidate == direction
     )
