@@ -70,12 +70,14 @@ class UsaRapidMoveTests(unittest.TestCase):
         self.assertEqual(result["threshold_pct"], 1.50)
         self.assertAlmostEqual(result["change_3m_pct"], 1.50, places=4)
 
-    def test_five_minute_move_alone_does_not_trigger(self):
+    def test_five_minute_drawdown_triggers_extended_rapid_down(self):
         closes = [100.0] * 24 + [100.0, 99.8, 99.6, 99.4, 99.2, 98.4]
         result = evaluate_usa_rapid_move(make_bars(closes))
-        self.assertEqual(result["category"], "NORMAL")
-        self.assertFalse(result["confirmed"])
-        self.assertIsNone(result["horizon_minutes"])
+        self.assertEqual(result["category"], "RAPID_DOWN")
+        self.assertTrue(result["confirmed"])
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["horizon_minutes"], 5)
+        self.assertEqual(result["threshold_pct"], 1.20)
 
     def test_missing_or_repeated_minute_blocks_classification(self):
         bars = make_bars([100.0] * 24 + [100.0, 99.7, 99.3, 98.5])
