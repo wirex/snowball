@@ -138,17 +138,17 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("_sheet_direction_decision_value", exported)
 
 
-    def test_sheet_direction_algorithm_uses_market_specific_official_engine(self):
+    def test_sheet_direction_algorithm_uses_one_shared_plugin_identifier(self):
         classifier = _block(
             TELEGRAM,
             "    def _sheet_direction_algorithm_for_message(message):",
             "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
         )
-        self.assertIn('if _sheet_event_market_code == "USA":', classifier)
+        self.assertIn("if is_buy_signal_row:", classifier)
+        self.assertIn("if is_direction_row or is_market_timing_row", classifier)
         self.assertIn('return "STRATEGY_PLUGIN_V1"', classifier)
-        self.assertIn('if _sheet_event_market_code == "KOR":', classifier)
-        self.assertIn('return "STRATEGY_PLUGIN_V1"', classifier)
-        self.assertIn('return "STRATEGY_PLUGIN_V1"', classifier)
+        self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
+        self.assertNotIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
         self.assertNotIn('return "VERTEX_DETECTION_V3"', classifier)
 
     def test_startup_restore_is_a_worksheet_direction_row_with_wait_trade_action(self):
