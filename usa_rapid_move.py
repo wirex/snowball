@@ -60,11 +60,12 @@ def evaluate_usa_rapid_move(
         }
 
     recent = rows[-11:]
-    gaps = [
-        recent[index]["timestamp"] - recent[index - 1]["timestamp"]
-        for index in range(1, len(recent))
+    short_recent = recent[-4:]
+    short_gaps = [
+        short_recent[index]["timestamp"] - short_recent[index - 1]["timestamp"]
+        for index in range(1, len(short_recent))
     ]
-    if any(gap <= 0 or gap > MAX_GAP_SECONDS for gap in gaps):
+    if len(short_recent) < 4 or any(gap <= 0 or gap > MAX_GAP_SECONDS for gap in short_gaps):
         return {
             "ready": False,
             "confirmed": False,
@@ -100,12 +101,18 @@ def evaluate_usa_rapid_move(
                 "age_sec": age_sec,
             }
 
-    closes = [row["close"] for row in recent]
+    short_closes = [row["close"] for row in short_recent]
     changes = {
-        minutes: _pct(closes[-1], closes[-(minutes + 1)])
-        for minutes, _ in (*RAPID_MOVE_THRESHOLDS, *EXTENDED_DRAWDOWN_THRESHOLDS)
-        if len(closes) >= minutes + 1
+        minutes: _pct(short_closes[-1], short_closes[-(minutes + 1)])
+        for minutes, _ in RAPID_MOVE_THRESHOLDS
     }
+    five_recent = recent[-6:]
+    five_gaps = [five_recent[i]["timestamp"] - five_recent[i - 1]["timestamp"] for i in range(1, len(five_recent))]
+    if len(five_recent) == 6 and all(0 < gap <= MAX_GAP_SECONDS for gap in five_gaps):
+        changes[5] = _pct(five_recent[-1]["close"], five_recent[0]["close"])
+    ten_gaps = [recent[i]["timestamp"] - recent[i - 1]["timestamp"] for i in range(1, len(recent))]
+    if len(recent) == 11 and all(0 < gap <= MAX_GAP_SECONDS for gap in ten_gaps):
+        changes[10] = _pct(recent[-1]["close"], recent[0]["close"])
     if any(value is None for value in changes.values()):
         return {
             "ready": False,
