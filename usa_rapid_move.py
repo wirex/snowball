@@ -1,4 +1,4 @@
-"""Independent 1m/2m/3m and 5m/10m rapid-move classifier for completed USA SOXL bars.
+"""Independent 1m/2m/3m rapid-move classifier for completed USA SOXL bars.
 
 This module classifies completed-bar price movement only. The runtime consumes
 its result as an official Vertex override and routes any trade through the
@@ -10,7 +10,6 @@ from typing import Any, Mapping
 
 
 RAPID_MOVE_THRESHOLDS = ((1, 1.00), (2, 1.25), (3, 1.50))
-EXTENDED_DRAWDOWN_THRESHOLDS = ((5, 1.20), (10, 1.50))
 MAX_GAP_SECONDS = 90.0
 MAX_BAR_AGE_SECONDS = 180.0
 THRESHOLD_EPSILON_PCT = 1e-9
@@ -37,7 +36,7 @@ def evaluate_usa_rapid_move(
     *,
     now_ts: float | None = None,
 ) -> dict[str, Any]:
-    """Classify completed-bar impulses over 1/2/3/5/10-minute horizons."""
+    """Classify only signed 1m, 2m, and 3m changes from completed 1m bars."""
     rows: list[dict[str, float]] = []
     for item in list(bars or [])[-20:]:
         if not isinstance(item, Mapping):
@@ -59,13 +58,12 @@ def evaluate_usa_rapid_move(
             "bars": len(rows),
         }
 
-    recent = rows[-11:]
-    short_recent = recent[-4:]
-    short_gaps = [
-        short_recent[index]["timestamp"] - short_recent[index - 1]["timestamp"]
-        for index in range(1, len(short_recent))
+    recent = rows[-4:]
+    gaps = [
+        recent[index]["timestamp"] - recent[index - 1]["timestamp"]
+        for index in range(1, len(recent))
     ]
-    if len(short_recent) < 4 or any(gap <= 0 or gap > MAX_GAP_SECONDS for gap in short_gaps):
+    if any(gap <= 0 or gap > MAX_GAP_SECONDS for gap in gaps):
         return {
             "ready": False,
             "confirmed": False,
@@ -101,32 +99,26 @@ def evaluate_usa_rapid_move(
                 "age_sec": age_sec,
             }
 
-    short_closes = [row["close"] for row in short_recent]
+    closes = [row["close"] for row in recent]
     changes = {
-        minutes: _pct(short_closes[-1], short_closes[-(minutes + 1)])
-        for minutes, _ in RAPID_MOVE_THRESHOLDS
+        1: _pct(closes[-1], closes[-2]),
+        2: _pct(closes[-1], closes[-3]),
+        3: _pct(closes[-1], closes[-4]),
     }
-    five_recent = recent[-6:]
-    five_gaps = [five_recent[i]["timestamp"] - five_recent[i - 1]["timestamp"] for i in range(1, len(five_recent))]
-    if len(five_recent) == 6 and all(0 < gap <= MAX_GAP_SECONDS for gap in five_gaps):
-        changes[5] = _pct(five_recent[-1]["close"], five_recent[0]["close"])
-    ten_gaps = [recent[i]["timestamp"] - recent[i - 1]["timestamp"] for i in range(1, len(recent))]
-    if len(recent) == 11 and all(0 < gap <= MAX_GAP_SECONDS for gap in ten_gaps):
-        changes[10] = _pct(recent[-1]["close"], recent[0]["close"])
     if any(value is None for value in changes.values()):
         return {
             "ready": False,
             "confirmed": False,
             "category": "DATA_WAIT",
             "direction": "WAIT",
-            "reason": "1~10분 가격 기준 데이터 부족",
+            "reason": "1~3분 가격 기준 데이터 부족",
             "bars": len(rows),
         }
 
     down_hits = [
         (minutes, float(changes[minutes]), threshold)
-        for minutes, threshold in (*RAPID_MOVE_THRESHOLDS, *EXTENDED_DRAWDOWN_THRESHOLDS)
-        if minutes in changes and float(changes[minutes]) <= -threshold + THRESHOLD_EPSILON_PCT
+        for minutes, threshold in RAPID_MOVE_THRESHOLDS
+        if float(changes[minutes]) <= -threshold + THRESHOLD_EPSILON_PCT
     ]
     up_hits = [
         (minutes, float(changes[minutes]), threshold)
@@ -139,15 +131,13 @@ def evaluate_usa_rapid_move(
         "confirmed": False,
         "category": "NORMAL",
         "direction": "WAIT",
-        "reason": "1~3분 급변 및 5/10분 지속 급락 기준 미도달 — 정상 구간",
+        "reason": "1~3분 급등·급락 기준 미도달 — 정상 구간",
         "timestamp": current["timestamp"],
         "source_key": str(int(current["timestamp"])),
         "price": current["close"],
         "change_1m_pct": round(float(changes[1]), 4),
         "change_2m_pct": round(float(changes[2]), 4),
         "change_3m_pct": round(float(changes[3]), 4),
-        "change_5m_pct": round(float(changes[5]), 4) if 5 in changes else None,
-        "change_10m_pct": round(float(changes[10]), 4) if 10 in changes else None,
         "horizon_minutes": None,
         "threshold_pct": None,
         "move_pct": None,
@@ -158,7 +148,7 @@ def evaluate_usa_rapid_move(
     if down_hits and up_hits:
         result.update({
             "category": "MIXED",
-            "reason": "단기 급등과 다중 구간 급락 기준이 동시 충족 — 방향 판정 보류",
+            "reason": "1~3분 구간에서 상·하방 급변 기준 동시 충족 — 방향 판정 보류",
         })
         return result
 

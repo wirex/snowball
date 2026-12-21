@@ -247,35 +247,14 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         start = source.index("def _market_regime_usa_tick(")
         end = source.index("\ndef usa_market_regime_thread(", start)
         tick = source[start:end]
-        self.assertIn("pattern_evaluator(", tick)
-        self.assertIn('pattern_result.get("rapid_move")', tick)
+        self.assertIn("_market_regime_usa_direction_priority(", tick)
+        self.assertIn('common_evaluation.get("rapid_move")', tick)
         self.assertIn('common_fields["direction_source"] = official_engine_id', tick)
-        self.assertIn('common_fields["direction_algorithm"] = "PATTERN_DETECT_V1"', tick)
-        self.assertIn('common_fields["score_model"]["rapid_override"] = bool(pattern_result.get("rapid_override"))', tick)
+        self.assertIn('common_fields["direction_algorithm"] = official_engine_id', tick)
+        self.assertIn('"rapid_override": bool(official_decision.get("rapid_override"))', tick)
         self.assertIn("_market_regime_apply_direction(\"USA\", result", tick)
         installer = source[source.index("def install_market_regime_runtime("):]
         self.assertIn('"_market_regime_usa_direction_priority"', installer)
-
-    def test_usa_risk_off_release_requires_fresh_valid_pattern_data(self):
-        source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
-        start = source.index("def _market_regime_usa_tick(")
-        end = source.index("\ndef usa_market_regime_thread(", start)
-        tick = source[start:end]
-        self.assertIn('risk_off_released = bool(pattern_data_valid and previous_risk_off and not risk_off)', tick)
-        self.assertIn('if pattern_data_valid:\n        pattern_state_store["risk_off_active"] = risk_off', tick)
-        self.assertIn('15분·30분 동시 하락 위험 해제', tick)
-        self.assertIn('RISK_OFF_RELEASED_WAIT', tick)
-
-    def test_usa_tick_never_reuses_previous_direction_when_current_pattern_is_wait(self):
-        source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
-        start = source.index("def _market_regime_usa_tick(")
-        end = source.index("\ndef usa_market_regime_thread(", start)
-        tick = source[start:end]
-        self.assertIn('pattern_valid = bool(risk_off or candidate_valid)', tick)
-        self.assertIn('pattern_direction = pattern_candidate if candidate_valid else "WAIT"', tick)
-        self.assertIn('"직전 {previous_pattern_direction} 재사용 금지 — 공식 신호 WAIT"', tick)
-        self.assertNotIn('else previous_pattern_direction if pattern_data_valid', tick)
-        self.assertNotIn('반대 구조 미확정 — 기존 {previous_pattern_direction} 유지', tick)
 
     def test_status_message_exposes_pending_etf_reversal_progress(self):
         now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone(timedelta(hours=9)))
@@ -283,8 +262,7 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
             message = market_regime_runtime._market_regime_status_message(
                 "USA",
                 {
-                    "direction_source": "PATTERN_DETECT_V1",
-                    "direction_algorithm": "PATTERN_DETECT_V1",
+                    "direction_source": "USA_RAPID_FIRST_CONSENSUS_V1",
                     "direction": "BULLISH",
                     "status": "READY",
                     "score": 0.0,
@@ -297,26 +275,22 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
                         "rapid_override": False,
                     },
                     "common_pattern_engine": {
-                        "pending_direction": "",
-                        "pending_confirmation_count": 0,
-                        "selected_pattern": "USA_30M_SLOPE_V1",
-                        "patterns": [{"pattern_id": "USA_30M_SLOPE_V1", "direction": "BULLISH"}],
-                        "rapid_move": {"direction": "WAIT", "reason": "급등락 기준 미도달"},
-                        "current_price": 44.69,
-                        "trend_bias": "BULLISH",
+                        "pending_direction": "BEARISH",
+                        "pending_confirmation_count": 1,
+                        "selected_pattern": "USA_ETF_CONSENSUS_FALLBACK_V1",
                     },
                 },
                 now_kst=now,
             )
-        self.assertIn("USA_30M_SLOPE_V1", message)
-        self.assertIn("공식 방향: BULLISH", message)
+        self.assertIn("BEARISH 1/2 완료 1분봉", message)
+        self.assertIn("현재 공식 방향 BULLISH 유지", message)
 
     def test_status_message_exposes_rapid_priority_and_score_fallback(self):
         source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
         start = source.index("def _market_regime_status_message(")
         end = source.index("\n    def _price_direction_light(", start)
         status = source[start:end]
-        self.assertIn("[PATTERN_DETECT_V1]", status)
+        self.assertIn("[USA_RAPID_FIRST_CONSENSUS_V1]", status)
         self.assertIn("공식 우선순위: 확정 RAPID_MOVE", status)
         self.assertIn("ETF 합의 점수(급등락 미확정 시 대체 기준)", status)
 
