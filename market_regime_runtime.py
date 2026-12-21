@@ -5141,8 +5141,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             if _discard_unexecuted_kor_cycle_when_auto_off():
                 return False
             _market_regime_state_save()
-        if _strategy_entry_gate():
-            return False
+            if _strategy_entry_gate():
+                return False
             return _market_regime_try_buy(
                 mode, direction, market_state["kor_pending_cycle_reason"],
                 now_kst, market_state, signal_key,
@@ -5250,8 +5250,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
         _market_regime_state_save()
-        if _strategy_entry_gate():
-            return False
+    if _strategy_entry_gate():
+        return False
     return _market_regime_try_buy(
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
         now_kst, market_state, signal_key
