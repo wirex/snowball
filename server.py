@@ -451,7 +451,6 @@ def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
     }
 
 
-from decision_engine import DECISION_ENGINE
 import requests
 import gspread
 from google.oauth2.service_account import Credentials
@@ -736,14 +735,14 @@ LIVE_CONFIG = {
     "_ENGINE_RESET_DATE": {},
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
-    "CURRENT_RESOLVED_MARKET_TYPE": "DECISION_ENGINE",
+    "CURRENT_RESOLVED_MARKET_TYPE": "STRATEGY_PLUGIN_V1",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "DECISION_ENGINE",
+    "RESOLVED_ENGINE": "STRATEGY_PLUGIN_V1",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -2790,7 +2789,7 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
 def sync_resolved_engine_display(market_mode: str = None) -> str:
     """Keep the visible strategy identifier aligned with the only active signal engine."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
-    engine = "DECISION_ENGINE" if mode in ("KOR", "USA") else "NONE"
+    engine = "STRATEGY_PLUGIN_V1" if mode in ("KOR", "USA") else "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine
     return engine
