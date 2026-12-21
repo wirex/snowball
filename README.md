@@ -1,4 +1,4 @@
-**12.21.05:** Use the Telegram PATTERN DETECTION ENGINE as the single official USA direction authority; publish the same pattern-derived direction to Telegram and TRADING, with ETF scores retained as reference-only diagnostics. Preserve KOR direction and execution safeguards.
+**12.21.06:** Use the Telegram PATTERN DETECTION ENGINE as the single official USA direction authority; require aligned classic completed-bar breakout and HH/HL or LH/LL pivot structure for normal reversals, keep 30m slope and 15m momentum diagnostic-only, retain confirmed rapid moves as immediate exceptions, and hold the last confirmed side while fresh structure remains unconfirmed. Publish the same direction to Telegram and TRADING. Preserve KOR direction and execution safeguards.
 
 **12.21.04:** Restore the original KOR market-universe diagnostic composition: KOSPI200 futures, Samsung, SK Hynix, the six U.S. reference ETFs, foreign futures/spot flow, and USD/KRW. Show KOR factor weights and the U.S. aggregate weight separately; retain KODEX 200/inverse only as execution instruments. Keep USA six-ETF diagnostics and all scoring, direction, and order logic unchanged. Diagnostics remain file-log only.
 
@@ -58,7 +58,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.21.05
+## Current production architecture — 12.21.06
 
 **Official direction source:** USA uses `PATTERN_DETECT_V1`, the same registered SOXL pattern detector used by the Telegram PATTERN DETECTION ENGINE. The selected confirmed structural pattern (pivot structure, classic pattern, or 30-minute slope) is the single official USA direction source. The official direction message is built once and the identical message is published to Telegram and the TRADING worksheet; the worksheet `DIRECTION_ALGORITHM` is `PATTERN_DETECT_V1`. The separate rolling pattern observer is file-log-only to prevent a second Telegram message from disagreeing with the official status. Six-ETF weighted scores, 1/2/3-minute rapid moves, and 15-minute countertrend observations remain reference diagnostics and cannot override the selected pattern direction. BULLISH maps to SOXL BUY; BEARISH maps to SOXS BUY. KOR continues to use `COMMON_PATTERN_ENGINE_V1` on completed KODEX 200 (069500) bars, including its existing rapid-move and scheduled trade-cycle controls. AUTO, session, balance, open-order, and risk gates remain unchanged.
 

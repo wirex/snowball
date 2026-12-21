@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.21.05"
+VERSION = "12.21.06"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -10807,12 +10807,12 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         }
     pattern_result = pattern_result if isinstance(pattern_result, dict) else {}
     pattern_candidate = str(pattern_result.get("direction") or "WAIT").upper().strip()
-    pattern_valid = bool(
+    candidate_valid = bool(
         pattern_result.get("valid")
         and not pattern_result.get("diagnostic_only")
         and pattern_candidate in {"BULLISH", "BEARISH"}
     )
-    if not pattern_valid:
+    if not candidate_valid:
         pattern_candidate = "WAIT"
 
     market_date_for_state = _market_regime_local_clock("USA", now_kst)[2]
@@ -10828,12 +10828,19 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     if previous_pattern_direction not in {"BULLISH", "BEARISH"}:
         previous_pattern_direction = "WAIT"
 
-    pattern_direction = pattern_candidate if pattern_valid else "WAIT"
+    pattern_data_valid = bool(pattern_result.get("valid") and not pattern_result.get("diagnostic_only"))
+    # When the market data is fresh but no reversal has structural agreement,
+    # retain the last confirmed side instead of flipping to WAIT or the opposite side.
+    pattern_valid = bool(candidate_valid or (pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}))
+    pattern_direction = (
+        pattern_candidate if candidate_valid
+        else previous_pattern_direction if pattern_data_valid else "WAIT"
+    )
     pattern_event = bool(
-        pattern_valid and pattern_direction != previous_pattern_direction
+        candidate_valid and pattern_direction != previous_pattern_direction
     )
     pattern_status = "READY" if pattern_valid else (
-        "WAIT" if bool(pattern_result.get("valid")) else "DATA_WAIT"
+        "WAIT" if pattern_data_valid else "DATA_WAIT"
     )
     selected_source_pattern = str(
         pattern_result.get("selected_pattern") or "PATTERN_DETECT_V1"
@@ -10841,6 +10848,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     pattern_reason = str(
         pattern_result.get("reason") or "SOXL 확정 구조 패턴 확인 대기"
     )
+    if not candidate_valid and pattern_data_valid and previous_pattern_direction in {"BULLISH", "BEARISH"}:
+        pattern_reason += f" | 반대 구조 미확정 — 기존 {previous_pattern_direction} 유지"
     pattern_source_key = (
         f"USA:PATTERN_DETECT_V1:{selected_source_pattern}:"
         f"{int(latest_consensus_bar)}" if latest_consensus_bar > 0 else ""
@@ -10865,7 +10874,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "status": pattern_status,
         "event": pattern_event,
         "coordinator_status": (
-            "PATTERN_CONFIRMED" if pattern_valid else "PATTERN_WAIT"
+            "PATTERN_CONFIRMED" if candidate_valid else "DIRECTION_HOLD" if pattern_valid else "PATTERN_WAIT"
         ),
         "reason": pattern_reason,
         "latest_1m_timestamp": latest_consensus_bar,
@@ -10892,8 +10901,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     common_fields["score_model"]["direction_engine"] = official_engine_id
     common_fields["score_model"]["official_direction_basis"] = official_engine_id
     common_fields["score_model"]["etf_consensus_role"] = "REFERENCE_ONLY"
-    common_fields["score_model"]["rapid_move_priority"] = False
-    common_fields["score_model"]["rapid_override"] = False
+    common_fields["score_model"]["rapid_move_priority"] = bool(pattern_result.get("rapid_override"))
+    common_fields["score_model"]["rapid_override"] = bool(pattern_result.get("rapid_override"))
     common_fields["score_model"]["official_source_pattern"] = selected_source_pattern
     result.update({
         "usa_etf_score_reference_direction": etf_reference["direction"],
@@ -10906,7 +10915,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     })
     common_pattern = common_evaluation
     pattern_state = str(common_evaluation.get("coordinator_status") or common_evaluation.get("status") or "WAIT").upper().strip()
-    pattern_valid = bool(result.get("pattern_valid"))
+    pattern_valid = bool(pattern_valid)
     final_direction = str(result.get("direction") or "WAIT").upper().strip()
     scoreable_direction = bool(
         common_fields.get("signal_event")
@@ -10931,8 +10940,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "etf_score_reference_only": True,
         "official_direction_basis": "PATTERN_DETECT_V1",
         "etf_consensus_role": "REFERENCE_ONLY",
-        "rapid_move_priority": False,
-        "rapid_override": False,
+        "rapid_move_priority": bool(pattern_result.get("rapid_override")),
+        "rapid_override": bool(pattern_result.get("rapid_override")),
         "official_source_pattern": selected_source_pattern,
         "bullish_consensus": round(bullish_consensus, 4),
         "bearish_consensus": round(bearish_consensus, 4),
@@ -11608,69 +11617,58 @@ def _usa_pattern_detect_v1(symbol, now_ts=None):
         pattern["priority"] = int(registration.get("priority", 0))
         patterns.append(pattern)
 
-    # Only confirmed structural patterns own the official direction. Rapid moves
-    # and the separate 15m countertrend observer remain visible diagnostics.
-    structural_ids = {
-        "USA_PIVOT_STRUCTURE_V1",
-        "USA_CLASSIC_30M_V1",
-        "USA_30M_SLOPE_V1",
-    }
-    structural_patterns = [
-        pattern for pattern in patterns
-        if pattern.get("pattern_id") in structural_ids and pattern.get("valid")
-    ]
-    directional = [
-        pattern for pattern in structural_patterns
-        if str(pattern.get("direction") or "WAIT").upper() in {"BULLISH", "BEARISH"}
-    ]
-    selected = max(
-        directional or structural_patterns,
-        key=lambda item: item.get("priority", 0),
-        default=None,
-    )
-    pivot_basis = next(
-        (item for item in patterns if item.get("pattern_id") == "USA_PIVOT_STRUCTURE_V1"),
-        {},
-    )
-    trend_bias = str(pivot_basis.get("trend_bias") or "WAIT").upper()
-    if selected and trend_bias in {"BULLISH", "BEARISH"}:
-        selected_direction = str(selected.get("direction") or "WAIT").upper()
-        if selected_direction in {"BULLISH", "BEARISH"} and selected_direction != trend_bias:
-            selected = dict(pivot_basis)
-            selected["reason"] = (
-                str(selected.get("reason") or "좌측 기준 추세 유지")
-                + f" | 반대방향 구조 신호는 {trend_bias} 피봇 추세 안에서 제외"
-            )
-    if selected is None:
-        selected = {
-            "pattern_id": "PATTERN_DETECT_V1", "valid": False,
-            "state": "WAIT", "direction": "WAIT",
-            "reason": "; ".join(
-                str(pattern.get("reason") or "")
-                for pattern in patterns if pattern.get("reason")
-            ) or "패턴 자료 대기",
-            "latest_ts": max(
-                (_safe_float(pattern.get("latest_ts"), 0.0) or 0.0 for pattern in patterns),
-                default=0.0,
-            ),
-        }
+    # Whipsaw filter: the regression slope is diagnostic-only. A normal
+    # reversal must be confirmed by BOTH a completed classic breakout and
+    # aligned HH/HL or LH/LL pivot structure. Confirmed rapid moves remain the
+    # only immediate exception.
     rapid_event = next(
         (item for item in patterns if item.get("pattern_id") == "USA_RAPID_MOVE_V1"),
         {},
     )
     rapid_direction = str(rapid_event.get("direction") or "WAIT").upper()
-    selected_direction = str(selected.get("direction") or "WAIT").upper()
-    if (
-        bool(rapid_event.get("confirmed"))
-        and rapid_direction in {"BULLISH", "BEARISH"}
-        and rapid_direction != selected_direction
+    pivot_basis = next(
+        (item for item in patterns if item.get("pattern_id") == "USA_PIVOT_STRUCTURE_V1"),
+        {},
+    )
+    classic_basis = next(
+        (item for item in patterns if item.get("pattern_id") == "USA_CLASSIC_30M_V1"),
+        {},
+    )
+    trend_bias = str(pivot_basis.get("trend_bias") or "WAIT").upper()
+    classic_direction = str(classic_basis.get("direction") or "WAIT").upper()
+
+    if bool(rapid_event.get("confirmed")) and rapid_direction in {"BULLISH", "BEARISH"}:
+        selected = dict(rapid_event)
+        selected["reason"] = str(rapid_event.get("reason") or "확정 급등락") + " | 급등락 우선 예외"
+        selected["rapid_override"] = True
+    elif (
+        bool(classic_basis.get("valid"))
+        and classic_direction in {"BULLISH", "BEARISH"}
+        and trend_bias == classic_direction
     ):
-        selected = dict(selected)
+        selected = dict(classic_basis)
         selected["reason"] = (
-            str(selected.get("reason") or "구조 추세 대기")
-            + " | 급등락은 단기 관찰 이벤트로만 표시"
+            str(classic_basis.get("reason") or "완료봉 패턴 돌파")
+            + f" | 피봇 구조 동방향 확인({trend_bias})"
         )
-        selected["countertrend_rapid_event"] = dict(rapid_event)
+        selected["rapid_override"] = False
+    else:
+        # Slope and 15m momentum cannot create an official direction.
+        # Keep the current structural bias visible as WAIT until both
+        # independent structural confirmations agree.
+        selected = {
+            "pattern_id": "PATTERN_DETECT_V1", "valid": bool(pivot_basis.get("valid") or classic_basis.get("valid")),
+            "state": "WAIT", "direction": "WAIT", "rapid_override": False,
+            "reason": (
+                f"구조 확인 대기: 피봇={trend_bias}, 고전패턴={classic_direction}; "
+                "30분 회귀 기울기·15분 모멘텀은 참고 전용"
+            ),
+            "latest_ts": max(
+                (_safe_float(pattern.get("latest_ts"), 0.0) or 0.0 for pattern in patterns),
+                default=0.0,
+            ),
+            "trend_bias": trend_bias,
+        }
 
     selected_ts = _safe_float(selected.get("timestamp"), None) or _safe_float(selected.get("latest_ts"), 0.0)
     return {
