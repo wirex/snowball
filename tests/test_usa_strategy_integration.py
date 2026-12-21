@@ -36,10 +36,10 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         tick_end = self.regime.index("\ndef usa_market_regime_thread(", tick_start)
         usa_tick = self.regime[tick_start:tick_end]
         self.assertIn("_market_regime_common_pattern_snapshot(", usa_tick)
-        self.assertIn("PATTERN_DETECT_V1", usa_tick)
+        self.assertIn("COMMON_PATTERN_ENGINE_ID", usa_tick)
         self.assertIn("**common_fields", usa_tick)
         self.assertIn("_market_regime_common_pattern_direction_fields(", usa_tick)
-        self.assertIn('"etf_score_reference_only": True', usa_tick)
+        self.assertIn('"etf_score_reference_only": False', usa_tick)
         self.assertNotIn('result["direction_source"] = "USA_ETF_SCORE_V1"', usa_tick)
         self.assertIn("_market_regime_publish_status(\"USA\", result", usa_tick)
         self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", usa_tick)

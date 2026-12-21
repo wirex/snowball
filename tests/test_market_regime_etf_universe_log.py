@@ -48,11 +48,11 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertIn("+1.01%", message)
         self.assertIn("10.0점", message)
         self.assertIn("40%", message)
-        self.assertNotIn("KIS OpenAPI", message)
+        self.assertIn("KIS OpenAPI", message)
         self.assertIn("SOXL", message)
         self.assertIn("SOXS", message)
 
-    def test_kor_log_restores_original_market_factor_universe(self):
+    def test_kor_log_lists_domestic_pair_and_us_context_as_reference_only(self):
         namespace = self._namespace()
         installed = runtime.install_market_regime_runtime(namespace)
         namespace.update(installed)
@@ -63,30 +63,6 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
             }
             for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
         }
-        factor_rows = {
-            "K200F": {
-                "last_value": 520.25, "previous_close": 518.0,
-                "freshness_ok": True, "age_sec": 30.0, "source": "KIS OpenAPI",
-            },
-            "SAMSUNG": {
-                "last_value": 121000.0, "previous_close": 120000.0,
-                "freshness_ok": True, "age_sec": 30.0, "source": "KIS OpenAPI",
-            },
-            "SK_HYNIX": {
-                "last_value": 580000.0, "previous_close": 575000.0,
-                "freshness_ok": True, "age_sec": 30.0, "source": "KIS OpenAPI",
-            },
-            "FOREIGN_FLOW": {
-                "score": 8.0, "age_sec": 60.0,
-                "futures_foreign_net_qty": 1200,
-                "spot_foreign_net_qty": -3000,
-            },
-            "USDKRW": {
-                "last_value": 1450.0, "previous_close": 1448.0,
-                "score": -4.0, "age_sec": 30.0,
-                "inverse_adjustment": True, "change_15m_pct": 0.12,
-            },
-        }
         result = {
             "status": "READY", "direction": "BEARISH",
             "common_pattern_engine": {
@@ -94,72 +70,21 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
                 "bar_source": "069500_SQLITE",
             },
             "details": {
-                "factor_rows": factor_rows,
-                "component_scores": {
-                    "K200F": 12.0, "SAMSUNG": 5.0, "SK_HYNIX": -3.0,
-                    "FOREIGN_FLOW": 8.0, "USDKRW": -4.0,
-                },
-                "factor_weights": {
-                    "K200F": 25.0, "SAMSUNG": 10.0, "SK_HYNIX": 10.0,
-                    "US_MARKET": 40.0, "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
-                },
                 "us_market_rows": us_rows,
                 "us_market_scores": {key: -5.0 for key in us_rows},
-                "us_market_weights": {
-                    "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
-                    "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
-                },
+                "us_market_weights": {key: 10.0 for key in us_rows},
             },
         }
         message = installed["_market_regime_etf_universe_log_message"]("KOR", result)
-        self.assertIn("[KOR MARKET UNIVERSE]", message)
-        self.assertIn("KOSPI200 선물(K200F)=KRW 520.25", message)
-        self.assertIn("삼성전자(SAMSUNG)=KRW 121,000", message)
-        self.assertIn("SK하이닉스(SK_HYNIX)=KRW 580,000", message)
-        self.assertIn("미국시장 참고 ETF 6종 (국장 종합 가중치=40.0%", message)
-        self.assertIn("미국시장 내 비중=40.0%", message)
-        self.assertIn("외국인 선물·현물 수급(FOREIGN_FLOW)", message)
-        self.assertIn("선물순매수=+1,200계약", message)
-        self.assertIn("현물순매수=-3,000주", message)
-        self.assertIn("원/달러 환율(USDKRW)=KRW/USD 1,450.00", message)
-        self.assertIn("15분변화=+0.120%", message)
-        self.assertIn("KODEX 200(069500) BUY", message)
-        self.assertIn("KODEX 인버스(114800) BUY", message)
+        self.assertIn("[KOR ETF UNIVERSE]", message)
+        self.assertIn("KODEX 200(069500)", message)
+        self.assertIn("KRW 51,200", message)
+        self.assertIn("KODEX 인버스(114800)", message)
+        self.assertIn("미국시장 참고 ETF 6종", message)
         for symbol in ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP"):
             self.assertIn(symbol, message)
-        self.assertNotIn("국장 방향 기준 ETF", message)
-        self.assertNotIn("KIS OpenAPI", message)
-        self.assertNotIn("출처=", message)
-
-    def test_change_lights_and_source_is_omitted(self):
-        namespace = self._namespace()
-        installed = runtime.install_market_regime_runtime(namespace)
-        namespace.update(installed)
-        rows = {
-            "VIXY": {"last_value": 18.54, "previous_close": 19.48, "freshness_ok": False, "source": "KIS OpenAPI per-symbol SQLite"},
-            "SOXX": {"last_value": 148.49, "previous_close": 148.74, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
-            "QQQ": {"last_value": 678.60, "previous_close": 667.52, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
-            "USO": {"last_value": 137.00, "previous_close": 135.97, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
-            "IEF": {"last_value": 90.96, "previous_close": 91.14, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
-            "UUP": {"last_value": 30.56, "previous_close": 30.34, "freshness_ok": True, "source": "KIS OpenAPI per-symbol SQLite"},
-        }
-        result = {"status": "READY", "direction": "WAIT", "details": {
-            "us_market_rows": rows,
-            "us_market_scores": {
-                "VIXY": 4.0, "SOXX": -4.0, "QQQ": 4.0,
-                "USO": -4.0, "IEF": -4.0, "UUP": -4.0,
-            },
-            "us_market_weights": {},
-        }}
-        message = installed["_market_regime_etf_universe_log_message"]("KOR", result)
-        self.assertIn("🟢 전일대비=-4.83% | 🟢 점수=+4.0점", message)
-        self.assertIn("🔴 전일대비=-0.17% | 🔴 점수=-4.0점", message)
-        self.assertIn("🟢 전일대비=+1.66% | 🟢 점수=+4.0점", message)
-        self.assertIn("🔴 전일대비=+0.76% | 🔴 점수=-4.0점", message)
-        self.assertIn("🔴 전일대비=-0.20% | 🔴 점수=-4.0점", message)
-        self.assertIn("🔴 전일대비=+0.73% | 🔴 점수=-4.0점", message)
-        self.assertNotIn("출처=", message)
-        self.assertNotIn("KIS OpenAPI", message)
+        self.assertIn("국장 공식 방향·주문 판정에는 미반영", message)
+        self.assertIn("STALE", message)
 
     def test_snapshot_logger_is_throttled_per_market_to_five_minute_buckets(self):
         logs = []
@@ -178,7 +103,7 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertTrue(logger("KOR", result, same_bucket))
         self.assertEqual(len(logs), 3)
         self.assertEqual(sum("[USA ETF UNIVERSE]" in item for item in logs), 2)
-        self.assertEqual(sum("[KOR MARKET UNIVERSE]" in item for item in logs), 1)
+        self.assertEqual(sum("[KOR ETF UNIVERSE]" in item for item in logs), 1)
 
 
 if __name__ == "__main__":

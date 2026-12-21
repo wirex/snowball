@@ -772,15 +772,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         )
         persisted = {
             "state_load_error": False,
-            "markets": {
-                "KOR": {},
-                "USA": {
-                    "last_confirmed_direction": "BEARISH",
-                    "last_confirmed_status": "READY",
-                    "last_confirmed_at": "2026-12-04T15:30:00+09:00",
-                    "last_confirmed_direction_source": "PATTERN_DETECT_V1",
-                },
-            },
+            "markets": {"KOR": {}, "USA": {}},
             "notifications": {"KOR": {}, "USA": {}},
         }
         namespace = {
@@ -820,11 +812,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
         self.assertIn("[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("PATTERN_DETECT_V1", messages[0])
+        self.assertIn("USA_RAPID_FIRST_CONSENSUS_V1", messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
-        self.assertIn("현재 공식 방향: 🟡WAIT", messages[0])
-        self.assertIn("과거 마지막 확정 방향(참고 전용): 🔴BEARISH", messages[0])
-        self.assertNotIn("마지막 공식 방향 복원", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, set())
 
