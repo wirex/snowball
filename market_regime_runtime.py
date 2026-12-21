@@ -13,10 +13,10 @@ COMMON_PATTERN_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 COMMON_PATTERN_MAX_BAR_AGE_SEC = 180.0
 
 from server_runtime_binding import bind_server_function
-from common_pattern_engine import (
+from strategy_plugin import (
     ENGINE_ID as COMMON_PATTERN_ENGINE_ID,
     VERSION as COMMON_PATTERN_ENGINE_VERSION,
-    evaluate_common_pattern,
+    evaluate_strategy_plugin as evaluate_common_pattern,
 )
 from soxl_diagnostic_runtime import (
     VERSION as SOXL_DIAGNOSTIC_VERSION,
@@ -839,8 +839,8 @@ def _market_regime_market_state(mode, session_date):
         previous_common_pattern_state = {}
         for common_state_key in (
             "common_pattern_state",
-            "common_pattern_process_start_timestamp",
-            "common_pattern_fresh_bar_start_timestamp",
+            "strategy_plugin_process_start_timestamp",
+            "strategy_plugin_fresh_bar_start_timestamp",
         ):
             common_state_value = market.get(common_state_key)
             if isinstance(common_state_value, dict):
@@ -5324,19 +5324,19 @@ def _market_regime_common_pattern_snapshot(
 
     process_start_ts = float(COMMON_PATTERN_PROCESS_START_TS or 0.0)
     fresh_bar_start = float((int(process_start_ts // 60) + 1) * 60)
-    state_start_key = "common_pattern_process_start_timestamp"
-    cutoff_key = "common_pattern_fresh_bar_start_timestamp"
+    state_start_key = "strategy_plugin_process_start_timestamp"
+    cutoff_key = "strategy_plugin_fresh_bar_start_timestamp"
     saved_start = float(market_state.get(state_start_key) or 0.0)
     if saved_start > 0.0 and abs(saved_start - process_start_ts) < 0.5:
         fresh_bar_start = float(
             market_state.get(cutoff_key) or fresh_bar_start
         )
     else:
-        previous = market_state.get("common_pattern_state")
+        previous = market_state.get("strategy_plugin_state")
         previous = previous if isinstance(previous, dict) else {}
         # Preserve the accepted direction/spacing controller, but never restore
         # old pivot bars or historical pattern snapshots across process restarts.
-        market_state["common_pattern_state"] = {
+        market_state["strategy_plugin_state"] = {
             key: previous[key]
             for key in (
                 "last_accepted_direction",
@@ -5402,7 +5402,7 @@ def _market_regime_common_pattern_snapshot(
 
     fresh_1m = _fresh_completed(bars_1m, 60.0)
     fresh_5m = _fresh_completed(bars_5m, 300.0) if isinstance(bars_5m, list) else None
-    prior_state = market_state.get("common_pattern_state")
+    prior_state = market_state.get("strategy_plugin_state")
     kor_windows = {}
     if mode == "KOR":
         try:
@@ -5431,10 +5431,10 @@ def _market_regime_common_pattern_snapshot(
     )
     next_state = evaluated.get("state")
     if isinstance(next_state, dict):
-        market_state["common_pattern_state"] = dict(next_state)
+        market_state["strategy_plugin_state"] = dict(next_state)
     latest_ts = float(evaluated.get("latest_1m_timestamp") or 0.0)
     source_key = (
-        f"{mode}:COMMON_PATTERN_ENGINE_V1:1m:{int(latest_ts)}"
+        f"{mode}:{COMMON_PATTERN_ENGINE_ID}:1m:{int(latest_ts)}"
         if latest_ts > 0.0 else ""
     )
     evaluated["source_key"] = source_key
@@ -6141,7 +6141,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
     # Keep the historical source labels as compatibility aliases for existing
     # persisted state and notification consumers. The actual active algorithm
     # is always explicitly identified by direction_algorithm below.
-    legacy_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
+    legacy_source = COMMON_PATTERN_ENGINE_ID
     return {
         "direction_source": legacy_source,
         "direction_algorithm": COMMON_PATTERN_ENGINE_ID,
@@ -6168,7 +6168,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "final_trade_signal": direction,
         "last_confirmed_direction": vertex["last_confirmed_direction"],
         "entry_direction": candidate if event else "",
-        "entry_allowed": event,
+        "entry_allowed": bool(event and evaluation.get("entry_allowed")),
         "structure_confirmed": event,
         "signal_event": event,
         "trade_cycle_event": trade_cycle_event,
