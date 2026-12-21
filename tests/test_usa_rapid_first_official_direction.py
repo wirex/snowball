@@ -256,6 +256,17 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         installer = source[source.index("def install_market_regime_runtime("):]
         self.assertIn('"_market_regime_usa_direction_priority"', installer)
 
+    def test_usa_tick_never_reuses_previous_direction_when_current_pattern_is_wait(self):
+        source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
+        start = source.index("def _market_regime_usa_tick(")
+        end = source.index("\ndef usa_market_regime_thread(", start)
+        tick = source[start:end]
+        self.assertIn('pattern_valid = bool(risk_off or candidate_valid)', tick)
+        self.assertIn('pattern_direction = pattern_candidate if candidate_valid else "WAIT"', tick)
+        self.assertIn('"직전 {previous_pattern_direction} 재사용 금지 — 공식 신호 WAIT"', tick)
+        self.assertNotIn('else previous_pattern_direction if pattern_data_valid', tick)
+        self.assertNotIn('반대 구조 미확정 — 기존 {previous_pattern_direction} 유지', tick)
+
     def test_status_message_exposes_pending_etf_reversal_progress(self):
         now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone(timedelta(hours=9)))
         with patch.object(market_regime_runtime, "_as_kst_datetime", lambda value=None: value, create=True):
