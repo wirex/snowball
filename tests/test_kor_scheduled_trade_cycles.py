@@ -141,6 +141,7 @@ class KorScheduledTradeCycleTests(unittest.TestCase):
             "previous_direction": "BULLISH",
             "status": "READY",
             "event": True,
+            "entry_allowed": True,
             "trade_cycle_event": True,
             "trade_cycle_kind": "NORMAL_SLOT",
             "trade_cycle_slot": 2,
