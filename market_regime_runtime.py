@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.21.01"
+VERSION = "12.21.02"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -3406,14 +3406,17 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         # when they are embedded in the KOR market context.
         price_text = f"USD {price:,.2f}" if price is not None else "N/A"
         change_text = f"{change_pct:+.2f}%" if change_pct is not None else "N/A"
+        change_light = (
+            "🟢" if change_pct > 0 else "🔴" if change_pct < 0 else "🟡"
+        ) if change_pct is not None else "⚪"
         score_text = f"{score:+.1f}점" if score is not None else "N/A"
         weight_text = f"{weight:.0f}%" if weight is not None else "N/A"
         age = _safe_float(row.get("age_sec"), None)
         age_text = f"{age:.0f}s" if age is not None else "N/A"
         return (
-            f"{names.get(key, key)}({key})={price_text} | 전일대비={change_text} "
+            f"{names.get(key, key)}({key})={price_text} | {change_light} 전일대비={change_text} "
             f"| 점수={score_text} | 가중치={weight_text} | 신선도={freshness} "
-            f"| 경과={age_text} | 출처={source}"
+            f"| 경과={age_text}"
         )
 
     if mode == "USA":
@@ -3463,7 +3466,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
     }
     lines = [
         f"📊 [KOR ETF UNIVERSE] {now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} | 상태={status}",
-        f"• 국장 방향 기준 ETF: KODEX 200(069500)={kor_price_text} | 출처={kor_source}",
+        f"• 국장 방향 기준 ETF: KODEX 200(069500)={kor_price_text}",
         "• 국장 매매 ETF 매핑: 상승=BULLISH → KODEX 200(069500) BUY | 하락=BEARISH → KODEX 인버스(114800) BUY",
         "• KODEX 인버스(114800): 공식 방향 입력이 아닌 매매 대상 | 별도 시세 미수집은 N/A 처리",
         "• 미국시장 참고 ETF 6종 (국장 공식 방향·주문 판정에는 미반영)",

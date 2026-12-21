@@ -1,4 +1,4 @@
-**12.21.01:** Add file-log-only ETF universe snapshots every five minutes for both markets. USA logs QQQ, SOXX, VIXY, USO, IEF and UUP with quote, prior-close change, score, weight, freshness and source; SOXL/SOXS trade mapping is shown separately. KOR logs KODEX 200 (069500), KODEX inverse (114800) trade mapping, and the six U.S. reference ETFs separately marked as context only. No ETF diagnostics are added to Telegram or Google Sheets; missing quotes are shown as N/A.
+**12.21.02:** Add traffic-light indicators to ETF prior-close changes (green up, red down, yellow flat, white unavailable) and remove source labels from ETF universe log lines. Preserve file-log-only output and all trading logic.
 
 **12.20.01:** USA official direction remains rapid-first: a fresh confirmed SOXL 1m/2m/3m RAPID_MOVE is the fast reversal exception; otherwise an opposite six-ETF score/consensus candidate must persist across two consecutive completed SOXL 1-minute bars before the canonical direction changes. Repeated polls of the same bar do not count, pending confirmation is shown as 1/2, and a data gap or invalidated candidate clears the pending reversal. The existing +10/60% and -10/60% ETF thresholds, rapid thresholds, KOR thresholds, trade slots, and order/risk gates are unchanged. AUTO remains OFF.
 
@@ -52,7 +52,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.21.01
+## Current production architecture — 12.21.02
 
 **Official direction source:** USA uses `USA_RAPID_FIRST_CONSENSUS_V1`. KOR uses `COMMON_PATTERN_ENGINE_V1` on completed KODEX 200 (069500) 1-minute bars. KOR RAPID_MOVE has priority over slower structures only after a threshold-crossing impulse and at least 0.10% same-direction follow-through on the next completed minute; its calibrated thresholds are 0.46%/0.63%/0.80% for 1m/2m/3m, with a 180-second rapid-cycle gap. The normal three KOR trade slots use the configured KOR order start/end, not a hard-coded 15:30 end. Priority 1 is a fresh, confirmed SOXL 1m/2m/3m RAPID_MOVE (1.00%/1.25%/1.50% thresholds); this remains the fast reversal exception. Priority 2 is the six-ETF weighted score: BULLISH requires score >= +10 and bullish weighted consensus >= 60%; BEARISH requires score <= -10 and bearish weighted consensus >= 60%. An opposite ETF-consensus candidate must persist across two consecutive completed SOXL 1-minute bars before changing the official direction; duplicate polls do not advance confirmation. If neither source provides a new direction, retain the last confirmed direction while inputs remain valid; unavailable/stale inputs produce WAIT. Duplicate same-direction bars do not create duplicate entry events. KOR continues to use `COMMON_PATTERN_ENGINE_V1` on completed KODEX 200 (069500) bars and retains its existing scheduled trade-cycle controls.
 
