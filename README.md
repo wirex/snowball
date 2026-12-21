@@ -1,4 +1,4 @@
-**12.21.09:** Extend completed-SOXL rapid detection to 5-minute (-1.20%) and 10-minute (-1.50%) drawdowns while preserving existing 1/2/3-minute thresholds. A confirmed extended downside move is an immediate official BEARISH exception. When valid 15-minute momentum and 30-minute regression slope are both bearish, publish WAIT and suppress new SOXL BUY signals until structural bearish confirmation; do not falsely declare BEARISH. Preserve the 12.21.06 structural whipsaw filter, KOR direction, Telegram/TRADING single-source publication, and existing execution/risk safeguards.
+**12.21.10:** Extend completed-SOXL rapid detection to 5-minute (-1.20%) and 10-minute (-1.50%) drawdowns while preserving existing 1/2/3-minute thresholds. A confirmed extended downside move is an immediate official BEARISH exception. When valid 15-minute momentum and 30-minute regression slope are both bearish, publish WAIT and suppress new SOXL BUY signals until structural bearish confirmation; do not falsely declare BEARISH. Preserve the 12.21.06 structural whipsaw filter, KOR direction, Telegram/TRADING single-source publication, and existing execution/risk safeguards.
 
 **12.21.04:** Restore the original KOR market-universe diagnostic composition: KOSPI200 futures, Samsung, SK Hynix, the six U.S. reference ETFs, foreign futures/spot flow, and USD/KRW. Show KOR factor weights and the U.S. aggregate weight separately; retain KODEX 200/inverse only as execution instruments. Keep USA six-ETF diagnostics and all scoring, direction, and order logic unchanged. Diagnostics remain file-log only.
 
@@ -58,7 +58,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.21.09
+## Current production architecture — 12.21.10
 
 **Official direction source:** USA uses `PATTERN_DETECT_V1`, the same registered SOXL pattern detector used by the Telegram PATTERN DETECTION ENGINE. The selected confirmed structural pattern (pivot structure, classic pattern, or 30-minute slope) is the single official USA direction source. The official direction message is built once and the identical message is published to Telegram and the TRADING worksheet; the worksheet `DIRECTION_ALGORITHM` is `PATTERN_DETECT_V1`. The separate rolling pattern observer is file-log-only to prevent a second Telegram message from disagreeing with the official status. Six-ETF weighted scores remain reference-only. Confirmed SOXL rapid moves over 1/2/3-minute thresholds or 5-minute (-1.20%)/10-minute (-1.50%) drawdown thresholds are immediate direction exceptions; simultaneous valid bearish 15-minute momentum and 30-minute slope instead force WAIT and suppress SOXL BUY until structural confirmation. BULLISH maps to SOXL BUY; BEARISH maps to SOXS BUY. KOR continues to use `COMMON_PATTERN_ENGINE_V1` on completed KODEX 200 (069500) bars, including its existing rapid-move and scheduled trade-cycle controls. AUTO, session, balance, open-order, and risk gates remain unchanged.
 
@@ -726,10 +726,24 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 - The 20-point U.S. context group uses the same six-ETF trend mix as the USA scorer: QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8% within that group. Raw U.S. semiconductor indexes, Nasdaq futures, spot VIX, yield series, and dollar index symbols are not inputs.
 - Domestic KOSPI200 futures, Korean stock trends, investor flow, and USD/KRW remain domestic inputs. This ETF-only change applies to U.S. market context; it does not replace domestic futures with U.S. ETFs.
 
-## USA extended drawdown protection — 12.21.09
+## USA extended drawdown protection — 12.21.10
 
 - Keep the existing completed-bar 1m/2m/3m rapid thresholds.
 - Add symmetric 5m (-1.20%) and 10m (-1.50%) completed-SOXL drawdown triggers as immediate bearish rapid signals.
 - If both the valid 15m momentum and valid 30m regression slope are bearish, publish official WAIT and suppress new SOXL BUY signals until structural bearish confirmation; do not falsely label the market BEARISH.
 - Confirmed rapid downside remains the highest-priority official BEARISH exception.
 - KOR detectors, order/risk gates, AUTO state, and Telegram/worksheet single-source publication remain unchanged.
+
+
+## USA restart labeling and risk-off release — 12.21.10
+
+- On USA restart, the last confirmed direction is explicitly labeled historical/reference-only; the current official direction and trade decision are WAIT until fresh completed bars are evaluated.
+- Track the 15m+30m simultaneous bearish risk-off state. When either input ceases to be bearish, explicitly announce risk-off release and remove the extra BUY block; official direction remains WAIT until a fresh structural or rapid confirmation.
+- KOR startup labeling and existing direction/order safety gates remain unchanged.
+
+
+## USA restart labeling and risk-off release — 12.21.10
+
+- On USA restart, the last confirmed direction is historical/reference-only; current official direction and trade decision are WAIT until fresh completed bars are evaluated.
+- Track the 15m+30m simultaneous bearish risk-off state. When either input ceases to be bearish on valid fresh data, announce risk-off release and remove the extra BUY block; official direction remains WAIT until fresh structural or rapid confirmation.
+- KOR startup labeling and existing direction/order safety gates remain unchanged.
