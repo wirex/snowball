@@ -1,3 +1,5 @@
+**12.21.04:** Restore the original KOR market-universe diagnostic composition: KOSPI200 futures, Samsung, SK Hynix, the six U.S. reference ETFs, foreign futures/spot flow, and USD/KRW. Show KOR factor weights and the U.S. aggregate weight separately; retain KODEX 200/inverse only as execution instruments. Keep USA six-ETF diagnostics and all scoring, direction, and order logic unchanged. Diagnostics remain file-log only.
+
 **12.21.03:** Restore the market-impact-adjusted ETF price light: VIXY, USO, and UUP invert price direction; QQQ, SOXX, and IEF remain direct. Restore the second light from the inverse-adjusted contribution score. Missing inputs show white. File-log-only presentation change; score calculations, weights, direction thresholds, strategies, and orders are unchanged.
 
 **12.21.02:** Add traffic-light indicators to ETF prior-close changes (green up, red down, yellow flat, white unavailable) and remove source labels from ETF universe log lines. Preserve file-log-only output and all trading logic.
@@ -54,7 +56,7 @@
 
 **12.14.09:** File logs for Market Regime ABCD print the detected regime direction separately from entry permission.
 
-## Current production architecture — 12.21.03
+## Current production architecture — 12.21.04
 
 **Official direction source:** USA uses `USA_RAPID_FIRST_CONSENSUS_V1`. KOR uses `COMMON_PATTERN_ENGINE_V1` on completed KODEX 200 (069500) 1-minute bars. KOR RAPID_MOVE has priority over slower structures only after a threshold-crossing impulse and at least 0.10% same-direction follow-through on the next completed minute; its calibrated thresholds are 0.46%/0.63%/0.80% for 1m/2m/3m, with a 180-second rapid-cycle gap. The normal three KOR trade slots use the configured KOR order start/end, not a hard-coded 15:30 end. Priority 1 is a fresh, confirmed SOXL 1m/2m/3m RAPID_MOVE (1.00%/1.25%/1.50% thresholds); this remains the fast reversal exception. Priority 2 is the six-ETF weighted score: BULLISH requires score >= +10 and bullish weighted consensus >= 60%; BEARISH requires score <= -10 and bearish weighted consensus >= 60%. An opposite ETF-consensus candidate must persist across two consecutive completed SOXL 1-minute bars before changing the official direction; duplicate polls do not advance confirmation. If neither source provides a new direction, retain the last confirmed direction while inputs remain valid; unavailable/stale inputs produce WAIT. Duplicate same-direction bars do not create duplicate entry events. KOR continues to use `COMMON_PATTERN_ENGINE_V1` on completed KODEX 200 (069500) bars and retains its existing scheduled trade-cycle controls.
 
