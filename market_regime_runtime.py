@@ -580,16 +580,11 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     direction = str(
         result.get("final_trade_signal") or result.get("direction") or "WAIT"
     ).upper().strip()
-    is_usa_score = mode == "USA" and direction_source in {"PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"}
-    score_status_ready = status == "READY" and bool(result.get("pattern_valid"))
-    if mode == "USA":
-        # PATTERN_DETECT_V1 is the sole official direction authority.
-        valid_confirmation = is_usa_score and score_status_ready
-    else:
-        valid_confirmation = (
-            direction_source in {MARKET_REGIME_ABCD_ID, "VERTEX_DETECTION_V3"}
-            and status == "READY"
-        )
+    valid_confirmation = (
+        direction_source == COMMON_PATTERN_ENGINE_ID
+        and status == "READY"
+        and direction in {"BULLISH", "BEARISH"}
+    )
     if not valid_confirmation or direction not in {"BULLISH", "BEARISH"}:
         return False
 
@@ -617,11 +612,11 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
             result.get("data_key") or result.get("bar_key") or ""
         ),
         "last_confirmed_sample_count": (
-            1 if direction_source in {"VERTEX_DETECTION_V3", "PATTERN_DETECT_V1"}
+            1 if direction_source == COMMON_PATTERN_ENGINE_ID
             else int((result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars") or 2)
         ),
         "last_confirmed_sample_bucket": (
-            None if direction_source in {"VERTEX_DETECTION_V3", "PATTERN_DETECT_V1"}
+            None if direction_source == COMMON_PATTERN_ENGINE_ID
             else _safe_float((result.get("market_regime_abcd") or {}).get("latest_5m_timestamp"), None)
         ),
         # Display memory survives clean restarts but is never consumed by order routing.
@@ -635,7 +630,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     })
     result["usa_direction_confirmed"] = mode == "USA"
     result["usa_direction_confirmation_count"] = (
-        1 if direction_source in {"VERTEX_DETECTION_V3", "PATTERN_DETECT_V1"}
+        1 if direction_source == COMMON_PATTERN_ENGINE_ID
         else int((result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars") or 2)
     ) if mode == "USA" else 0
     return bool(_market_regime_state_save())
@@ -2473,13 +2468,9 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     if mode not in ("KOR", "USA"):
         return False
     direction_source = str(result.get("direction_source") or "").upper().strip()
-    # KOR V3 and USA PATTERN_DETECT_V1 use _market_regime_publish_status as their
-    # only direction publisher. It fans out one identical status event to both
-    # Telegram and TRADING, avoiding separate timing messages with different text.
-    if (
-        (mode == "KOR" and direction_source == "VERTEX_DETECTION_V3")
-        or (mode == "USA" and direction_source in {"PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"})
-    ):
+    # The single plug-in uses _market_regime_publish_status as its only
+    # direction publisher. It sends one identical status to Telegram and TRADING.
+    if direction_source == COMMON_PATTERN_ENGINE_ID:
         return False
     is_abcd_signal = direction_source == MARKET_REGIME_ABCD_ID
     if bool(result.get("duplicate_bar")):
@@ -3765,8 +3756,11 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                         include_quality_diagnostics=True,
                     )
                     file_logger(
-                        "[USA] [MARKET CONTEXT] [OFFICIAL CONSENSUS DETAIL] "
-                        "PATTERN_DETECT_V1 공식 방향 및 ETF 참고 점수·SOXL 구조 진단\n"
+                        "[USA] [MARKET CONTEXT] [STRATEGY PLUGIN] "
+                        f"공식 방향={result.get('direction') or 'WAIT'} "
+                        f"| 상태={result.get('status') or 'DATA_WAIT'} "
+                        f"| source={result.get('data_key') or result.get('bar_key') or 'NO_DATA'} "
+                        f"| 사유={str(result.get('reason') or '전략 모듈 대기')[:240]}\n"
                         + str(diagnostic_message or "")
                     )
                     live_config["_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
@@ -3838,9 +3832,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     if mode in {"KOR", "USA"}:
         publication_source = str(result.get("direction_source") or "").upper().strip()
         if not publication_source:
-            publication_source = (
-                "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
-            )
+            publication_source = COMMON_PATTERN_ENGINE_ID
         publication_direction = str(
             result.get("final_trade_signal") or result.get("direction") or "WAIT"
         ).upper().strip()
