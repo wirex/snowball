@@ -256,6 +256,16 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         installer = source[source.index("def install_market_regime_runtime("):]
         self.assertIn('"_market_regime_usa_direction_priority"', installer)
 
+    def test_usa_risk_off_release_requires_fresh_valid_pattern_data(self):
+        source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
+        start = source.index("def _market_regime_usa_tick(")
+        end = source.index("\ndef usa_market_regime_thread(", start)
+        tick = source[start:end]
+        self.assertIn('risk_off_released = bool(pattern_data_valid and previous_risk_off and not risk_off)', tick)
+        self.assertIn('if pattern_data_valid:\n        pattern_state_store["risk_off_active"] = risk_off', tick)
+        self.assertIn('15분·30분 동시 하락 위험 해제', tick)
+        self.assertIn('RISK_OFF_RELEASED_WAIT', tick)
+
     def test_usa_tick_never_reuses_previous_direction_when_current_pattern_is_wait(self):
         source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
         start = source.index("def _market_regime_usa_tick(")

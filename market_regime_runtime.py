@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.21.09"
+VERSION = "12.21.10"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -3248,8 +3248,15 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             "• 공통 중간 제어기가 방향 교대·중복·최소 간격을 관리합니다.\n"
             "• 재시작 이전 1분봉은 신규 구조 판정에 재사용하지 않습니다.\n"
         )
-    title = "마지막 공식 방향 복원" if saved_direction else "공식 방향 재계산 대기"
-    direction_line = f"• 마지막 확정 방향: {light}{direction}" if saved_direction else "• 마지막 확정 방향: 저장된 공식 방향 없음"
+    if mode == "USA":
+        title = "과거 확정 방향 참고 · 현재 WAIT" if saved_direction else "새 데이터 방향 확인 대기"
+        direction_line = (
+            f"• 과거 마지막 확정 방향(참고 전용): {light}{direction}"
+            if saved_direction else "• 과거 확정 방향: 저장된 기록 없음"
+        )
+    else:
+        title = "마지막 공식 방향 복원" if saved_direction else "공식 방향 재계산 대기"
+        direction_line = f"• 마지막 확정 방향: {light}{direction}" if saved_direction else "• 마지막 확정 방향: 저장된 공식 방향 없음"
     detail_lines = []
     if saved_at: detail_lines.append(f"• 마지막 확정/저장 시각: {saved_at}")
     if saved_score is not None:
@@ -3261,9 +3268,10 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     if saved_source_key: detail_lines.append(f"• 저장 데이터 키: {saved_source_key}")
     message = (
         f"[{mode}] ✅ [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료 · 분석 엔진 실행 중 | 이전: {title}\n"
-        f"• 직전 상태: {light}{direction}\n"
-        f"• 최종 매매신호: 🟡WAIT (재시작 후 새 데이터로 확인 전)\n"
-        f"{direction_line}\n"
+        + (f"• 직전 상태(과거 기록): {light}{direction}\n" if mode != "USA" else "")
+        + "• 현재 공식 방향: 🟡WAIT (재시작 후 새 완료봉으로 재확인 전)\n"
+        + "• 최종 매매신호: 🟡WAIT (재시작 후 새 데이터로 확인 전)\n"
+        + f"{direction_line}\n"
         + guidance
         + ("\n".join(detail_lines) + "\n" if detail_lines else "")
         + f"• 공식 엔진 출처: {saved_source_display} | 저장 상태: {saved_status}\n"
@@ -10842,6 +10850,10 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
     pattern_data_valid = bool(pattern_result.get("valid") and not pattern_result.get("diagnostic_only"))
     risk_off = bool(pattern_result.get("risk_off"))
+    previous_risk_off = bool(pattern_state_store.get("risk_off_active"))
+    risk_off_released = bool(pattern_data_valid and previous_risk_off and not risk_off)
+    if pattern_data_valid:
+        pattern_state_store["risk_off_active"] = risk_off
     # Never carry a previous BULLISH/BEARISH value into the current official
     # signal when the current completed-bar pattern has no directional proof.
     # A stale direction here previously leaked into Telegram/worksheet as BUY.
@@ -10861,6 +10873,11 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     )
     if risk_off:
         pattern_reason += f" | 직전 방향 {previous_pattern_direction}은 기록용 참고일 뿐, 공식 신호 WAIT"
+    elif risk_off_released and not candidate_valid:
+        pattern_reason += (
+            " | 15분·30분 동시 하락 위험 해제 — 신규 BUY 차단 해제, "
+            "상승/하락 구조 확정 전까지 공식 WAIT"
+        )
     elif not candidate_valid and pattern_data_valid:
         pattern_reason += (
             f" | 현재 구조 방향 미확정(30분={str(slope_basis.get('direction') or 'WAIT').upper()}, "
@@ -10891,7 +10908,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "status": pattern_status,
         "event": pattern_event,
         "coordinator_status": (
-            "RISK_OFF_WAIT" if risk_off else "PATTERN_CONFIRMED" if candidate_valid else "PATTERN_WAIT"
+            "RISK_OFF_WAIT" if risk_off else "RISK_OFF_RELEASED_WAIT" if risk_off_released and not candidate_valid
+            else "PATTERN_CONFIRMED" if candidate_valid else "PATTERN_WAIT"
         ),
         "reason": pattern_reason,
         "latest_1m_timestamp": latest_consensus_bar,

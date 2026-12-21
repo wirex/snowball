@@ -214,7 +214,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             }
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
-        self.assertIn("공식 방향 재계산 대기", self.messages[0])
+        self.assertIn("새 데이터 방향 확인 대기", self.messages[0])
         self.assertIn("PATTERN_DETECT_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
