@@ -10679,8 +10679,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     # Adaptive scoring is disabled in plug-in-only mode.
     shadow_elapsed = 0.0
 
-    # PATTERN_DETECT_V1 is the sole official USA direction authority.
-    # Six-ETF weighted scores remain reference-only and cannot override it.
+    # STRATEGY_PLUGIN_V1 is the only official USA direction authority.
+    # ETF consensus and all legacy pattern/rapid scores are disconnected.
     etf_reference = {
         "direction": str(result.get("direction") or "WAIT").upper().strip(),
         "status": str(result.get("status") or "DATA_WAIT").upper().strip(),
@@ -10715,7 +10715,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         regular_session=(session == "REGULAR"),
     )
     # The shared 10m structure snapshot is retained for diagnostics. The
-    # registered PATTERN_DETECT_V1 result below owns the official USA direction.
+    # single registered strategy plug-in below owns the official USA direction.
     score_details = result.get("details") if isinstance(result.get("details"), dict) else {}
     component_values = score_details.get("component_values")
     if not isinstance(component_values, dict):
