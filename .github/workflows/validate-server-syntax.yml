@@ -38,6 +38,7 @@ jobs:
           - vertex_bearish_engine.py
           - vertex_direction_coordinator.py
           - trade_signal_contract.py
+          - strategy_plugin.py
     steps:
       - name: Checkout
         uses: actions/checkout@v4
