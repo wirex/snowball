@@ -251,7 +251,7 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         self.assertIn('pattern_result.get("rapid_move")', tick)
         self.assertIn('common_fields["direction_source"] = official_engine_id', tick)
         self.assertIn('common_fields["direction_algorithm"] = "PATTERN_DETECT_V1"', tick)
-        self.assertIn('"rapid_override": False', tick)
+        self.assertIn('common_fields["score_model"]["rapid_override"] = bool(pattern_result.get("rapid_override"))', tick)
         self.assertIn("_market_regime_apply_direction(\"USA\", result", tick)
         installer = source[source.index("def install_market_regime_runtime("):]
         self.assertIn('"_market_regime_usa_direction_priority"', installer)
