@@ -73,8 +73,20 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         self.assertNotIn("VERTEX_DETECTION_V1", runtime)
         self.assertNotIn("VERTEX_DETECTION_V2", runtime)
 
-    def test_decision_engine_order_and_position_protection_remain(self):
-        self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
+    def test_legacy_direction_algorithms_are_disconnected_and_execution_protection_remains(self):
+        kor_start = self.runtime.index("def _market_regime_kor_result(")
+        kor_end = self.runtime.index("def _market_regime_flash_flip_action(", kor_start)
+        kor_result = self.runtime[kor_start:kor_end]
+        usa_start = self.runtime.index("def _market_regime_usa_tick(")
+        usa_end = self.runtime.index("\\ndef usa_market_regime_thread(", usa_start)
+        usa_tick = self.runtime[usa_start:usa_end]
+        self.assertIn("from strategy_plugin import", self.runtime)
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", kor_result)
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", usa_tick)
+        self.assertNotIn('pattern_evaluator("SOXL"', usa_tick)
+        self.assertNotIn("_usa_pattern_detect_v1(", usa_tick)
+        self.assertIn("if _strategy_entry_gate():", self.runtime)
+        self.assertEqual(self.runtime.count("if _strategy_entry_gate():"), 4)
         self.assertIn("def execute_order(", self.orders)
         self.assertIn("def execute_buy(", self.orders)
         self.assertIn("def _decision_engine_process_exit(", self.exits)
