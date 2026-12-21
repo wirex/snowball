@@ -27,6 +27,15 @@ class UsaExtendedDrawdownTests(unittest.TestCase):
         self.assertEqual(result["horizon_minutes"], 10)
         self.assertLessEqual(result["move_pct"], -1.50)
 
+    def test_old_gap_does_not_disable_fresh_one_minute_rapid_detection(self):
+        closes = [100.0] * 7 + [100.0, 100.0, 100.0, 98.9]
+        bars = self.bars(closes)
+        bars[0]["timestamp"] -= 180
+        result = evaluate_usa_rapid_move(bars, now_ts=bars[-1]["timestamp"] + 60)
+        self.assertTrue(result["confirmed"])
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["horizon_minutes"], 1)
+
     def test_stale_or_gapped_completed_bars_do_not_trigger_extended_drawdown(self):
         bars = self.bars([45.0 - i * 0.1 for i in range(11)])
         bars[-1]["timestamp"] += 180
