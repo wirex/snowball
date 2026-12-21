@@ -3407,13 +3407,14 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         price_text = f"USD {price:,.2f}" if price is not None else "N/A"
         change_text = f"{change_pct:+.2f}%" if change_pct is not None else "N/A"
         inverse_adjustment = key in MARKET_DIRECTION_INVERSE_ETF_KEYS
-        change_light = (
-            _price_direction_light(
-                price, previous_close, inverse_adjustment=inverse_adjustment
-            )
-            if price is not None and previous_close is not None and previous_close > 0
-            else "⚪"
+        market_impact_change_pct = (
+            -change_pct if inverse_adjustment and change_pct is not None else change_pct
         )
+        change_light = (
+            "🟢" if market_impact_change_pct > 0
+            else "🔴" if market_impact_change_pct < 0
+            else "🟡"
+        ) if market_impact_change_pct is not None else "⚪"
         score_light = (
             "🟢" if score > 0 else "🔴" if score < 0 else "🟡"
         ) if score is not None else "⚪"
