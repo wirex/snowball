@@ -78,7 +78,7 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         kor_end = self.runtime.index("def _market_regime_flash_flip_action(", kor_start)
         kor_result = self.runtime[kor_start:kor_end]
         usa_start = self.runtime.index("def _market_regime_usa_tick(")
-        usa_end = self.runtime.index("\\ndef usa_market_regime_thread(", usa_start)
+        usa_end = self.runtime.index("\ndef usa_market_regime_thread(", usa_start)
         usa_tick = self.runtime[usa_start:usa_end]
         self.assertIn("from strategy_plugin import", self.runtime)
         self.assertNotIn("DECISION_ENGINE.evaluate_minute(", kor_result)
