@@ -30,11 +30,11 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         kor_end = self.regime.index("def _market_regime_flash_flip_action(", kor_start)
         kor_result = self.regime[kor_start:kor_end]
         tick_start = self.regime.index("def _market_regime_usa_tick(")
-        tick_end = self.regime.index("\\ndef usa_market_regime_thread(", tick_start)
+        tick_end = self.regime.index("\ndef usa_market_regime_thread(", tick_start)
         usa_tick = self.regime[tick_start:tick_end]
 
-        self.assertIn('_market_regime_common_pattern_snapshot(\\n        "KOR"', kor_result)
-        self.assertIn('_market_regime_common_pattern_snapshot(\\n        "USA"', usa_tick)
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', kor_result)
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "USA"', usa_tick)
         self.assertNotIn("_usa_pattern_detect_v1(", usa_tick)
         self.assertNotIn('pattern_evaluator("SOXL"', usa_tick)
         self.assertNotIn("PATTERN_DETECT_V1", usa_tick)
