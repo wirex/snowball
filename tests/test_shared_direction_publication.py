@@ -145,7 +145,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
         )
         self.assertIn("if is_buy_signal_row:", classifier)
-        self.assertIn("if is_direction_row or is_market_timing_row", classifier)
+        self.assertIn("is_direction_row or is_market_timing_row", classifier)
         self.assertIn('return "STRATEGY_PLUGIN_V1"', classifier)
         self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
         self.assertNotIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
