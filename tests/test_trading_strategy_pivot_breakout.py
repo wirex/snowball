@@ -114,6 +114,21 @@ class PivotBreakoutTests(unittest.TestCase):
             result["diagnostics"]["bearish_breakdown_level"],
         )
 
+    def test_bearish_bos_overrides_stale_hh_hl_when_five_minute_trend_is_bearish(self):
+        candles = list(BULLISH_CANDLES[:-1]) + [(13.0, 9.0, 9.0)]
+        rows = make_minute_rows(candles)
+        now_ts = 1800000000 + len(candles) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, make_bars_5m("BEARISH"), {"now_ts": now_ts}
+        )
+        diagnostics = result["diagnostics"]
+        self.assertTrue(diagnostics["hh"])
+        self.assertTrue(diagnostics["hl"])
+        self.assertEqual(diagnostics["trend"], "BEARISH")
+        self.assertEqual(diagnostics["structure_trigger"], "BOS_DOWN")
+        self.assertEqual(result["candidate_direction"], "BEARISH")
+        self.assertTrue(result["signal_event"])
+
     def test_structural_setup_without_five_minute_confirmation_stays_wait(self):
         rows = make_minute_rows(BULLISH_CANDLES)
         now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
