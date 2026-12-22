@@ -12,7 +12,7 @@ from trading_strategy import (
 def make_minute_rows(three_minute_closes, start=1800000000):
     rows = []
     for index, close in enumerate(three_minute_closes):
-        peak = close + (0.8 if index == 2 else 0.01)
+        peak = close + (0.0 if index == 2 else 0.01)
         for minute in range(3):
             rows.append({
                 "timestamp": start + index * 180 + minute * 60,
