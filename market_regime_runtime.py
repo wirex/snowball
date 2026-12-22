@@ -10974,8 +10974,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 risk_logger = globals().get("log_event_keepalive")
                 if callable(risk_logger):
                     risk_logger(
-                        "USA_SCORE_ENTRY_RISK_WAIT",
-                        "🛡️ [USA PATTERN] 방향은 확정됐지만 SOXL 완료 1분봉 진입위험 확인 전 매수 보류 "
+                        "USA_PLUGIN_ENTRY_RISK_WAIT",
+                        "🛡️ [USA STRATEGY PLUGIN] 방향은 확정됐지만 SOXL 완료 1분봉 진입위험 확인 전 매수 보류 "
                         f"| direction={score_direction} | risk={entry_risk.get('status') or 'WAIT'} "
                         f"| reasons={','.join(str(x) for x in (entry_risk.get('reasons') or [])[:4])}",
                         interval_sec=60,
