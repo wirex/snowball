@@ -93,7 +93,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         timing_start = source.index("def _market_regime_notify_direction_change(")
         timing_end = source.find("\ndef ", timing_start + 1)
         timing = source[timing_start:timing_end]
-        self.assertIn('direction_source == "STRATEGY_PLUGIN_V1"', timing)
+        self.assertIn("direction_source == COMMON_PATTERN_ENGINE_ID", timing)
         self.assertIn("return False", timing)
 
     def test_startup_direction_notice_uses_common_wait_until_fresh_evaluation(self):
@@ -103,7 +103,8 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup = source[startup_start:startup_end]
         self.assertIn("STRATEGY_PLUGIN_V1", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
-        self.assertIn('official_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "STRATEGY_PLUGIN_V1"', startup)
+        self.assertIn("official_source = COMMON_PATTERN_ENGINE_ID", startup)
+        self.assertIn("accepted_sources = {official_source}", startup)
         self.assertIn('source in accepted_sources', startup)
         self.assertNotIn("완료 5분봉 상승 추세", startup)
         self.assertNotIn("새로 확정된 역피봇 고점", startup)
