@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """SnowBall unified KOR/USA runtime entry point.
 
-The Decision Engine is the single automatic market-direction authority.
+The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
