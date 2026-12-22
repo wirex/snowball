@@ -5,7 +5,7 @@ from math import isfinite
 
 from usa_rapid_move import evaluate_usa_rapid_move
 
-VERSION = "12.22.13"
+VERSION = "12.22.14"
 STRATEGY_ID = "PIVOT_BREAKOUT_V2"
 TIMEFRAME_SECONDS = 180
 PIVOT_LEFT = 2
@@ -24,6 +24,8 @@ MOMENTUM_LOOKBACK = 3
 RAPID_STRUCTURE_MOMENTUM_MIN_PCT = 0.10
 RAPID_STRUCTURE_CONTINUATION_MIN_PCT = 0.10
 RAPID_STRUCTURE_CANDIDATE_KEY = "rapid_structure_candidate"
+MICRO_STRUCTURE_LOOKBACK_BARS = 3
+MICRO_STRUCTURE_BREAKOUT_MIN_PCT = 0.10
 
 
 def _completed_one_minute_rows(bars_1m, now_ts):
@@ -173,6 +175,70 @@ def _confirmed_pivots(bars, field, is_high):
 
 
 
+def _micro_structure_signal(bars):
+    """Detect a fresh 3-bar HH+HL / LH+LL micro breakout before pivot confirmation."""
+    if not isinstance(bars, list) or len(bars) < MICRO_STRUCTURE_LOOKBACK_BARS:
+        return {
+            "direction": "WAIT", "pattern": "MICRO_WAIT", "trigger": "WAIT",
+            "breakout_level": None, "breakout_pct": None,
+        }
+    first, middle, latest = bars[-3:]
+    highs = [_num(row, "high") for row in (first, middle, latest)]
+    lows = [_num(row, "low") for row in (first, middle, latest)]
+    close = _num(latest, "close")
+    if close is None or close <= 0 or any(value is None or value <= 0 for value in highs + lows):
+        return {
+            "direction": "WAIT", "pattern": "MICRO_WAIT", "trigger": "WAIT",
+            "breakout_level": None, "breakout_pct": None,
+        }
+
+    higher_highs = highs[0] < highs[1] < highs[2]
+    higher_lows = lows[0] < lows[1] < lows[2]
+    lower_highs = highs[0] > highs[1] > highs[2]
+    lower_lows = lows[0] > lows[1] > lows[2]
+    bullish_level = highs[1]
+    bearish_level = lows[1]
+    bullish_breakout_pct = (close / bullish_level - 1.0) * 100.0
+    bearish_breakdown_pct = (close / bearish_level - 1.0) * 100.0
+
+    if (
+        higher_highs and higher_lows
+        and bullish_breakout_pct >= MICRO_STRUCTURE_BREAKOUT_MIN_PCT
+    ):
+        return {
+            "direction": "BULLISH", "pattern": "HH+HL", "trigger": "MICRO_BOS_UP",
+            "breakout_level": bullish_level,
+            "breakout_pct": bullish_breakout_pct,
+            "bar_timestamps": [row.get("timestamp") for row in (first, middle, latest)],
+        }
+    if (
+        lower_highs and lower_lows
+        and bearish_breakdown_pct <= -MICRO_STRUCTURE_BREAKOUT_MIN_PCT
+    ):
+        return {
+            "direction": "BEARISH", "pattern": "LH+LL", "trigger": "MICRO_BOS_DOWN",
+            "breakout_level": bearish_level,
+            "breakout_pct": bearish_breakdown_pct,
+            "bar_timestamps": [row.get("timestamp") for row in (first, middle, latest)],
+        }
+    return {
+        "direction": "WAIT",
+        "pattern": (
+            "HH+HL" if higher_highs and higher_lows
+            else "LH+LL" if lower_highs and lower_lows
+            else "MIXED"
+        ),
+        "trigger": "WAIT",
+        "breakout_level": None,
+        "breakout_pct": (
+            bullish_breakout_pct if higher_highs and higher_lows
+            else bearish_breakdown_pct if lower_highs and lower_lows
+            else None
+        ),
+        "bar_timestamps": [row.get("timestamp") for row in (first, middle, latest)],
+    }
+
+
 def _latest_confirmed_pivot_high(bars):
     """Compatibility helper used by focused pivot tests and diagnostics."""
     pivots = _confirmed_pivots(bars, "high", True)
@@ -281,10 +347,23 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         swing_structure = "+".join(swing_parts) if swing_parts else "MIXED"
     else:
         swing_structure = "PIVOT_WAIT"
-    structural_candidate_direction = {
+    pivot_structural_candidate_direction = {
         "HH+HL": "BULLISH",
         "LH+LL": "BEARISH",
     }.get(swing_structure, "WAIT")
+    micro_structure = _micro_structure_signal(bars)
+    micro_structure_direction = str(micro_structure.get("direction") or "WAIT")
+    # Fresh three-bar micro structure outranks the slower, still-confirmed
+    # pivot sequence. This is specifically designed for sharp V-shaped turns.
+    structural_candidate_source = (
+        "MICRO_3M" if micro_structure_direction in {"BULLISH", "BEARISH"}
+        else "CONFIRMED_PIVOT"
+    )
+    structural_candidate_direction = (
+        micro_structure_direction
+        if micro_structure_direction in {"BULLISH", "BEARISH"}
+        else pivot_structural_candidate_direction
+    )
 
     momentum = "WAIT"
     momentum_pct = None
@@ -314,7 +393,9 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     rapid_confirmed = bool(rapid_move.get("confirmed"))
     rapid_mixed = rapid_category == "MIXED"
     rapid_conflict_direction = (
-        structure if structure in {"BULLISH", "BEARISH"}
+        micro_structure_direction
+        if micro_structure_direction in {"BULLISH", "BEARISH"}
+        else structure if structure in {"BULLISH", "BEARISH"}
         else structural_candidate_direction
     )
     rapid_structure_mismatch = bool(
@@ -346,6 +427,9 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     pre_bos_structure_pending = False
     pre_bos_structure_confirmed = False
     pre_bos_structure_continuation_pct = None
+    micro_structure_pending = False
+    micro_structure_confirmed = False
+    micro_structure_continuation_pct = None
     pending = state.get(RAPID_STRUCTURE_CANDIDATE_KEY)
     pending = dict(pending) if isinstance(pending, dict) else None
     pending_type = (
@@ -371,9 +455,15 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         pending_structure_ts = _num(pending, "structure_timestamp")
         latest_1m_ts = _num(latest_1m, "timestamp") if latest_1m else None
         latest_1m_close = _num(latest_1m, "close") if latest_1m else None
-        if pending_type == "PRE_BOS_STRUCTURE":
+        if pending_type == "MICRO_STRUCTURE":
             setup_still_valid = bool(
-                structural_candidate_direction == pending_direction
+                micro_structure_direction == pending_direction
+                and micro_structure.get("pattern") == str(pending.get("micro_pattern") or "")
+                and micro_structure.get("trigger") in {"MICRO_BOS_UP", "MICRO_BOS_DOWN"}
+            )
+        elif pending_type == "PRE_BOS_STRUCTURE":
+            setup_still_valid = bool(
+                pivot_structural_candidate_direction == pending_direction
                 and swing_structure == str(pending.get("swing_structure") or "")
             )
         else:
@@ -410,7 +500,15 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             rapid_exception_resolved = True
             if continuation_ok:
                 candidate = pending_direction
-                if pending_type == "PRE_BOS_STRUCTURE":
+                if pending_type == "MICRO_STRUCTURE":
+                    micro_structure_confirmed = True
+                    micro_structure_continuation_pct = continuation_pct
+                    reason = (
+                        f"최근 완료 3분 마이크로 {micro_structure.get('pattern')} "
+                        f"({pending_direction}) + 1분 모멘텀 + 다음 1분봉 "
+                        f"지속({continuation_pct:+.2f}%) 확인 — 과거 피봇보다 최신 구조 우선"
+                    )
+                elif pending_type == "PRE_BOS_STRUCTURE":
                     pre_bos_structure_confirmed = True
                     pre_bos_structure_continuation_pct = continuation_pct
                     reason = (
@@ -427,7 +525,9 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
                         f"5분 추세({trend})보다 구조 우선"
                     )
             else:
-                if pending_type == "PRE_BOS_STRUCTURE":
+                if pending_type == "MICRO_STRUCTURE":
+                    micro_structure_continuation_pct = continuation_pct
+                elif pending_type == "PRE_BOS_STRUCTURE":
                     pre_bos_structure_continuation_pct = continuation_pct
                 else:
                     rapid_exception_continuation_pct = continuation_pct
@@ -443,7 +543,14 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             rapid_exception_resolved = True
             reason = "다음 완료 1분봉 지연 — 구조 후보 만료"
         else:
-            if pending_type == "PRE_BOS_STRUCTURE":
+            if pending_type == "MICRO_STRUCTURE":
+                micro_structure_pending = True
+                reason = (
+                    f"최근 완료 3분 마이크로 {micro_structure.get('pattern')} "
+                    f"({pending_direction}) 유지 — 다음 완료 1분봉 "
+                    f"추가 움직임(최소 {RAPID_STRUCTURE_CONTINUATION_MIN_PCT:.2f}%) 대기"
+                )
+            elif pending_type == "PRE_BOS_STRUCTURE":
                 pre_bos_structure_pending = True
                 reason = (
                     f"3분 {swing_structure} 선행구조 확인 — 다음 완료 1분봉 "
@@ -504,31 +611,46 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         structural_candidate_direction in {"BULLISH", "BEARISH"}
         and structural_candidate_direction != previous_direction
     ):
-        # PRE-BOS route: a clean HH+HL or LH+LL is a leading candidate.
-        # Do not publish the old direction as BUY while this opposite setup
-        # is active; require aligned completed 1m momentum and next-bar follow-through.
+        # Prefer a fresh 3-bar micro breakout over delayed confirmed pivots.
+        # Still require a matching 1m momentum sample and one more completed
+        # 1m close before allowing the direction to flip.
         if one_minute_metrics["direction"] == structural_candidate_direction and latest_1m is not None:
+            candidate_type = (
+                "MICRO_STRUCTURE" if structural_candidate_source == "MICRO_3M"
+                else "PRE_BOS_STRUCTURE"
+            )
             state[RAPID_STRUCTURE_CANDIDATE_KEY] = {
-                "candidate_type": "PRE_BOS_STRUCTURE",
+                "candidate_type": candidate_type,
                 "direction": structural_candidate_direction,
                 "timestamp": float(latest_1m["timestamp"]),
                 "close": float(latest_1m["close"]),
                 "structure_timestamp": float(latest["timestamp"]),
                 "swing_structure": swing_structure,
+                "micro_pattern": micro_structure.get("pattern"),
                 "previous_direction": previous_direction,
                 "rapid_category": rapid_category,
                 "rapid_direction": rapid_direction,
             }
-            pre_bos_structure_pending = True
-            reason = (
-                f"3분 {swing_structure} 선행구조({structural_candidate_direction}) + "
-                f"완료 1분 모멘텀({one_minute_change_pct:+.2f}%) 확인 — "
-                "BOS 이전 반전 후보, 다음 완료 1분봉 추가 움직임 대기"
-            )
+            if candidate_type == "MICRO_STRUCTURE":
+                micro_structure_pending = True
+                reason = (
+                    f"최근 완료 3분 마이크로 {micro_structure.get('pattern')} "
+                    f"({structural_candidate_direction}) 돌파 + 1분 모멘텀 "
+                    f"({one_minute_change_pct:+.2f}%) 확인 — 다음 1분봉 지속성 대기"
+                )
+            else:
+                pre_bos_structure_pending = True
+                reason = (
+                    f"3분 {swing_structure} 선행구조({structural_candidate_direction}) + "
+                    f"완료 1분 모멘텀({one_minute_change_pct:+.2f}%) 확인 — "
+                    "BOS 이전 반전 후보, 다음 완료 1분봉 추가 움직임 대기"
+                )
         else:
             reason = (
-                f"3분 {swing_structure} 선행구조({structural_candidate_direction}) 확인 — "
-                "완료 1분 같은 방향 모멘텀 확인 대기"
+                f"최근 구조 후보 {structural_candidate_source}:"
+                f"{micro_structure.get('pattern') if structural_candidate_source == 'MICRO_3M' else swing_structure} "
+                f"({structural_candidate_direction}) 감지 — "
+                "완료 1분 모멘텀 일치 확인 대기"
             )
     else:
         state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
@@ -639,9 +761,19 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             "official_direction_hold": direction_hold_active,
             "held_direction": direction if direction_hold_active else "",
             "last_confirmed_direction": previous_direction,
+            "pivot_structural_candidate_direction": pivot_structural_candidate_direction,
             "structural_candidate_direction": structural_candidate_direction,
+            "structural_candidate_source": structural_candidate_source,
             "structural_candidate_active": structural_candidate_active,
             "counter_bos_candidate_active": counter_bos_candidate_active,
+            "micro_structure": micro_structure.get("pattern"),
+            "micro_structure_direction": micro_structure_direction,
+            "micro_structure_trigger": micro_structure.get("trigger"),
+            "micro_structure_breakout_level": micro_structure.get("breakout_level"),
+            "micro_structure_breakout_pct": micro_structure.get("breakout_pct"),
+            "micro_structure_pending": micro_structure_pending,
+            "micro_structure_confirmed": micro_structure_confirmed,
+            "micro_structure_continuation_pct": micro_structure_continuation_pct,
             "pre_bos_structure_pending": pre_bos_structure_pending,
             "pre_bos_structure_confirmed": pre_bos_structure_confirmed,
             "pre_bos_structure_continuation_pct": pre_bos_structure_continuation_pct,

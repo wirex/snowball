@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.13
+# Current production architecture — 12.22.14
+
+**12.22.14:** USA direction now checks the latest three completed 3-minute candles for consecutive HH+HL or LH+LL and a close beyond the immediately prior 3-minute high/low (minimum 0.10%). This fresh micro structure takes priority over stale confirmed pivots during sharp reversals. The latest completed 1-minute momentum must align and the next completed 1-minute bar must continue by at least 0.10% before a direction flip; while confirmation is pending, official direction and worksheet DECISION remain WAIT, with the last confirmed direction stored separately. The status summary exposes micro structure, trigger, breakout level, and distance. Normal conditions retain 3-minute BOS plus aligned 5-minute trend. AUTO, broker, position, session, and risk controls are unchanged.
 
 **12.22.13:** USA now treats a confirmed 3-minute HH+HL or LH+LL sequence as a pre-BOS leading candidate. The latest completed 1-minute momentum must align, then the next completed 1-minute close must continue by at least 0.10% before direction changes. While an opposite structure candidate is active but unconfirmed, the published direction and worksheet DECISION are WAIT; the last confirmed direction is retained separately and cannot produce a stale-side BUY. Conflicting rapid direction remains WAIT. Normal conditions still require 3-minute BOS and 5-minute trend agreement. AUTO, broker, position, session, and risk controls are unchanged.
 

@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.13"
+VERSION = "12.22.14"
+# 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
 # 12.22.13: Publish WAIT (not prior-side BUY) while an opposite pre-BOS 3m structure candidate awaits completed 1m follow-through.
 # 12.22.12: Keep rapid-structure follow-through candidates inside the official strategy state; discard pending candidates across process restarts.
 # 12.22.09: Keep the last confirmed strategy direction during unconfirmed pullbacks; require opposite BOS plus aligned completed 5m trend for reversal.
@@ -1519,7 +1520,12 @@ def _market_regime_status_message(
         sma20_text = _diag_price("completed_5m_sma20")
         reversal_diagnostic_line = (
             "• SOXL 반전 진단: "
-            f"3분 구조={strategy_diagnostics.get('swing_structure') or 'PIVOT_WAIT'} "
+            f"3분 피봇={strategy_diagnostics.get('swing_structure') or 'PIVOT_WAIT'} "
+            f"| 마이크로={strategy_diagnostics.get('micro_structure') or 'WAIT'}"
+            f"({strategy_diagnostics.get('micro_structure_direction') or 'WAIT'}) "
+            f"| 트리거={strategy_diagnostics.get('micro_structure_trigger') or 'WAIT'}"
+            f"({_diag_price('micro_structure_breakout_level')}, "
+            f"{_diag_pct('micro_structure_breakout_pct')}) "
             f"| 1분 3봉 변화={_diag_pct('one_minute_change_pct')} "
             f"| 5분 추세={strategy_diagnostics.get('completed_5m_trend') or 'WAIT'} "
             f"(SMA5={sma5_text}, SMA20={sma20_text}) "
