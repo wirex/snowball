@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.07
+# Current production architecture — 12.22.08
+
+**12.22.08:** USA `PIVOT_BREAKOUT_V2` now treats a completed close beyond the latest confirmed swing low/high as BOS when the completed 5-minute trend agrees. A new LH+LL/HH+HL pair is no longer required after the prior structure has already been invalidated by a confirmed BOS. Adds `BOS_DOWN`/`BOS_UP` diagnostics. Broker, AUTO, session, and risk gates are unchanged.
 
 **12.22.07:** Calculate ETF diagnostic freshness from the actual completed market-candle timestamp, not the KIS response receive time. Old UUP/IEF/VIXY quotes remain marked STALE even after a successful fetch.
 
