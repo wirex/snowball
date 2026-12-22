@@ -325,6 +325,70 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertNotIn("STR legacy result", self.messages[0])
 
 
+    def test_usa_etf_reference_weighted_score_delta_and_five_minute_persistence(self):
+        scores = {
+            "SOXX": -58.6, "VIXY": 0.9, "QQQ": -17.1,
+            "USO": -61.1, "IEF": -0.0, "UUP": 0.8,
+        }
+        weights = {
+            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+        }
+        result = {"usa_etf_reference_details": {
+            "component_scores": scores, "factor_weights": weights,
+        }}
+        calculate = self.installed["_market_regime_usa_etf_weighted_score"]
+        format_line = self.installed["_market_regime_usa_etf_weighted_score_line"]
+        trend_line = self.installed["_market_regime_usa_etf_weighted_score_trend_line"]
+
+        self.assertEqual(calculate(result), -29.65)
+        self.assertIn("🟡 직전 대비: 비교 기준 저장", format_line(-29.65, None))
+        self.assertIn("🟢 상승", format_line(-25.65, -29.65))
+        self.assertIn("🔴 하락", format_line(-30.0, -25.65))
+        self.assertIn("🟡 보합", format_line(-25.65, -25.65))
+
+        baseline = trend_line(result, "202612222120")
+        self.assertIn("🟡 직전 대비: 비교 기준 저장", baseline)
+        self.assertEqual(
+            self.state["usa_etf_universe_weighted_score"]["score"], -29.65
+        )
+
+        rising_result = {"usa_etf_reference_details": {
+            "component_scores": {**scores, "SOXX": -48.6},
+            "factor_weights": weights,
+        }}
+        rising = trend_line(rising_result, "202612222125")
+        self.assertIn("+4.00점 🟢 상승", rising)
+        self.assertEqual(
+            self.state["usa_etf_universe_weighted_score"]["previous_score"], -29.65
+        )
+
+        # Replaying a sample in the same five-minute bucket keeps its original
+        # comparison rather than comparing the repeated sample with itself.
+        repeated = trend_line(
+            {"usa_etf_reference_details": {
+                "component_scores": {**scores, "SOXX": -10.0},
+                "factor_weights": weights,
+            }},
+            "202612222125",
+        )
+        self.assertEqual(repeated, rising)
+
+        falling = trend_line(result, "202612222130")
+        self.assertIn("-4.00점 🔴 하락", falling)
+        flat = trend_line(result, "202612222135")
+        self.assertIn("+0.00점 🟡 보합", flat)
+
+        prior_record = dict(self.state["usa_etf_universe_weighted_score"])
+        invalid = {"usa_etf_reference_details": {
+            "component_scores": {key: None for key in scores},
+            "factor_weights": weights,
+        }}
+        waiting = trend_line(invalid, "202612222140")
+        self.assertIn("점수 계산 대기", waiting)
+        self.assertEqual(self.state["usa_etf_universe_weighted_score"], prior_record)
+
+
 if __name__ == "__main__":
     unittest.main()
 

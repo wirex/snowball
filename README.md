@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.10
+# Current production architecture — 12.22.11
+
+**12.22.11:** The file-only USA ETF UNIVERSE diagnostic now displays the six-ETF weighted aggregate reference score and its change versus the previous five-minute sample: green for rising, red for falling, yellow for unchanged or first baseline. The score is the sum of displayed component scores multiplied by their displayed weights. It remains observer-only and does not affect official direction, Telegram/worksheet signals, or broker orders.
 
 **12.22.09:** USA `PIVOT_BREAKOUT_V2` holds the last confirmed BULLISH/BEARISH official direction through ordinary pullbacks and mixed 5m conditions. It changes direction only after the opposite swing BOS and aligned completed 5m trend are both confirmed. Missing 5m history still yields WAIT; held direction never emits a new entry event.
 
