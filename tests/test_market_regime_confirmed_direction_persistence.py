@@ -214,7 +214,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         result = {
             "direction": "WAIT",
             "final_trade_signal": "WAIT",
-            "direction_algorithm": "COMMON_PATTERN_ENGINE_V1",
+            "direction_algorithm": "STRATEGY_PLUGIN_V1",
+            "direction_source": "STRATEGY_PLUGIN_V1",
             "status": "WAIT",
             "reason": "구조 확인 대기",
             "common_pattern_engine": {
