@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.22.07"
+VERSION = "12.22.08"
 STRATEGY_ID = "PIVOT_BREAKOUT_V2"
 TIMEFRAME_SECONDS = 180
 PIVOT_LEFT = 2
@@ -149,9 +149,18 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         ll = last_low["low"] < prior_low["low"]
         bullish_breakout = close >= last_high["high"] * (1 + BULLISH_BREAKOUT_PCT)
         bearish_breakdown = close <= last_low["low"] * (1 - BEARISH_BREAKDOWN_PCT)
-        if hh and hl and bullish_breakout:
+        # A confirmed break of the latest opposing swing invalidates the
+        # prior pivot sequence. Do not require a *new* LH+LL pair after price
+        # has already broken below the latest confirmed swing low (or a new
+        # HH+HL pair after a bullish BOS). The aligned completed 5m trend is
+        # the directional confirmation; the pivot break is the structure gate.
+        if bullish_breakout and trend == "BULLISH":
             structure = "BULLISH"
-        elif lh and ll and bearish_breakdown:
+        elif bearish_breakdown and trend == "BEARISH":
+            structure = "BEARISH"
+        elif bullish_breakout and not bearish_breakdown:
+            structure = "BULLISH"
+        elif bearish_breakdown and not bullish_breakout:
             structure = "BEARISH"
         structure_data = {
             "prior_pivot_high": prior_high["high"], "latest_pivot_high": last_high["high"],
@@ -159,6 +168,11 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             "hh": hh, "hl": hl, "lh": lh, "ll": ll,
             "bullish_breakout_level": last_high["high"] * (1 + BULLISH_BREAKOUT_PCT),
             "bearish_breakdown_level": last_low["low"] * (1 - BEARISH_BREAKDOWN_PCT),
+            "structure_trigger": (
+                "BOS_UP" if bullish_breakout
+                else "BOS_DOWN" if bearish_breakdown
+                else "WAIT"
+            ),
         }
 
     momentum = "WAIT"
@@ -190,10 +204,10 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     # Structure is mandatory. Neither trend nor momentum can override it.
     if structure == "BULLISH" and trend == "BULLISH" and bullish_score >= MIN_DIRECTION_SCORE:
         candidate = "BULLISH"
-        reason = "HH+HL 상승 구조 및 기준 고점 BOS 돌파, 5분 추세 확인"
+        reason = "기준 고점 BOS 돌파 및 5분 상승 추세 확인"
     elif structure == "BEARISH" and trend == "BEARISH" and bearish_score >= MIN_DIRECTION_SCORE:
         candidate = "BEARISH"
-        reason = "LH+LL 하락 구조 및 기준 저점 BOS 이탈, 5분 추세 확인"
+        reason = "기준 저점 BOS 이탈 및 5분 하락 추세 확인"
     elif structure == "WAIT":
         reason = "단순 저점 반등/단기 모멘텀은 방향 전환으로 인정하지 않음 — 구조 확인 대기"
     elif structure in {"BULLISH", "BEARISH"} and trend != structure:
