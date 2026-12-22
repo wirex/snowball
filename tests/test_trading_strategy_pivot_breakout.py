@@ -32,6 +32,12 @@ def make_bars_5m(direction):
     return [{"timestamp": 1800000000 + index * 300, "close": close} for index, close in enumerate(closes)]
 
 
+def make_bars_5m_mixed():
+    closes = [100.0] * 20
+    return [{"timestamp": 1800000000 + index * 300, "close": close}
+            for index, close in enumerate(closes)]
+
+
 BULLISH_CANDLES = [
     (10.3, 9.7, 10.0), (10.4, 9.8, 10.2), (11.0, 10.0, 10.8),
     (10.6, 9.8, 10.0), (10.2, 9.4, 9.7), (10.5, 9.8, 10.2),
@@ -86,9 +92,13 @@ class PivotBreakoutTests(unittest.TestCase):
         rows = make_minute_rows(BULLISH_CANDLES)
         now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
         result = evaluate_strategy(
-            "USA", rows, make_bars_5m("BULLISH"), {"now_ts": now_ts}
+            "USA", rows, make_bars_5m("BULLISH"), {
+                "now_ts": now_ts, "state": {"last_accepted_direction": "BEARISH"}
+            }
         )
         self.assertEqual(result["candidate_direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["previous_direction"], "BEARISH")
         self.assertEqual(result["diagnostics"]["structure"], "BULLISH")
         self.assertEqual(result["diagnostics"]["trend"], "BULLISH")
         self.assertTrue(result["signal_event"])
@@ -102,9 +112,13 @@ class PivotBreakoutTests(unittest.TestCase):
         rows = make_minute_rows(BEARISH_CANDLES)
         now_ts = 1800000000 + len(BEARISH_CANDLES) * 180 + 1
         result = evaluate_strategy(
-            "USA", rows, make_bars_5m("BEARISH"), {"now_ts": now_ts}
+            "USA", rows, make_bars_5m("BEARISH"), {
+                "now_ts": now_ts, "state": {"last_accepted_direction": "BULLISH"}
+            }
         )
         self.assertEqual(result["candidate_direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["previous_direction"], "BULLISH")
         self.assertEqual(result["diagnostics"]["structure"], "BEARISH")
         self.assertEqual(result["diagnostics"]["trend"], "BEARISH")
         self.assertTrue(result["signal_event"])
@@ -128,6 +142,47 @@ class PivotBreakoutTests(unittest.TestCase):
         self.assertEqual(diagnostics["structure_trigger"], "BOS_DOWN")
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertTrue(result["signal_event"])
+
+    def test_bearish_direction_is_held_during_bullish_pullback_without_bullish_5m_confirmation(self):
+        rows = make_minute_rows(BULLISH_CANDLES)
+        now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, make_bars_5m_mixed(), {
+                "now_ts": now_ts, "state": {"last_accepted_direction": "BEARISH"}
+            }
+        )
+        self.assertEqual(result["candidate_direction"], "WAIT")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["signal_event"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertTrue(result["diagnostics"]["official_direction_hold"])
+        self.assertIn("기존 공식 방향 BEARISH 유지", result["reason"])
+
+    def test_bullish_direction_is_held_during_bearish_pullback_without_bearish_5m_confirmation(self):
+        rows = make_minute_rows(BEARISH_CANDLES)
+        now_ts = 1800000000 + len(BEARISH_CANDLES) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, make_bars_5m_mixed(), {
+                "now_ts": now_ts, "state": {"last_accepted_direction": "BULLISH"}
+            }
+        )
+        self.assertEqual(result["candidate_direction"], "WAIT")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["signal_event"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertTrue(result["diagnostics"]["official_direction_hold"])
+
+    def test_missing_five_minute_history_does_not_hold_a_stale_direction(self):
+        rows = make_minute_rows(BULLISH_CANDLES)
+        now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, [], {
+                "now_ts": now_ts, "state": {"last_accepted_direction": "BEARISH"}
+            }
+        )
+        self.assertEqual(result["candidate_direction"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["diagnostics"]["official_direction_hold"])
 
     def test_structural_setup_without_five_minute_confirmation_stays_wait(self):
         rows = make_minute_rows(BULLISH_CANDLES)

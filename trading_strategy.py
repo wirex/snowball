@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.22.08"
+VERSION = "12.22.09"
 STRATEGY_ID = "PIVOT_BREAKOUT_V2"
 TIMEFRAME_SECONDS = 180
 PIVOT_LEFT = 2
@@ -218,11 +218,24 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         state["last_accepted_direction"] = candidate
         state["last_signal_timestamp"] = float(latest["timestamp"])
         state["last_signal_pattern"] = STRATEGY_ID
-    direction = candidate if candidate in {"BULLISH", "BEARISH"} else (
-        previous_direction if candidate == "WAIT" else candidate
+    # Keep the last confirmed official direction during ordinary pullbacks
+    # and mixed 5m conditions. A reversal is accepted only when the opposite
+    # BOS and its aligned completed-5m trend are both confirmed above.
+    # Missing 5m history is not a trend confirmation and must remain WAIT.
+    direction_hold_active = bool(
+        candidate == "WAIT"
+        and previous_direction in {"BULLISH", "BEARISH"}
+        and trend_data is not None
     )
-    # WAIT is deliberately published as WAIT, not a stale restored direction.
-    if candidate == "WAIT":
+    if candidate in {"BULLISH", "BEARISH"}:
+        direction = candidate
+    elif direction_hold_active:
+        direction = previous_direction
+        reason = (
+            f"{reason} | 반대 BOS 및 완료 5분 추세 확인 전까지 "
+            f"기존 공식 방향 {previous_direction} 유지"
+        )
+    else:
         direction = "WAIT"
     state["last_processed_3m_timestamp"] = float(latest["timestamp"])
 
@@ -242,6 +255,9 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             "momentum_pct": momentum_pct, "momentum_weight": MOMENTUM_WEIGHT * 100,
             "bullish_score": bullish_score, "bearish_score": bearish_score,
             "minimum_direction_score": MIN_DIRECTION_SCORE,
+            "official_direction_hold": direction_hold_active,
+            "held_direction": direction if direction_hold_active else "",
+            "reversal_confirmation_required": "OPPOSITE_BOS_AND_ALIGNED_5M_TREND",
             "completed_3m_bars": len(bars), "confirmed_pivot_highs": len(highs),
             "confirmed_pivot_lows": len(lows), **structure_data,
         },
