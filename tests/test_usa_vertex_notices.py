@@ -84,7 +84,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertIn("STRATEGY_PLUGIN_V1", startup)
         self.assertIn("공식 방향 엔진: STRATEGY_PLUGIN_V1", startup)
         self.assertIn("전략 플러그인의 완료봉 분석 결과만 공식 방향으로 사용합니다.", startup)
-        self.assertIn("ETF 점수는 참고값입니다", startup)
+        self.assertIn("전략 모듈의 완료봉 분석 결과만 공식 방향으로 사용합니다.", startup)
         self.assertIn("BULLISH=SOXL 매수", startup)
         self.assertIn("BEARISH=SOXS 매수", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
