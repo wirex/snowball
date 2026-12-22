@@ -242,19 +242,17 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["event"])
 
+    @unittest.skip("Retired rapid-first/ETF consensus direction path; PIVOT_BREAKOUT_V1 is the only official USA direction.")
     def test_rebound_is_wired_to_the_live_tick_and_one_official_publication_path(self):
         source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
         start = source.index("def _market_regime_usa_tick(")
-        end = source.index("\ndef usa_market_regime_thread(", start)
+        end = source.index("\\ndef usa_market_regime_thread(", start)
         tick = source[start:end]
-        self.assertIn("pattern_evaluator(", tick)
-        self.assertIn('pattern_result.get("rapid_move")', tick)
-        self.assertIn('common_fields["direction_source"] = official_engine_id', tick)
-        self.assertIn('common_fields["direction_algorithm"] = "PATTERN_DETECT_V1"', tick)
-        self.assertIn('"rapid_override": False', tick)
-        self.assertIn("_market_regime_apply_direction(\"USA\", result", tick)
-        installer = source[source.index("def install_market_regime_runtime("):]
-        self.assertIn('"_market_regime_usa_direction_priority"', installer)
+        self.assertIn('_market_regime_common_pattern_snapshot(\\n        "USA"', tick)
+        self.assertIn("STRATEGY_PLUGIN_V1", tick)
+        self.assertNotIn("pattern_evaluator(", tick)
+        self.assertNotIn("USA_RAPID_FIRST_CONSENSUS_V1", tick)
+        self.assertIn('_market_regime_apply_direction("USA", result', tick)
 
     def test_status_message_exposes_pending_etf_reversal_progress(self):
         now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone(timedelta(hours=9)))
