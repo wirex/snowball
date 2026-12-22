@@ -34,20 +34,19 @@ class TestSoxlLlReboundBullish(unittest.TestCase):
                 })
         return rows, start + len(candles) * 180 + 1
 
-    def test_confirmed_lower_low_rebound_emits_bullish(self):
+    def test_confirmed_lower_low_rebound_is_observation_not_bullish(self):
         bars, now_ts = self._minute_bars()
         result = evaluate_strategy("USA", bars, [], {"now_ts": now_ts, "state": {}})
-        self.assertEqual(result["candidate_direction"], "BULLISH")
-        self.assertTrue(result["signal_event"])
-        self.assertIn("확정 LL 저점 대비 +0.7% 반등", result["reason"])
-        self.assertAlmostEqual(result["diagnostics"]["latest_confirmed_ll"], 7.5)
-        self.assertAlmostEqual(result["diagnostics"]["ll_rebound_level"], 7.5525)
+        self.assertEqual(result["candidate_direction"], "WAIT")
+        self.assertFalse(result["signal_event"])
+        self.assertIn("단순 저점 반등", result["reason"])
+        self.assertEqual(result["diagnostics"]["structure"], "WAIT")
 
     def test_same_ll_rebound_does_not_repeat_after_signal(self):
         bars, now_ts = self._minute_bars()
         first = evaluate_strategy("USA", bars, [], {"now_ts": now_ts, "state": {}})
         second = evaluate_strategy("USA", bars, [], {"now_ts": now_ts, "state": first["state"]})
-        self.assertTrue(first["signal_event"])
+        self.assertFalse(first["signal_event"])
         self.assertFalse(second["signal_event"])
 
 
