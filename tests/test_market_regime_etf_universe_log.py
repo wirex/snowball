@@ -87,6 +87,18 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertIn("신선도=STALE", message)
         self.assertIn("기준 시세=USD 35.25", message)
 
+    def test_usa_quote_freshness_uses_bar_timestamp_not_receive_age(self):
+        namespace = self._namespace()
+        runtime.install_market_regime_runtime(namespace)
+        helper = namespace["_market_regime_usa_etf_quote_age"]
+        now = datetime(2026, 12, 21, 12, 1, tzinfo=ZoneInfo("Asia/Seoul"))
+        stale_quote = {
+            "timestamp": now.timestamp() - 366.0,
+            "age_sec": 1.0,  # KIS response was just received, but its quote is old.
+        }
+        self.assertEqual(helper(stale_quote, now.timestamp()), 366.0)
+        self.assertIsNone(helper({"age_sec": 1.0}, now.timestamp()))
+
     def test_kor_log_restores_original_market_factor_universe(self):
         namespace = self._namespace()
         installed = runtime.install_market_regime_runtime(namespace)

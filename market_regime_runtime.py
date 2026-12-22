@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.06"
+VERSION = "12.22.07"
+# 12.22.07: Calculate ETF diagnostic freshness from the actual quote candle timestamp, not KIS response receive time.
 # 12.22.06: Restore file-only USA ETF reference diagnostics without changing official direction or orders.
 
 from datetime import datetime, timedelta, timezone
@@ -82,6 +83,16 @@ def _safe_float(value, default=0.0):
         return result if result == result and abs(result) != float("inf") else default
     except (TypeError, ValueError, OverflowError):
         return default
+
+
+def _market_regime_usa_etf_quote_age(row, now_ts):
+    """Return quote age from the actual completed-bar timestamp, never receive time."""
+    row = row if isinstance(row, dict) else {}
+    stamp = _safe_float(row.get("timestamp"), None)
+    now_value = _safe_float(now_ts, None)
+    if stamp is None or now_value is None:
+        return None
+    return max(0.0, now_value - stamp)
 
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
@@ -10648,6 +10659,59 @@ def _market_regime_usa_direction_priority(
     }
 
 
+def _market_regime_usa_strategy_display_fields(pattern_result, completed_5m_bars=None):
+    """Build truthful USA direction diagnostics from the official strategy result."""
+    pattern_result = pattern_result if isinstance(pattern_result, dict) else {}
+    diagnostics = (
+        pattern_result.get("diagnostics")
+        if isinstance(pattern_result.get("diagnostics"), dict) else {}
+    )
+    trend_data = (
+        diagnostics.get("trend_data")
+        if isinstance(diagnostics.get("trend_data"), dict) else {}
+    )
+    trend_bias = str(diagnostics.get("trend") or "WAIT").upper().strip()
+    if trend_bias not in {"BULLISH", "BEARISH"}:
+        trend_bias = "WAIT"
+
+    # Prefer the completed 5m close used by the strategy's own trend calculation.
+    current_price = _safe_float(trend_data.get("close"), None)
+    if current_price is None:
+        for bar in reversed(completed_5m_bars or []):
+            if not isinstance(bar, dict):
+                continue
+            candidate_price = _safe_float(bar.get("close"), None)
+            if candidate_price is not None and candidate_price > 0:
+                current_price = candidate_price
+                break
+
+    status = str(pattern_result.get("status") or "WAIT").upper().strip()
+    direction = str(pattern_result.get("direction") or "WAIT").upper().strip()
+    selected_pattern = str(
+        pattern_result.get("selected_pattern") or "NO_STRATEGY_REGISTERED"
+    ).strip()
+    reason = str(pattern_result.get("reason") or "").strip()
+    if status == "ERROR":
+        coordinator_status = "STRATEGY_ERROR"
+    elif (
+        selected_pattern == "NO_STRATEGY_REGISTERED"
+        or reason == "NO_STRATEGY_REGISTERED"
+    ):
+        coordinator_status = "NO_STRATEGY_REGISTERED"
+    elif status == "DATA_WAIT":
+        coordinator_status = "DATA_WAIT"
+    elif status == "READY" and direction in {"BULLISH", "BEARISH"}:
+        coordinator_status = "STRATEGY_CONFIRMED"
+    else:
+        coordinator_status = "WAIT_FOR_CONFIRMATION"
+
+    return {
+        "current_price": current_price,
+        "trend_bias": trend_bias,
+        "coordinator_status": coordinator_status,
+    }
+
+
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("USA"):
@@ -10722,11 +10786,19 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                     if _safe_float(source_row.get("previous_close"), None) is not None
                     else source_row.get("previous_regular_close")
                 )
-            age = _safe_float(source_row.get("age_sec"), None)
+            # Freshness must follow the market candle timestamp, not the
+            # time the KIS response was received. A successful fetch may still
+            # contain an old completed bar (notably UUP/IEF/VIXY).
+            age = _market_regime_usa_etf_quote_age(
+                source_row, now_kst.timestamp(),
+            )
             if age is not None:
                 row["age_sec"] = age
                 row["freshness_ok"] = age <= 300.0
-            elif "freshness_ok" not in row:
+            else:
+                # Do not mistake receive-age for quote-age when no bar time
+                # is available. Unknown freshness remains explicitly unknown.
+                row["age_sec"] = None
                 row["freshness_ok"] = None
         result["usa_etf_reference_details"] = {
             "status": str(reference_result.get("status") or "DATA_WAIT"),
@@ -10859,6 +10931,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         pattern_result.get("reason") or "전략 플러그인 등록 대기"
     )
     pattern_source_key = str(pattern_result.get("source_key") or "")
+    display_fields = _market_regime_usa_strategy_display_fields(
+        pattern_result, common_bars_5m,
+    )
     common_evaluation = {
         **pattern_result,
         "direction": pattern_direction,
@@ -10866,9 +10941,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "previous_direction": previous_pattern_direction,
         "status": pattern_status,
         "event": pattern_event,
-        "coordinator_status": (
-            "STRATEGY_CONFIRMED" if pattern_valid else "NO_STRATEGY_REGISTERED"
-        ),
+        **display_fields,
         "reason": pattern_reason,
         "latest_1m_timestamp": _safe_float(
             pattern_result.get("latest_1m_timestamp"), latest_consensus_bar
@@ -11861,6 +11934,14 @@ def install_market_regime_runtime(namespace):
     # the server's shared numeric helper.
     calibration_bindings = install_market_regime_calibration_runtime(namespace)
     namespace.setdefault("_safe_float", _safe_float)
+    namespace.setdefault(
+        "_market_regime_usa_etf_quote_age",
+        _market_regime_usa_etf_quote_age,
+    )
+    namespace.setdefault(
+        "_market_regime_usa_strategy_display_fields",
+        _market_regime_usa_strategy_display_fields,
+    )
     namespace.setdefault("MARKET_DIRECTION_INVERSE_ETF_KEYS", MARKET_DIRECTION_INVERSE_ETF_KEYS)
     namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
     namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
@@ -11900,6 +11981,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_kor_vertex_detection_snapshot",
         "_market_regime_common_pattern_snapshot",
         "_market_regime_common_pattern_direction_fields",
+        "_market_regime_usa_strategy_display_fields",
         "_market_regime_kor_str_observer_snapshot",
         "_market_regime_usa_timing_5m_alignment",
         "_market_regime_usa_timing_5m_bucket",
