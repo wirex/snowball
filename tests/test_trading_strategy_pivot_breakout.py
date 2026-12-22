@@ -62,7 +62,7 @@ class PivotBreakoutTests(unittest.TestCase):
         )
 
     def test_bullish_uses_left_pivot_plus_point_four_percent_without_new_pivot(self):
-        prices = [99.0, 99.4, 100.0, 99.8, 99.6, 100.1]
+        prices = [99.0, 99.4, 100.0, 99.8, 99.6, 100.6]
         rows = make_minute_rows(prices)
         result = evaluate_strategy("USA", rows, [], {"now_ts": 1800000000 + len(prices) * 180})
         self.assertEqual(result["direction"], "BULLISH")
