@@ -161,9 +161,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             namespace,
         )
 
-    def test_kor_vertex_tick_publishes_the_precomputed_official_direction(self):
+    def test_kor_strategy_plugin_tick_publishes_the_precomputed_official_direction(self):
         now = datetime(2026, 12, 6, 9, 5, 0)
-        result = {"direction": "WAIT", "status": "WAIT", "direction_source": "VERTEX_DETECTION_V3"}
+        result = {"direction": "WAIT", "status": "WAIT", "direction_source": "STRATEGY_PLUGIN_V1"}
         calls = []
         overrides = {
             "_as_kst_datetime": lambda value=None: value or now,
@@ -182,7 +182,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         actual = namespace["_market_regime_kor_tick"](now_kst=now, market={})
 
         self.assertIs(actual, result)
-        self.assertEqual(actual["direction_source"], "VERTEX_DETECTION_V3")
+        self.assertEqual(actual["direction_source"], "STRATEGY_PLUGIN_V1")
         self.assertEqual(actual["direction"], "WAIT")
         self.assertEqual(calls, ["publish", "direction"])
 
@@ -287,13 +287,18 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
         forecast_source = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         market_data_source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
-        decision_source = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+        plugin_source = (ROOT / "strategy_plugin.py").read_text(encoding="utf-8")
+        trading_strategy_source = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
+        telegram_source = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
 
         server_version_line = next(
             line for line in server_source.splitlines() if line.startswith('VERSION = "')
         )
         version = server_version_line.split('"')[1]
-        self.assertIn(f'VERSION = "{version}"', decision_source)
+        # Direction versioning follows the active strategy interface, not the retired score engine.
+        self.assertIn(f'VERSION = "{version}"', plugin_source)
+        self.assertIn(f'VERSION = "{version}"', trading_strategy_source)
+        self.assertIn(f'VERSION = "{version}"', telegram_source)
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", market_data_source)
         self.assertIn('"005930"', market_data_source)
         self.assertIn('"000660"', market_data_source)
@@ -356,12 +361,16 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertNotIn("VIX3M", runtime_source)
         self.assertNotIn("vix_emergency", runtime_source)
 
-    def test_market_workers_use_completed_minute_decision_api(self):
+    def test_market_workers_use_strategy_plugin_for_both_markets(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('DECISION_ENGINE.evaluate_minute(\n        "KOR"', source)
-        self.assertIn('DECISION_ENGINE.evaluate_minute(\n        "USA"', source)
-        self.assertNotIn("DECISION_ENGINE.evaluate_kor(", source)
-        self.assertNotIn("DECISION_ENGINE.evaluate_usa(", source)
+        self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", source)
+        self.assertIn("evaluated = evaluate_common_pattern(", source)
+        kor_start = source.index("def _market_regime_kor_result(")
+        kor_end = source.index("def _market_regime_flash_flip_action(", kor_start)
+        usa_start = source.index("def _market_regime_usa_tick(")
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', source[kor_start:kor_end])
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "USA"', source[usa_start:])
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", source)
 
     def test_position_exit_module_installs_decision_engine_exit_handler(self):
         installed = install_position_exit_runtime({})
