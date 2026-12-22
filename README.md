@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.11
+# Current production architecture — 12.22.12
+
+**12.22.12:** USA counter-trend direction changes may now prioritize a completed 3-minute BOS over a lagging or WAIT 5-minute trend, but only after the latest completed 1-minute momentum aligns and the next completed 1-minute close continues by at least 0.10%. Conflicting rapid direction and 3-minute BOS remain WAIT; normal conditions still require 3-minute BOS and 5-minute trend agreement. Existing AUTO, broker, position, session, and risk controls are unchanged.
 
 **12.22.11:** The file-only USA ETF UNIVERSE diagnostic now displays the six-ETF weighted aggregate reference score and its change versus the previous five-minute sample: green for rising, red for falling, yellow for unchanged or first baseline. The score is the sum of displayed component scores multiplied by their displayed weights. It remains observer-only and does not affect official direction, Telegram/worksheet signals, or broker orders.
 
