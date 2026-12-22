@@ -16,13 +16,16 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
     def test_version_and_single_strategy_authority(self):
         version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.22.11")
+        self.assertEqual(version, "12.22.12")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
         self.assertIn(f'VERSION = "{version}"', self.regime)
         plugin = (ROOT / "strategy_plugin.py").read_text(encoding="utf-8")
         self.assertIn('ENGINE_ID = "STRATEGY_PLUGIN_V1"', plugin)
         self.assertIn('STRATEGY_MODULE = "trading_strategy"', plugin)
+        self.assertIn(f'VERSION = "{version}"', plugin)
+        strategy_module = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
+        self.assertIn(f'VERSION = "{version}"', strategy_module)
         self.assertIn("evaluate_strategy_plugin", self.regime)
         self.assertNotIn("DECISION_ENGINE.evaluate_minute(", self.regime)
 
