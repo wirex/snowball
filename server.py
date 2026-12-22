@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.22.02
+# Version: 12.22.03
+# 12.22.03: Add confirmed SOXL LL +0.7% rebound BULLISH trigger; preserve existing pivot breakout/drawdown rules.
 # 12.22.02: Add USA SOXL 3-minute pivot breakout strategy.
 # 12.22.01: Disable all legacy direction/entry strategies; use one optional strategy plug-in and preserve execution/risk infrastructure.
 # 12.20.01: Confirm opposite USA ETF consensus on two consecutive SOXL completed minutes; retain rapid-first reversal exception.
