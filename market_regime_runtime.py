@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.06"
+VERSION = "12.22.07"
+# 12.22.07: Calculate ETF diagnostic freshness from the actual quote candle timestamp, not KIS response receive time.
 # 12.22.06: Restore file-only USA ETF reference diagnostics without changing official direction or orders.
 
 from datetime import datetime, timedelta, timezone
@@ -10722,11 +10723,21 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                     if _safe_float(source_row.get("previous_close"), None) is not None
                     else source_row.get("previous_regular_close")
                 )
-            age = _safe_float(source_row.get("age_sec"), None)
+            # Freshness must follow the market candle timestamp, not the
+            # time the KIS response was received. A successful fetch may still
+            # contain an old completed bar (notably UUP/IEF/VIXY).
+            bar_timestamp = _safe_float(source_row.get("timestamp"), None)
+            age = (
+                max(0.0, now_kst.timestamp() - bar_timestamp)
+                if bar_timestamp is not None else None
+            )
             if age is not None:
                 row["age_sec"] = age
                 row["freshness_ok"] = age <= 300.0
-            elif "freshness_ok" not in row:
+            else:
+                # Do not mistake receive-age for quote-age when no bar time
+                # is available. Unknown freshness remains explicitly unknown.
+                row["age_sec"] = None
                 row["freshness_ok"] = None
         result["usa_etf_reference_details"] = {
             "status": str(reference_result.get("status") or "DATA_WAIT"),
