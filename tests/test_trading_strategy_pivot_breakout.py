@@ -152,11 +152,13 @@ class PivotBreakoutTests(unittest.TestCase):
             }
         )
         self.assertEqual(result["candidate_direction"], "WAIT")
-        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["signal_event"])
         self.assertFalse(result["entry_allowed"])
-        self.assertTrue(result["diagnostics"]["official_direction_hold"])
-        self.assertIn("기존 공식 방향 BEARISH 유지", result["reason"])
+        self.assertFalse(result["diagnostics"]["official_direction_hold"])
+        self.assertTrue(result["diagnostics"]["structural_candidate_active"])
+        self.assertEqual(result["diagnostics"]["last_confirmed_direction"], "BEARISH")
+        self.assertIn("마지막 확정 방향 BEARISH", result["reason"])
 
     def test_bullish_direction_is_held_during_bearish_pullback_without_bearish_5m_confirmation(self):
         rows = make_minute_rows(BEARISH_CANDLES)
@@ -167,10 +169,12 @@ class PivotBreakoutTests(unittest.TestCase):
             }
         )
         self.assertEqual(result["candidate_direction"], "WAIT")
-        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["signal_event"])
         self.assertFalse(result["entry_allowed"])
-        self.assertTrue(result["diagnostics"]["official_direction_hold"])
+        self.assertFalse(result["diagnostics"]["official_direction_hold"])
+        self.assertTrue(result["diagnostics"]["structural_candidate_active"])
+        self.assertEqual(result["diagnostics"]["last_confirmed_direction"], "BULLISH")
 
     def test_missing_five_minute_history_does_not_hold_a_stale_direction(self):
         rows = make_minute_rows(BULLISH_CANDLES)
@@ -200,8 +204,10 @@ class PivotBreakoutTests(unittest.TestCase):
         self.assertIsNotNone(diagnostics["completed_5m_sma20"])
         self.assertIn("bullish_bos_distance_pct", diagnostics)
         self.assertIn("bearish_bos_distance_pct", diagnostics)
-        self.assertEqual(diagnostics["reversal_progress"], "BEARISH_PULLBACK")
-        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(diagnostics["reversal_progress"], "BULLISH_STRUCTURE_CANDIDATE")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertTrue(diagnostics["structural_candidate_active"])
+        self.assertEqual(diagnostics["last_confirmed_direction"], "BEARISH")
         self.assertFalse(result["entry_allowed"])
 
     def test_reversal_diagnostics_report_confirmed_opposite_bos(self):
