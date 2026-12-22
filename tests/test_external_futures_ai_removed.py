@@ -44,7 +44,9 @@ class ExternalMacroInputsAndRetiredWorkersTests(unittest.TestCase):
                 self.assertNotIn(marker, self.server)
 
     def test_direction_engine_and_broker_order_bridge_are_separate(self):
-        self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
+        self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", self.runtime)
+        self.assertIn("evaluated = evaluate_common_pattern(", self.runtime)
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
         self.assertIn("def execute_order(", self.order)
         self.assertIn("def execute_buy(", self.order)
 
