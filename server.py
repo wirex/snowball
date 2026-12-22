@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.22.07
+# Version: 12.22.08
+# 12.22.08: Accept confirmed swing-low/high BOS with aligned 5m trend; prevent stale HH/HL pivots from suppressing bearish continuation.
 # 12.22.07: Show quote freshness from actual completed market bar timestamps.
 # 12.22.06: Restore file-only USA ETF reference snapshots/scores, prices, prior-close changes and freshness without affecting official direction.
 # 12.22.05: Require HH/HL or LH/LL structure plus aligned 5m trend; demote LL rebound to observation and add 50/30/20 diagnostics.
@@ -236,7 +237,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.22.07"
+VERSION = "12.22.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
