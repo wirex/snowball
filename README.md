@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.06
+# Current production architecture — 12.22.07
+
+**12.22.07:** Calculate ETF diagnostic freshness from the actual completed market-candle timestamp, not the KIS response receive time. Old UUP/IEF/VIXY quotes remain marked STALE even after a successful fetch.
 
 **12.22.06:** Restore file-only USA ETF reference diagnostics from existing KIS per-symbol SQLite snapshots. Display current price, previous regular close change, reference score/weight and freshness; this observer-only output cannot change official direction or orders.
 
