@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.12"
+VERSION = "12.22.13"
+# 12.22.13: Publish WAIT (not prior-side BUY) while an opposite pre-BOS 3m structure candidate awaits completed 1m follow-through.
 # 12.22.12: Keep rapid-structure follow-through candidates inside the official strategy state; discard pending candidates across process restarts.
 # 12.22.09: Keep the last confirmed strategy direction during unconfirmed pullbacks; require opposite BOS plus aligned completed 5m trend for reversal.
 # 12.22.07: Calculate ETF diagnostic freshness from the actual quote candle timestamp, not KIS response receive time.

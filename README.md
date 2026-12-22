@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.12
+# Current production architecture — 12.22.13
+
+**12.22.13:** USA now treats a confirmed 3-minute HH+HL or LH+LL sequence as a pre-BOS leading candidate. The latest completed 1-minute momentum must align, then the next completed 1-minute close must continue by at least 0.10% before direction changes. While an opposite structure candidate is active but unconfirmed, the published direction and worksheet DECISION are WAIT; the last confirmed direction is retained separately and cannot produce a stale-side BUY. Conflicting rapid direction remains WAIT. Normal conditions still require 3-minute BOS and 5-minute trend agreement. AUTO, broker, position, session, and risk controls are unchanged.
 
 **12.22.12:** USA counter-trend direction changes may now prioritize a completed 3-minute BOS over a lagging or WAIT 5-minute trend, but only after the latest completed 1-minute momentum aligns and the next completed 1-minute close continues by at least 0.10%. Conflicting rapid direction and 3-minute BOS remain WAIT; normal conditions still require 3-minute BOS and 5-minute trend agreement. Existing AUTO, broker, position, session, and risk controls are unchanged.
 

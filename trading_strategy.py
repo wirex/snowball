@@ -5,7 +5,7 @@ from math import isfinite
 
 from usa_rapid_move import evaluate_usa_rapid_move
 
-VERSION = "12.22.12"
+VERSION = "12.22.13"
 STRATEGY_ID = "PIVOT_BREAKOUT_V2"
 TIMEFRAME_SECONDS = 180
 PIVOT_LEFT = 2
@@ -266,6 +266,26 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             ),
         }
 
+    # A complete paired pivot sequence is an actionable early structure
+    # candidate even before the price crosses the final BOS threshold.
+    if len(highs) >= 2 and len(lows) >= 2:
+        swing_parts = []
+        if structure_data.get("hh"):
+            swing_parts.append("HH")
+        elif structure_data.get("lh"):
+            swing_parts.append("LH")
+        if structure_data.get("hl"):
+            swing_parts.append("HL")
+        elif structure_data.get("ll"):
+            swing_parts.append("LL")
+        swing_structure = "+".join(swing_parts) if swing_parts else "MIXED"
+    else:
+        swing_structure = "PIVOT_WAIT"
+    structural_candidate_direction = {
+        "HH+HL": "BULLISH",
+        "LH+LL": "BEARISH",
+    }.get(swing_structure, "WAIT")
+
     momentum = "WAIT"
     momentum_pct = None
     if len(bars) > MOMENTUM_LOOKBACK:
@@ -293,14 +313,18 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     rapid_direction = str(rapid_move.get("direction") or "WAIT").upper()
     rapid_confirmed = bool(rapid_move.get("confirmed"))
     rapid_mixed = rapid_category == "MIXED"
+    rapid_conflict_direction = (
+        structure if structure in {"BULLISH", "BEARISH"}
+        else structural_candidate_direction
+    )
     rapid_structure_mismatch = bool(
         rapid_confirmed
         and rapid_direction in {"BULLISH", "BEARISH"}
-        and structure in {"BULLISH", "BEARISH"}
-        and rapid_direction != structure
+        and rapid_conflict_direction in {"BULLISH", "BEARISH"}
+        and rapid_direction != rapid_conflict_direction
     )
 
-    # Weighted diagnostic score: aligned inputs add their configured share.
+    # Weighted diagnostic score: BOS and 5m trend remain descriptive inputs.
     def score_for(direction):
         score = 0.0
         if structure == direction:
@@ -314,27 +338,127 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     bullish_score = score_for("BULLISH")
     bearish_score = score_for("BEARISH")
     candidate = "WAIT"
-    reason = "3분 구조·5분 추세·모멘텀 정렬 대기"
+    reason = "3분 구조·1분 모멘텀·5분 추세 확인 대기"
     rapid_exception_pending = False
     rapid_exception_confirmed = False
     rapid_exception_continuation_pct = None
     rapid_exception_resolved = False
+    pre_bos_structure_pending = False
+    pre_bos_structure_confirmed = False
+    pre_bos_structure_continuation_pct = None
     pending = state.get(RAPID_STRUCTURE_CANDIDATE_KEY)
     pending = dict(pending) if isinstance(pending, dict) else None
+    pending_type = (
+        str(pending.get("candidate_type") or "BOS").upper()
+        if pending is not None else ""
+    )
 
     if rapid_mixed:
         state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
         rapid_exception_resolved = bool(pending)
-        reason = "1~3분 급등·급락 기준 동시 충족 — 구조 후보가 있어도 방향 WAIT"
+        reason = "1~3분 급등·급락 기준 동시 충족 — 구조 후보와 충돌하여 WAIT"
     elif rapid_structure_mismatch:
         state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
         rapid_exception_resolved = bool(pending)
         reason = (
-            f"급변 방향({rapid_direction})과 3분 BOS({structure}) 불일치 — "
-            "반전·진입 판정 WAIT"
+            f"급변 방향({rapid_direction})과 3분 구조 후보"
+            f"({rapid_conflict_direction}) 불일치 — 방향·매매신호 WAIT"
         )
+    elif pending is not None:
+        pending_direction = str(pending.get("direction") or "WAIT").upper()
+        pending_ts = _num(pending, "timestamp")
+        pending_close = _num(pending, "close")
+        pending_structure_ts = _num(pending, "structure_timestamp")
+        latest_1m_ts = _num(latest_1m, "timestamp") if latest_1m else None
+        latest_1m_close = _num(latest_1m, "close") if latest_1m else None
+        if pending_type == "PRE_BOS_STRUCTURE":
+            setup_still_valid = bool(
+                structural_candidate_direction == pending_direction
+                and swing_structure == str(pending.get("swing_structure") or "")
+            )
+        else:
+            setup_still_valid = bool(
+                structure == pending_direction
+                and pending_structure_ts == float(latest["timestamp"])
+            )
+
+        if not setup_still_valid:
+            state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
+            rapid_exception_resolved = True
+            reason = "3분 구조 후보가 무효화/변경되어 대기 중인 1분 확인 취소"
+        elif (
+            latest_1m_ts is not None
+            and pending_ts is not None
+            and latest_1m_ts > pending_ts
+        ):
+            delta_sec = latest_1m_ts - pending_ts
+            if pending_close is not None and latest_1m_close is not None and pending_close > 0:
+                continuation_pct = (latest_1m_close / pending_close - 1.0) * 100.0
+            else:
+                continuation_pct = None
+            continuation_ok = bool(
+                0.0 < delta_sec <= 90.0
+                and continuation_pct is not None
+                and (
+                    continuation_pct >= RAPID_STRUCTURE_CONTINUATION_MIN_PCT
+                    if pending_direction == "BULLISH"
+                    else continuation_pct <= -RAPID_STRUCTURE_CONTINUATION_MIN_PCT
+                )
+                and one_minute_metrics["direction"] == pending_direction
+            )
+            state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
+            rapid_exception_resolved = True
+            if continuation_ok:
+                candidate = pending_direction
+                if pending_type == "PRE_BOS_STRUCTURE":
+                    pre_bos_structure_confirmed = True
+                    pre_bos_structure_continuation_pct = continuation_pct
+                    reason = (
+                        f"3분 {swing_structure} 선행구조 + 완료 1분 모멘텀 일치 + "
+                        f"다음 완료 1분봉 추가 움직임({continuation_pct:+.2f}%) 확인 — "
+                        "BOS 이전 구조 방향 확정"
+                    )
+                else:
+                    rapid_exception_confirmed = True
+                    rapid_exception_continuation_pct = continuation_pct
+                    reason = (
+                        f"3분 {structure} BOS + 완료 1분 모멘텀 일치 + "
+                        f"다음 완료 1분봉 지속({continuation_pct:+.2f}%) 확인 — "
+                        f"5분 추세({trend})보다 구조 우선"
+                    )
+            else:
+                if pending_type == "PRE_BOS_STRUCTURE":
+                    pre_bos_structure_continuation_pct = continuation_pct
+                else:
+                    rapid_exception_continuation_pct = continuation_pct
+                reason = (
+                    "다음 완료 1분봉의 같은 방향 지속성 미충족 — 후보 취소 "
+                    f"(delta={delta_sec:.0f}s, continuation={continuation_pct})"
+                )
+        elif (
+            pending_ts is not None
+            and now_ts - (pending_ts + 60.0) > 180.0
+        ):
+            state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
+            rapid_exception_resolved = True
+            reason = "다음 완료 1분봉 지연 — 구조 후보 만료"
+        else:
+            if pending_type == "PRE_BOS_STRUCTURE":
+                pre_bos_structure_pending = True
+                reason = (
+                    f"3분 {swing_structure} 선행구조 확인 — 다음 완료 1분봉 "
+                    f"{pending_direction} 추가 움직임(최소 "
+                    f"{RAPID_STRUCTURE_CONTINUATION_MIN_PCT:.2f}%) 대기"
+                )
+            else:
+                rapid_exception_pending = True
+                reason = (
+                    f"3분 {structure} BOS 후보 유지 — 다음 완료 1분봉 "
+                    f"{pending_direction} 지속성(최소 "
+                    f"{RAPID_STRUCTURE_CONTINUATION_MIN_PCT:.2f}%) 확인 대기"
+                )
+
     elif structure in {"BULLISH", "BEARISH"} and trend == structure:
-        state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
         candidate = structure
         reason = (
             "기준 고점 BOS 돌파 및 완료 5분 상승 추세 확인"
@@ -342,164 +466,131 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             else "기준 저점 BOS 이탈 및 완료 5분 하락 추세 확인"
         )
     elif structure in {"BULLISH", "BEARISH"} and trend != structure:
-        # A counter-trend 5m reading may be lagging during a fast reversal.
-        # In that case BOS + aligned completed 1m momentum is only a candidate;
-        # one additional completed 1m close must continue by at least 0.10%.
-        if pending is not None:
-            pending_direction = str(pending.get("direction") or "WAIT").upper()
-            pending_ts = _num(pending, "timestamp")
-            pending_close = _num(pending, "close")
-            pending_structure_ts = _num(pending, "structure_timestamp")
-            latest_1m_ts = _num(latest_1m, "timestamp") if latest_1m else None
-            latest_1m_close = _num(latest_1m, "close") if latest_1m else None
-
-            if (
-                pending_direction != structure
-                or pending_structure_ts != float(latest["timestamp"])
-            ):
-                state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
-                rapid_exception_resolved = True
-                reason = "3분 BOS 후보가 변경되어 기존 1분 지속성 확인 취소"
-            elif (
-                latest_1m_ts is not None
-                and pending_ts is not None
-                and latest_1m_ts > pending_ts
-            ):
-                delta_sec = latest_1m_ts - pending_ts
-                if pending_close and latest_1m_close:
-                    rapid_exception_continuation_pct = (
-                        latest_1m_close / pending_close - 1.0
-                    ) * 100.0
-                continuation_ok = bool(
-                    delta_sec <= 90.0
-                    and rapid_exception_continuation_pct is not None
-                    and (
-                        rapid_exception_continuation_pct
-                        >= RAPID_STRUCTURE_CONTINUATION_MIN_PCT
-                        if structure == "BULLISH"
-                        else rapid_exception_continuation_pct
-                        <= -RAPID_STRUCTURE_CONTINUATION_MIN_PCT
-                    )
-                    and one_minute_metrics["direction"] == structure
-                )
-                state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
-                rapid_exception_resolved = True
-                if continuation_ok:
-                    candidate = structure
-                    rapid_exception_confirmed = True
-                    reason = (
-                        f"3분 {structure} BOS + 완료 1분 모멘텀 일치 + "
-                        f"다음 완료 1분봉 지속({rapid_exception_continuation_pct:+.2f}%) "
-                        f"확인 — 5분 추세({trend})보다 구조 후보 우선"
-                    )
-                else:
-                    reason = (
-                        "다음 완료 1분봉의 연속 움직임 미충족 — "
-                        f"구조 예외 취소(delta={delta_sec:.0f}s, "
-                        f"continuation={rapid_exception_continuation_pct})"
-                    )
-            elif (
-                pending_ts is not None
-                and now_ts - (pending_ts + 60.0) > 180.0
-            ):
-                state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
-                rapid_exception_resolved = True
-                reason = "다음 완료 1분봉 지연 — 구조 예외 후보 만료"
-            else:
-                rapid_exception_pending = True
-                reason = (
-                    f"3분 {structure} BOS 후보 유지 — 다음 완료 1분봉 "
-                    f"{structure} 지속성(+/-{RAPID_STRUCTURE_CONTINUATION_MIN_PCT:.2f}%) 확인 대기"
-                )
-
+        # A BOS opposite to the 5m trend still needs aligned 1m momentum
+        # and one additional completed 1m close.
         if (
-            candidate == "WAIT"
-            and not rapid_exception_pending
-            and not rapid_exception_resolved
+            previous_direction != structure
+            and one_minute_metrics["direction"] == structure
+            and latest_1m is not None
         ):
-            if (
-                previous_direction != structure
-                and one_minute_metrics["direction"] == structure
-                and latest_1m is not None
-            ):
-                state[RAPID_STRUCTURE_CANDIDATE_KEY] = {
-                    "direction": structure,
-                    "timestamp": float(latest_1m["timestamp"]),
-                    "close": float(latest_1m["close"]),
-                    "structure_timestamp": float(latest["timestamp"]),
-                    "previous_direction": previous_direction,
-                    "rapid_category": rapid_category,
-                    "rapid_direction": rapid_direction,
-                }
-                rapid_exception_pending = True
-                reason = (
-                    f"3분 {structure} BOS + 완료 1분 모멘텀("
-                    f"{one_minute_change_pct:+.2f}%) 확인 — "
-                    "5분 추세 불일치 예외, 다음 완료 1분봉 지속성 대기"
-                )
-            elif previous_direction == structure:
-                reason = (
-                    f"{structure} 구조는 기존 공식 방향과 동일하지만 "
-                    f"5분 추세({trend}) 불일치 — 방향 유지, 신규 신호 대기"
-                )
-            else:
-                reason = (
-                    f"{structure} 3분 BOS 후보이나 완료 1분 모멘텀 "
-                    "불일치/부족 — 5분 추세 불일치 예외 WAIT"
-                )
+            state[RAPID_STRUCTURE_CANDIDATE_KEY] = {
+                "candidate_type": "BOS",
+                "direction": structure,
+                "timestamp": float(latest_1m["timestamp"]),
+                "close": float(latest_1m["close"]),
+                "structure_timestamp": float(latest["timestamp"]),
+                "previous_direction": previous_direction,
+                "rapid_category": rapid_category,
+                "rapid_direction": rapid_direction,
+            }
+            rapid_exception_pending = True
+            reason = (
+                f"3분 {structure} BOS + 완료 1분 모멘텀("
+                f"{one_minute_change_pct:+.2f}%) 확인 — "
+                "다음 완료 1분봉 지속성 대기"
+            )
+        elif previous_direction == structure:
+            reason = (
+                f"{structure} BOS는 기존 공식 방향과 동일하지만 "
+                f"5분 추세({trend}) 불일치 — 신규 반대 신호 대기"
+            )
+        else:
+            reason = (
+                f"{structure} 3분 BOS와 5분 추세({trend}) 불일치 — "
+                "완료 1분 모멘텀 확인 대기"
+            )
+
+    elif (
+        structural_candidate_direction in {"BULLISH", "BEARISH"}
+        and structural_candidate_direction != previous_direction
+    ):
+        # PRE-BOS route: a clean HH+HL or LH+LL is a leading candidate.
+        # Do not publish the old direction as BUY while this opposite setup
+        # is active; require aligned completed 1m momentum and next-bar follow-through.
+        if one_minute_metrics["direction"] == structural_candidate_direction and latest_1m is not None:
+            state[RAPID_STRUCTURE_CANDIDATE_KEY] = {
+                "candidate_type": "PRE_BOS_STRUCTURE",
+                "direction": structural_candidate_direction,
+                "timestamp": float(latest_1m["timestamp"]),
+                "close": float(latest_1m["close"]),
+                "structure_timestamp": float(latest["timestamp"]),
+                "swing_structure": swing_structure,
+                "previous_direction": previous_direction,
+                "rapid_category": rapid_category,
+                "rapid_direction": rapid_direction,
+            }
+            pre_bos_structure_pending = True
+            reason = (
+                f"3분 {swing_structure} 선행구조({structural_candidate_direction}) + "
+                f"완료 1분 모멘텀({one_minute_change_pct:+.2f}%) 확인 — "
+                "BOS 이전 반전 후보, 다음 완료 1분봉 추가 움직임 대기"
+            )
+        else:
+            reason = (
+                f"3분 {swing_structure} 선행구조({structural_candidate_direction}) 확인 — "
+                "완료 1분 같은 방향 모멘텀 확인 대기"
+            )
     else:
         state.pop(RAPID_STRUCTURE_CANDIDATE_KEY, None)
         rapid_exception_resolved = bool(pending)
         if rapid_confirmed:
             reason = (
-                f"급변 {rapid_direction} 감지 — 3분 BOS 미확정, "
-                "단순 저점 반등/단기 모멘텀은 방향 전환으로 인정하지 않음; "
-                "구조 확인 전까지 WAIT"
+                f"급변 {rapid_direction} 감지 — 단순 저점 반등/단기 모멘텀은 "
+                "방향 전환으로 인정하지 않으며, 명확한 3분 구조 후보 확인 전 WAIT"
             )
         else:
-            reason = "단순 저점 반등/단기 모멘텀은 방향 전환으로 인정하지 않음 — 3분 BOS 확인 대기"
+            reason = "단순 반등/하락 모멘텀만으로 방향 전환하지 않음 — 3분 구조 확인 대기"
 
+    structural_candidate_active = bool(
+        structural_candidate_direction in {"BULLISH", "BEARISH"}
+        and structural_candidate_direction != previous_direction
+        and candidate != structural_candidate_direction
+    )
+    counter_bos_candidate_active = bool(
+        structure in {"BULLISH", "BEARISH"}
+        and structure != previous_direction
+        and candidate != structure
+        and trend != structure
+    )
+    direction_wait_override = bool(
+        rapid_mixed
+        or rapid_structure_mismatch
+        or structural_candidate_active
+        or counter_bos_candidate_active
+    )
     event = bool(candidate in {"BULLISH", "BEARISH"} and candidate != previous_direction)
     if event:
         state["last_accepted_direction"] = candidate
         state["last_signal_timestamp"] = float(latest["timestamp"])
         state["last_signal_pattern"] = STRATEGY_ID
-    # Keep the last confirmed official direction until a normal 3m BOS + aligned
-    # 5m trend, or the stricter counter-trend 3m BOS + 1m follow-through exception,
-    # confirms the reversal. Missing data never counts as confirmation.
+
+    # Keep the confirmed direction in state, but publish WAIT (not BUY/SELL)
+    # while a clean opposite 3m structure is awaiting 1m follow-through.
     direction_hold_active = bool(
         candidate == "WAIT"
         and previous_direction in {"BULLISH", "BEARISH"}
         and trend_data is not None
+        and not direction_wait_override
     )
     if candidate in {"BULLISH", "BEARISH"}:
         direction = candidate
+    elif direction_wait_override:
+        direction = "WAIT"
+        reason = (
+            f"{reason} | 마지막 확정 방향 {previous_direction}은 보존, "
+            "새 방향 확정 전 매매신호 WAIT"
+        )
     elif direction_hold_active:
         direction = previous_direction
         reason = (
-            f"{reason} | 새 방향 확정 전까지 "
-            f"기존 공식 방향 {previous_direction} 유지"
+            f"{reason} | 신규 반전 구조 없음 — "
+            f"마지막 확정 방향 {previous_direction} 유지"
         )
     else:
         direction = "WAIT"
     state["last_processed_3m_timestamp"] = float(latest["timestamp"])
 
-    # Diagnostics expose the completed 3m structure, 1m momentum/continuation
-    # and 5m trend. The 1m checks are part of the counter-trend exception gate.
-    if len(highs) >= 2 and len(lows) >= 2:
-        swing_parts = []
-        if structure_data.get("hh"):
-            swing_parts.append("HH")
-        elif structure_data.get("lh"):
-            swing_parts.append("LH")
-        if structure_data.get("hl"):
-            swing_parts.append("HL")
-        elif structure_data.get("ll"):
-            swing_parts.append("LL")
-        swing_structure = "+".join(swing_parts) if swing_parts else "MIXED"
-    else:
-        swing_structure = "PIVOT_WAIT"
-
+    # The completed 3m swing sequence was derived before the candidate gates.
     bullish_level = structure_data.get("bullish_breakout_level")
     bearish_level = structure_data.get("bearish_breakdown_level")
     bullish_distance_pct = (
@@ -512,6 +603,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     )
     if candidate in {"BULLISH", "BEARISH"} and candidate != previous_direction:
         reversal_progress = f"REVERSAL_CONFIRMED_{candidate}"
+    elif structural_candidate_active:
+        reversal_progress = f"{structural_candidate_direction}_STRUCTURE_CANDIDATE"
     elif direction_hold_active and previous_direction == "BEARISH" and (
         one_minute_change_pct is not None and one_minute_change_pct > 0
     ):
@@ -545,9 +638,18 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             "minimum_direction_score": MIN_DIRECTION_SCORE,
             "official_direction_hold": direction_hold_active,
             "held_direction": direction if direction_hold_active else "",
+            "last_confirmed_direction": previous_direction,
+            "structural_candidate_direction": structural_candidate_direction,
+            "structural_candidate_active": structural_candidate_active,
+            "counter_bos_candidate_active": counter_bos_candidate_active,
+            "pre_bos_structure_pending": pre_bos_structure_pending,
+            "pre_bos_structure_confirmed": pre_bos_structure_confirmed,
+            "pre_bos_structure_continuation_pct": pre_bos_structure_continuation_pct,
+            "direction_wait_override": direction_wait_override,
             "reversal_confirmation_required": (
                 "NORMAL_3M_BOS_AND_ALIGNED_5M_TREND; "
-                "COUNTERTREND_3M_BOS_AND_ALIGNED_1M_MOMENTUM_AND_NEXT_1M_FOLLOWTHROUGH"
+                "COUNTERTREND_BOS_AND_ALIGNED_1M_MOMENTUM_AND_NEXT_1M_FOLLOWTHROUGH; "
+                "PRE_BOS_HH_HL_OR_LH_LL_AND_ALIGNED_1M_MOMENTUM_AND_NEXT_1M_FOLLOWTHROUGH"
             ),
             "swing_structure": swing_structure,
             "one_minute_change_pct": one_minute_change_pct,
