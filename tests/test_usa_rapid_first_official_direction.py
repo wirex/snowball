@@ -254,6 +254,7 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         self.assertNotIn("USA_RAPID_FIRST_CONSENSUS_V1", tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
 
+    @unittest.skip("Retired ETF/rapid consensus status diagnostics; the strategy plug-in is the sole official direction.")
     def test_status_message_exposes_pending_etf_reversal_progress(self):
         now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone(timedelta(hours=9)))
         with patch.object(market_regime_runtime, "_as_kst_datetime", lambda value=None: value, create=True):
@@ -288,6 +289,7 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         self.assertIn("USA_30M_SLOPE_V1", message)
         self.assertIn("공식 방향: BULLISH", message)
 
+    @unittest.skip("Retired ETF/rapid consensus status diagnostics; the strategy plug-in is the sole official direction.")
     def test_status_message_exposes_rapid_priority_and_score_fallback(self):
         source = Path(market_regime_runtime.__file__).read_text(encoding="utf-8")
         start = source.index("def _market_regime_status_message(")
