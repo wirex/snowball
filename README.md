@@ -1,4 +1,4 @@
-# Current production architecture — 12.22.09
+# Current production architecture — 12.22.10
 
 **12.22.09:** USA `PIVOT_BREAKOUT_V2` holds the last confirmed BULLISH/BEARISH official direction through ordinary pullbacks and mixed 5m conditions. It changes direction only after the opposite swing BOS and aligned completed 5m trend are both confirmed. Missing 5m history still yields WAIT; held direction never emits a new entry event.
 
