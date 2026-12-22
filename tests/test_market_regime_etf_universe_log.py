@@ -52,6 +52,41 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertIn("SOXL", message)
         self.assertIn("SOXS", message)
 
+    def test_usa_reference_details_use_kis_last_price_prior_regular_close_and_age(self):
+        namespace = self._namespace()
+        installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        result = {
+            "status": "READY",
+            "direction": "BEARISH",
+            "usa_etf_reference_details": {
+                "factor_rows": {
+                    "SOXX": {
+                        "last": 100.0,
+                        "previous_regular_close": 99.0,
+                        "age_sec": 30.0,
+                    },
+                    "VIXY": {
+                        "last": 18.5,
+                        "previous_regular_close": 19.0,
+                        "age_sec": 1200.0,
+                    },
+                },
+                "component_scores": {"SOXX": 12.5, "VIXY": None},
+                "factor_weights": {"SOXX": 40.0, "VIXY": 0.0},
+            },
+            "soxl_reference_price": 35.25,
+        }
+        message = installed["_market_regime_etf_universe_log_message"]("USA", result)
+        self.assertIn("SOXX=USD 100.00", message)
+        self.assertIn("+1.01%", message)
+        self.assertIn("점수=+12.5점", message)
+        self.assertIn("가중치=40%", message)
+        self.assertIn("신선도=FRESH", message)
+        self.assertIn("VIXY=USD 18.50", message)
+        self.assertIn("신선도=STALE", message)
+        self.assertIn("기준 시세=USD 35.25", message)
+
     def test_kor_log_restores_original_market_factor_universe(self):
         namespace = self._namespace()
         installed = runtime.install_market_regime_runtime(namespace)
