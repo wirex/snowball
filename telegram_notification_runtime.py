@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.22.14"
+VERSION = "12.23.01"
 
 from server_runtime_binding import bind_server_function
 

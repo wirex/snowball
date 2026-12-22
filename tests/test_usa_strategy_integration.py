@@ -16,7 +16,7 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
     def test_version_and_single_strategy_authority(self):
         version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.22.14")
+        self.assertEqual(version, "12.23.01")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
         self.assertIn(f'VERSION = "{version}"', self.regime)
@@ -27,6 +27,12 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         strategy_module = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
         self.assertIn(f'VERSION = "{version}"', strategy_module)
         self.assertIn("evaluate_strategy_plugin", self.regime)
+        self.assertIn('STRATEGY_ID = "EMA_TREND_12_26_V1"', strategy_module)
+        self.assertNotIn("PIVOT_BREAKOUT_V2", strategy_module)
+        self.assertNotIn("_confirmed_pivots", strategy_module)
+        self.assertNotIn("_micro_structure_signal", strategy_module)
+        self.assertNotIn("BOS_DOWN", strategy_module)
+        self.assertNotIn("evaluate_usa_rapid_move", strategy_module)
         self.assertNotIn("DECISION_ENGINE.evaluate_minute(", self.regime)
 
         kor_start = self.regime.index("def _market_regime_kor_result(")

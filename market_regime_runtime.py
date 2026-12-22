@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.14"
+VERSION = "12.23.01"
+# 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove pivot/micro/BOS fields from official USA direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
 # 12.22.13: Publish WAIT (not prior-side BUY) while an opposite pre-BOS 3m structure candidate awaits completed 1m follow-through.
 # 12.22.12: Keep rapid-structure follow-through candidates inside the official strategy state; discard pending candidates across process restarts.
@@ -1513,27 +1514,20 @@ def _market_regime_status_message(
         def _diag_pct(key):
             value = _safe_float(strategy_diagnostics.get(key), None)
             return f"{value:+.2f}%" if value is not None else "N/A"
-        reversal_progress = str(
-            strategy_diagnostics.get("reversal_progress") or "WAITING_FOR_DATA"
+        fast_ema_text = _diag_price("trend_fast_ema")
+        slow_ema_text = _diag_price("trend_slow_ema")
+        ema_spread_text = _diag_pct("trend_ema_spread_pct")
+        slow_slope_text = _diag_pct("trend_slow_ema_slope_pct")
+        trend_direction = str(
+            strategy_diagnostics.get("trend_direction") or "WAIT"
         )
-        sma5_text = _diag_price("completed_5m_sma5")
-        sma20_text = _diag_price("completed_5m_sma20")
-        reversal_diagnostic_line = (
-            "• SOXL 반전 진단: "
-            f"3분 피봇={strategy_diagnostics.get('swing_structure') or 'PIVOT_WAIT'} "
-            f"| 마이크로={strategy_diagnostics.get('micro_structure') or 'WAIT'}"
-            f"({strategy_diagnostics.get('micro_structure_direction') or 'WAIT'}) "
-            f"| 트리거={strategy_diagnostics.get('micro_structure_trigger') or 'WAIT'}"
-            f"({_diag_price('micro_structure_breakout_level')}, "
-            f"{_diag_pct('micro_structure_breakout_pct')}) "
-            f"| 1분 3봉 변화={_diag_pct('one_minute_change_pct')} "
-            f"| 5분 추세={strategy_diagnostics.get('completed_5m_trend') or 'WAIT'} "
-            f"(SMA5={sma5_text}, SMA20={sma20_text}) "
-            f"| BOS_UP={_diag_price('bullish_breakout_level')} "
-            f"(거리={_diag_pct('bullish_bos_distance_pct')}) "
-            f"| BOS_DOWN={_diag_price('bearish_breakdown_level')} "
-            f"(거리={_diag_pct('bearish_bos_distance_pct')}) "
-            f"| 확인={reversal_progress}"
+        trend_diagnostic_line = (
+            "• 공식 추세 진단: 완료 5분봉 EMA12/EMA26 "
+            f"| 방향={trend_direction} "
+            f"| EMA12={fast_ema_text} | EMA26={slow_ema_text} "
+            f"| 간격={ema_spread_text} | EMA26 기울기={slow_slope_text} "
+            f"| 연속 확인={strategy_diagnostics.get('trend_confirmation_bars', 0)}봉 "
+            f"| 데이터={strategy_diagnostics.get('completed_5m_bars', 0)}봉"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
         rapid_line = (
@@ -1564,9 +1558,13 @@ def _market_regime_status_message(
             f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction}",
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
-            f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}",
+            (
+                f"• 공식 전략: {selected} | 5분 추세={trend_direction}"
+                if mode == "USA"
+                else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
+            ),
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
-            *([reversal_diagnostic_line] if mode == "USA" else []),
+            *([trend_diagnostic_line] if mode == "USA" else []),
             *([
                 "• 공식 방향 기준: STRATEGY_PLUGIN_V1의 완료봉 전략 판정만 반영 | 레거시 점수·패턴은 공식 방향에서 제외"
             ] if mode == "USA" else [
@@ -1574,9 +1572,10 @@ def _market_regime_status_message(
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
             ]),
             event_line,
-            f"• 세부 검출: {pattern_line}",
-            rapid_line,
-            "• 15분 단기 추세는 참고 전용이며 공식 방향을 단독 변경하지 않습니다.",
+            *([f"• 세부 검출: {pattern_line}", rapid_line] if mode == "KOR" else []),
+            *([] if mode == "USA" else [
+                "• 15분 단기 추세는 참고 전용이며 공식 방향을 단독 변경하지 않습니다."
+            ]),
             *(["• 여섯 ETF 점수는 KOR 참고 맥락이며 KOR 공식 방향을 변경하지 않습니다."] if mode == "KOR" else []),
             "• 주문은 기존 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
         ]
