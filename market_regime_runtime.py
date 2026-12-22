@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.07"
+VERSION = "12.22.08"
 # 12.22.07: Calculate ETF diagnostic freshness from the actual quote candle timestamp, not KIS response receive time.
 # 12.22.06: Restore file-only USA ETF reference diagnostics without changing official direction or orders.
 
