@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.22.04
+# Version: 12.22.05
+# 12.22.05: Require HH/HL or LH/LL structure plus aligned 5m trend; demote LL rebound to observation and add 50/30/20 diagnostics.
 # 12.22.04: Remove retired USA Vertex reversal settings and legacy alias migration; keep official SOXL pivot strategy and session handling.
 # 12.22.03: Add confirmed SOXL LL +0.7% rebound BULLISH trigger; preserve existing pivot breakout/drawdown rules.
 # 12.22.02: Add USA SOXL 3-minute pivot breakout strategy.
