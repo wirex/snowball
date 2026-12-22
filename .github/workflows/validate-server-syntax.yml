@@ -39,6 +39,7 @@ jobs:
           - vertex_direction_coordinator.py
           - trade_signal_contract.py
           - strategy_plugin.py
+          - trading_strategy.py
     steps:
       - name: Checkout
         uses: actions/checkout@v4
