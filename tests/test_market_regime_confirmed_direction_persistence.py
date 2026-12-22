@@ -174,8 +174,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             {
                 "status": "READY",
                 "direction": "WAIT",
-                "selected_pattern": "PIVOT_BREAKOUT_V2",
-                "diagnostics": {"trend": "WAIT"},
+                "selected_pattern": "EMA_TREND_12_26_V1",
+                "diagnostics": {"trend_direction": "WAIT"},
             },
             [
                 {"timestamp": 1800000000, "close": 42.70},
@@ -222,15 +222,27 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 "symbol": "SOXL",
                 "current_price": 42.74,
                 "trend_bias": "BEARISH",
-                "selected_pattern": "PIVOT_BREAKOUT_V2",
+                "selected_pattern": "EMA_TREND_12_26_V1",
                 "candidate_direction": "WAIT",
                 "coordinator_status": "WAIT_FOR_CONFIRMATION",
                 "patterns": [],
+                "diagnostics": {
+                    "trend_direction": "WAIT",
+                    "trend_fast_ema": 42.70,
+                    "trend_slow_ema": 42.80,
+                    "trend_ema_spread_pct": -0.23,
+                    "trend_slow_ema_slope_pct": -0.08,
+                    "trend_confirmation_bars": 2,
+                    "completed_5m_bars": 40,
+                },
             },
         }
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("최신 완료 5분봉 종가=42.74", message)
-        self.assertIn("추세 편향=BEARISH", message)
+        self.assertIn("공식 전략: EMA_TREND_12_26_V1 | 5분 추세=WAIT", message)
+        self.assertIn("EMA12=42.7000", message)
+        self.assertIn("EMA26=42.8000", message)
+        self.assertIn("EMA26 기울기=-0.08%", message)
         self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
         self.assertNotIn("완료 5분봉 가격 대기", message)
         self.assertNotIn("NO_STRATEGY_REGISTERED", message)
@@ -391,4 +403,3 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
