@@ -78,12 +78,12 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
             "soxl_reference_price": 35.25,
         }
         message = installed["_market_regime_etf_universe_log_message"]("USA", result)
-        self.assertIn("SOXX=USD 100.00", message)
+        self.assertIn("반도체(SOXX)=USD 100.00", message)
         self.assertIn("+1.01%", message)
         self.assertIn("점수=+12.5점", message)
         self.assertIn("가중치=40%", message)
         self.assertIn("신선도=FRESH", message)
-        self.assertIn("VIXY=USD 18.50", message)
+        self.assertIn("변동성(VIXY)=USD 18.50", message)
         self.assertIn("신선도=STALE", message)
         self.assertIn("기준 시세=USD 35.25", message)
 
