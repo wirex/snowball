@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.08
+# Current production architecture — 12.22.09
+
+**12.22.09:** USA `PIVOT_BREAKOUT_V2` holds the last confirmed BULLISH/BEARISH official direction through ordinary pullbacks and mixed 5m conditions. It changes direction only after the opposite swing BOS and aligned completed 5m trend are both confirmed. Missing 5m history still yields WAIT; held direction never emits a new entry event.
 
 **12.22.08:** USA `PIVOT_BREAKOUT_V2` now treats a completed close beyond the latest confirmed swing low/high as BOS when the completed 5-minute trend agrees. A new LH+LL/HH+HL pair is no longer required after the prior structure has already been invalidated by a confirmed BOS. Adds `BOS_DOWN`/`BOS_UP` diagnostics. Broker, AUTO, session, and risk gates are unchanged.
 
