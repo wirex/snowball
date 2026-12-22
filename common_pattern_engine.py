@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.22.13"
+VERSION = "12.22.14"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
@@ -998,86 +998,3 @@ def evaluate_common_pattern(
         state_out.update({
             "kor_pending_direction": pending_direction,
             "kor_pending_count": pending_count,
-            "kor_pending_timestamp": pending_timestamp,
-        })
-        daily_change_count = len(set(used_change_slots))
-        state_out.update({
-            "direction_change_count": daily_change_count,
-            "direction_change_slots_used": sorted(set(used_change_slots)),
-            "exception_flip_used": exception_flip_used,
-        })
-        if coordinator_status == "DIRECTION_REVERSAL_CONFIRMATION_WAIT":
-            reason = f"{reason} | 반대 방향 완료 1분봉 확인 {pending_count}/2; 공식 방향은 확인 후 갱신"
-        elif coordinator_status == "DIRECTION_REVERSAL_CONFIRMED_NO_TRADE_SLOT":
-            reason = f"{reason} | 반대 방향 2개 완료봉 확인으로 공식 방향 갱신; 매매는 다음 허용 시간대 대기"
-        elif coordinator_status == "SCHEDULED_SLOT_USED":
-            reason = f"{reason} | KOR 예정 매매 구간 {change_slot}/3회 이미 사용; 다음 시간대 대기"
-        elif coordinator_status == "OUTSIDE_CHANGE_SLOTS":
-            reason = f"{reason} | KOR 매매 허용 시간 외; 공식 방향만 갱신"
-        elif coordinator_status == "SCHEDULED_TRADE_CYCLE":
-            slot_label = {1: "장초반", 2: "11:30", 3: "14:30"}.get(change_slot, "정규 시간대")
-            reason = f"{reason} | KOR {slot_label} 정규 매매 사이클 — 동일 방향이어도 매도·잔고 0 확인 후 재매수"
-        elif coordinator_status == "SCHEDULED_DIRECTION_CHANGE":
-            slot_label = {1: "장초반", 2: "11:30", 3: "14:30"}.get(change_slot, "정규 시간대")
-            reason = f"{reason} | KOR {slot_label} 정규 매매 사이클 방향 전환"
-        elif coordinator_status == "KOR_RAPID_MOVE_EXTRA":
-            reason = f"{reason} | KOR 급등락 추가 매매 사이클 1회 사용"
-    elif candidate in {"BULLISH", "BEARISH"}:
-        if not last_direction or candidate != last_direction:
-            rapid_selected = selected_pattern == "RAPID_MOVE"
-            min_gap = profile["rapid_min_gap_sec"] if rapid_selected else profile["min_signal_gap_sec"]
-            last_signal_ts = _number(previous.get("last_signal_timestamp"), 0.0) or 0.0
-            elapsed = latest_ts - last_signal_ts if last_signal_ts > 0 else float("inf")
-            candidate_key = f"{market}:{selected_pattern}:{candidate}:{int(latest_ts)}"
-            if previous.get("last_candidate_key") != candidate_key and elapsed >= min_gap:
-                state_out.update({
-                    "last_accepted_direction": candidate,
-                    "last_signal_timestamp": latest_ts,
-                    "last_candidate_key": candidate_key,
-                    "last_signal_pattern": selected_pattern,
-                })
-                last_direction = candidate
-                event = True
-                coordinator_status = "SIGNAL_ACCEPTED"
-            else:
-                coordinator_status = "MIN_INTERVAL_WAIT" if elapsed < min_gap else "DUPLICATE_WAIT"
-        else:
-            coordinator_status = "SAME_DIRECTION_HOLD"
-    result.update({
-        "status": "READY" if candidate in {"BULLISH", "BEARISH"} else "NO_TRADE",
-        "candidate_direction": candidate,
-        "direction": last_direction or "WAIT",
-        "previous_direction": previous_direction,
-        "current_price": one[-1]["close"],
-        "bar_count": len(one),
-        "selected_pattern": selected_pattern,
-        "reason": reason,
-        "patterns": patterns,
-        "rapid_move": rapid,
-        "trend_bias": (
-            trend_10m.get("direction", "WAIT")
-            if market == "USA" and isinstance(trend_10m, dict)
-            else pivot.get("trend_bias", "WAIT")
-        ),
-        "completed_10m_bars": (
-            int(_number(trend_10m.get("completed_10m_bars"), 0) or 0)
-            if isinstance(trend_10m, dict) else 0
-        ),
-        "coordinator_status": coordinator_status,
-        "pending_direction": pending_direction,
-        "pending_confirmation_count": pending_count,
-        "daily_direction_change_count": daily_change_count,
-        "direction_change_limit": 2 if market == "USA" else (3 if market == "KOR" else None),
-        "direction_change_slots_used": sorted(set(used_change_slots)),
-        "direction_change_slot": change_slot,
-        "exception_flip_used": exception_flip_used,
-        "change_window_active": bool(change_window_active) if market == "USA" else None,
-        "event": event,
-        "trade_cycle_event": trade_cycle_event if market == "KOR" else False,
-        "trade_cycle_kind": trade_cycle_kind if market == "KOR" else "",
-        "trade_cycle_slot": change_slot if market == "KOR" and trade_cycle_kind == "NORMAL_SLOT" else None,
-        "state": state_out,
-        "shadow_only": False,
-        "broker_order_submitted": False,
-    })
-    return result
