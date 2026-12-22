@@ -54,7 +54,7 @@ class UsaScoreOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('"SOXL"', tick)
         self.assertIn("STRATEGY_PLUGIN_V1", tick)
         self.assertIn('"usa_etf_score_reference_reason": "STRATEGY_PLUGIN_ONLY"', tick)
-        self.assertNotIn("evaluate_usa_entry_risk(", tick)
+        self.assertIn("evaluate_usa_entry_risk(", tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
         self.assertNotIn("pattern_evaluator(\"SOXL\"", tick)
 
