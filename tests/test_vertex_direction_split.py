@@ -533,7 +533,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertIn("minimum_bars = 6", usa)
         self.assertIn("if count < 6:", kor)
 
-    def test_kor_official_direction_uses_vertex_not_abcd(self):
+    def test_kor_official_direction_uses_strategy_plugin_not_abcd(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -546,7 +546,7 @@ class IndependentVertexEngineTests(unittest.TestCase):
         self.assertIn('_market_regime_apply_direction("KOR", result', kor_tick)
         recorder_start = runtime.index("def _market_regime_record_confirmed_direction(")
         recorder_end = runtime.index("def _market_regime_market_state(", recorder_start)
-        self.assertIn('"VERTEX_DETECTION_V3"', runtime[recorder_start:recorder_end])
+        self.assertIn('COMMON_PATTERN_ENGINE_ID', runtime[recorder_start:recorder_end])
 
 
 if __name__ == "__main__":
