@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.09"
+VERSION = "12.22.10"
 # 12.22.09: Keep the last confirmed strategy direction during unconfirmed pullbacks; require opposite BOS plus aligned completed 5m trend for reversal.
 # 12.22.07: Calculate ETF diagnostic freshness from the actual quote candle timestamp, not KIS response receive time.
 # 12.22.06: Restore file-only USA ETF reference diagnostics without changing official direction or orders.
@@ -1500,6 +1500,33 @@ def _market_regime_status_message(
             f"{item.get('pattern_id')}={item.get('direction', 'WAIT')}"
             for item in patterns if isinstance(item, dict)
         ) or "패턴 검출 대기"
+        strategy_diagnostics = (
+            common.get("diagnostics")
+            if isinstance(common.get("diagnostics"), dict) else {}
+        )
+        def _diag_price(key):
+            value = _safe_float(strategy_diagnostics.get(key), None)
+            return f"{value:.4f}" if value is not None else "N/A"
+        def _diag_pct(key):
+            value = _safe_float(strategy_diagnostics.get(key), None)
+            return f"{value:+.2f}%" if value is not None else "N/A"
+        reversal_progress = str(
+            strategy_diagnostics.get("reversal_progress") or "WAITING_FOR_DATA"
+        )
+        sma5_text = _diag_price("completed_5m_sma5")
+        sma20_text = _diag_price("completed_5m_sma20")
+        reversal_diagnostic_line = (
+            "• SOXL 반전 진단: "
+            f"3분 구조={strategy_diagnostics.get('swing_structure') or 'PIVOT_WAIT'} "
+            f"| 1분 3봉 변화={_diag_pct('one_minute_change_pct')} "
+            f"| 5분 추세={strategy_diagnostics.get('completed_5m_trend') or 'WAIT'} "
+            f"(SMA5={sma5_text}, SMA20={sma20_text}) "
+            f"| BOS_UP={_diag_price('bullish_breakout_level')} "
+            f"(거리={_diag_pct('bullish_bos_distance_pct')}) "
+            f"| BOS_DOWN={_diag_price('bearish_breakdown_level')} "
+            f"(거리={_diag_pct('bearish_bos_distance_pct')}) "
+            f"| 확인={reversal_progress}"
+        )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
         rapid_line = (
             f"• 급등락: {rapid.get('direction')} | {rapid.get('reason') or '급등락 기준 미도달'}"
@@ -1531,6 +1558,7 @@ def _market_regime_status_message(
             price_line,
             f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}",
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
+            *([reversal_diagnostic_line] if mode == "USA" else []),
             *([
                 "• 공식 방향 기준: STRATEGY_PLUGIN_V1의 완료봉 전략 판정만 반영 | 레거시 점수·패턴은 공식 방향에서 제외"
             ] if mode == "USA" else [

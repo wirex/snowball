@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.22.09"
+VERSION = "12.22.10"
 STRATEGY_ID = "PIVOT_BREAKOUT_V2"
 TIMEFRAME_SECONDS = 180
 PIVOT_LEFT = 2
@@ -239,6 +239,65 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         direction = "WAIT"
     state["last_processed_3m_timestamp"] = float(latest["timestamp"])
 
+    # Observer-only reversal diagnostics. Structure is calculated from completed
+    # 3m aggregates, short momentum from completed 1m bars, and trend from
+    # completed 5m bars. These fields never participate in the direction gate.
+    if len(highs) >= 2 and len(lows) >= 2:
+        swing_parts = []
+        if structure_data.get("hh"):
+            swing_parts.append("HH")
+        elif structure_data.get("lh"):
+            swing_parts.append("LH")
+        if structure_data.get("hl"):
+            swing_parts.append("HL")
+        elif structure_data.get("ll"):
+            swing_parts.append("LL")
+        swing_structure = "+".join(swing_parts) if swing_parts else "MIXED"
+    else:
+        swing_structure = "PIVOT_WAIT"
+
+    completed_1m = []
+    for row in bars_1m if isinstance(bars_1m, list) else []:
+        if not isinstance(row, dict):
+            continue
+        stamp = _num(row, "timestamp")
+        value = _num(row, "close")
+        if stamp is not None and value is not None and value > 0 and stamp + 60 <= now_ts:
+            completed_1m.append((stamp, value))
+    completed_1m.sort(key=lambda item: item[0])
+    one_minute_change_pct = None
+    if len(completed_1m) >= 4:
+        base_1m = completed_1m[-4][1]
+        if base_1m > 0:
+            one_minute_change_pct = (completed_1m[-1][1] / base_1m - 1.0) * 100.0
+
+    bullish_level = structure_data.get("bullish_breakout_level")
+    bearish_level = structure_data.get("bearish_breakdown_level")
+    bullish_distance_pct = (
+        (bullish_level / close - 1.0) * 100.0
+        if isinstance(bullish_level, (int, float)) and close > 0 else None
+    )
+    bearish_distance_pct = (
+        (bearish_level / close - 1.0) * 100.0
+        if isinstance(bearish_level, (int, float)) and close > 0 else None
+    )
+    if candidate in {"BULLISH", "BEARISH"} and candidate != previous_direction:
+        reversal_progress = f"REVERSAL_CONFIRMED_{candidate}"
+    elif direction_hold_active and previous_direction == "BEARISH" and (
+        one_minute_change_pct is not None and one_minute_change_pct > 0
+    ):
+        reversal_progress = "BEARISH_PULLBACK"
+    elif direction_hold_active and previous_direction == "BULLISH" and (
+        one_minute_change_pct is not None and one_minute_change_pct < 0
+    ):
+        reversal_progress = "BULLISH_PULLBACK"
+    elif direction_hold_active:
+        reversal_progress = f"{previous_direction}_HOLD"
+    elif trend == "WAIT" or swing_structure == "PIVOT_WAIT":
+        reversal_progress = "WAITING_FOR_STRUCTURE_AND_5M"
+    else:
+        reversal_progress = "WAITING_FOR_OPPOSITE_BOS"
+
     return {
         "status": "READY", "direction": direction, "candidate_direction": candidate,
         "previous_direction": previous_direction, "signal_event": event,
@@ -258,6 +317,15 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             "official_direction_hold": direction_hold_active,
             "held_direction": direction if direction_hold_active else "",
             "reversal_confirmation_required": "OPPOSITE_BOS_AND_ALIGNED_5M_TREND",
+            "swing_structure": swing_structure,
+            "one_minute_change_pct": one_minute_change_pct,
+            "reversal_progress": reversal_progress,
+            "bullish_bos_distance_pct": bullish_distance_pct,
+            "bearish_bos_distance_pct": bearish_distance_pct,
+            "current_3m_close": close,
+            "completed_5m_trend": trend,
+            "completed_5m_sma5": (trend_data or {}).get("sma5"),
+            "completed_5m_sma20": (trend_data or {}).get("sma20"),
             "completed_3m_bars": len(bars), "confirmed_pivot_highs": len(highs),
             "confirmed_pivot_lows": len(lows), **structure_data,
         },

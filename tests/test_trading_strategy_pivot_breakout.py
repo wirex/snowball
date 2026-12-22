@@ -184,6 +184,38 @@ class PivotBreakoutTests(unittest.TestCase):
         self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["diagnostics"]["official_direction_hold"])
 
+    def test_reversal_diagnostics_report_bearish_pullback_without_changing_direction(self):
+        rows = make_minute_rows(BULLISH_CANDLES)
+        now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, make_bars_5m("BEARISH"), {
+                "now_ts": now_ts, "state": {"last_accepted_direction": "BEARISH"}
+            }
+        )
+        diagnostics = result["diagnostics"]
+        self.assertIn(diagnostics["swing_structure"], {"HH+HL", "HH+LL", "LH+HL", "LH+LL", "MIXED"})
+        self.assertIsNotNone(diagnostics["one_minute_change_pct"])
+        self.assertEqual(diagnostics["completed_5m_trend"], "BEARISH")
+        self.assertIsNotNone(diagnostics["completed_5m_sma5"])
+        self.assertIsNotNone(diagnostics["completed_5m_sma20"])
+        self.assertIn("bullish_bos_distance_pct", diagnostics)
+        self.assertIn("bearish_bos_distance_pct", diagnostics)
+        self.assertEqual(diagnostics["reversal_progress"], "BEARISH_PULLBACK")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["entry_allowed"])
+
+    def test_reversal_diagnostics_report_confirmed_opposite_bos(self):
+        rows = make_minute_rows(BULLISH_CANDLES)
+        now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, make_bars_5m("BULLISH"), {
+                "now_ts": now_ts, "state": {"last_accepted_direction": "BEARISH"}
+            }
+        )
+        self.assertEqual(result["diagnostics"]["reversal_progress"], "REVERSAL_CONFIRMED_BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+
     def test_structural_setup_without_five_minute_confirmation_stays_wait(self):
         rows = make_minute_rows(BULLISH_CANDLES)
         now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
