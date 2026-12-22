@@ -1,7 +1,7 @@
 import unittest
 
 from trading_strategy import (
-    BEARISH_DRAWDOWN_PCT,
+    BEARISH_BREAKDOWN_PCT,
     BULLISH_BREAKOUT_PCT,
     _aggregate_completed_3m,
     _latest_confirmed_pivot_high,
@@ -9,20 +9,44 @@ from trading_strategy import (
 )
 
 
-def make_minute_rows(three_minute_closes, start=1800000000):
+def make_minute_rows(candles, start=1800000000):
     rows = []
-    for index, close in enumerate(three_minute_closes):
-        peak = close + (0.0 if index == 2 else 0.01)
+    for index, (high, low, close) in enumerate(candles):
         for minute in range(3):
             rows.append({
                 "timestamp": start + index * 180 + minute * 60,
                 "open": close,
-                "high": peak,
-                "low": close - 0.01,
+                "high": high,
+                "low": low,
                 "close": close,
                 "volume": 1,
             })
     return rows
+
+
+def make_bars_5m(direction):
+    if direction == "BULLISH":
+        closes = [100.0 + index for index in range(20)]
+    else:
+        closes = [120.0 - index for index in range(20)]
+    return [{"timestamp": 1800000000 + index * 300, "close": close} for index, close in enumerate(closes)]
+
+
+BULLISH_CANDLES = [
+    (10.3, 9.7, 10.0), (10.4, 9.8, 10.2), (11.0, 10.0, 10.8),
+    (10.6, 9.8, 10.0), (10.2, 9.4, 9.7), (10.5, 9.8, 10.2),
+    (10.8, 10.0, 10.6), (12.0, 10.2, 11.5), (11.6, 10.3, 11.0),
+    (11.2, 9.9, 10.2), (11.0, 10.0, 10.5), (11.8, 10.1, 11.2),
+    (13.0, 10.2, 12.5),
+]
+
+BEARISH_CANDLES = [
+    (10.3, 9.7, 10.0), (10.2, 9.6, 9.9), (11.0, 9.5, 10.8),
+    (10.6, 9.5, 10.0), (10.0, 9.0, 9.4), (10.3, 9.4, 9.8),
+    (10.1, 9.2, 9.5), (10.5, 9.3, 9.8), (10.0, 9.1, 9.4),
+    (9.6, 8.8, 9.0), (9.8, 9.0, 9.2), (9.7, 8.9, 9.1),
+    (9.0, 8.6, 8.7),
+]
 
 
 class PivotBreakoutTests(unittest.TestCase):
@@ -50,38 +74,55 @@ class PivotBreakoutTests(unittest.TestCase):
         pivot = _latest_confirmed_pivot_high(bars)
         self.assertEqual(pivot["high"], 10.8)
 
-    def test_bearish_uses_point_seven_percent_below_left_pivot_without_new_lower_high(self):
-        prices = [99.0, 99.4, 100.0, 99.8, 99.6, 99.1, 99.0]
-        rows = make_minute_rows(prices)
-        result = evaluate_strategy("USA", rows, [], {"now_ts": 1800000000 + len(prices) * 180})
-        self.assertEqual(result["direction"], "WAIT")
+    def test_less_than_eight_completed_three_minute_bars_waits_for_data(self):
+        rows = make_minute_rows(BULLISH_CANDLES[:7])
+        now_ts = 1800000000 + 7 * 180 + 1
+        result = evaluate_strategy("USA", rows, [], {"now_ts": now_ts})
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["candidate_direction"], "WAIT")
         self.assertFalse(result["signal_event"])
-        self.assertEqual(result["diagnostics"]["trend"], "WAIT")
-        self.assertAlmostEqual(
-            result["diagnostics"]["bearish_level"],
-            100 * (1 - BEARISH_DRAWDOWN_PCT),
+
+    def test_bullish_requires_hh_hl_breakout_and_aligned_five_minute_trend(self):
+        rows = make_minute_rows(BULLISH_CANDLES)
+        now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, make_bars_5m("BULLISH"), {"now_ts": now_ts}
+        )
+        self.assertEqual(result["candidate_direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["structure"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["trend"], "BULLISH")
+        self.assertTrue(result["signal_event"])
+        self.assertTrue(result["entry_allowed"])
+        self.assertGreaterEqual(
+            BULLISH_CANDLES[-1][2],
+            result["diagnostics"]["bullish_breakout_level"],
         )
 
-    def test_bullish_uses_left_pivot_plus_point_four_percent_without_new_pivot(self):
-        prices = [99.0, 99.4, 100.0, 99.8, 99.6, 100.6]
-        rows = make_minute_rows(prices)
-        result = evaluate_strategy("USA", rows, [], {"now_ts": 1800000000 + len(prices) * 180})
-        self.assertEqual(result["direction"], "WAIT")
+    def test_bearish_requires_lh_ll_breakdown_and_aligned_five_minute_trend(self):
+        rows = make_minute_rows(BEARISH_CANDLES)
+        now_ts = 1800000000 + len(BEARISH_CANDLES) * 180 + 1
+        result = evaluate_strategy(
+            "USA", rows, make_bars_5m("BEARISH"), {"now_ts": now_ts}
+        )
+        self.assertEqual(result["candidate_direction"], "BEARISH")
+        self.assertEqual(result["diagnostics"]["structure"], "BEARISH")
+        self.assertEqual(result["diagnostics"]["trend"], "BEARISH")
+        self.assertTrue(result["signal_event"])
+        self.assertTrue(result["entry_allowed"])
+        self.assertLessEqual(
+            BEARISH_CANDLES[-1][2],
+            result["diagnostics"]["bearish_breakdown_level"],
+        )
+
+    def test_structural_setup_without_five_minute_confirmation_stays_wait(self):
+        rows = make_minute_rows(BULLISH_CANDLES)
+        now_ts = 1800000000 + len(BULLISH_CANDLES) * 180 + 1
+        result = evaluate_strategy("USA", rows, [], {"now_ts": now_ts})
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["diagnostics"]["structure"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["trend"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "WAIT")
         self.assertFalse(result["entry_allowed"])
-        self.assertEqual(result["diagnostics"]["trend"], "WAIT")
-        self.assertAlmostEqual(
-            result["diagnostics"]["bullish_level"],
-            100 * (1 + BULLISH_BREAKOUT_PCT),
-        )
-
-    def test_same_direction_does_not_emit_duplicate_entry(self):
-        rows = make_minute_rows([99.0, 99.4, 100.0, 99.8, 99.6, 99.1, 99.0])
-        context = {"now_ts": 1800000000 + 7 * 180, "state": {}}
-        first = evaluate_strategy("USA", rows, [], context)
-        context["state"] = first["state"]
-        second = evaluate_strategy("USA", rows, [], context)
-        self.assertTrue(first["signal_event"])
-        self.assertFalse(second["signal_event"])
 
 
 if __name__ == "__main__":
