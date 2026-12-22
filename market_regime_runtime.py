@@ -85,6 +85,16 @@ def _safe_float(value, default=0.0):
         return default
 
 
+def _market_regime_usa_etf_quote_age(row, now_ts):
+    """Return quote age from the actual completed-bar timestamp, never receive time."""
+    row = row if isinstance(row, dict) else {}
+    stamp = _safe_float(row.get("timestamp"), None)
+    now_value = _safe_float(now_ts, None)
+    if stamp is None or now_value is None:
+        return None
+    return max(0.0, now_value - stamp)
+
+
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
 # Six-factor scoring is reference context only for USA and embedded context for KOR.
@@ -10726,10 +10736,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             # Freshness must follow the market candle timestamp, not the
             # time the KIS response was received. A successful fetch may still
             # contain an old completed bar (notably UUP/IEF/VIXY).
-            bar_timestamp = _safe_float(source_row.get("timestamp"), None)
-            age = (
-                max(0.0, now_kst.timestamp() - bar_timestamp)
-                if bar_timestamp is not None else None
+            age = _market_regime_usa_etf_quote_age(
+                source_row, now_kst.timestamp(),
             )
             if age is not None:
                 row["age_sec"] = age
@@ -11872,6 +11880,10 @@ def install_market_regime_runtime(namespace):
     # the server's shared numeric helper.
     calibration_bindings = install_market_regime_calibration_runtime(namespace)
     namespace.setdefault("_safe_float", _safe_float)
+    namespace.setdefault(
+        "_market_regime_usa_etf_quote_age",
+        _market_regime_usa_etf_quote_age,
+    )
     namespace.setdefault("MARKET_DIRECTION_INVERSE_ETF_KEYS", MARKET_DIRECTION_INVERSE_ETF_KEYS)
     namespace.setdefault("MARKET_REGIME_STATE_LOCK", RLock())
     namespace.setdefault("USA_STEADY_TREND_REVERSAL_V1_ID", USA_STEADY_TREND_REVERSAL_V1_ID)
