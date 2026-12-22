@@ -144,6 +144,96 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 self.assertNotIn("VERTEX", message)
                 self.assertNotIn("MARKET REGIME ABCD", message)
 
+    def test_usa_strategy_display_fields_use_completed_5m_price_trend_and_wait_state(self):
+        builder = self.installed["_market_regime_usa_strategy_display_fields"]
+        fields = builder(
+            {
+                "status": "READY",
+                "direction": "WAIT",
+                "candidate_direction": "WAIT",
+                "selected_pattern": "PIVOT_BREAKOUT_V2",
+                "reason": "구조 확인 대기",
+                "diagnostics": {
+                    "trend": "BEARISH",
+                    "trend_data": {
+                        "close": 42.74,
+                        "sma5": 42.76406,
+                        "sma20": 42.889515,
+                    },
+                },
+            },
+            [{"timestamp": 1800000000, "close": 42.70}],
+        )
+        self.assertEqual(fields["current_price"], 42.74)
+        self.assertEqual(fields["trend_bias"], "BEARISH")
+        self.assertEqual(fields["coordinator_status"], "WAIT_FOR_CONFIRMATION")
+
+    def test_usa_strategy_display_fields_fallback_to_completed_5m_close(self):
+        builder = self.installed["_market_regime_usa_strategy_display_fields"]
+        fields = builder(
+            {
+                "status": "READY",
+                "direction": "WAIT",
+                "selected_pattern": "PIVOT_BREAKOUT_V2",
+                "diagnostics": {"trend": "WAIT"},
+            },
+            [
+                {"timestamp": 1800000000, "close": 42.70},
+                {"timestamp": 1800000300, "close": 42.74},
+            ],
+        )
+        self.assertEqual(fields["current_price"], 42.74)
+        self.assertEqual(fields["trend_bias"], "WAIT")
+        self.assertEqual(fields["coordinator_status"], "WAIT_FOR_CONFIRMATION")
+
+    def test_usa_strategy_display_fields_distinguish_unregistered_and_error_states(self):
+        builder = self.installed["_market_regime_usa_strategy_display_fields"]
+        missing = builder(
+            {
+                "status": "WAIT",
+                "direction": "WAIT",
+                "selected_pattern": "NO_STRATEGY_REGISTERED",
+                "reason": "NO_STRATEGY_REGISTERED",
+            },
+            [],
+        )
+        failed = builder(
+            {
+                "status": "ERROR",
+                "direction": "WAIT",
+                "selected_pattern": "NO_STRATEGY_REGISTERED",
+                "reason": "STRATEGY_EVALUATION_ERROR:ValueError",
+            },
+            [],
+        )
+        self.assertEqual(missing["coordinator_status"], "NO_STRATEGY_REGISTERED")
+        self.assertEqual(failed["coordinator_status"], "STRATEGY_ERROR")
+
+    def test_usa_wait_status_message_shows_real_5m_price_trend_and_confirmation_state(self):
+        builder = self.installed["_market_regime_status_message"]
+        result = {
+            "direction": "WAIT",
+            "final_trade_signal": "WAIT",
+            "direction_algorithm": "COMMON_PATTERN_ENGINE_V1",
+            "status": "WAIT",
+            "reason": "구조 확인 대기",
+            "common_pattern_engine": {
+                "symbol": "SOXL",
+                "current_price": 42.74,
+                "trend_bias": "BEARISH",
+                "selected_pattern": "PIVOT_BREAKOUT_V2",
+                "candidate_direction": "WAIT",
+                "coordinator_status": "WAIT_FOR_CONFIRMATION",
+                "patterns": [],
+            },
+        }
+        message = builder("USA", result, now_kst=self.now)
+        self.assertIn("최신 완료 5분봉 종가=42.74", message)
+        self.assertIn("추세 편향=BEARISH", message)
+        self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
+        self.assertNotIn("완료 5분봉 가격 대기", message)
+        self.assertNotIn("NO_STRATEGY_REGISTERED", message)
+
     def test_plugin_confirmed_direction_persists_with_one_confirmed_sample(self):
         result = self.usa_result("BEARISH")
         self.assertTrue(self.record("USA", result, self.now))
