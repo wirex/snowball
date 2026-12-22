@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.10"
+VERSION = "12.22.11"
 # 12.22.09: Keep the last confirmed strategy direction during unconfirmed pullbacks; require opposite BOS plus aligned completed 5m trend for reversal.
 # 12.22.07: Calculate ETF diagnostic freshness from the actual quote candle timestamp, not KIS response receive time.
 # 12.22.06: Restore file-only USA ETF reference diagnostics without changing official direction or orders.
@@ -3411,6 +3411,105 @@ def _market_regime_data_source_log_message(mode, result):
     return f"🔎 [{mode} DATA SOURCE] " + " | ".join(source_items)
 
 
+def _market_regime_usa_etf_weighted_score(result):
+    """Return the displayed six-ETF weighted score; observer-only, never a trade signal."""
+    result = result if isinstance(result, dict) else {}
+    reference = result.get("usa_etf_reference_details")
+    if not isinstance(reference, dict):
+        details = result.get("details")
+        reference = details if isinstance(details, dict) else {}
+    scores = reference.get("component_scores")
+    weights = reference.get("factor_weights")
+    if not isinstance(scores, dict) or not isinstance(weights, dict):
+        return None
+
+    display_order = tuple(globals().get("USA_ETF_DISPLAY_ORDER") or (
+        "SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP"
+    ))
+    total = 0.0
+    weight_total = 0.0
+    for key in display_order:
+        weight = _safe_float(weights.get(key), None)
+        if weight is None or weight < 0.0:
+            return None
+        if weight <= 0.0:
+            continue
+        score = _safe_float(scores.get(key), None)
+        # A missing score with a non-zero weight means the six-factor total
+        # cannot be represented faithfully. score_usa_decision normally
+        # redistributes missing weights before publishing this diagnostic.
+        if score is None:
+            return None
+        total += score * weight / 100.0
+        weight_total += weight
+    if weight_total <= 0.0:
+        return None
+    return round(total, 2)
+
+
+def _market_regime_usa_etf_weighted_score_line(current_score, previous_score=None):
+    """Format the weighted-score trend; color describes change, not score sign."""
+    current = _safe_float(current_score, None)
+    previous = _safe_float(previous_score, None)
+    if current is None:
+        return "• ETF 6종 가중 합산 참고점수: N/A | 직전 대비: 점수 계산 대기"
+    if previous is None:
+        return (
+            f"• ETF 6종 가중 합산 참고점수: {current:+.2f}점 "
+            "| 🟡 직전 대비: 비교 기준 저장"
+        )
+
+    delta = round(current - previous, 2)
+    if delta > 0.0:
+        light, label = "🟢", "상승"
+    elif delta < 0.0:
+        light, label = "🔴", "하락"
+    else:
+        light, label = "🟡", "보합"
+    return (
+        f"• ETF 6종 가중 합산 참고점수: {current:+.2f}점 "
+        f"| 직전 대비: {delta:+.2f}점 {light} {label}"
+    )
+
+
+def _market_regime_usa_etf_weighted_score_trend_line(result, bucket):
+    """Compare one five-minute USA ETF reference-score sample with the prior sample."""
+    current_score = _market_regime_usa_etf_weighted_score(result)
+    if current_score is None:
+        return _market_regime_usa_etf_weighted_score_line(None)
+
+    state_loader = globals().get("_market_regime_state_load")
+    state_saver = globals().get("_market_regime_state_save")
+    state = state_loader() if callable(state_loader) else None
+    if not isinstance(state, dict) or bool(state.get("state_load_error")):
+        return _market_regime_usa_etf_weighted_score_line(current_score)
+
+    saved = state.get("usa_etf_universe_weighted_score")
+    saved = saved if isinstance(saved, dict) else {}
+    saved_bucket = str(saved.get("bucket") or "")
+    if saved_bucket == str(bucket):
+        # A restart or duplicate callback within the same five-minute bucket
+        # must reuse the original comparison, not compare the sample to itself.
+        saved_current = _safe_float(saved.get("score"), current_score)
+        saved_previous = _safe_float(saved.get("previous_score"), None)
+        return _market_regime_usa_etf_weighted_score_line(
+            saved_current, saved_previous
+        )
+
+    previous_score = _safe_float(saved.get("score"), None)
+    state["usa_etf_universe_weighted_score"] = {
+        "bucket": str(bucket),
+        "score": current_score,
+        "previous_score": previous_score,
+        "updated_at": _as_kst_datetime().isoformat(timespec="seconds"),
+    }
+    if callable(state_saver):
+        state_saver()
+    return _market_regime_usa_etf_weighted_score_line(
+        current_score, previous_score
+    )
+
+
 def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
     """Build a file-log-only market-input inventory and trade-pair diagnostic."""
     mode = str(mode or "").upper().strip()
@@ -3655,6 +3754,14 @@ def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
     message = _market_regime_etf_universe_log_message(mode, result, now_kst=now_kst)
     if not message:
         return False
+    if mode == "USA":
+        weighted_score_line = _market_regime_usa_etf_weighted_score_trend_line(
+            result, bucket,
+        )
+        message_lines = message.splitlines()
+        if message_lines:
+            message_lines.insert(1, weighted_score_line)
+            message = "\\n".join(message_lines)
     logger(message)
     buckets[mode] = bucket
     return True
@@ -12052,6 +12159,9 @@ def install_market_regime_runtime(namespace):
         "_market_regime_direction_action",
         "_market_regime_status_message", "_market_regime_read_last_usa_status_message_from_log",
         "_market_regime_data_source_log_message", "_market_regime_score_diagnostic_log_message",
+        "_market_regime_usa_etf_weighted_score",
+        "_market_regime_usa_etf_weighted_score_line",
+        "_market_regime_usa_etf_weighted_score_trend_line",
         "_market_regime_etf_universe_log_message", "_market_regime_log_etf_universe_snapshot",
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
