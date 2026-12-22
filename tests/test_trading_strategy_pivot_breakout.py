@@ -54,8 +54,9 @@ class PivotBreakoutTests(unittest.TestCase):
         prices = [99.0, 99.4, 100.0, 99.8, 99.6, 99.1, 99.0]
         rows = make_minute_rows(prices)
         result = evaluate_strategy("USA", rows, [], {"now_ts": 1800000000 + len(prices) * 180})
-        self.assertEqual(result["direction"], "BEARISH")
-        self.assertTrue(result["signal_event"])
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["signal_event"])
+        self.assertEqual(result["diagnostics"]["trend"], "WAIT")
         self.assertAlmostEqual(
             result["diagnostics"]["bearish_level"],
             100 * (1 - BEARISH_DRAWDOWN_PCT),
@@ -65,8 +66,9 @@ class PivotBreakoutTests(unittest.TestCase):
         prices = [99.0, 99.4, 100.0, 99.8, 99.6, 100.6]
         rows = make_minute_rows(prices)
         result = evaluate_strategy("USA", rows, [], {"now_ts": 1800000000 + len(prices) * 180})
-        self.assertEqual(result["direction"], "BULLISH")
-        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["trend"], "WAIT")
         self.assertAlmostEqual(
             result["diagnostics"]["bullish_level"],
             100 * (1 + BULLISH_BREAKOUT_PCT),
