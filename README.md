@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.03
+# Current production architecture — 12.22.04
+
+**12.22.04:** Remove retired `USA_VERTEX_REVERSAL_PERCENT` and `VERTEX_REVERSAL_PERCENT` SETTING keys and their legacy migration path. Keep KOR session checks, file-only USA/KOR session notices, and the active USA SOXL PIVOT_BREAKOUT_V1 thresholds unchanged.
 
 **12.22.03:** USA SOXL PIVOT_BREAKOUT_V1 adds an early bullish reversal trigger: after a confirmed lower-low (LL) pivot using the same five-candle window, a completed 3-minute close at least +0.7% above that LL can emit BULLISH. The existing +0.4% pivot-high breakout and -0.7% pivot-high drawdown rules remain active. **12.22.01:** Disable legacy KOR/USA direction and entry strategies. Both markets use the single optional strategy interface in strategy_plugin.py; a strategy is supplied by one trading_strategy.py module implementing evaluate_strategy(market, bars_1m, bars_5m, context). The registered USA strategy uses completed 3-minute SOXL candles; KOR remains WAIT until a KOR strategy is explicitly implemented. Preserve KIS collection, manual Telegram commands, account/position reconciliation, AUTO and session gates, pending-order checks, order execution, stops, exits, and risk controls. Legacy strategy source modules are retained but disconnected from the live direction/entry path for compatibility; they are not active signal authorities.
 
