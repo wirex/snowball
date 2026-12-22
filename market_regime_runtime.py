@@ -1435,15 +1435,15 @@ def _market_regime_direction_action(direction):
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
 ):
-    """Build Decision Engine status; optionally omit long per-route diagnostics."""
+    """Build the single strategy plug-in direction status; optionally omit diagnostics."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper()
     status = str(result.get("status") or "DATA_WAIT").upper()
     if (
-        str(result.get("direction_algorithm") or "") == COMMON_PATTERN_ENGINE_ID
-        or (mode == "USA" and str(result.get("direction_algorithm") or "") == "PATTERN_DETECT_V1")
+        str(result.get("direction_algorithm") or "").upper() == COMMON_PATTERN_ENGINE_ID
+        or str(result.get("direction_source") or "").upper() == COMMON_PATTERN_ENGINE_ID
     ):
         now_kst = _as_kst_datetime(now_kst)
         common = result.get("common_pattern_engine")
@@ -1505,7 +1505,7 @@ def _market_regime_status_message(
             f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}",
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
             *([
-                "• 공식 방향 기준: PATTERN_DETECT_V1 선택 패턴의 구조 판정을 즉시 반영 | ETF 점수는 참고 전용"
+                "• 공식 방향 기준: STRATEGY_PLUGIN_V1의 완료봉 전략 판정만 반영 | 레거시 점수·패턴은 공식 방향에서 제외"
             ] if mode == "USA" else [
                 f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
