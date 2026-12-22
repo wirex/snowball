@@ -3761,7 +3761,7 @@ def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
         message_lines = message.splitlines()
         if message_lines:
             message_lines.insert(1, weighted_score_line)
-            message = "\\n".join(message_lines)
+            message = "\n".join(message_lines)
     logger(message)
     buckets[mode] = bucket
     return True
