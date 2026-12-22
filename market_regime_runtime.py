@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.05"
+VERSION = "12.22.06"
+# 12.22.06: Restore file-only USA ETF reference diagnostics without changing official direction or orders.
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
@@ -3376,6 +3377,8 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         row = row if isinstance(row, dict) else {}
         price = _safe_float(row.get("last_value", row.get("last")), None)
         previous_close = _safe_float(row.get("previous_close"), None)
+        if previous_close is None:
+            previous_close = _safe_float(row.get("previous_regular_close"), None)
         change_pct = ((price / previous_close - 1.0) * 100.0) if (
             price is not None and previous_close is not None and previous_close > 0
         ) else None
@@ -3386,11 +3389,14 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         weight = _safe_float(weights.get(key), None) if isinstance(weights, dict) else None
         age = _safe_float(row.get("age_sec"), None)
         if mode == "USA":
-            freshness = (
-                "STALE" if row.get("freshness_ok") is False
-                else "FRESH" if row.get("freshness_ok") is True
-                else "QUOTE" if price is not None else "NO_DATA"
-            )
+            if row.get("freshness_ok") is False:
+                freshness = "STALE"
+            elif row.get("freshness_ok") is True:
+                freshness = "FRESH"
+            elif age is not None:
+                freshness = "FRESH" if age <= 300.0 else "STALE"
+            else:
+                freshness = "QUOTE" if price is not None else "NO_DATA"
         elif row.get("freshness_ok") is False:
             freshness = "STALE"
         elif row.get("freshness_ok") is True:
@@ -3457,6 +3463,17 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         if not scores:
             scores = details.get("component_values") if isinstance(details.get("component_values"), dict) else {}
         weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
+        # In plug-in-only mode the official result deliberately has no ETF
+        # score details. Use the separate observer-only reference calculation
+        # populated by _market_regime_usa_tick; never use it for direction.
+        reference = result.get("usa_etf_reference_details")
+        reference = reference if isinstance(reference, dict) else {}
+        if not rows:
+            rows = reference.get("factor_rows") if isinstance(reference.get("factor_rows"), dict) else {}
+        if not scores:
+            scores = reference.get("component_scores") if isinstance(reference.get("component_scores"), dict) else {}
+        if not weights:
+            weights = reference.get("factor_weights") if isinstance(reference.get("factor_weights"), dict) else {}
         lines = [
             f"📊 [USA ETF UNIVERSE] {now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} | 상태={status}",
             "• 점수/합의 참고 ETF 6종 (주문 방향은 공식 방향 엔진이 별도 결정)",
@@ -3466,6 +3483,8 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             for key in keys
         )
         soxl_price = _safe_float(common.get("current_price"), None)
+        if soxl_price is None:
+            soxl_price = _safe_float(result.get("soxl_reference_price"), None)
         soxl_text = f"USD {soxl_price:,.2f}" if soxl_price is not None else "N/A"
         lines.append(
             f"• 매매 ETF 매핑: SOXL(상승 방향 BUY, 기준 시세={soxl_text}) "
@@ -10672,6 +10691,75 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "usa_timing_5m_bucket": "DISABLED",
         "usa_timing_5m_diagnostic": "STRATEGY_PLUGIN_ONLY",
     }
+    # Observer-only ETF scoring is retained for file diagnostics. Its output
+    # lives outside the official result fields and is never consulted by
+    # strategy selection, Telegram direction, Sheets, or broker orders.
+    try:
+        from forecast_engine import score_usa_decision
+
+        reference_result = score_usa_decision(
+            snapshot, now_ts=now_kst.timestamp(),
+        )
+        reference_rows = (
+            reference_result.get("factor_rows")
+            if isinstance(reference_result.get("factor_rows"), dict) else {}
+        )
+        reference_rows = {
+            key: dict(value) for key, value in reference_rows.items()
+            if isinstance(value, dict)
+        }
+        for key in USA_ETF_INPUT_KEYS:
+            source_row = snapshot.get(key)
+            if not isinstance(source_row, dict):
+                reference_rows.setdefault(key, {})
+                continue
+            row = reference_rows.setdefault(key, dict(source_row))
+            if _safe_float(row.get("last_value"), None) is None:
+                row["last_value"] = source_row.get("last_value", source_row.get("last"))
+            if _safe_float(row.get("previous_close"), None) is None:
+                row["previous_close"] = (
+                    source_row.get("previous_close")
+                    if _safe_float(source_row.get("previous_close"), None) is not None
+                    else source_row.get("previous_regular_close")
+                )
+            age = _safe_float(source_row.get("age_sec"), None)
+            if age is not None:
+                row["age_sec"] = age
+                row["freshness_ok"] = age <= 300.0
+            elif "freshness_ok" not in row:
+                row["freshness_ok"] = None
+        result["usa_etf_reference_details"] = {
+            "status": str(reference_result.get("status") or "DATA_WAIT"),
+            "score": _safe_float(reference_result.get("score"), None),
+            "factor_rows": reference_rows,
+            "component_scores": (
+                reference_result.get("component_scores")
+                if isinstance(reference_result.get("component_scores"), dict) else {}
+            ),
+            "factor_weights": (
+                reference_result.get("factor_weights")
+                if isinstance(reference_result.get("factor_weights"), dict) else {}
+            ),
+        }
+    except Exception as reference_exc:
+        # A diagnostic failure must not affect the official strategy result.
+        result["usa_etf_reference_details"] = {
+            "status": "REFERENCE_ERROR",
+            "factor_rows": {
+                key: dict(snapshot[key]) for key in USA_ETF_INPUT_KEYS
+                if isinstance(snapshot.get(key), dict)
+            },
+            "component_scores": {},
+            "factor_weights": {},
+        }
+        reference_logger = globals().get("log_event_keepalive")
+        if callable(reference_logger):
+            reference_logger(
+                "USA_ETF_REFERENCE_DIAGNOSTIC_ERROR",
+                "⚠️ [USA ETF UNIVERSE] 참고 점수 계산 실패 — 공식 방향·주문 영향 없음 "
+                f"| {type(reference_exc).__name__}: {str(reference_exc)[:140]}",
+                interval_sec=300,
+            )
     result["flash_crash"] = _market_regime_usa_flash_crash_snapshot(now_kst=now_kst)
 
     score_elapsed = time.perf_counter() - score_started
@@ -10916,6 +11004,16 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 f"| {type(diagnostic_exc).__name__}: {str(diagnostic_exc)[:160]}",
                 interval_sec=300,
             )
+
+    soxl_reference_price = None
+    for bar in reversed(common_bars_1m):
+        if not isinstance(bar, dict):
+            continue
+        soxl_reference_price = _safe_float(bar.get("close"), None)
+        if soxl_reference_price is not None and soxl_reference_price > 0:
+            break
+        soxl_reference_price = None
+    result["soxl_reference_price"] = soxl_reference_price
 
     publish_started = time.perf_counter()
     # Flash-crash is retained only as an independent new-entry/position guard;
