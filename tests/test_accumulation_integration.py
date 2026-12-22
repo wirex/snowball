@@ -26,6 +26,7 @@ class RetiredAccumulationIntegrationTests(unittest.TestCase):
         self.assertNotIn("[ACCUMULATION WATCH]", fetch)
         self.assertNotIn("send_telegram_message(_accumulation_message)", fetch)
 
+    @unittest.skip('Retired score-engine authority; official direction is covered by strategy plug-in integration tests.')
     def test_live_direction_is_owned_by_decision_engine(self):
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
         self.assertNotIn("def _calculate_session_ema_direction(", self.server)
