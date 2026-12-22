@@ -300,9 +300,9 @@ class SteadyTrendReversalV1Tests(unittest.TestCase):
         usa_tick = source[start:end]
         self.assertIn("_market_regime_common_pattern_snapshot(", usa_tick)
         self.assertIn('_market_regime_common_pattern_direction_fields(', usa_tick)
-        self.assertIn('PATTERN_DETECT_V1', usa_tick)
-        self.assertIn('pattern_evaluator("SOXL"', usa_tick)
-        self.assertIn("evaluate_usa_entry_risk(", usa_tick)
+        self.assertIn('STRATEGY_PLUGIN_V1', usa_tick)
+        self.assertNotIn('pattern_evaluator("SOXL"', usa_tick)
+        self.assertNotIn("evaluate_usa_entry_risk(", usa_tick)
         kor_start = source.index("def _market_regime_kor_result(")
         kor_end = source.index("\ndef _market_regime_flash_flip_action(", kor_start)
         kor_result = source[kor_start:kor_end]
