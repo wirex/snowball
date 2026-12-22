@@ -114,7 +114,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         message = "🟡 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] WAIT | 전략 플러그인 대기"
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](message),
-            "PATTERN_DETECT_V1",
+            "STRATEGY_PLUGIN_V1",
         )
 
     def test_sheet_direction_decision_maps_bullish_bearish_and_wait(self):
