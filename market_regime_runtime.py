@@ -6965,14 +6965,14 @@ def _market_regime_abcd_direction_result(result):
 
 
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Publish and route the KODEX 200 VERTEX_DETECTION_V3 official direction."""
+    """Publish and route the KOR STRATEGY_PLUGIN_V1 official direction."""
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_mode_selected("KOR"):
         return None
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
-    # _market_regime_kor_result already maps the completed KODEX 200 1m
-    # Vertex result into the canonical direction contract. ABCD is not called.
+    # _market_regime_kor_result already maps the registered strategy plug-in
+    # result from completed KODEX 200 bars into the canonical direction contract.
     result = _market_regime_kor_result(now_kst, market)
     warning = result.pop("_kor_crash_warning", None) if isinstance(result, dict) else None
     publisher = globals().get("_kor_crash_warning_publish")
