@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.22.03"
+VERSION = "12.22.04"
 STRATEGY_ID = "PIVOT_BREAKOUT_V1"
 TIMEFRAME_SECONDS = 180
 PIVOT_LEFT = 2
