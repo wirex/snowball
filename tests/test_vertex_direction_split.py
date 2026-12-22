@@ -518,8 +518,9 @@ class IndependentVertexEngineTests(unittest.TestCase):
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn('"KOR_VERTEX_REVERSAL_PERCENT": 0.18', server)
         self.assertIn('"KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15', server)
-        self.assertIn('"USA_VERTEX_REVERSAL_PERCENT": 0.18', server)
-        self.assertIn('"USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15', server)
+        self.assertNotIn('"USA_VERTEX_REVERSAL_PERCENT"', server)
+        self.assertNotIn('"USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT"', server)
+        self.assertNotIn('"VERTEX_REVERSAL_PERCENT"', server)
         kor_start = runtime.index("def _market_regime_kor_vertex_detection_snapshot(")
         kor_end = runtime.index("\ndef _market_regime_kor_result(", kor_start)
         kor = runtime[kor_start:kor_end]
