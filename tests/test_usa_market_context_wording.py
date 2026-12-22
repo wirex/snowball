@@ -52,11 +52,11 @@ class UsaScoreOfficialRuntimeTests(unittest.TestCase):
         self.assertIn("_market_regime_common_pattern_snapshot(", tick)
         self.assertIn('_market_regime_common_pattern_direction_fields(', tick)
         self.assertIn('"SOXL"', tick)
-        self.assertIn("PATTERN_DETECT_V1", tick)
-        self.assertIn('"etf_score_reference_only": True', tick)
+        self.assertIn("STRATEGY_PLUGIN_V1", tick)
+        self.assertIn('"usa_etf_score_reference_reason": "STRATEGY_PLUGIN_ONLY"', tick)
         self.assertIn("evaluate_usa_entry_risk(", tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
-        self.assertIn("pattern_evaluator(\"SOXL\"", tick)
+        self.assertNotIn("pattern_evaluator(\"SOXL\"", tick)
 
 
     def test_legacy_str_snapshot_remains_separate_from_official_score_flow(self):
@@ -119,7 +119,7 @@ class UsaScoreOfficialRuntimeTests(unittest.TestCase):
         self.assertIn('_market_regime_common_pattern_direction_fields(\n            "KOR"', kor_result)
         self.assertIn('_market_regime_common_pattern_snapshot(\n        "USA"', usa_tick)
         self.assertIn('_market_regime_common_pattern_direction_fields(\n        "USA"', usa_tick)
-        self.assertIn("PATTERN_DETECT_V1", runtime)
+        self.assertIn("STRATEGY_PLUGIN_V1", runtime)
         self.assertIn('"069500"', runtime)
         self.assertIn('"SOXL"', runtime)
         self.assertIn('"RAPID_MOVE": 100', engine)

@@ -161,9 +161,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             namespace,
         )
 
-    def test_kor_vertex_tick_publishes_the_precomputed_official_direction(self):
+    def test_kor_strategy_plugin_tick_publishes_the_precomputed_official_direction(self):
         now = datetime(2026, 12, 6, 9, 5, 0)
-        result = {"direction": "WAIT", "status": "WAIT", "direction_source": "VERTEX_DETECTION_V3"}
+        result = {"direction": "WAIT", "status": "WAIT", "direction_source": "STRATEGY_PLUGIN_V1"}
         calls = []
         overrides = {
             "_as_kst_datetime": lambda value=None: value or now,
@@ -182,7 +182,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         actual = namespace["_market_regime_kor_tick"](now_kst=now, market={})
 
         self.assertIs(actual, result)
-        self.assertEqual(actual["direction_source"], "VERTEX_DETECTION_V3")
+        self.assertEqual(actual["direction_source"], "STRATEGY_PLUGIN_V1")
         self.assertEqual(actual["direction"], "WAIT")
         self.assertEqual(calls, ["publish", "direction"])
 
@@ -281,87 +281,46 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("os.chmod(directory, 0o700)", token_store_source)
         self.assertIn(".kis_auth/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
 
-    def test_simple_decision_engine_uses_only_requested_market_inputs(self):
+    def test_strategy_plugin_runtime_uses_kis_market_inputs(self):
         server_source = load_server_runtime_source()
         runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
-        forecast_source = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         market_data_source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
-        decision_source = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+        plugin_source = (ROOT / "strategy_plugin.py").read_text(encoding="utf-8")
+        trading_strategy_source = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
+        telegram_source = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
 
-        server_version_line = next(
+        version_line = next(
             line for line in server_source.splitlines() if line.startswith('VERSION = "')
         )
-        version = server_version_line.split('"')[1]
-        self.assertIn(f'VERSION = "{version}"', decision_source)
+        version = version_line.split('"')[1]
+        for source in (plugin_source, trading_strategy_source, telegram_source):
+            self.assertIn(f'VERSION = "{version}"', source)
+
+        # Official direction is the single strategy plug-in, not the retired
+        # score/consensus/rapid/Vertex/STR/ABCD engines.
+        self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", runtime_source)
+        self.assertIn("evaluated = evaluate_common_pattern(", runtime_source)
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", runtime_source)
+        self.assertIn('common_bar_reader(\n                "069500"', runtime_source)
+        self.assertIn('bar_reader(\n                "SOXL"', runtime_source)
+        self.assertIn("TIMEFRAME_SECONDS = 180", trading_strategy_source)
+
+        # KIS market-data adapters remain available to the shared runtime.
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", market_data_source)
-        self.assertIn('"005930"', market_data_source)
-        self.assertIn('"000660"', market_data_source)
-        self.assertIn("inquire-time-fuopchartprice", market_data_source)
-        self.assertIn("ticker, exchanges, now_ts, stock_path", market_data_source)
-        self.assertIn('"QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
-        self.assertIn('"SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
-        self.assertIn('"IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
-        self.assertIn('"VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")}', market_data_source)
-        self.assertIn('"USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
-        self.assertIn('"UUP":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
-        self.assertIn('"IEF": ("NAS", "BAQ")', market_data_source)
-        self.assertIn('"UUP": ("AMS", "BAA")', market_data_source)
-        self.assertIn('source_exchange=exchange', market_data_source)
-        self.assertIn('exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session, now_ts=now_ts)', market_data_source)
-        self.assertIn('_usa_kis_quote_exchange_code(ticker_clean, usa_session)', server_source)
-        self.assertIn('for ticker in ("VIXY", "USO", "IEF", "UUP"):', market_data_source)
-        self.assertNotIn('products=("NQ",)', market_data_source)
-        self.assertNotIn("NQ=F", market_data_source)
-        self.assertIn('for ticker in ("QQQ", "SOXX"):', market_data_source)
-        self.assertIn('openapivts', market_data_source)
-        self.assertIn('응답 JSON 파싱 실패', market_data_source)
-        self.assertIn('ast.literal_eval(raw_text)', market_data_source)
-        self.assertIn('추세 품질 진단', runtime_source)
-        self.assertIn('trend_required_bars', runtime_source)
-
-        # KOR market inputs are collected directly from KIS by the active
-        # market-data runtime; the old parallel scoring weights are retired.
-        self.assertIn('"futures": None', market_data_source)
-        self.assertIn('"stocks": {"SAMSUNG": None, "SK_HYNIX": None}', market_data_source)
-        self.assertIn('"K200F"', market_data_source)
-        self.assertIn('("SAMSUNG", "005930")', market_data_source)
-        self.assertIn('("SK_HYNIX", "000660")', market_data_source)
-        self.assertIn('def fetch_simple_us_market_snapshot(', strategy_source)
-        self.assertIn('from forecast_engine import (', strategy_source)
-        self.assertIn('SIMPLE_US_WEIGHTS,', strategy_source)
-        self.assertIn('SIMPLE_US_WEIGHTS = {', forecast_source)
-        self.assertIn('"SOXX": 40.0', forecast_source)
-        self.assertIn('"VIXY": 25.0', forecast_source)
-        self.assertIn('"QQQ": 20.0', forecast_source)
-        self.assertIn('"USO": 5.0', forecast_source)
-        self.assertIn('"IEF": 5.0', forecast_source)
-        self.assertIn('"UUP": 5.0', forecast_source)
-        self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
-        self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
-        self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)
-        self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
-        self.assertIn('KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
-        self.assertIn("USA_ADAPTIVE_WEIGHTS_ENABLED = False", server_source)
-        self.assertIn("if USA_ADAPTIVE_WEIGHTS_ENABLED:", server_source)
-        self.assertIn("Gemini 자동 문의 중단", server_source)
-        self.assertIn("if adaptive_enabled:", runtime_source)
-
-        self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
-        self.assertIn("_fetch_kis_kor_decision_snapshot(", market_data_source)
         self.assertIn("_fetch_kis_usa_simple_snapshot", market_data_source)
-        # KIS snapshot collection was extracted to market_data_runtime.py.
-        for obsolete_key in ('"NQ"', '"OIL"', '"TNX"', '"VIX"'):
-            self.assertNotIn(obsolete_key, runtime_source)
-        self.assertNotIn("VIX3M", runtime_source)
-        self.assertNotIn("vix_emergency", runtime_source)
+        self.assertIn("inquire-time-fuopchartprice", market_data_source)
+        self.assertIn("openapivts", market_data_source)
 
-    def test_market_workers_use_completed_minute_decision_api(self):
+    def test_market_workers_use_strategy_plugin_for_both_markets(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('DECISION_ENGINE.evaluate_minute(\n        "KOR"', source)
-        self.assertIn('DECISION_ENGINE.evaluate_minute(\n        "USA"', source)
-        self.assertNotIn("DECISION_ENGINE.evaluate_kor(", source)
-        self.assertNotIn("DECISION_ENGINE.evaluate_usa(", source)
+        self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", source)
+        self.assertIn("evaluated = evaluate_common_pattern(", source)
+        kor_start = source.index("def _market_regime_kor_result(")
+        kor_end = source.index("def _market_regime_flash_flip_action(", kor_start)
+        usa_start = source.index("def _market_regime_usa_tick(")
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', source[kor_start:kor_end])
+        self.assertIn('_market_regime_common_pattern_snapshot(\n        "USA"', source[usa_start:])
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", source)
 
     def test_position_exit_module_installs_decision_engine_exit_handler(self):
         installed = install_position_exit_runtime({})

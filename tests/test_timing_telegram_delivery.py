@@ -812,7 +812,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
         self.assertIn("[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("PATTERN_DETECT_V1", messages[0])
+        self.assertIn("STRATEGY_PLUGIN_V1", messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
         self.assertEqual(pending, set())
@@ -822,7 +822,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "duplicate_bar": False,
             "status": "READY",
             "direction": "BULLISH",
-            "direction_source": "PATTERN_DETECT_V1",
+            "direction_source": "STRATEGY_PLUGIN_V1",
             "composite_reference": {"score": -13.95, "confidence": 45.0},
             "usa_timing_5m_bucket": 401,
         }

@@ -67,21 +67,21 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         }
         exec(compile(module, "<sheet-direction-label>", "exec"), namespace)
         usa_message = (
-            "[USA] [DIRECTION] [PATTERN_DETECT_V1] BEARISH\\n"
+            "[USA] [DIRECTION] [STRATEGY_PLUGIN_V1] BEARISH\\n"
             "• 총점: -14.20/100 | 현재 상태: BEARISH"
         )
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](usa_message),
-            "PATTERN_DETECT_V1",
+            "STRATEGY_PLUGIN_V1",
         )
         namespace["_sheet_event_market_code"] = "KOR"
         kor_message = (
-            "[KOR] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] BEARISH\\n"
+            "[KOR] [DIRECTION] [STRATEGY_PLUGIN_V1] BEARISH\\n"
             "• 현재 방향: BEARISH"
         )
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](kor_message),
-            "COMMON_PATTERN_ENGINE_V1",
+            "STRATEGY_PLUGIN_V1",
         )
 
     def test_direction_rows_use_the_official_market_engine_even_without_engine_text(self):
@@ -111,10 +111,10 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             "is_market_timing_row": True,
         }
         exec(compile(module, "<sheet-timing-direction-label>", "exec"), namespace)
-        message = "🟡 [USA] [DIRECTION] [PATTERN_DETECT_V1] WAIT | 공식 총점 +5.43/100"
+        message = "🟡 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] WAIT | 전략 플러그인 대기"
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](message),
-            "PATTERN_DETECT_V1",
+            "STRATEGY_PLUGIN_V1",
         )
 
     def test_sheet_direction_decision_maps_bullish_bearish_and_wait(self):
@@ -177,15 +177,15 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             "ORDER_EXECUTION",
         )
 
-    def test_resolved_engine_display_uses_decision_engine_for_both_markets(self):
+    def test_resolved_engine_display_uses_strategy_plugin_for_both_markets(self):
         helper = self.functions["sync_resolved_engine_display"]
         module = ast.Module(body=[helper], type_ignores=[])
         for mode in ("KOR", "USA"):
             namespace = {"LIVE_CONFIG": {"CURRENT_MODE": mode}, "CURRENT_MODE": mode}
             exec(compile(module, "<resolved-engine-display>", "exec"), namespace)
-            self.assertEqual(namespace["sync_resolved_engine_display"](), "DECISION_ENGINE")
-            self.assertEqual(namespace["LIVE_CONFIG"]["RESOLVED_ENGINE"], "DECISION_ENGINE")
-            self.assertEqual(namespace["LIVE_CONFIG"]["CURRENT_RESOLVED_MARKET_TYPE"], "DECISION_ENGINE")
+            self.assertEqual(namespace["sync_resolved_engine_display"](), "STRATEGY_PLUGIN_V1")
+            self.assertEqual(namespace["LIVE_CONFIG"]["RESOLVED_ENGINE"], "STRATEGY_PLUGIN_V1")
+            self.assertEqual(namespace["LIVE_CONFIG"]["CURRENT_RESOLVED_MARKET_TYPE"], "STRATEGY_PLUGIN_V1")
 
 
     def test_target_memory_keeps_last_etf_during_neutral(self):
@@ -210,9 +210,10 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertEqual(namespace["LIVE_CONFIG"]["_LAST_DIRECTIONAL_TARGET_BY_MODE"]["USA"], "SOXS")
         self.assertEqual(remember("USA", "BULLISH"), "SOXL")
 
-    def test_decision_engine_replaces_retired_session_ema_direction_calculator(self):
+    def test_strategy_plugin_replaces_retired_session_ema_direction_calculator(self):
         self.assertNotIn("def _calculate_session_ema_direction(", self.source)
-        self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
+        self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", self.runtime)
+        self.assertIn("evaluated = evaluate_common_pattern(", self.runtime)
         self.assertIn("def _market_regime_notify_direction_change(", self.runtime)
 
     def test_completed_five_minute_quality_is_visible_in_diagnostics(self):

@@ -81,10 +81,9 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
-        self.assertIn("PATTERN_DETECT_V1", startup)
-        self.assertIn("공식 방향 엔진: PATTERN_DETECT_V1", startup)
-        self.assertIn("확정 구조 패턴 방향을 공식 방향으로 사용하며 ETF 점수는 참고값입니다.", startup)
-        self.assertIn("ETF 점수는 참고값입니다", startup)
+        self.assertIn("STRATEGY_PLUGIN_V1", startup)
+        self.assertIn("공식 방향 엔진: STRATEGY_PLUGIN_V1", startup)
+        self.assertIn("전략 모듈의 완료봉 분석 결과만 공식 방향으로 사용합니다.", startup)
         self.assertIn("BULLISH=SOXL 매수", startup)
         self.assertIn("BEARISH=SOXS 매수", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
@@ -93,7 +92,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         timing_start = source.index("def _market_regime_notify_direction_change(")
         timing_end = source.find("\ndef ", timing_start + 1)
         timing = source[timing_start:timing_end]
-        self.assertIn('direction_source in {"PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"}', timing)
+        self.assertIn("direction_source == COMMON_PATTERN_ENGINE_ID", timing)
         self.assertIn("return False", timing)
 
     def test_startup_direction_notice_uses_common_wait_until_fresh_evaluation(self):
@@ -101,9 +100,10 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup_start = source.index("def _market_regime_startup_direction_notice(")
         startup_end = source.index("\ndef _market_regime_publish_status(", startup_start)
         startup = source[startup_start:startup_end]
-        self.assertIn("PATTERN_DETECT_V1", startup)
+        self.assertIn("STRATEGY_PLUGIN_V1", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
-        self.assertIn('official_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"', startup)
+        self.assertIn("official_source = COMMON_PATTERN_ENGINE_ID", startup)
+        self.assertIn("accepted_sources = {official_source}", startup)
         self.assertIn('source in accepted_sources', startup)
         self.assertNotIn("완료 5분봉 상승 추세", startup)
         self.assertNotIn("새로 확정된 역피봇 고점", startup)

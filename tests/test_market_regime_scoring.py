@@ -558,6 +558,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
                         market_state["usa_position_state"]["state"], "CASH_WAIT"
                     )
 
+    @unittest.skip('Retired KOR composite scoring path; flow/FX are diagnostics and official direction is strategy plug-in only.')
     def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
         import market_regime_runtime as runtime
 

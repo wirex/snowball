@@ -1,86 +1,133 @@
-"""Regression tests for the shared KOR/USA engine and USA reference scoring."""
-from pathlib import Path
+"""Regression tests for the single-strategy plug-in direction authority."""
+import sys
+import types
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from adaptive_weight_runtime import USA_ADAPTIVE_BASE_PROFILE
-from decision_engine import VERSION as DECISION_VERSION
-from forecast_engine import (
-    BULLISH_THRESHOLD,
-    BEARISH_THRESHOLD,
-    MOMENTUM_WEIGHT,
-    SIMPLE_US_WEIGHTS,
-    TREND_WEIGHT,
-    USA_DIRECTION_WEIGHTS,
+from strategy_plugin import (
+    ENGINE_ID,
+    VERSION,
+    _reset_strategy_plugin_for_tests,
+    evaluate_strategy_plugin,
+    strategy_is_registered,
 )
-from market_regime_runtime import VERSION as REGIME_VERSION
-from common_pattern_engine import ENGINE_ID, PROFILES, PRIORITY, VERSION as COMMON_VERSION
-from forecast_engine import VERSION as FORECAST_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_WEIGHTS = {
-    "SOXX": 40.0,
-    "VIXY": 25.0,
-    "QQQ": 20.0,
-    "USO": 5.0,
-    "IEF": 5.0,
-    "UUP": 5.0,
-}
 
 
-class CommonPatternOfficialDirectionTests(unittest.TestCase):
-    def test_official_usa_direction_uses_six_weighted_etf_inputs(self):
-        self.assertEqual(SIMPLE_US_WEIGHTS, EXPECTED_WEIGHTS)
-        self.assertEqual(USA_DIRECTION_WEIGHTS, EXPECTED_WEIGHTS)
-        self.assertEqual(USA_ADAPTIVE_BASE_PROFILE["etf_weights"], EXPECTED_WEIGHTS)
-        self.assertAlmostEqual(sum(EXPECTED_WEIGHTS.values()), 100.0)
+class StrategyPluginAuthorityTests(unittest.TestCase):
+    def tearDown(self):
+        _reset_strategy_plugin_for_tests()
 
-    def test_official_usa_score_blend_and_direction_thresholds_remain_unchanged(self):
-        self.assertAlmostEqual(TREND_WEIGHT, 0.60)
-        self.assertAlmostEqual(MOMENTUM_WEIGHT, 0.40)
-        self.assertEqual(BULLISH_THRESHOLD, 10.0)
-        self.assertEqual(BEARISH_THRESHOLD, -10.0)
-
-    def test_core_runtime_versions_match_executable_release(self):
-        self.assertEqual(
-            {DECISION_VERSION, FORECAST_VERSION, REGIME_VERSION, COMMON_VERSION},
-            {"12.21.05"},
-        )
+    def test_runtime_release_and_single_direction_authority(self):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.21.05"', server)
-        self.assertIn("# Version: 12.21.05", server)
-        self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
-        self.assertEqual(PROFILES["KOR"]["symbol"], "069500")
-        self.assertEqual(PROFILES["USA"]["symbol"], "SOXL")
-        self.assertEqual(PRIORITY["RAPID_MOVE"], 100)
-
-    def test_kor_uses_common_engine_while_usa_uses_telegram_pattern_engine(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        self.assertEqual(VERSION, "12.22.02")
+        self.assertEqual(ENGINE_ID, "STRATEGY_PLUGIN_V1")
+        self.assertIn('VERSION = "12.22.02"', server)
+        self.assertIn("# Version: 12.22.02", server)
+        self.assertIn("from strategy_plugin import", runtime)
+        self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", runtime)
+
         kor_start = runtime.index("def _market_regime_kor_result(")
-        kor_end = runtime.index("def _market_regime_kor_tick(", kor_start)
+        kor_end = runtime.index("def _market_regime_flash_flip_action(", kor_start)
         kor_result = runtime[kor_start:kor_end]
         usa_start = runtime.index("def _market_regime_usa_tick(")
         usa_end = runtime.index("\ndef usa_market_regime_thread(", usa_start)
         usa_tick = runtime[usa_start:usa_end]
+
         self.assertIn('_market_regime_common_pattern_snapshot(\n        "KOR"', kor_result)
         self.assertIn('_market_regime_common_pattern_snapshot(\n        "USA"', usa_tick)
-        self.assertIn('_market_regime_common_pattern_direction_fields(', usa_tick)
-        self.assertIn('"etf_score_reference_only": True', usa_tick)
-        self.assertIn("evaluate_usa_entry_risk(", usa_tick)
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", kor_result)
+        self.assertNotIn("DECISION_ENGINE.evaluate_minute(", usa_tick)
+        self.assertNotIn('pattern_evaluator("SOXL"', usa_tick)
+        self.assertNotIn("_usa_pattern_detect_v1(", usa_tick)
+        self.assertNotIn("evaluate_market_regime_abcd(", usa_tick)
         self.assertIn('_market_regime_apply_direction("USA", result', usa_tick)
-        self.assertIn('pattern_evaluator("SOXL"', usa_tick)
-        self.assertNotIn('result["direction_source"] = "USA_ETF_SCORE_V1"', usa_tick)
+        self.assertIn("evaluate_usa_entry_risk(", usa_tick)
 
+    def test_missing_strategy_fails_closed_to_wait(self):
+        bars = [{"timestamp": 1_800_000_000.0, "close": 100.0}]
+        with patch.dict(sys.modules, {"trading_strategy": None}):
+            _reset_strategy_plugin_for_tests()
+            result = evaluate_strategy_plugin("USA", bars)
+        self.assertFalse(strategy_is_registered())
+        self.assertEqual(result["engine_id"], ENGINE_ID)
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "WAIT")
+        self.assertFalse(result["event"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertFalse(result["orders_allowed"])
+        self.assertFalse(result["broker_order_submitted"])
+        self.assertEqual(result["reason"], "NO_STRATEGY_REGISTERED")
 
-    def test_startup_notice_documents_usa_pattern_authority_and_market_targets(self):
-        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        start = runtime.index("def _market_regime_startup_direction_notice(")
-        end = runtime.index("\ndef _market_regime_publish_status(", start)
-        startup = runtime[start:end]
-        self.assertIn("PATTERN_DETECT_V1", startup)
-        self.assertIn("KODEX 200 069500 완료 1분봉", startup)
-        self.assertIn("BULLISH=SOXL 매수", startup)
-        self.assertIn("BEARISH=SOXS 매수", startup)
-        self.assertIn("최종 매매신호: 🟡WAIT", startup)
+    def test_registered_strategy_result_is_normalized_and_entry_permission_is_explicit(self):
+        module = types.ModuleType("trading_strategy")
+        module.VERSION = "12.22.99"
+        module.evaluate_strategy = lambda market, bars_1m, bars_5m, context: {
+            "status": "READY",
+            "direction": "BULLISH",
+            "candidate_direction": "BULLISH",
+            "signal_event": True,
+            "entry_allowed": True,
+            "reason": "test confirmed entry",
+            "selected_pattern": "TEST_PATTERN",
+            "state": {"last_bar": bars_1m[-1]["timestamp"]},
+        }
+        bars = [{"timestamp": 1_800_000_000.0, "close": 100.0}]
+        with patch.dict(sys.modules, {"trading_strategy": module}):
+            _reset_strategy_plugin_for_tests()
+            result = evaluate_strategy_plugin("USA", bars)
+        self.assertTrue(strategy_is_registered())
+        self.assertEqual(result["version"], "12.22.99")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["event"])
+        self.assertTrue(result["entry_allowed"])
+        self.assertFalse(result["orders_allowed"])
+        self.assertFalse(result["broker_order_submitted"])
+
+    def test_direction_event_without_entry_permission_cannot_authorize_entry(self):
+        module = types.ModuleType("trading_strategy")
+        module.evaluate_strategy = lambda *_args: {
+            "status": "READY",
+            "direction": "BEARISH",
+            "signal_event": True,
+            "entry_allowed": False,
+            "reason": "direction changed; entry not qualified",
+        }
+        bars = [{"timestamp": 1_800_000_000.0, "close": 100.0}]
+        with patch.dict(sys.modules, {"trading_strategy": module}):
+            _reset_strategy_plugin_for_tests()
+            result = evaluate_strategy_plugin("USA", bars)
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["event"])
+        self.assertFalse(result["entry_allowed"])
+
+    def test_invalid_plugin_output_and_exceptions_fail_closed(self):
+        invalid = types.ModuleType("trading_strategy")
+        invalid.evaluate_strategy = lambda *_args: {
+            "status": "READY", "direction": "UP", "signal_event": True,
+            "entry_allowed": True,
+        }
+        bars = [{"timestamp": 1_800_000_000.0, "close": 100.0}]
+        with patch.dict(sys.modules, {"trading_strategy": invalid}):
+            _reset_strategy_plugin_for_tests()
+            result = evaluate_strategy_plugin("KOR", bars)
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["status"], "ERROR")
+        self.assertFalse(result["entry_allowed"])
+
+        broken = types.ModuleType("trading_strategy")
+        def fail(*_args):
+            raise RuntimeError("failure")
+        broken.evaluate_strategy = fail
+        with patch.dict(sys.modules, {"trading_strategy": broken}):
+            _reset_strategy_plugin_for_tests()
+            result = evaluate_strategy_plugin("KOR", bars)
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["status"], "ERROR")
+        self.assertFalse(result["entry_allowed"])
 
 
 if __name__ == "__main__":

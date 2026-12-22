@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.21.05"
+VERSION = "12.22.02"
 
 from server_runtime_binding import bind_server_function
 
@@ -337,6 +337,7 @@ def _is_telegram_official_direction_status(message):
                 "[COMMON_PATTERN_ENGINE_V1]",
                 "[USA_RAPID_FIRST_CONSENSUS_V1]",
                 "[PATTERN_DETECT_V1]",
+                "[STRATEGY_PLUGIN_V1]",
             )
         )
     )
@@ -349,7 +350,7 @@ def _is_official_direction_sheet_row(message):
         re.search(
             r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?"
             r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
-            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_RAPID_FIRST_CONSENSUS_V1|PATTERN_DETECT_V1)\](?:\s|$)",
+            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_RAPID_FIRST_CONSENSUS_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1)\](?:\s|$)",
             text,
             flags=re.IGNORECASE,
         )
@@ -1445,7 +1446,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
         if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
             return "ORDER_EXECUTION"
         if is_buy_signal_row:
-            return "DECISION_ENGINE"
+            return "STRATEGY_PLUGIN_V1"
 
         # Confirmed strategy trade signals carry the active strategy identifier.
         if is_trade_signal_row:
@@ -1458,23 +1459,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 return strategy_match.group(1).upper()
             return "DECISION_ENGINE"
 
-        # Direction and timing rows use the official engine selected for their market.
-        # Do not require the internal engine ID to be repeated in the human-readable
-        # Telegram title; the market's canonical source is authoritative.
+        # KOR and USA share the same single strategy plug-in contract.
         if (
             is_direction_row or is_market_timing_row
             or is_start_direction_row or is_final_direction_row
         ):
-            if _sheet_event_market_code == "USA":
-                return "PATTERN_DETECT_V1"
-            if _sheet_event_market_code == "KOR":
-                return "COMMON_PATTERN_ENGINE_V1"
-            if (
-                re.search(r"\[\s*(?:USA|KOR)\b", text, flags=re.IGNORECASE)
-                and "COMMON_PATTERN_ENGINE_V1" in upper
-            ):
-                return "COMMON_PATTERN_ENGINE_V1"
-            return "DECISION_ENGINE"
+            return "STRATEGY_PLUGIN_V1"
 
         # 비방향 관찰 알림에 명시된 전용 관찰 라벨만 별도로 보존한다.
         # BOS 표기는 현재 최종 방향 권한 엔진인 30 x 5분봉 구조로 분류한다.

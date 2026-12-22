@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """SnowBall unified KOR/USA runtime entry point.
 
-The Decision Engine is the single automatic market-direction authority.
+The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.21.05
+# Version: 12.22.02
+# 12.22.02: Add USA SOXL 3-minute pivot breakout strategy.
+# 12.22.01: Disable all legacy direction/entry strategies; use one optional strategy plug-in and preserve execution/risk infrastructure.
 # 12.20.01: Confirm opposite USA ETF consensus on two consecutive SOXL completed minutes; retain rapid-first reversal exception.
 # 12.21.01: Add file-only five-minute ETF universe snapshots for KOR and USA.
 # 12.19.01: Refresh unchanged KOR DATA_WAIT official direction rows every 5 minutes during regular session.
@@ -229,7 +231,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.21.05"
+VERSION = "12.22.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -270,7 +272,7 @@ MARKET_REGIME_TRADING_ENABLED = True
 USA_ADAPTIVE_WEIGHTS_ENABLED = False
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
-DECISION_ENGINE_TREND = "DECISION_ENGINE"
+DECISION_ENGINE_TREND = "STRATEGY_PLUGIN_V1"
 
 # Telegram command replies are isolated to the polling thread so background alerts
 # cannot accidentally inherit the manual-command bypass during USA GAP.
@@ -450,7 +452,6 @@ def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
     }
 
 
-from decision_engine import DECISION_ENGINE
 import requests
 import gspread
 from google.oauth2.service_account import Credentials
@@ -735,14 +736,14 @@ LIVE_CONFIG = {
     "_ENGINE_RESET_DATE": {},
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
-    "CURRENT_RESOLVED_MARKET_TYPE": "DECISION_ENGINE",
+    "CURRENT_RESOLVED_MARKET_TYPE": "STRATEGY_PLUGIN_V1",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "DECISION_ENGINE",
+    "RESOLVED_ENGINE": "STRATEGY_PLUGIN_V1",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -2789,7 +2790,7 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
 def sync_resolved_engine_display(market_mode: str = None) -> str:
     """Keep the visible strategy identifier aligned with the only active signal engine."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
-    engine = "DECISION_ENGINE" if mode in ("KOR", "USA") else "NONE"
+    engine = "STRATEGY_PLUGIN_V1" if mode in ("KOR", "USA") else "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine
     return engine
@@ -4225,7 +4226,7 @@ def run_kor_decision_engine_tick_serialized(df_lev, now_kst=None, allow_new_entr
 def kor_decision_engine_thread():
     """Run KOR Decision Engine only during Korean trading days and analysis hours."""
     log_to_file(
-        "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
+        "🇰🇷 [KOR STRATEGY PLUGIN] 실행 예약 시작 "
         "| 분석시간=한국 거래일 08:00~15:30 KST (주말·공휴일·장외 중단) "
         "| 데이터 이용 가능 시 매분 KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 분석 "
         "| 실제 주문은 /auto ON + KOR 10:30~15:20 KST + 거래소·리스크 게이트 통과 시에만 허용"
@@ -4243,7 +4244,7 @@ def kor_decision_engine_thread():
             if window_active != last_window_active:
                 status = "ACTIVE" if window_active else "SUSPENDED"
                 log_to_file(
-                    f"🇰🇷 [KOR DECISION ENGINE] {status} "
+                    f"🇰🇷 [KOR STRATEGY PLUGIN] {status} "
                     f"| 거래일·분석시간 기준 | 현재={now_kst:%Y-%m-%d %H:%M:%S} KST"
                 )
                 last_window_active = window_active
@@ -4280,7 +4281,7 @@ def kor_decision_engine_thread():
             time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
-                "KOR_DECISION_DATA_THREAD_ERROR",
+                "KOR_STRATEGY_PLUGIN_THREAD_ERROR",
                 f"⚠️ [KOR DECISION ENGINE] 평가 오류 "
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=60,
@@ -5891,9 +5892,9 @@ if __name__ == "__main__":
     # After restart, independently restore the last saved direction/structure
     # for every market enabled by the current KOR/USA selection. In AUTO +
     # dual-monitor mode this includes both markets; explicit KOR/USA remains
-    # single-market. Both markets rebuild their official direction from fresh
-    # completed bars through COMMON_PATTERN_ENGINE_V1.
-    # The notice is informational and never submits an order.
+    # single-market. Both markets publish only the registered strategy plug-in.
+    # With no trading_strategy.py, the official direction is WAIT; previous
+    # algorithm state is not restored as a current direction.
     _startup_direction_markets = {
         mode for mode in ("KOR", "USA")
         if _market_regime_mode_selected(mode)
@@ -5908,13 +5909,11 @@ if __name__ == "__main__":
         f"| pending={','.join(sorted(LIVE_CONFIG['_STARTUP_DIRECTION_NOTICE_PENDING'])) or '-'}"
     )
     log_to_file(
-        f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} | "
-        "OFFICIAL KOR DIRECTION=COMMON_PATTERN_ENGINE_V1 on KODEX 200 (069500) completed 1m bars. "
-        "OFFICIAL USA DIRECTION=USA_RAPID_FIRST_CONSENSUS_V1: confirmed SOXL 1m/2m/3m rapid move first, six-ETF weighted score and directional consensus fallback. "
-        "Confirmed SOXL 1m/2m/3m RAPID_MOVE overrides the ETF consensus fallback; 10m structure remains diagnostic context. "
-        "Each market uses one official direction for logs, Telegram, worksheet and order routing. "
-        "One /auto on/off switch authorizes the shared KIS order gate; both markets retain session, balance, pending-order, broker reconciliation, SELL-to-verified-flat-before-BUY, and risk protections. "
-        "KOR 15:15 KST EOD and USA overnight-position policy remain unchanged."
+        f"🧭 [MAIN SIGNAL SOURCE] STRATEGY_PLUGIN_V1 | "
+        "KOR/USA official direction is provided only by the optional trading_strategy.py module. "
+        "When no strategy module is registered, both markets remain WAIT and automatic entries are disabled. "
+        "Strategy modules return direction only; KIS collection, account/position reconciliation, AUTO, session, pending-order, SELL-to-verified-flat-before-BUY, exits, stops and risk gates remain owned by the execution runtime. "
+        "Manual Telegram commands and existing close/stop protections remain available under their existing safeguards."
     )
     _auto_startup_label = "OFF (재시작 시 항상 안전 기본값)"
     log_to_file(
@@ -5931,11 +5930,7 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
-    t_usa_30m_pattern_filter = threading.Thread(
-        target=usa_30m_pattern_filter_thread,
-        name="USA30MinutePatternFilter",
-        daemon=True,
-    )
+    # Legacy pattern-observer thread intentionally not started in plug-in-only mode.
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_tele.start()
@@ -5943,19 +5938,9 @@ if __name__ == "__main__":
     t_stop.start()
     t_decision_exit.start()
     t_usa_regime.start()
-    t_usa_30m_pattern_filter.start()
-    if USA_ADAPTIVE_WEIGHTS_ENABLED:
-        t_adaptive_weights = threading.Thread(
-            target=usa_adaptive_weight_thread,
-            name="USAAdaptiveWeightAI",
-            daemon=True,
-        )
-        t_adaptive_weights.start()
-    else:
-        log_to_file(
-            "⏸️ [USA ADAPTIVE WEIGHTS] Gemini 자동 문의 중단 "
-            "| 분석 모듈과 API 코드는 보존"
-        )
+    log_to_file(
+        "⏸️ [USA ADAPTIVE WEIGHTS] plug-in-only 모드 — 기존 가중치/점수 알고리즘 실행 중단"
+    )
     t_manual_guard.start()
     t_range_guard.start()
     # Announce the restored previous state only after all selected engines started.

@@ -89,11 +89,11 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "def _market_regime_notify_direction_change(",
             "\ndef _market_regime_publish_status(",
         )
-        self.assertIn('direction_source in {"PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"}', notifier)
-        self.assertIn('direction_source == "VERTEX_DETECTION_V3"', notifier)
+        self.assertIn("if direction_source == COMMON_PATTERN_ENGINE_ID:", notifier)
+        self.assertIn("return False", notifier)
         self.assertIn("return False", notifier)
 
-    def test_telegram_and_sheet_allow_common_pattern_direction_status(self):
+    def test_telegram_and_sheet_allow_single_strategy_plugin_direction_status(self):
         telegram_allow = _top_level_function(
             TELEGRAM, "_is_telegram_official_direction_status"
         )
@@ -101,16 +101,16 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             TELEGRAM, "_is_official_direction_sheet_row", {"re": re}
         )
         message = (
-            "🟢 [KOR] [DIRECTION] [COMMON_PATTERN_ENGINE_V1] 공식 방향: BULLISH\n"
+            "🟢 [KOR] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BULLISH\n"
             "• 매매 결정: KODEX 레버리지 BUY"
         )
         self.assertTrue(telegram_allow(message))
         self.assertTrue(sheet_allow(message))
         self.assertTrue(
-            telegram_allow("🔴 [USA] [DIRECTION] [USA_RAPID_FIRST_CONSENSUS_V1] 공식 방향: BEARISH")
+            telegram_allow("🔴 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BEARISH")
         )
         self.assertTrue(
-            sheet_allow("🟡 [USA] [DIRECTION] [USA_RAPID_FIRST_CONSENSUS_V1] 공식 방향: WAIT")
+            sheet_allow("🟡 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: WAIT")
         )
         self.assertFalse(
             telegram_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
@@ -138,17 +138,17 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("_sheet_direction_decision_value", exported)
 
 
-    def test_sheet_direction_algorithm_uses_market_specific_official_engine(self):
+    def test_sheet_direction_algorithm_uses_one_shared_plugin_identifier(self):
         classifier = _block(
             TELEGRAM,
             "    def _sheet_direction_algorithm_for_message(message):",
             "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
         )
-        self.assertIn('if _sheet_event_market_code == "USA":', classifier)
-        self.assertIn('return "PATTERN_DETECT_V1"', classifier)
-        self.assertIn('if _sheet_event_market_code == "KOR":', classifier)
-        self.assertIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
-        self.assertIn('return "PATTERN_DETECT_V1"', classifier)
+        self.assertIn("if is_buy_signal_row:", classifier)
+        self.assertIn("is_direction_row or is_market_timing_row", classifier)
+        self.assertIn('return "STRATEGY_PLUGIN_V1"', classifier)
+        self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
+        self.assertNotIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
         self.assertNotIn('return "VERTEX_DETECTION_V3"', classifier)
 
     def test_startup_restore_is_a_worksheet_direction_row_with_wait_trade_action(self):
@@ -156,20 +156,22 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("or is_start_direction_row", TELEGRAM)
         self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
-        for path in (
-            "server.py",
-            "decision_engine.py",
-            "forecast_engine.py",
-            "market_regime_runtime.py",
-            "market_regime_sheet_runtime.py",
-            "telegram_notification_runtime.py",
-            "common_pattern_engine.py",
-            "soxl_diagnostic_runtime.py",
-        ):
+        expected = {
+            "server.py": "12.22.02",
+            "market_regime_runtime.py": "12.22.02",
+            "telegram_notification_runtime.py": "12.22.02",
+            "market_regime_sheet_runtime.py": "12.22.02",
+            "decision_engine.py": "12.22.02",
+            "forecast_engine.py": "12.22.02",
+            "common_pattern_engine.py": "12.22.02",
+            "soxl_diagnostic_runtime.py": "12.22.02",
+            "strategy_plugin.py": "12.22.02",
+        }
+        for path, version in expected.items():
             source = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn('VERSION = "12.21.05"', source, path)
+            self.assertIn(f'VERSION = "{version}"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.21.05", server)
+        self.assertIn("# Version: 12.22.02", server)
 
 
 if __name__ == "__main__":

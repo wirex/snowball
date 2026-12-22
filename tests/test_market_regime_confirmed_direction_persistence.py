@@ -1,4 +1,4 @@
-"""Official USA SOXL pattern direction persistence and restart WAIT."""
+"""Official strategy plug-in direction persistence and restart WAIT."""
 import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -14,7 +14,7 @@ def safe_float(value, default=None):
         return default
 
 
-PATTERN_ID = "PATTERN_DETECT_V1"
+PATTERN_ID = "STRATEGY_PLUGIN_V1"
 
 
 class UsaScoreDirectionPersistenceTests(unittest.TestCase):
@@ -144,7 +144,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 self.assertNotIn("VERTEX", message)
                 self.assertNotIn("MARKET REGIME ABCD", message)
 
-    def test_pattern_confirmed_direction_persists_with_one_confirmed_sample(self):
+    def test_plugin_confirmed_direction_persists_with_one_confirmed_sample(self):
         result = self.usa_result("BEARISH")
         self.assertTrue(self.record("USA", result, self.now))
         saved = self.state["markets"]["USA"]
@@ -156,7 +156,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(result["usa_direction_confirmed"])
         self.assertEqual(result["usa_direction_confirmation_count"], 1)
 
-    def test_only_usa_pattern_engine_can_persist_as_official_direction(self):
+    def test_only_strategy_plugin_can_persist_as_official_direction(self):
         pattern = self.usa_result("BULLISH", source=PATTERN_ID)
         self.assertTrue(self.record("USA", pattern, self.now))
         self.assertEqual(
@@ -198,7 +198,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("PATTERN_DETECT_V1", self.messages[0])
+        self.assertIn("STRATEGY_PLUGIN_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -215,7 +215,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertIn("공식 방향 재계산 대기", self.messages[0])
-        self.assertIn("PATTERN_DETECT_V1", self.messages[0])
+        self.assertIn("STRATEGY_PLUGIN_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -228,7 +228,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("PATTERN_DETECT_V1", self.messages[0])
+        self.assertIn("STRATEGY_PLUGIN_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn("현재 방향: BULLISH", self.messages[0])
         self.assertNotIn("STR legacy result", self.messages[0])
