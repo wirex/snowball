@@ -1,4 +1,6 @@
-# Current production architecture — 12.22.05
+# Current production architecture — 12.22.06
+
+**12.22.06:** Restore file-only USA ETF reference diagnostics from existing KIS per-symbol SQLite snapshots. Display current price, previous regular close change, reference score/weight and freshness; this observer-only output cannot change official direction or orders.
 
 **12.22.05:** Replace the USA SOXL rebound/pivot-only trigger with `PIVOT_BREAKOUT_V2`. Use completed 3-minute candles to require HH+HL structure plus bullish BOS for BULLISH, or LH+LL structure plus bearish breakdown for BEARISH; both directions also require aligned completed 5-minute trend confirmation. A simple LL rebound or conflicting/incomplete confirmation remains WAIT. Add 50/30/20 structure/trend/momentum diagnostics while keeping structure as a hard gate. Preserve the single strategy plug-in authority, KIS execution ownership, AUTO/session gates, pending-order checks, stops, exits, and risk controls.
 
