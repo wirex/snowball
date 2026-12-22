@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.22.03
+# Version: 12.22.04
+# 12.22.04: Remove retired USA Vertex reversal settings and legacy alias migration; keep official SOXL pivot strategy and session handling.
 # 12.22.03: Add confirmed SOXL LL +0.7% rebound BULLISH trigger; preserve existing pivot breakout/drawdown rules.
 # 12.22.02: Add USA SOXL 3-minute pivot breakout strategy.
 # 12.22.01: Disable all legacy direction/entry strategies; use one optional strategy plug-in and preserve execution/risk infrastructure.
@@ -232,7 +233,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.22.03"
+VERSION = "12.22.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -666,11 +667,8 @@ LIVE_CONFIG = {
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
-    "VERTEX_REVERSAL_PERCENT": 0.18,  # Shared KOR/USA Vertex reversal setting
     "KOR_VERTEX_REVERSAL_PERCENT": 0.18,
     "KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15,
-    "USA_VERTEX_REVERSAL_PERCENT": 0.18,
-    "USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15,
     "KOR_VERTEX_BULLISH_ENABLED": True,
     "KOR_VERTEX_BEARISH_ENABLED": True,
     "USA_VERTEX_BULLISH_ENABLED": True,
@@ -1852,8 +1850,6 @@ def sync_sheet_settings():
         _vertex_numeric_settings = (
             ("KOR_VERTEX_REVERSAL_PERCENT", 0.18),
             ("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.15),
-            ("USA_VERTEX_REVERSAL_PERCENT", 0.18),
-            ("USA_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.15),
         )
         for _vertex_key, _vertex_default in _vertex_numeric_settings:
             _raw_vertex_value = row.get(_vertex_key)
@@ -1864,8 +1860,6 @@ def sync_sheet_settings():
                 if float(LIVE_CONFIG.get(_vertex_key, _vertex_default)) != float(_vertex_value):
                     LIVE_CONFIG[_vertex_key] = float(_vertex_value)
                     updated_keys.append(f"{_vertex_key}={_vertex_value:g}%")
-                if _vertex_key == "USA_VERTEX_REVERSAL_PERCENT":
-                    LIVE_CONFIG["VERTEX_REVERSAL_PERCENT"] = float(_vertex_value)
             else:
                 log_event_keepalive(
                     f"SETTING_INVALID_{_vertex_key}",
@@ -1873,32 +1867,6 @@ def sync_sheet_settings():
                     interval_sec=300,
                 )
 
-        if (
-            "USA_VERTEX_REVERSAL_PERCENT" not in row
-            and "VERTEX_REVERSAL_PERCENT" in row
-        ):
-            _raw_legacy_vertex_reversal = row.get("VERTEX_REVERSAL_PERCENT")
-            if _raw_legacy_vertex_reversal is not None and str(_raw_legacy_vertex_reversal).strip():
-                _legacy_vertex_reversal = parse_num(
-                    _raw_legacy_vertex_reversal, float("nan")
-                )
-                if math.isfinite(_legacy_vertex_reversal) and 0.05 <= _legacy_vertex_reversal <= 5.0:
-                    # The legacy default is not a user tuning override. Normalize it to
-                    # the shared KOR/USA reversal default; the live USA detector
-                    # always reads KOR_VERTEX_REVERSAL_PERCENT for parity.
-                    _migrated_usa_reversal = (
-                        0.18 if abs(_legacy_vertex_reversal - 0.30) < 1e-9
-                        else float(_legacy_vertex_reversal)
-                    )
-                    LIVE_CONFIG["VERTEX_REVERSAL_PERCENT"] = _migrated_usa_reversal
-                    LIVE_CONFIG["USA_VERTEX_REVERSAL_PERCENT"] = _migrated_usa_reversal
-                    updated_keys.append(f"USA_VERTEX_REVERSAL_PERCENT={_migrated_usa_reversal:g}% (legacy alias)")
-                else:
-                    log_event_keepalive(
-                        "SETTING_INVALID_VERTEX_REVERSAL_PERCENT",
-                        f"⚠️ [SETTING] VERTEX_REVERSAL_PERCENT 값 오류({_raw_legacy_vertex_reversal!r}) — 0.05~5.0 범위 필요, 마지막 정상값 유지",
-                        interval_sec=300,
-                    )
 
         # Each market's two VERTEX V3.1 side engines can be independently disabled.
         for _vertex_engine_key in (
