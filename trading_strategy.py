@@ -178,12 +178,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     bullish_level = reference_high * (1.0 + BULLISH_BREAKOUT_PCT) if reference_high else None
     bearish_level = reference_high * (1.0 - BEARISH_DRAWDOWN_PCT) if reference_high else None
     ll_rebound_level = float(latest_ll["low"]) * (1.0 + BULLISH_LL_REBOUND_PCT) if latest_ll else None
-    last_ll_signal_ts = float(state.get("last_ll_rebound_signal_pivot_timestamp") or 0.0)
-    ll_rebound_ready = bool(
-        latest_ll is not None
-        and float(latest_ll["timestamp"]) > last_ll_signal_ts
-        and close >= ll_rebound_level
-    )
+    ll_rebound_ready = bool(latest_ll is not None and close >= ll_rebound_level)
     candidate = "WAIT"
     reason = "기준 피봇 주변 — 방향 확인 대기"
     if ll_rebound_ready:
