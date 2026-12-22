@@ -81,6 +81,12 @@ def _confirmed_pivots(bars, field, is_high):
     return pivots
 
 
+
+def _latest_confirmed_pivot_high(bars):
+    """Compatibility helper used by focused pivot tests and diagnostics."""
+    pivots = _confirmed_pivots(bars, "high", True)
+    return pivots[-1] if pivots else None
+
 def _trend_signal(bars_5m):
     closes = [_num(row, "close") for row in bars_5m if isinstance(row, dict)]
     closes = [value for value in closes if value is not None and value > 0]
