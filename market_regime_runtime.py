@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.22.02"
+VERSION = "12.22.03"
 
 from datetime import datetime, timedelta, timezone
 from threading import RLock
