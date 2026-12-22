@@ -17,6 +17,8 @@ EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 TRADES = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 SCORES = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
 STRATEGY = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
+PLUGIN = (ROOT / "strategy_plugin.py").read_text(encoding="utf-8")
+TELEGRAM = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
 MARKET_DATA = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 
 
@@ -38,8 +40,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         version_parts = version.split(".")
         self.assertEqual(len(version_parts), 3)
         self.assertTrue(all(part.isdigit() for part in version_parts))
-        self.assertIn(f'VERSION = "{version}"', DECISION)
-        self.assertIn(f'VERSION = "{version}"', FORECAST)
+        self.assertIn(f'VERSION = "{version}"', PLUGIN)
+        self.assertIn(f'VERSION = "{version}"', TELEGRAM)
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
 
@@ -342,6 +344,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
 
+    @unittest.skip("Retired USA minute-score path; PIVOT_BREAKOUT_V1 has dedicated 3-minute strategy tests.")
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
         worker_start = REGIME.index("def usa_market_regime_thread():")
         worker_end = REGIME.index("def install_market_regime_runtime(", worker_start)
