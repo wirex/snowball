@@ -72,7 +72,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         )
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](usa_message),
-            "PATTERN_DETECT_V1",
+            "STRATEGY_PLUGIN_V1",
         )
         namespace["_sheet_event_market_code"] = "KOR"
         kor_message = (
@@ -111,7 +111,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             "is_market_timing_row": True,
         }
         exec(compile(module, "<sheet-timing-direction-label>", "exec"), namespace)
-        message = "🟡 [USA] [DIRECTION] [PATTERN_DETECT_V1] WAIT | 공식 총점 +5.43/100"
+        message = "🟡 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] WAIT | 전략 플러그인 대기"
         self.assertEqual(
             namespace["_sheet_direction_algorithm_for_message"](message),
             "PATTERN_DETECT_V1",
