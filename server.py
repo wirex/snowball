@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.22.01
+# Version: 12.22.02
+# 12.22.02: Add USA SOXL 3-minute pivot breakout strategy.
 # 12.22.01: Disable all legacy direction/entry strategies; use one optional strategy plug-in and preserve execution/risk infrastructure.
 # 12.20.01: Confirm opposite USA ETF consensus on two consecutive SOXL completed minutes; retain rapid-first reversal exception.
 # 12.21.01: Add file-only five-minute ETF universe snapshots for KOR and USA.
@@ -230,7 +231,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.22.01"
+VERSION = "12.22.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
