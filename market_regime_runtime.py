@@ -641,6 +641,20 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         "restart_display_at": now_kst.isoformat(timespec="seconds"),
         "restart_display_source_key": str(result.get("data_key") or result.get("bar_key") or ""),
     })
+    # Keep the strategy's direction latch in the same durable market state
+    # used for startup recovery. This is display/strategy continuity only;
+    # entry permission remains controlled by the strategy's signal_event.
+    plugin_state = market.get("strategy_plugin_state")
+    plugin_state = dict(plugin_state) if isinstance(plugin_state, dict) else {}
+    plugin_state["last_accepted_direction"] = direction
+    plugin_state["last_signal_timestamp"] = _safe_float(
+        result.get("latest_1m_timestamp"), now_kst.timestamp()
+    )
+    plugin_state["last_signal_pattern"] = str(
+        result.get("selected_pattern") or "STRATEGY_PLUGIN_V1"
+    )
+    market["strategy_plugin_state"] = plugin_state
+
     result["usa_direction_confirmed"] = mode == "USA"
     result["usa_direction_confirmation_count"] = (
         1 if direction_source == COMMON_PATTERN_ENGINE_ID
@@ -5444,6 +5458,19 @@ def _market_regime_common_pattern_snapshot(
     fresh_1m = _fresh_completed(bars_1m, 60.0)
     fresh_5m = _fresh_completed(bars_5m, 300.0) if isinstance(bars_5m, list) else None
     prior_state = market_state.get("strategy_plugin_state")
+    prior_state = dict(prior_state) if isinstance(prior_state, dict) else {}
+    # The publisher also records every confirmed official direction in the
+    # market snapshot. Use it to repair a missing plug-in latch, but only when
+    # it belongs to this official strategy and this market/session state.
+    saved_direction = str(market_state.get("last_confirmed_direction") or "").upper().strip()
+    saved_source = str(market_state.get("last_confirmed_direction_source") or "").upper().strip()
+    if (
+        saved_source == COMMON_PATTERN_ENGINE_ID
+        and saved_direction in {"BULLISH", "BEARISH"}
+        and prior_state.get("last_accepted_direction") not in {"BULLISH", "BEARISH"}
+    ):
+        prior_state["last_accepted_direction"] = saved_direction
+        market_state["strategy_plugin_state"] = dict(prior_state)
     kor_windows = {}
     if mode == "KOR":
         try:
