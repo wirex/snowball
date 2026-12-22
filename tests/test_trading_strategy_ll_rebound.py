@@ -9,9 +9,9 @@ class TestSoxlLlReboundBullish(unittest.TestCase):
         # is lower than the first (8.0); the final close is >0.7% above 7.5.
         candles = [
             (10.0, 9.0, 9.5),
-            (10.0, 8.0, 8.5),
+            (10.0, 8.5, 9.0),
             (10.0, 9.0, 9.5),
-            (11.0, 9.5, 10.0),
+            (11.0, 8.0, 8.5),
             (12.0, 10.0, 11.0),
             (11.0, 8.5, 9.0),
             (10.0, 7.5, 8.0),
