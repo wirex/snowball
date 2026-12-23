@@ -48,7 +48,8 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIn("비KIS 데이터 거부", result["errors"]["QQQ"])
 
 
-    def test_usa_quote_age_does_not_gate_a_completed_kis_signal(self):
+
+    def test_stale_core_quote_age_blocks_direction_even_when_other_etfs_are_valid(self):
         from forecast_engine import score_usa_decision
 
         now_ts = 1_800_000_000.0
@@ -74,17 +75,14 @@ class MarketRegimeStrategyTests(unittest.TestCase):
             key: ready_factor()
             for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
         }
-        snapshot["SOXX"] = ready_factor(age_sec=9180.0)
+        snapshot["SOXX"] = ready_factor(age_sec=240.0)
 
         result = score_usa_decision(snapshot, now_ts=now_ts)
 
-        self.assertEqual(result["status"], "READY")
-        self.assertIsNotNone(result["score"])
-        self.assertIsNotNone(result["component_scores"]["QQQ"])
-        self.assertIsNotNone(result["component_scores"]["SOXX"])
-        self.assertNotIn("freshness_state", result["factor_rows"]["SOXX"])
-        self.assertNotIn("age_sec", result["factor_rows"]["SOXX"])
-        self.assertNotIn("오래된 분봉", result["reason"])
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["component_scores"]["SOXX"])
+        self.assertFalse(result["factor_rows"]["SOXX"]["freshness_ok"])
+        self.assertIn("SOXX", result["core_etf_missing"])
 
     def test_kor_and_usa_flash_crash_latches_survive_session_date_rollover(self):
         import market_regime_runtime as runtime
