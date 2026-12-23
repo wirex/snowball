@@ -1,8 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.03"
-# 12.23.03: Explain the flat-ETF EMA-only exception and fail-closed ETF data rule in the shared official status message.
+VERSION = "12.23.04"
+# 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
 # 12.22.13: Publish WAIT (not prior-side BUY) while an opposite pre-BOS 3m structure candidate awaits completed 1m follow-through.
@@ -74,8 +74,14 @@ from market_regime_abcd import (
     format_market_regime_abcd,
 )
 
+from multi_timeframe_trend_observer import (
+    evaluate_multi_timeframe_trend,
+    format_multi_timeframe_trend,
+)
+
 MARKET_REGIME_ABCD_STATE = {"KOR": {}, "USA": {}}
 MARKET_REGIME_ABCD_LOG_KEYS = {"KOR": "", "USA": ""}
+USA_MULTI_TIMEFRAME_TREND_OBSERVER_STATE = {"last_log_bucket": None}
 
 def _safe_float(value, default=0.0):
     """Convert optional numeric input safely for an isolated runtime namespace."""
@@ -11442,6 +11448,54 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 interval_sec=300,
             )
 
+    # Read-only 15m/30m context: isolated from the official signal,
+    # Telegram/worksheet publication, and all order routes.
+    observer_state = globals().get("USA_MULTI_TIMEFRAME_TREND_OBSERVER_STATE")
+    if not isinstance(observer_state, dict):
+        observer_state = {"last_log_bucket": None}
+        globals()["USA_MULTI_TIMEFRAME_TREND_OBSERVER_STATE"] = observer_state
+    observer_bucket = int(now_kst.timestamp() // 900.0)
+    if observer_state.get("last_log_bucket") != observer_bucket:
+        try:
+            observer_bar_reader = globals().get("_symbol_market_db_get_bars")
+            observer_bars_1m = (
+                observer_bar_reader(
+                    "SOXL", 1, max_bars=1800,
+                    now_ts=now_kst.timestamp(), cycle_key=None,
+                )
+                if callable(observer_bar_reader) else []
+            )
+            observer_result = evaluate_multi_timeframe_trend(
+                observer_bars_1m,
+                now_ts=now_kst.timestamp(),
+            )
+            observer_message = format_multi_timeframe_trend(
+                observer_result,
+                now_ts=now_kst.timestamp(),
+            )
+            observer_logger = globals().get("log_event_keepalive")
+            if callable(observer_logger):
+                observer_logger(
+                    "USA_MULTI_TIMEFRAME_TREND_OBSERVER",
+                    observer_message,
+                    interval_sec=1,
+                )
+            else:
+                file_logger = globals().get("log_to_file")
+                if callable(file_logger):
+                    file_logger(observer_message)
+            observer_state["last_log_bucket"] = observer_bucket
+        except Exception as observer_exc:
+            observer_error_logger = globals().get("log_event_keepalive")
+            if callable(observer_error_logger):
+                observer_error_logger(
+                    "USA_MULTI_TIMEFRAME_TREND_OBSERVER_ERROR",
+                    "⚠️ [30M/15M TREND OBSERVER] 관찰 계산 실패 — 공식 방향·주문 영향 없음 "
+                    f"| {type(observer_exc).__name__}: {str(observer_exc)[:140]}",
+                    interval_sec=900,
+                )
+            observer_state["last_log_bucket"] = observer_bucket
+
     soxl_reference_price = None
     for bar in reversed(common_bars_1m):
         if not isinstance(bar, dict):
@@ -12313,6 +12367,12 @@ def install_market_regime_runtime(namespace):
     namespace.setdefault("COMMON_PATTERN_ENGINE_VERSION", COMMON_PATTERN_ENGINE_VERSION)
     namespace.setdefault("COMMON_PATTERN_PROCESS_START_TS", COMMON_PATTERN_PROCESS_START_TS)
     namespace.setdefault("SOXL_DIAGNOSTIC_VERSION", SOXL_DIAGNOSTIC_VERSION)
+    namespace.setdefault("evaluate_multi_timeframe_trend", evaluate_multi_timeframe_trend)
+    namespace.setdefault("format_multi_timeframe_trend", format_multi_timeframe_trend)
+    namespace.setdefault(
+        "USA_MULTI_TIMEFRAME_TREND_OBSERVER_STATE",
+        {"last_log_bucket": None},
+    )
     namespace.setdefault("observe_soxl_diagnostic", observe_soxl_diagnostic)
     namespace.setdefault("evaluate_common_pattern", evaluate_common_pattern)
     namespace.setdefault("strategy_is_registered", strategy_is_registered)
