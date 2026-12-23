@@ -1,3 +1,7 @@
+**12.23.22:** USA official direction now uses two-stage confirmation: completed SOXL 3-minute EMA12/EMA26 proposes BULLISH/BEARISH, then the weighted ETF-universe direction must match. A mismatch or a READY ETF result without a directional score produces WAIT; missing or stale ETF confirmation data produces DATA_WAIT. Logs record the EMA proposal, ETF confirmation, and final agreement. KOR logic, scheduled Gemini news, orders, AUTO, sessions, positions, and risk safeguards remain unchanged.
+
+# Current production architecture — 12.23.22
+
 **12.23.21:** Simplify manual `/ai` to a short Gemini-only SOXX direction prompt. It no longer reads KIS snapshots or prices and does not use web/news search. Gemini must return exactly BULLISH, BEARISH, or NEUTRAL; insufficient current-day information means NEUTRAL.
 
 **12.23.19:** Fix the manual Telegram `/ai` Gemini retry path by exporting retry helper functions and their timezone/date parsing dependencies into the rebound server namespace. Keep the no-search SOXX KIS snapshot analysis, bounded 503/network retries, `Retry-After` handling, and sanitized provider diagnostics.
