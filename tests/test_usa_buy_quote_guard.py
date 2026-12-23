@@ -62,6 +62,12 @@ class USABuyQuoteGuardTests(unittest.TestCase):
         self.assertIn("max_age_sec=12.0", source)
         self.assertIn("websocket-client", source)
 
+    def test_daytime_worker_helpers_are_exported_to_shared_server_namespace(self):
+        installer = _function(TRANSPORT, "install_kis_transport_runtime")
+        self.assertIn('"_usa_daytime_quote_stream_active"', installer)
+        self.assertIn('"_usa_daytime_quote_stream_loop"', installer)
+        self.assertIn('"start_usa_daytime_quote_stream"', installer)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -167,7 +167,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertNotIn("_is_startup_direction_sheet_row", self.server)
 
     def test_system_version_banner_records_selected_market(self):
-        message = "🚀 [SYSTEM] [MARKET=USA] Starting SnowBall Engine Control System (12.23.06)..."
+        message = "🚀 [SYSTEM] [MARKET=USA] Starting SnowBall Engine Control System (12.23.07)..."
         self.assertTrue(self.is_system_version_row(message))
         self.assertIn("_sheet_explicit_market_match", self.sheet_logger)
         self.assertIn("MARKET", self.sheet_logger)

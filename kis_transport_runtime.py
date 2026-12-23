@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.23.06"
+VERSION = "12.23.07"
 
 from server_runtime_binding import bind_server_function
 
@@ -1461,6 +1461,8 @@ def install_kis_transport_runtime(namespace):
         "fetch_usa_bid_ask",
         "parse_usa_daytime_ws_quote",
         "get_usa_daytime_bid_ask",
+        "_usa_daytime_quote_stream_active",
+        "_usa_daytime_quote_stream_loop",
         "start_usa_daytime_quote_stream",
         "_format_usa_gap_data_context",
         "_usa_exchange_for_ticker",
