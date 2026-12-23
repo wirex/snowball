@@ -369,13 +369,13 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
                 ),
             )
 
+    _market_close_state = (LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(mode) or {}
+    _market_close_active = bool(_market_close_state.get("active"))
     if not is_manual and not is_market_close:
         check(
             "MARKET_CLOSE_IN_PROGRESS",
-            not bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)),
-            "장마감 청산 진행 중"
-            if LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)
-            else "clear",
+            not _market_close_active,
+            f"{mode} 장마감 청산 진행 중" if _market_close_active else "clear",
         )
 
     # execute_order()가 이미 ORDER_LOCK을 보유한 경우에는 재검사하지 않는다.
@@ -461,13 +461,13 @@ def preflight_trade(
         f"running={IS_ENGINE_RUNNING}",
     )
 
+    _market_close_state = (LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(mode) or {}
+    _market_close_active = bool(_market_close_state.get("active"))
     if not is_manual and not is_market_close:
         check(
             "MARKET_CLOSE_IN_PROGRESS",
-            not bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)),
-            "장마감 청산 진행 중"
-            if LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)
-            else "clear",
+            not _market_close_active,
+            f"{mode} 장마감 청산 진행 중" if _market_close_active else "clear",
         )
 
     if not is_manual and df is not None:
