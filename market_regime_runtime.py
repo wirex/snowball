@@ -5125,18 +5125,28 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         and direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
         and result.get("signal_event")
     )
+    soxx_rapid_primary_event = bool(
+        mode == "USA"
+        and direction_algorithm == "USA_SOXX_RAPID_SHOCK_V1"
+        and result.get("signal_event")
+    )
     event_driven_direction = bool(
         str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
         or direction_algorithm in {
             COMMON_PATTERN_ENGINE_ID,
             "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            "USA_SOXX_RAPID_SHOCK_V1",
         }
     )
-    # EMA's own completed-3m alignment/slope check is its confirmation event.
-    # Do not route it through the retired Vertex two-sample structure gate.
+    # Both accepted EMA confirmation and the higher-priority SOXX shock override
+    # are immediate events; neither enters the retired Vertex two-sample gate.
     structure_immediate = bool(
         event_driven_direction
-        and (result.get("structure_confirmed") or ema_primary_event)
+        and (
+            result.get("structure_confirmed")
+            or ema_primary_event
+            or soxx_rapid_primary_event
+        )
     )
 
     if (
