@@ -14,8 +14,8 @@ from zoneinfo import ZoneInfo
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.23.15"
-SEMICONDUCTOR_NEWS_KST_HOURS = (10, 17, 22)
+VERSION = "12.23.16"
+SEMICONDUCTOR_NEWS_KST_HOURS = (5, 8, 11, 14, 17, 20, 23, 2)
 SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
 SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
 _SEMICONDUCTOR_NEWS_RUN_LOCK = threading.Lock()
@@ -314,7 +314,7 @@ def _semiconductor_news_run_slot(scheduled_at):
 
 
 def semiconductor_news_gemini_thread():
-    """Ask Gemini to search semiconductor news at 10:00, 17:00, and 22:00 KST daily."""
+    """Ask Gemini to search semiconductor news every three hours from 05:00 KST daily."""
     schedule = ", ".join(f"{hour:02d}:00" for hour in SEMICONDUCTOR_NEWS_KST_HOURS)
     _semiconductor_news_log(
         f"🧠 [SOXX NEWS GEMINI] 스케줄 시작 | 매일 KST {schedule} "
