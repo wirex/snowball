@@ -225,6 +225,7 @@ def handle_telegram_command(text, chat_id):
             f"🤖 SnowBall 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
+            "• /ai : 오늘 반도체 최신 뉴스를 Gemini가 직접 검색해 SOXX 영향을 BULLISH/BEARISH/NEUTRAL 한 단어로 판정\n"
             "• /status 또는 /st : 시스템 상태 조회\n"
             "• /balance 또는 /bal : AUTO OFF에서도 KIS 잔고 읽기 전용 조회 (주문 없음)\n"
             "• /sync, /sy, /sheet : Google Sheet 설정 동기화\n"
