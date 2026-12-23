@@ -26,7 +26,7 @@ class StrategyPluginAuthorityTests(unittest.TestCase):
         self.assertEqual(VERSION, "12.23.21")
         self.assertEqual(ENGINE_ID, "STRATEGY_PLUGIN_V1")
         self.assertIn('VERSION = "12.23.21"', server)
-        self.assertIn("# Version: 12.23.20", server)
+        self.assertIn("# Version: 12.23.21", server)
         self.assertIn("from strategy_plugin import", runtime)
         self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", runtime)
 
