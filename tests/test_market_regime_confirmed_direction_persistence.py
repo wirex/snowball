@@ -300,6 +300,47 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertNotIn("usa_vertex_coordinator_state", rolled)
         self.assertNotIn("last_vertex_entry_alert_direction", rolled)
 
+    def test_startup_telegram_and_sheet_delivery_retry_independently(self):
+        delivery = {"telegram_ok": False, "sheet_ok": True}
+        telegram_attempts = []
+        sheet_attempts = []
+
+        def send_telegram(message, **_kwargs):
+            telegram_attempts.append(message)
+            return delivery["telegram_ok"]
+
+        def write_sheet(*_args, **kwargs):
+            sheet_attempts.append(True)
+            callback = kwargs.get("on_complete")
+            if callable(callback):
+                callback(delivery["sheet_ok"])
+            return True
+
+        self.namespace["send_telegram_message"] = send_telegram
+        self.namespace["log_to_sheet_col"] = write_sheet
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_direction_source": PATTERN_ID,
+            "last_confirmed_status": "READY",
+        }
+
+        # Telegram failure must not block the independent TRADING sheet write.
+        self.assertFalse(self.startup_notice("USA", None, self.now))
+        self.assertEqual(len(telegram_attempts), 1)
+        self.assertEqual(len(sheet_attempts), 1)
+        self.assertNotIn("USA", self.namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_TELEGRAM_SENT"])
+        self.assertIn("USA", self.namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_SHEET_SENT"])
+        self.assertIn("USA", self.namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"])
+
+        # Retry only Telegram; the already-completed sheet write must not duplicate.
+        delivery["telegram_ok"] = True
+        self.assertTrue(self.startup_notice("USA", None, self.now))
+        self.assertEqual(len(telegram_attempts), 2)
+        self.assertEqual(len(sheet_attempts), 1)
+        self.assertIn("USA", self.namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_TELEGRAM_SENT"])
+        self.assertEqual(self.namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"], set())
+        self.assertTrue(any("재시작 방향 안내 전송 완료" in item for item in self.logs))
+
     def test_startup_never_restores_a_saved_str_full_status_message(self):
         saved_message = "STR V1.1 BULLISH saved status"
         self.state["last_status_messages"] = {
