@@ -109,13 +109,13 @@ def _market_regime_usa_etf_quote_age(row, now_ts):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# Six-factor scoring is reference context only for USA and embedded context for KOR.
+# USA six-factor scoring confirms the EMA proposal except when SOXX rapid shock takes top priority.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
 # KOR and USA official directions use COMMON_PATTERN_ENGINE_V1 on completed 1m bars.
 # KOR profile input: KODEX 200 (069500); USA profile input: SOXL plus derived/completed 5m context.
-# The six-ETF score is reference-only; existing order, account, session and risk guards remain authoritative.
+# The six-ETF score confirms normal USA EMA direction; SOXX rapid shock bypasses confirmation only, never execution safety.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -3909,21 +3909,55 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             scores = reference.get("component_scores") if isinstance(reference.get("component_scores"), dict) else {}
         if not weights:
             weights = reference.get("factor_weights") if isinstance(reference.get("factor_weights"), dict) else {}
-        lines = [
-            f"📊 [USA ETF UNIVERSE] [DIRECTION CONFIRMATION] {now_kst:%Y-%m-%d %H:%M:%S} KST | 최종방향={direction} | ETF 확인상태={status}",
-            "• EMA 방향과 ETF 유니버스 방향이 일치할 때만 최종 방향을 확정합니다. 불일치·데이터 대기는 WAIT입니다.",
-        ]
+        common_diagnostics = (
+            common.get("diagnostics")
+            if isinstance(common.get("diagnostics"), dict) else {}
+        )
+        rapid_active = bool(common_diagnostics.get("soxx_rapid_override"))
+        rapid_direction = str(
+            common_diagnostics.get("soxx_rapid_direction") or "WAIT"
+        ).upper()
+        rapid_move_pct = _safe_float(
+            common_diagnostics.get("soxx_rapid_move_pct"), None
+        )
+        rapid_move_text = (
+            f"{rapid_move_pct:+.2f}%" if rapid_move_pct is not None else "N/A"
+        )
+        if rapid_active:
+            confirmation_header = (
+                f"📊 [USA ETF UNIVERSE] [SOXX RAPID OVERRIDE] "
+                f"{now_kst:%Y-%m-%d %H:%M:%S} KST | 최종방향={direction} "
+                f"| SOXX={rapid_direction}({rapid_move_text})"
+            )
+            confirmation_reason = (
+                "• SOXX 급변 예외가 최우선 적용되어 EMA 방향과 ETF 합의 확인을 우회했습니다. "
+                "일반 방향 경로는 EMA·ETF 동일 방향 확인을 유지합니다."
+            )
+        else:
+            confirmation_header = (
+                f"📊 [USA ETF UNIVERSE] [DIRECTION CONFIRMATION] "
+                f"{now_kst:%Y-%m-%d %H:%M:%S} KST | 최종방향={direction} "
+                f"| ETF 확인상태={status}"
+            )
+            confirmation_reason = (
+                "• SOXX 급변 예외가 없으면 EMA 방향과 ETF 유니버스 방향이 일치할 때만 "
+                "최종 방향을 확정합니다. 불일치·데이터 대기는 WAIT입니다."
+            )
+        lines = [confirmation_header, confirmation_reason]
         lines.extend(
             "  - " + _row_text(key, rows.get(key), scores, weights, us_names)
             for key in keys
         )
-        soxl_price = _safe_float(common.get("current_price"), None)
-        if soxl_price is None:
-            soxl_price = _safe_float(result.get("soxl_reference_price"), None)
-        soxl_text = f"USD {soxl_price:,.2f}" if soxl_price is not None else "N/A"
+        reference_price = _safe_float(common.get("current_price"), None)
+        if reference_price is None:
+            reference_price = _safe_float(result.get("soxl_reference_price"), None)
+        reference_price_text = (
+            f"USD {reference_price:,.2f}" if reference_price is not None else "N/A"
+        )
+        reference_symbol = str(common.get("symbol") or "SOXL").upper()
         lines.append(
-            f"• 매매 ETF 매핑: SOXL(상승 방향 BUY, 기준 시세={soxl_text}) "
-            "| SOXS(하락 방향 BUY, 이 진단의 별도 시세 입력 없음)"
+            f"• 방향 기준 종목={reference_symbol} | 기준 시세={reference_price_text} "
+            "| 최종 매매 매핑: BULLISH=SOXL BUY / BEARISH=SOXS BUY"
         )
         return "\n".join(lines)
 
