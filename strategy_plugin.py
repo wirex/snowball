@@ -14,7 +14,7 @@ import importlib
 import math
 from copy import deepcopy
 
-VERSION = "12.23.01"
+VERSION = "12.23.02"
 ENGINE_ID = "STRATEGY_PLUGIN_V1"
 STRATEGY_MODULE = "trading_strategy"
 _ALLOWED_DIRECTIONS = {"BULLISH", "BEARISH", "WAIT"}
@@ -191,3 +191,5 @@ def _reset_strategy_plugin_for_tests():
     _MODULE_CACHE = None
     _MODULE_CACHE_LOADED = False
     _MODULE_LOAD_ERROR = ""
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
