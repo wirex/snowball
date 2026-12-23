@@ -234,6 +234,12 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                     "trend_slow_ema_slope_pct": -0.08,
                     "trend_confirmation_bars": 2,
                     "completed_5m_bars": 40,
+                    "etf_score": 12.50,
+                    "etf_score_delta": 0.0,
+                    "etf_score_direction": "BULLISH",
+                    "etf_change_direction": "FLAT",
+                    "etf_confirmation_direction": "EMA_ONLY",
+                    "etf_confirmation_reason": "ETF 직전 대비 0.00점 보합 — ETF 필터 생략, EMA 방향 단독 적용",
                 },
             },
         }
@@ -243,6 +249,12 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("EMA12=42.7000", message)
         self.assertIn("EMA26=42.8000", message)
         self.assertIn("EMA26 기울기=-0.08%", message)
+        self.assertIn("변화추세=FLAT", message)
+        self.assertIn("최종확인=EMA_ONLY", message)
+        self.assertIn("• 공식 방향 기준: 완료 5분봉 EMA12/26이 기본 방향을 결정합니다.", message)
+        self.assertIn("• ETF 확인 조건: ETF 6종 합산점수 방향이 EMA 방향과 일치하고, 최근 5분 점수 변화 3개 중 2개 이상이 같은 방향일 때 확인 통과합니다.", message)
+        self.assertIn("• ETF 보합 예외: 유효한 ETF 점수의 직전 대비 변화가 0.00점이면 ETF 확인 필터를 생략하고 EMA12/26 방향만 적용합니다.", message)
+        self.assertIn("• ETF 데이터 예외: ETF 점수가 미완성·누락·지연된 경우에는 ETF 필터를 우회하지 않고 WAIT 합니다.", message)
         self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
         self.assertNotIn("완료 5분봉 가격 대기", message)
         self.assertNotIn("NO_STRATEGY_REGISTERED", message)

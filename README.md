@@ -1,4 +1,6 @@
-# Current production architecture — 12.23.02
+# Current production architecture — 12.23.03
+
+**12.23.03:** Correct the official USA direction explanation: completed 5-minute EMA12/EMA26 is the base direction; non-flat ETF confirmation requires the six-ETF score direction to agree with EMA and at least two of the latest three five-minute score changes to point the same way. When a valid ETF score change is 0.00 (FLAT), the ETF filter is bypassed and EMA alone decides. Incomplete, missing or stale ETF data still fails closed to WAIT. This release corrects status wording and documentation only; calculation, direction, entry and order logic are unchanged.
 
 **12.23.02:** USA official direction remains based on completed 5-minute EMA12/EMA26, but now requires confirmation from the unchanged six-ETF weighted score. The six-ETF direction must meet its existing ±10 score / 60% agreement rules, and at least two of the latest three five-minute score changes must point the same way. EMA and ETF directions must agree; otherwise the official signal is WAIT. When the valid ETF weighted-score change rounds to 0.00 (FLAT), the ETF confirmation filter is bypassed and EMA alone decides. Missing or stale ETF data still fails closed to WAIT. ETF constituents, weights, score formulas, KOR logic, broker execution, sessions, AUTO and risk controls are unchanged.
 

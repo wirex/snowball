@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.23.02"
+VERSION = "12.23.03"
 # USA inputs are prioritized QQQ, SOXX, VIXY, then supporting ETFs.
 # KOR continues to use its separate domestic direction engine.
 

@@ -1,8 +1,8 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.02"
-# 12.23.02: Confirm EMA12/26 direction with the unchanged six-ETF score direction and 2-of-3 recent five-minute score changes.
+VERSION = "12.23.03"
+# 12.23.03: Explain the flat-ETF EMA-only exception and fail-closed ETF data rule in the shared official status message.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
 # 12.22.13: Publish WAIT (not prior-side BUY) while an opposite pre-BOS 3m structure candidate awaits completed 1m follow-through.
@@ -1580,7 +1580,10 @@ def _market_regime_status_message(
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
             *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
             *([
-                "• 공식 방향 기준: 완료 5분봉 EMA12/26과 ETF 6종 합산점수 방향·최근 변화 추세가 일치할 때만 확정"
+                "• 공식 방향 기준: 완료 5분봉 EMA12/26이 기본 방향을 결정합니다.",
+                "• ETF 확인 조건: ETF 6종 합산점수 방향이 EMA 방향과 일치하고, 최근 5분 점수 변화 3개 중 2개 이상이 같은 방향일 때 확인 통과합니다.",
+                "• ETF 보합 예외: 유효한 ETF 점수의 직전 대비 변화가 0.00점이면 ETF 확인 필터를 생략하고 EMA12/26 방향만 적용합니다.",
+                "• ETF 데이터 예외: ETF 점수가 미완성·누락·지연된 경우에는 ETF 필터를 우회하지 않고 WAIT 합니다."
             ] if mode == "USA" else [
                 f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
