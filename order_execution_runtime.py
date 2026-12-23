@@ -1994,6 +1994,165 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                     order_no, order_orgno = _extract_order_number(res)
                     verify = verify_order_fill(ticker,side,mode,qty,order_no=order_no,pre_snapshot=pre_snapshot)
 
+                    # AUTO SELL orders must never be left working while a second SELL is
+                    # submitted. If the first verification is pending/partial, cancel the
+                    # unfilled remainder, then re-read the same KIS order before repricing.
+                    _sell_verify_status = str((verify or {}).get("status") or "PENDING").upper()
+                    if (
+                        side == "SELL"
+                        and not is_manual
+                        and not is_market_close
+                        and not is_range_guard
+                        and order_no
+                        and _sell_verify_status in ("PENDING", "PARTIAL")
+                    ):
+                        _initial_sell_verify = dict(verify or {})
+                        try:
+                            _sell_cancel_ack = bool(
+                                cancel_working_order(
+                                    ticker, mode, order_no, order_orgno
+                                )
+                            )
+                        except Exception as _sell_cancel_error:
+                            _sell_cancel_ack = False
+                            log_to_file(
+                                f"⚠️ [SELL CANCEL] {mode} {ticker} 취소 요청 예외 "
+                                f"| ODNO={order_no} | {_sell_cancel_error}"
+                            )
+
+                        _cancel_verify_deadline = time.time() + max(
+                            2.0,
+                            float(
+                                LIVE_CONFIG.get(
+                                    "ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC", 5.0
+                                )
+                                or 5.0
+                            ),
+                        )
+                        _cancel_verified_order = None
+                        while time.time() < _cancel_verify_deadline:
+                            _cancel_query = _query_order_fill(
+                                ticker, "SELL", mode, order_no, qty
+                            )
+                            _cancel_query_source = str(
+                                (_cancel_query or {}).get("source") or ""
+                            )
+                            _cancel_query_status = str(
+                                (_cancel_query or {}).get("status") or "UNKNOWN"
+                            ).upper()
+                            if (
+                                _cancel_query_source.startswith("KIS_CCLD:")
+                                and _cancel_query_status in ("FILLED", "PARTIAL", "NO_FILL")
+                            ):
+                                _cancel_verified_order = dict(_cancel_query)
+                                break
+                            time.sleep(
+                                max(
+                                    0.3,
+                                    float(
+                                        LIVE_CONFIG.get(
+                                            "ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC", 0.75
+                                        )
+                                        or 0.75
+                                    ),
+                                )
+                            )
+
+                        if _cancel_verified_order is not None:
+                            _after_cancel_filled = float(
+                                _cancel_verified_order.get("filled_qty", 0) or 0
+                            )
+                            _before_cancel_filled = float(
+                                _initial_sell_verify.get("filled_qty", 0) or 0
+                            )
+                            # Fill totals cannot move backwards. Keep the greater
+                            # confirmed cumulative amount if KIS returns a stale row.
+                            if _before_cancel_filled > _after_cancel_filled:
+                                _cancel_verified_order = dict(_initial_sell_verify)
+                                _cancel_verified_order["filled_qty"] = _before_cancel_filled
+
+                            _after_cancel_status = str(
+                                _cancel_verified_order.get("status") or "UNKNOWN"
+                            ).upper()
+                            if _after_cancel_status == "FILLED":
+                                verify = _cancel_verified_order
+                                verify["cancel_confirmed"] = True
+                            elif _sell_cancel_ack:
+                                if _after_cancel_status == "NO_FILL":
+                                    verify = {
+                                        "status": "CANCELLED",
+                                        "filled_qty": 0.0,
+                                        "avg_fill_price": 0.0,
+                                        "order_no": order_no,
+                                        "source": _cancel_verified_order.get("source", ""),
+                                        "cancel_confirmed": True,
+                                    }
+                                else:
+                                    verify = _cancel_verified_order
+                                    verify["status"] = "PARTIAL"
+                                    verify["cancel_confirmed"] = True
+                            elif _after_cancel_status == "PARTIAL":
+                                # Some shares are confirmed sold, but the remainder may
+                                # still be live: record the confirmed fill and block retry.
+                                verify = _cancel_verified_order
+                                verify["status"] = "PARTIAL"
+                                verify["cancel_confirmed"] = False
+                                verify["pending_cancel_uncertain"] = True
+                            else:
+                                _cancel_verified_order = None
+
+                        if _cancel_verified_order is None:
+                            _initial_filled = float(
+                                _initial_sell_verify.get("filled_qty", 0) or 0
+                            )
+                            if _initial_sell_verify.get("status") == "PARTIAL" and _initial_filled > 0:
+                                verify = dict(_initial_sell_verify)
+                                verify["cancel_confirmed"] = False
+                                verify["pending_cancel_uncertain"] = True
+                                log_to_all(
+                                    COL_SUMM,
+                                    f"🛑 [SELL CANCEL UNCERTAIN] {mode} {ticker} "
+                                    f"| ODNO={order_no} | 확인된 매도={_initial_filled:g}주 "
+                                    "| 미체결 잔량 취소 확인 전 재주문 금지"
+                                )
+                            else:
+                                LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                                    "ticker": ticker,
+                                    "side": "SELL",
+                                    "requested_qty": float(qty),
+                                    "filled_qty": _initial_filled,
+                                    "avg_fill_price": float(
+                                        _initial_sell_verify.get("avg_fill_price", 0) or 0
+                                    ),
+                                    "order_no": order_no,
+                                    "order_orgno": order_orgno,
+                                    "status": "PENDING_CANCEL_UNCERTAIN",
+                                    "fully_filled": False,
+                                    "cancel_confirmed": False,
+                                    "reason": (
+                                        "SELL_CANCEL_NOT_CONFIRMED"
+                                        if not _sell_cancel_ack
+                                        else "SELL_FILL_STATUS_NOT_CONFIRMED_AFTER_CANCEL"
+                                    ),
+                                    "verify_source": _initial_sell_verify.get("source", "UNVERIFIED"),
+                                }
+                                BALANCE_REFRESH_REQUESTED = True
+                                log_to_all(
+                                    COL_SUMM,
+                                    f"🛑 [SELL CANCEL UNCERTAIN] {mode} {ticker} "
+                                    f"| ODNO={order_no} | 취소/체결 상태 불명 "
+                                    "| 중복 매도 방지를 위해 재주문 중단"
+                                )
+                                send_telegram_message(
+                                    f"🛑 [매도 주문 확인 필요] {ticker}\\n"
+                                    f"• 주문번호: {order_no}\\n"
+                                    "• 기존 주문 취소 또는 체결 상태가 확인되지 않았습니다.\\n"
+                                    "• 중복 매도 방지를 위해 새 주문은 보내지 않았습니다."
+                                )
+                                return False
+
+                    # 중간호가 신규매수는 기존 체결확인 시간 내 미체결/부분체결이면
+
                     # 중간호가 신규매수는 기존 체결확인 시간 내 미체결/부분체결이면
                     # 잔량을 취소한다. 미체결 주문을 방치한 채 같은 종목을 재주문하지 않는다.
                     _initial_verify = dict(verify or {})
@@ -2113,14 +2272,16 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                         "passive_limit":bool(passive_limit),
                         "reference_ask":float(passive_reference_ask or 0),
                         "spread_pct":float(passive_spread_pct or 0),
+                        "cancel_confirmed":bool(verify.get("cancel_confirmed", False)),
+                        "pending_cancel_uncertain":bool(verify.get("pending_cancel_uncertain", False)),
                     }
                     BALANCE_REFRESH_REQUESTED=True
 
                     if status == "CANCELLED":
                         log_to_all(
                             COL_SUMM,
-                            f"🟡 [ORDER_CANCELLED] {mode} {ticker} {side} {qty}주 "
-                            "| USA 중간호가 미체결 → 지정가 취소, 가격 추격 없이 진입 보류"
+                            f"🟡 [SELL CANCELLED] {mode} {ticker} {qty}주 "
+                            "| 미체결 주문 취소 및 체결상태 확인 완료"
                         )
                         return False
 
@@ -2192,6 +2353,17 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                                 f"⚠️ [ORDER_PENDING] {ticker} {side} {qty}주 주문 접수됨 but 실제 체결 미확인 | ODNO={pending_odno} → 추가주문 중단"
                             )
                         return False
+                    if bool(verify.get("pending_cancel_uncertain", False)):
+                        log_to_all(
+                            COL_SUMM,
+                            f"🛑 [SELL CANCEL UNCERTAIN] {mode} {ticker} "
+                            f"| 확인된 체결={filled_qty:g}주 | 기존 미체결 잔량 확인 전 추가주문 차단"
+                        )
+                        send_telegram_message(
+                            f"🛑 [매도 잔량 확인 필요] {ticker}\n"
+                            f"• 확인된 체결: {filled_qty:g}주\n"
+                            "• 기존 주문의 미체결 잔량 취소가 확인되지 않아 재주문하지 않았습니다."
+                        )
                     if (
                         status in ("FILLED", "PARTIAL")
                         and filled_qty > 0
@@ -2445,17 +2617,26 @@ def execute_order(
     is_range_guard=False,
     is_daily_strategy=False,
 ):
-    """Serialize broker execution and retain its result per calling market thread."""
+    """Serialize broker execution; AUTO SELL re-prices only after cancel/fill reconciliation."""
     with ORDER_TRANSACTION_LOCK:
         ORDER_RESULT_LOCAL.last_result = None
         ORDER_RESULT_LOCAL.transaction_active = True
         try:
-            requested_qty = float(qty or 0)
+            requested_qty = max(0.0, float(qty or 0))
         except (TypeError, ValueError, OverflowError):
             requested_qty = 0.0
+
+        ticker_key = str(ticker or "").upper().strip()
+        side_key = str(side or "").upper().strip()
+        mode_key = str(mode or LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or "").upper().strip()
+        if ticker_key in (USA_LEV, USA_INV):
+            mode_key = "USA"
+        elif ticker_key in (KOR_LEV, KOR_INV):
+            mode_key = "KOR"
+
         LIVE_CONFIG["LAST_ORDER_RESULT"] = {
-            "ticker": str(ticker or "").upper().strip(),
-            "side": str(side or "").upper().strip(),
+            "ticker": ticker_key,
+            "side": side_key,
             "requested_qty": requested_qty,
             "filled_qty": 0.0,
             "avg_fill_price": 0.0,
@@ -2463,23 +2644,174 @@ def execute_order(
             "status": "NOT_SENT",
             "fully_filled": False,
         }
+
+        sell_retry_enabled = bool(
+            side_key == "SELL"
+            and not is_manual
+            and not is_market_close
+            and not is_range_guard
+        )
         try:
-            return _execute_order_impl(
-                ticker=ticker,
-                side=side,
-                qty=qty,
-                order_price=order_price,
-                is_manual=is_manual,
-                mode=mode,
-                is_market_close=is_market_close,
-                is_early_reversal_exit=is_early_reversal_exit,
-                passive_limit=passive_limit,
-                passive_reference_ask=passive_reference_ask,
-                passive_spread_pct=passive_spread_pct,
-                single_attempt=single_attempt,
-                is_range_guard=is_range_guard,
-                is_daily_strategy=is_daily_strategy,
+            configured_attempts = int(
+                LIVE_CONFIG.get("ORDER_SELL_MAX_ATTEMPTS", 3) or 3
             )
+        except (TypeError, ValueError, OverflowError):
+            configured_attempts = 3
+        max_attempts = (
+            min(3, max(1, configured_attempts))
+            if sell_retry_enabled and not single_attempt
+            else 1
+        )
+
+        attempt_qty = requested_qty
+        total_filled = 0.0
+        total_fill_value = 0.0
+        order_numbers = []
+        last_result = {}
+        result_ok = False
+        attempts_used = 0
+
+        try:
+            while attempts_used < max_attempts and attempt_qty > 0:
+                attempts_used += 1
+                # Every re-submit is a new order using a freshly read quote:
+                # USA SELL uses current Bid1; KOR retains its market-order route.
+                current_order_price = order_price if attempts_used == 1 else None
+                call_ok = _execute_order_impl(
+                    ticker=ticker_key,
+                    side=side_key,
+                    qty=attempt_qty,
+                    order_price=current_order_price,
+                    is_manual=is_manual,
+                    mode=mode_key,
+                    is_market_close=is_market_close,
+                    is_early_reversal_exit=is_early_reversal_exit,
+                    passive_limit=passive_limit if attempts_used == 1 else False,
+                    passive_reference_ask=passive_reference_ask if attempts_used == 1 else None,
+                    passive_spread_pct=passive_spread_pct if attempts_used == 1 else None,
+                    single_attempt=bool(single_attempt or attempts_used > 1),
+                    is_range_guard=is_range_guard,
+                    is_daily_strategy=is_daily_strategy,
+                )
+                raw_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                last_result = dict(raw_result) if isinstance(raw_result, dict) else {}
+                status = str(last_result.get("status") or "UNKNOWN").upper()
+                order_no = str(last_result.get("order_no") or "").strip()
+                if order_no and order_no not in order_numbers:
+                    order_numbers.append(order_no)
+
+                try:
+                    attempt_filled = max(
+                        0.0,
+                        min(attempt_qty, float(last_result.get("filled_qty", 0) or 0)),
+                    )
+                    attempt_avg = max(
+                        0.0, float(last_result.get("avg_fill_price", 0) or 0)
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    attempt_filled, attempt_avg = 0.0, 0.0
+
+                total_filled += attempt_filled
+                if attempt_avg > 0:
+                    total_fill_value += attempt_filled * attempt_avg
+
+                if total_filled >= requested_qty - 1e-6:
+                    result_ok = True
+                    break
+
+                if (
+                    not sell_retry_enabled
+                    or status == "PENDING_CANCEL_UNCERTAIN"
+                    or bool(last_result.get("pending_cancel_uncertain", False))
+                    or not bool(last_result.get("cancel_confirmed", False))
+                    or status not in ("CANCELLED", "PARTIAL")
+                    or attempts_used >= max_attempts
+                ):
+                    result_ok = bool(total_filled > 0 or call_ok)
+                    break
+
+                attempt_qty = max(0.0, requested_qty - total_filled)
+                if attempt_qty <= 1e-6:
+                    result_ok = True
+                    break
+
+                log_to_all(
+                    COL_SUMM,
+                    f"🔁 [SELL REPRICE] {mode_key} {ticker_key} "
+                    f"| 취소 확인된 주문={order_no or '-'} "
+                    f"| 누적 체결={total_filled:g}/{requested_qty:g}주 "
+                    f"| 잔여={attempt_qty:g}주 "
+                    f"| {attempts_used + 1}/{max_attempts}차 새 호가로 재주문"
+                )
+                send_telegram_message(
+                    f"🔁 [매도 재주문] {ticker_key}\\n"
+                    f"• 기존 주문 취소 및 체결 확인 완료\\n"
+                    f"• 누적 체결: {total_filled:g}/{requested_qty:g}주\\n"
+                    f"• 재주문 수량: {attempt_qty:g}주\\n"
+                    + (
+                        "• 새 Bid1을 조회해 지정가를 다시 설정합니다."
+                        if mode_key == "USA"
+                        else "• 잔여 수량을 다시 시장가로 매도합니다."
+                    )
+                )
+                time.sleep(0.25)
+
+            if total_filled >= requested_qty - 1e-6:
+                final_status = "FILLED"
+                result_ok = True
+            elif total_filled > 0:
+                final_status = "PARTIAL"
+            elif str(last_result.get("status") or "").upper() in (
+                "PENDING_CANCEL_UNCERTAIN",
+                "REJECTED",
+                "BLOCKED",
+                "SUBMISSION_UNKNOWN",
+            ):
+                final_status = str(last_result.get("status")).upper()
+            elif str(last_result.get("status") or "").upper() == "CANCELLED":
+                final_status = "CANCELLED"
+            else:
+                final_status = str(last_result.get("status") or "FAILED").upper()
+
+            final_result = dict(last_result)
+            final_result.update({
+                "ticker": ticker_key,
+                "side": side_key,
+                "requested_qty": requested_qty,
+                "filled_qty": total_filled,
+                "avg_fill_price": (
+                    total_fill_value / total_filled if total_filled > 0 else 0.0
+                ),
+                "order_no": str(last_result.get("order_no") or ""),
+                "order_numbers": order_numbers,
+                "status": final_status,
+                "fully_filled": bool(
+                    requested_qty > 0 and total_filled >= requested_qty - 1e-6
+                ),
+                "retry_attempts": max(0, attempts_used - 1),
+                "cancel_confirmed": bool(last_result.get("cancel_confirmed", False)),
+                "pending_cancel_uncertain": bool(
+                    last_result.get("pending_cancel_uncertain", False)
+                    or final_status == "PENDING_CANCEL_UNCERTAIN"
+                ),
+            })
+            if (
+                sell_retry_enabled
+                and attempts_used >= max_attempts
+                and total_filled < requested_qty - 1e-6
+                and final_result.get("cancel_confirmed", False)
+            ):
+                final_result["reason"] = "SELL_REPRICE_ATTEMPTS_EXHAUSTED"
+                log_to_all(
+                    COL_SUMM,
+                    f"🟡 [SELL RETRY LIMIT] {mode_key} {ticker_key} "
+                    f"| 체결={total_filled:g}/{requested_qty:g}주 "
+                    "| 남은 수량은 추가 자동주문 없이 보류"
+                )
+
+            LIVE_CONFIG["LAST_ORDER_RESULT"] = final_result
+            result_ok = bool(result_ok or total_filled > 0)
+            return result_ok
         finally:
             result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
             ORDER_RESULT_LOCAL.last_result = (
