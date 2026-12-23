@@ -11491,22 +11491,44 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     common_fields = _market_regime_common_pattern_direction_fields(
         "USA", common_evaluation
     )
+    soxx_rapid_diagnostics = (
+        pattern_result.get("diagnostics")
+        if isinstance(pattern_result.get("diagnostics"), dict) else {}
+    )
+    soxx_rapid_override_active = bool(
+        soxx_rapid_diagnostics.get("soxx_rapid_override")
+        and selected_source_pattern == "USA_SOXX_RAPID_SHOCK_V1"
+    )
+    official_direction_algorithm = (
+        "USA_SOXX_RAPID_SHOCK_V1"
+        if soxx_rapid_override_active
+        else "USA_EMA12_EMA26_3M_PRIMARY_V1"
+    )
     common_fields["direction_source"] = official_engine_id
-    common_fields["direction_algorithm"] = "USA_EMA12_EMA26_3M_PRIMARY_V1"
+    common_fields["direction_algorithm"] = official_direction_algorithm
     common_fields["data_key"] = pattern_source_key
     common_fields["bar_key"] = pattern_source_key
     common_fields["score_model"]["etf_score_reference_only"] = False
     common_fields["score_model"]["etf_confirmation_filter_enabled"] = True
-    common_fields["score_model"]["etf_can_block_official_direction"] = True
+    common_fields["score_model"]["etf_can_block_official_direction"] = not soxx_rapid_override_active
     common_fields["score_model"]["ema_confirmation_filter_enabled"] = False
-    common_fields["score_model"]["ema_is_primary_engine"] = True
+    common_fields["score_model"]["ema_is_primary_engine"] = not soxx_rapid_override_active
+    common_fields["score_model"]["ema_can_block_official_direction"] = not soxx_rapid_override_active
+    common_fields["score_model"]["ema_confirmation_bypassed"] = soxx_rapid_override_active
+    common_fields["score_model"]["etf_confirmation_bypassed"] = soxx_rapid_override_active
     common_fields["score_model"]["etf_can_override_official_direction"] = False
-    common_fields["score_model"]["direction_engine"] = "USA_EMA12_EMA26_3M_PRIMARY_V1"
-    common_fields["score_model"]["official_direction_basis"] = "USA_EMA12_EMA26_3M_PRIMARY_V1"
-    common_fields["score_model"]["etf_consensus_role"] = "DIRECTION_CONFIRMATION"
-    common_fields["score_model"]["ema_role"] = "PRIMARY_DIRECTION_ENGINE"
-    common_fields["score_model"]["rapid_move_priority"] = False
-    common_fields["score_model"]["rapid_override"] = False
+    common_fields["score_model"]["direction_engine"] = official_direction_algorithm
+    common_fields["score_model"]["official_direction_basis"] = official_direction_algorithm
+    common_fields["score_model"]["etf_consensus_role"] = (
+        "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
+        if soxx_rapid_override_active else "DIRECTION_CONFIRMATION"
+    )
+    common_fields["score_model"]["ema_role"] = (
+        "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
+        if soxx_rapid_override_active else "PRIMARY_DIRECTION_ENGINE"
+    )
+    common_fields["score_model"]["rapid_move_priority"] = soxx_rapid_override_active
+    common_fields["score_model"]["rapid_override"] = soxx_rapid_override_active
     common_fields["score_model"]["official_source_pattern"] = selected_source_pattern
     result.update({
         "usa_etf_score_reference_direction": usa_etf_confirmation.get("direction", "WAIT"),
@@ -11519,6 +11541,10 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "usa_etf_confirmation_confidence": usa_etf_confirmation.get("confidence", 0.0),
         "usa_etf_confirmation_score": usa_etf_confirmation.get("score"),
         "usa_etf_confirmation_reason": usa_etf_confirmation.get("reason", "ETF 확인 자료 대기"),
+        "usa_soxx_rapid_direction": soxx_rapid_override.get("direction", "WAIT"),
+        "usa_soxx_rapid_category": soxx_rapid_override.get("category", "DATA_WAIT"),
+        "usa_soxx_rapid_reason": soxx_rapid_override.get("reason", "SOXX 급변 자료 대기"),
+        "usa_soxx_rapid_override_active": soxx_rapid_override_active,
         "score_engine_direction": "WAIT",
         **common_fields,
     })
@@ -11551,7 +11577,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result["pattern_valid"] = pattern_valid
     result["score_model"] = dict(result.get("score_model") or {})
     result["score_model"].update({
-        "direction_engine": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+        "direction_engine": official_direction_algorithm,
         "pattern_detectors": [
             {
                 "pattern_id": item.get("pattern_id"),
@@ -11563,15 +11589,24 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         ],
         "etf_score_reference_only": False,
         "etf_confirmation_filter_enabled": True,
-        "etf_can_block_official_direction": True,
+        "etf_can_block_official_direction": not soxx_rapid_override_active,
         "ema_confirmation_filter_enabled": False,
-        "ema_is_primary_engine": True,
+        "ema_is_primary_engine": not soxx_rapid_override_active,
+        "ema_can_block_official_direction": not soxx_rapid_override_active,
+        "ema_confirmation_bypassed": soxx_rapid_override_active,
+        "etf_confirmation_bypassed": soxx_rapid_override_active,
         "etf_can_override_official_direction": False,
-        "official_direction_basis": "USA_EMA12_EMA26_3M_PRIMARY_V1",
-        "etf_consensus_role": "DIRECTION_CONFIRMATION",
-        "ema_role": "PRIMARY_DIRECTION_ENGINE",
-        "rapid_move_priority": False,
-        "rapid_override": False,
+        "official_direction_basis": official_direction_algorithm,
+        "etf_consensus_role": (
+            "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
+            if soxx_rapid_override_active else "DIRECTION_CONFIRMATION"
+        ),
+        "ema_role": (
+            "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
+            if soxx_rapid_override_active else "PRIMARY_DIRECTION_ENGINE"
+        ),
+        "rapid_move_priority": soxx_rapid_override_active,
+        "rapid_override": soxx_rapid_override_active,
         "official_source_pattern": selected_source_pattern,
         "bullish_consensus": 0.0,
         "bearish_consensus": 0.0,
