@@ -10,9 +10,9 @@ KST = ZoneInfo("Asia/Seoul")
 # Safe defaults are used until the SETTING worksheet supplies valid overrides.
 _DEFAULT_CLOCKS = {
     "KOR": (time(10, 30), time(15, 20)),
-    # USA automatic orders start with the KIS DAY route at 10:00 KST.
-    # The 09:50~10:00 AFTER sell-only close window remains unchanged.
-    "USA": (time(10, 0), time(5, 50)),
+    # USA uses all supported KIS DAY/PREMARKET/REGULAR/AFTER sessions.
+    # No USA clock-based BUY cutoff or forced liquidation is configured.
+    "USA": (time(10, 0), time(10, 0)),
 }
 
 _SETTING_KEYS = {
@@ -83,26 +83,24 @@ def get_trade_allowed_windows(settings: dict | None = None) -> dict:
         if end is None:
             end = default_end
 
-        sell_end = _shift_clock_minutes(end, 10)
         if market == "USA":
-            dst_start = _shift_clock_minutes(start, -60)
-            # KIS DAY does not open before 10:00 KST in either season.
-            dst_start = max(dst_start, time(10, 0))
+            # REGULAR_TRADING_HOURS_CLOSE_USA is ignored for USA. The order
+            # window is continuous across every supported broker session.
+            end = start
+            sell_end = start
             label = (
-                f"KST {start:%H:%M} (표준시) / {dst_start:%H:%M} (서머타임)"
-                f"~익일 {end:%H:%M} + AFTER 06:00~09:50 (표준시) / 05:00~08:50 (서머타임)"
+                f"KST {start:%H:%M} 시작 — DAY/PREMARKET/REGULAR/AFTER "
+                "지원 세션에서 BUY/SELL 연속 허용"
             )
+            liquidation_label = "없음 — USA 시간 기반 매도전용/강제청산 없음"
         else:
+            sell_end = _shift_clock_minutes(end, 10)
             label = f"KST {start:%H:%M}~{end:%H:%M}"
             if start > end:
                 label = f"KST {start:%H:%M}~익일 {end:%H:%M}"
-        liquidation_label = f"KST {end:%H:%M}~{sell_end:%H:%M}"
-        if end > sell_end:
-            liquidation_label = f"KST {end:%H:%M}~익일 {sell_end:%H:%M}"
-        if market == "USA":
-            liquidation_label += (
-                " + AFTER 청산전용2 09:50~10:00 (표준시) / 08:50~09:00 (서머타임)"
-            )
+            liquidation_label = f"KST {end:%H:%M}~{sell_end:%H:%M}"
+            if end > sell_end:
+                liquidation_label = f"KST {end:%H:%M}~익일 {sell_end:%H:%M}"
         windows[market] = {
             "start": start,
             "end": end,
@@ -148,6 +146,10 @@ def get_market_close_window(
     interval immediately before the New York 20:00 maintenance GAP.
     """
     market = str(mode or "").upper().strip()
+    # USA positions carry across sessions and dates; never create a clock-based
+    # forced-liquidation window for the U.S. market.
+    if market == "USA":
+        return None
     window = get_trade_allowed_windows(settings).get(market)
     if not isinstance(window, dict) or window["start"] == window["end"]:
         return None
@@ -217,31 +219,23 @@ def is_trade_time_allowed(
     if start == end:
         return True
 
-    after_extension = False
-    usa_after_close_2 = False
     if market == "USA":
-        # SETTING OPEN is the winter-time KST anchor; advance one hour for U.S. DST.
+        # All supported broker sessions accept both BUY and SELL. Only actual
+        # KIS/NYSE session gaps, weekends and holidays remain unavailable.
         current_ny = current_dt.astimezone(ZoneInfo("America/New_York"))
-        is_dst = bool(current_ny.dst())
-        if is_dst:
-            start = _shift_clock_minutes(start, -60)
-            # Keep the configured window aligned with the earliest supported KIS DAY order time.
-            start = max(start, time(10, 0))
-
-        # AFTER is tradable from 06:00 KST (05:00 during DST) after the first
-        # close-only interval. The second interval closes it before the GAP.
+        if bool(current_ny.dst()):
+            start = max(_shift_clock_minutes(start, -60), time(10, 0))
         try:
             from usa_market_time import usa_session_from_kst
-            after_extension = (
-                usa_session_from_kst(current_dt) == "AFTER"
-                and current >= time(6, 0)
-            )
+            session = usa_session_from_kst(current_dt)
         except Exception:
-            after_extension = False
-
-        after_end = time(9, 0) if is_dst else time(10, 0)
-        after_start = _shift_clock_minutes(after_end, -10)
-        usa_after_close_2 = after_start <= current < after_end
+            return False
+        if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
+            return False
+        if session == "DAY" and current < start:
+            return False
+        normalized_side = str(side or "").upper().strip()
+        return normalized_side in {"", "BUY", "SELL"}
 
     normalized_side = str(side or "").upper().strip()
     if normalized_side == "BUY":
