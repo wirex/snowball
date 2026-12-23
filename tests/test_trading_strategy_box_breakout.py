@@ -5,6 +5,9 @@ from trading_strategy import (
     BOX_PRIMARY_LOOKBACK_BARS,
     BOX_PRIMARY_TIMEFRAME_MINUTES,
     BOX_SHADOW_LOOKBACK_BARS,
+    TREND_MIN_SIGNAL_BARS,
+    TREND_SLOW_EMA_PERIOD,
+    VERSION,
     _box_breakout_snapshot,
     _completed_1m_bars,
     evaluate_strategy,
@@ -33,6 +36,19 @@ def _rising_ema_bars(candidate_close):
         bars.append(_bar(start + (30 + index) * 300.0, close))
     bars.append(_bar(start + 40 * 300.0, candidate_close))
     return bars, start + 41 * 300.0
+
+
+
+def _short_rising_ema_bars(count=8):
+    """Short warmup series with a final completed candle above its prior range."""
+    start = 1_800_000_000.0
+    bars = []
+    for index in range(max(0, count - 1)):
+        close = 100.0 + index * 0.30
+        bars.append(_bar(start + index * 300.0, close))
+    last_close = bars[-1]["close"] if bars else 100.0
+    bars.append(_bar(start + (count - 1) * 300.0, last_close + 0.50))
+    return bars, start + count * 300.0
 
 
 def _bullish_etf_confirmation():
@@ -193,6 +209,116 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertTrue(result["diagnostics"]["box_shadow_is_observation_only"])
         self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["entry_allowed"])
+
+
+    def test_box_uses_available_completed_bars_when_less_than_requested(self):
+        start = 1_800_000_000.0
+        bars = [
+            _bar(start + index * 300.0, 100.0, high=101.0, low=99.0)
+            for index in range(4)
+        ]
+        bars.append(_bar(start + 4 * 300.0, 101.5, high=102.0, low=101.2))
+
+        result = _box_breakout_snapshot(
+            bars,
+            timeframe_minutes=5,
+            lookback_bars=10,
+            now_ts=start + 5 * 300.0,
+            label="5분봉",
+            max_bar_age_seconds=900.0,
+        )
+
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["requested_lookback_bars"], 10)
+        self.assertEqual(result["lookback_bars"], 4)
+        self.assertEqual(result["box_high"], 101.0)
+        self.assertEqual(result["box_low"], 99.0)
+        self.assertIn("4/10개", result["reason"])
+
+    def test_box_requires_two_prior_bars_and_one_completed_breakout_bar(self):
+        start = 1_800_000_000.0
+        two_rows = [
+            _bar(start, 100.0, high=101.0, low=99.0),
+            _bar(start + 300.0, 102.0, high=103.0, low=101.0),
+        ]
+        not_enough = _box_breakout_snapshot(
+            two_rows,
+            timeframe_minutes=5,
+            lookback_bars=10,
+            now_ts=start + 600.0,
+            label="5분봉",
+            max_bar_age_seconds=900.0,
+        )
+        self.assertFalse(not_enough["ready"])
+        self.assertEqual(not_enough["lookback_bars"], 1)
+
+        three_rows = two_rows + [
+            _bar(start + 600.0, 103.5, high=104.0, low=103.2)
+        ]
+        minimal = _box_breakout_snapshot(
+            three_rows,
+            timeframe_minutes=5,
+            lookback_bars=10,
+            now_ts=start + 900.0,
+            label="5분봉",
+            max_bar_age_seconds=900.0,
+        )
+        self.assertTrue(minimal["ready"])
+        self.assertEqual(minimal["lookback_bars"], 2)
+        self.assertEqual(minimal["direction"], "BULLISH")
+
+    def test_partial_ema26_warmup_can_confirm_from_23_available_bars(self):
+        bars, now_ts = _short_rising_ema_bars(23)
+        result = evaluate_strategy(
+            "USA",
+            [],
+            bars,
+            {
+                "now_ts": now_ts,
+                "usa_etf_confirmation": _bullish_etf_confirmation(),
+                "state": {},
+            },
+        )
+
+        self.assertEqual(TREND_MIN_SIGNAL_BARS, 4)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["completed_5m_bars"], 23)
+        self.assertEqual(
+            result["diagnostics"]["trend_ema_warmup_status"], "PARTIAL"
+        )
+        self.assertEqual(
+            result["diagnostics"]["trend_ema_warmup_required"],
+            TREND_SLOW_EMA_PERIOD,
+        )
+        self.assertEqual(result["diagnostics"]["box_primary"]["lookback_bars"], 10)
+        self.assertIn("23/26개", result["reason"])
+
+    def test_short_sample_uses_partial_ema_and_available_box_range(self):
+        bars, now_ts = _short_rising_ema_bars(8)
+        result = evaluate_strategy(
+            "USA",
+            [],
+            bars,
+            {
+                "now_ts": now_ts,
+                "usa_etf_confirmation": _bullish_etf_confirmation(),
+                "state": {},
+            },
+        )
+
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["completed_5m_bars"], 8)
+        self.assertEqual(result["diagnostics"]["trend_ema_warmup_status"], "PARTIAL")
+        self.assertEqual(result["diagnostics"]["box_primary"]["lookback_bars"], 7)
+        self.assertEqual(result["diagnostics"]["box_primary"]["requested_lookback_bars"], 10)
+
+    def test_release_version_is_date_based(self):
+        self.assertEqual(VERSION, "12.23.10")
 
     def test_box_window_defaults_are_fixed_to_5m10_primary_and_1m20_shadow(self):
         self.assertEqual(BOX_PRIMARY_TIMEFRAME_MINUTES, 5)

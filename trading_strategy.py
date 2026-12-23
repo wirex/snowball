@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.23.09"
+VERSION = "12.23.10"
 STRATEGY_ID = "EMA_TREND_12_26_ETF_CONFIRM_V1"
 
 # One deliberately slow, single-source trend model.
@@ -18,8 +18,9 @@ ETF_SCORE_DIRECTION_THRESHOLD = 10.0
 ETF_CHANGE_CONFIRMATION_WINDOW = 3
 ETF_MIN_DIRECTIONAL_CHANGES = 2
 TREND_MAX_BAR_AGE_SECONDS = 900.0
-TREND_MIN_COMPLETED_BARS = (
-    TREND_SLOW_EMA_PERIOD + TREND_SLOPE_LOOKBACK_BARS + 1
+TREND_MIN_SIGNAL_BARS = max(
+    TREND_SLOPE_LOOKBACK_BARS + 1,
+    TREND_CONFIRMATION_BARS,
 )
 
 
@@ -58,30 +59,39 @@ def _completed_5m_bars(rows, now_ts):
 
 
 def _ema_series(values, period):
-    """EMA seeded from a period-length SMA to reduce first-value bias."""
-    if len(values) < period:
-        return [None] * len(values)
+    """Keep the SMA seed when mature; seed from first available close during warmup."""
+    if not values:
+        return []
     result = [None] * len(values)
-    seed_index = period - 1
-    result[seed_index] = sum(values[:period]) / period
-    alpha = 2.0 / (period + 1.0)
-    for index in range(period, len(values)):
+    alpha = 2.0 / (float(period) + 1.0)
+    if len(values) >= period:
+        seed_index = period - 1
+        result[seed_index] = sum(values[:period]) / period
+        start_index = period
+    else:
+        # A short sample is still usable. This is an EMA estimate, not a
+        # reason to suppress every signal until a full 26-bar warmup completes.
+        seed_index = 0
+        result[seed_index] = float(values[0])
+        start_index = 1
+    for index in range(start_index, len(values)):
         result[index] = (
-            values[index] * alpha
+            float(values[index]) * alpha
             + result[index - 1] * (1.0 - alpha)
         )
     return result
 
 
 def _trend_snapshot(bars, now_ts):
-    """Evaluate only 5m EMA alignment, slope and completed-bar confirmation."""
+    """Evaluate completed 5m EMA alignment using all available bars after a small minimum."""
     count = len(bars)
-    if count < TREND_MIN_COMPLETED_BARS:
+    if count < TREND_MIN_SIGNAL_BARS:
         return {
             "ready": False,
             "direction": "WAIT",
             "reason": (
-                f"완료 5분봉 부족({count}/{TREND_MIN_COMPLETED_BARS})"
+                f"완료 5분봉 부족({count}/{TREND_MIN_SIGNAL_BARS}, "
+                f"최소 {TREND_MIN_SIGNAL_BARS}개 필요)"
             ),
             "diagnostics": {
                 "completed_5m_bars": count,
@@ -90,6 +100,8 @@ def _trend_snapshot(bars, now_ts):
                 "trend_fast_ema_period": TREND_FAST_EMA_PERIOD,
                 "trend_slow_ema_period": TREND_SLOW_EMA_PERIOD,
                 "trend_confirmation_bars": TREND_CONFIRMATION_BARS,
+                "trend_ema_warmup_status": "INSUFFICIENT",
+                "trend_ema_warmup_bars": count,
             },
         }
 
@@ -108,6 +120,9 @@ def _trend_snapshot(bars, now_ts):
                 "trend_direction": "WAIT",
                 "trend_timeframe": "5m",
                 "trend_bar_age_sec": age_sec,
+                "trend_ema_warmup_status": (
+                    "MATURE" if count >= TREND_SLOW_EMA_PERIOD else "PARTIAL"
+                ),
             },
         }
 
@@ -125,6 +140,9 @@ def _trend_snapshot(bars, now_ts):
                 "trend_direction": "WAIT",
                 "trend_timeframe": "5m",
                 "trend_bar_age_sec": age_sec,
+                "trend_ema_warmup_status": (
+                    "MATURE" if count >= TREND_SLOW_EMA_PERIOD else "PARTIAL"
+                ),
             },
         }
 
@@ -142,7 +160,7 @@ def _trend_snapshot(bars, now_ts):
         return {
             "ready": False,
             "direction": "WAIT",
-            "reason": "EMA 추세 준비 데이터 부족",
+            "reason": "EMA 추세 계산 자료 부족 — 완료봉 추가 대기",
             "diagnostics": {
                 "completed_5m_bars": count,
                 "trend_direction": "WAIT",
@@ -170,6 +188,9 @@ def _trend_snapshot(bars, now_ts):
         ):
             bearish_confirmations += 1
 
+    warmup_status = (
+        "MATURE" if count >= TREND_SLOW_EMA_PERIOD else "PARTIAL"
+    )
     direction = "WAIT"
     reason = (
         "5분 EMA12/EMA26 정렬 또는 기울기 미확인 — "
@@ -195,6 +216,11 @@ def _trend_snapshot(bars, now_ts):
             "완료 5분봉 2개 연속 종가가 EMA12 아래, EMA12<EMA26, "
             f"EMA26 기울기 {slow_slope_pct:.3f}% 확인"
         )
+    if warmup_status == "PARTIAL":
+        reason = (
+            f"{reason} | EMA26 부분 워밍업({count}/{TREND_SLOW_EMA_PERIOD}개 "
+            "완료봉으로 계산)"
+        )
 
     diagnostics = {
         "trend_timeframe": "5m",
@@ -212,6 +238,9 @@ def _trend_snapshot(bars, now_ts):
         "trend_latest_close": closes[-1],
         "trend_bar_age_sec": age_sec,
         "trend_basis": "COMPLETED_5M_EMA_12_26",
+        "trend_ema_warmup_status": warmup_status,
+        "trend_ema_warmup_bars": count,
+        "trend_ema_warmup_required": TREND_SLOW_EMA_PERIOD,
     }
     return {
         "ready": True,
@@ -219,7 +248,6 @@ def _trend_snapshot(bars, now_ts):
         "reason": reason,
         "diagnostics": diagnostics,
     }
-
 
 
 def _etf_confirmation_direction(snapshot):
@@ -354,15 +382,21 @@ def _box_breakout_snapshot(
     bars, *, timeframe_minutes, lookback_bars, now_ts, label,
     max_bar_age_seconds,
 ):
-    """Build a box from N prior completed bars; test the latest close outside it."""
+    """Use up to N prior completed bars; use a smaller observed range during warmup."""
     interval_seconds = float(timeframe_minutes) * 60.0
-    required = int(lookback_bars) + 1
-    selected = list(bars[-required:]) if isinstance(bars, list) else []
+    requested_lookback = max(2, int(lookback_bars))
+    rows = list(bars) if isinstance(bars, list) else []
+    available_range_count = max(0, len(rows) - 1)
+    effective_lookback = min(requested_lookback, available_range_count)
+    required = effective_lookback + 1
+    selected = rows[-required:] if required else []
     result = {
         "ready": False,
         "timeframe": str(label),
         "timeframe_minutes": int(timeframe_minutes),
-        "lookback_bars": int(lookback_bars),
+        "lookback_bars": effective_lookback,
+        "requested_lookback_bars": requested_lookback,
+        "available_completed_bars": len(rows),
         "direction": "WAIT",
         "state": "DATA_WAIT",
         "box_high": None,
@@ -371,9 +405,13 @@ def _box_breakout_snapshot(
         "candidate_timestamp": None,
         "range_start_timestamp": None,
         "range_end_timestamp": None,
-        "reason": f"{label} 완료봉 부족({len(selected)}/{required})",
+        "reason": (
+            f"{label} 박스 데이터 부족(과거 완료봉 {effective_lookback}개, "
+            "최소 2개와 돌파 확인봉 1개 필요)"
+        ),
     }
-    if len(selected) < required:
+    # A valid range needs at least two completed bars before the candidate close.
+    if effective_lookback < 2 or len(selected) < 3:
         return result
 
     timestamps = [_number(row.get("timestamp")) for row in selected]
@@ -403,22 +441,27 @@ def _box_breakout_snapshot(
     box_high = max(float(row["high"]) for row in range_bars)
     box_low = min(float(row["low"]) for row in range_bars)
     latest_close = float(candidate["close"])
+    range_label = (
+        f"{effective_lookback}/{requested_lookback}개"
+        if effective_lookback < requested_lookback
+        else f"{effective_lookback}개"
+    )
     if latest_close > box_high:
         direction, state = "BULLISH", "BREAKOUT_UP"
         reason = (
-            f"{label} {lookback_bars}개 박스 상단 종가 돌파 "
+            f"{label} 박스 상단 종가 돌파({range_label}) "
             f"({latest_close:.4f}>{box_high:.4f})"
         )
     elif latest_close < box_low:
         direction, state = "BEARISH", "BREAKOUT_DOWN"
         reason = (
-            f"{label} {lookback_bars}개 박스 하단 종가 이탈 "
+            f"{label} 박스 하단 종가 이탈({range_label}) "
             f"({latest_close:.4f}<{box_low:.4f})"
         )
     else:
         direction, state = "WAIT", "IN_BOX"
         reason = (
-            f"{label} {lookback_bars}개 박스 내부 "
+            f"{label} 박스 내부({range_label}) "
             f"({box_low:.4f}~{box_high:.4f}, 종가 {latest_close:.4f})"
         )
 
@@ -507,7 +550,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if filter_direction in {"BULLISH", "BEARISH"}:
         if not primary_box["ready"]:
             reason = (
-                f"{filter_reason} | 5분봉 10개 박스 확인 대기 — "
+                f"{filter_reason} | 5분봉 박스 확인 대기 — "
                 f"{primary_box['reason']}"
             )
         elif primary_box["direction"] == filter_direction:
@@ -536,7 +579,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         state["last_signal_timestamp"] = float(bars[-1]["timestamp"])
         state["last_signal_pattern"] = STRATEGY_ID
         state["last_box_timeframe"] = "5m"
-        state["last_box_lookback_bars"] = BOX_PRIMARY_LOOKBACK_BARS
+        state["last_box_lookback_bars"] = primary_box.get("lookback_bars", 0)
+        state["last_box_requested_lookback_bars"] = BOX_PRIMARY_LOOKBACK_BARS
         state["last_box_high"] = primary_box.get("box_high")
         state["last_box_low"] = primary_box.get("box_low")
 
@@ -581,7 +625,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "reason": reason,
         "source_key": (
             f"USA:{STRATEGY_ID}:5m:{int(latest_ts)}:"
-            f"BOX{BOX_PRIMARY_TIMEFRAME_MINUTES}M{BOX_PRIMARY_LOOKBACK_BARS}:"
+            f"BOX{BOX_PRIMARY_TIMEFRAME_MINUTES}M{primary_box.get('lookback_bars', 0)}:"
             f"{box_candidate_ts}:{direction}"
             if latest_ts > 0 else ""
         ),

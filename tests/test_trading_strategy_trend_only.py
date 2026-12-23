@@ -156,14 +156,17 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertFalse(result["signal_event"])
         self.assertFalse(result["entry_allowed"])
 
-    def test_insufficient_five_minute_history_stays_wait(self):
+    def test_short_five_minute_history_uses_available_ema_and_box_bars(self):
         closes = [100.0 + index * 0.3 for index in range(20)]
         result = evaluate(closes)
 
-        self.assertEqual(result["status"], "DATA_WAIT")
-        self.assertEqual(result["direction"], "WAIT")
-        self.assertFalse(result["entry_allowed"])
-        self.assertIn("부족", result["reason"])
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["completed_5m_bars"], 20)
+        self.assertEqual(result["diagnostics"]["trend_ema_warmup_status"], "PARTIAL")
+        self.assertEqual(result["diagnostics"]["box_primary"]["lookback_bars"], 10)
+        self.assertIn("20/26개", result["reason"])
 
     def test_forming_five_minute_bar_is_ignored(self):
         bars = make_bars([100.0 + index * 0.2 for index in range(60)])
