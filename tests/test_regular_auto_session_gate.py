@@ -115,7 +115,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         # NY 19:50-20:00 KST 09:50-10:00 is the AFTER final sell-only window.
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 9, 59)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 9, 59)))
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 0)))
+        # KIS DAY is a supported USA order session beginning at 10:00 KST.
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 0)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 59)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 11, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 10, 0)))
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 7, 15, 8, 59)))
@@ -131,8 +133,8 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 1, 0)))
 
     def test_usa_kis_daytime_session_starts_at_10_kst_and_uses_kst_trade_date(self):
-        # Monday 10:30 KST in winter is Sunday 20:30 in New York, but KIS DAY is open.
-        monday_day = self.kst(2026, 12, 7, 10, 30)
+        # KIS DAY is a separate broker route and is tradable from 10:00 KST.
+        monday_day = self.kst(2026, 12, 7, 10, 0)
         self.assertEqual(usa_session_from_kst(monday_day), "DAY")
         self.assertEqual(
             self.namespace["_usa_trade_date_for_session"](monday_day, "DAY"),
@@ -141,6 +143,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertTrue(
             self.namespace["is_trading_day"]("USA", now_kst=monday_day)[0]
         )
+        self.assertTrue(self.gate("USA", "BUY", monday_day))
 
     def test_usa_day_session_is_blocked_when_its_new_york_trade_date_is_a_holiday(self):
         # Friday 11:00 KST maps to Thursday 21:00 NY, beginning Friday's U.S. trade date.
