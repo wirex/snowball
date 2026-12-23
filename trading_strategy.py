@@ -316,8 +316,9 @@ def _etf_confirmation_direction(snapshot):
         )
     elif change_direction == "WAIT":
         reason = (
-            f"ETF 최근 변화 추세 확인 대기({len(deltas)}개 변화 중 "
-            f"{ETF_MIN_DIRECTIONAL_CHANGES}개 같은 방향 필요)"
+            "ETF 최신 완료 5분 점수 변화 방향 확인 대기"
+            if not deltas else
+            f"최신 ETF 점수 변화({deltas[-1]:+.2f})와 점수 방향 불일치"
         )
     elif supplied_direction != change_direction:
         reason = (
