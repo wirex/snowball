@@ -54,6 +54,48 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         exec(compile(system_helper_source, "server.py::_is_system_version_sheet_row", "exec"), system_namespace)
         cls.is_system_version_row = staticmethod(system_namespace["_is_system_version_sheet_row"])
 
+        for helper_name in (
+            "_is_telegram_official_direction_status",
+            "_is_official_direction_sheet_row",
+        ):
+            helper_start = cls.server.index(f"def {helper_name}(")
+            helper_end = cls.server.find("\ndef ", helper_start + 1)
+            helper_source = cls.server[helper_start:helper_end if helper_end >= 0 else None]
+            helper_namespace = {"re": re}
+            exec(
+                compile(helper_source, f"server.py::{helper_name}", "exec"),
+                helper_namespace,
+            )
+            setattr(cls, helper_name, staticmethod(helper_namespace[helper_name]))
+
+    def test_usa_ema_primary_direction_passes_telegram_and_sheet_filters(self):
+        message = (
+            "🔴 [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: BEARISH\n"
+            "• 매매 결정: SOXS BUY | 상태=READY\n"
+            "• 기준 종목: SOXL | 최신 완료 3분봉 종가=37.25"
+        )
+        self.assertTrue(self._is_telegram_official_direction_status(message))
+        self.assertTrue(self._is_official_direction_sheet_row(message))
+        self.assertIn("[USA_EMA12_EMA26_3M_PRIMARY_V1]", self.server)
+        self.assertIn("title_match = re.search(", self.sheet_logger)
+        self.assertIn("return title_match.group(1).upper()", self.sheet_logger)
+
+    def test_usa_ema_startup_row_keeps_engine_identity_and_soxl_quote_on_wait(self):
+        message = (
+            "[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료\n"
+            "• 최종 매매신호: WAIT\n"
+            "• 공식 엔진 출처: USA_EMA12_EMA26_3M_PRIMARY_V1 | 저장 상태: RESTORED"
+        )
+        self.assertIn("source_match = re.search(", self.sheet_logger)
+        self.assertIn("return source_match.group(1).upper()", self.sheet_logger)
+        self.assertIn(
+            "elif sheet_price_market_mode == \"USA\":",
+            self.sheet_logger,
+        )
+        self.assertIn("sheet_price_ticker = USA_LEV", self.sheet_logger)
+        self.assertIn("even for WAIT and", self.sheet_logger)
+        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", message)
+
     def test_only_confirmed_buy_sell_trade_event_titles_are_accepted(self):
         accepted = (
             "🟢 [USA] [STR V1.1 SIGNAL] BULLISH\n• 알고리즘: STEADY_TREND_REVERSAL_V1\n• SOXL STR 방향: 🟢 매수 방향 (BULLISH)",
