@@ -593,15 +593,14 @@ def handle_telegram_command(text, chat_id):
                 ])
             if "USA" in selected:
                 lines.extend([
-                    "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
+                    "[USA] 자동주문: KIS DAY/PREMARKET/REGULAR/AFTER 지원 세션에서 BUY/SELL 실행",
                     "[USA] 공식 방향: SOXL PATTERN DETECTION ENGINE; 등록 패턴 결과가 방향 결정",
                     "[USA] ETF 종합 점수는 참고값이며 공식 방향에 미반영",
                     "[USA] 신규 진입은 패턴 방향 확인 후 진입위험·세션·잔고·주문·위험 게이트 통과 필요",
                     "[USA] KIS DAY: KST 10:00 시작 (표준시/서머타임); 표준시 10:00~11:00도 주간주문 경로 사용",
                     "[USA] GAP: DST 09:00~10:00 및 주말·휴장일 자동주문 중단",
-                    "[USA] 청산1: KST 05:50~06:00 보유분 전량 청산",
-                    "[USA] AFTER 매매: KST 06:00~09:50 (표준시) / 05:00~08:50 (서머타임)",
-                    "[USA] 청산2: KST 09:50~10:00 (표준시) / 08:50~09:00 (서머타임) 보유분 전량 청산 (실제 자동청산은 공통 KIS 게이트 ON 필요)",
+                    "[USA] 05:50~06:00 및 AFTER 종료 직전에도 지원 세션이면 BUY/SELL 모두 허용",
+                    "[USA] 시간 기반 매도전용 구간 및 장마감 강제청산 없음 — 여러 거래일 포지션 보유 가능",
                 ])
             if not selected:
                 lines.append("⚠️ SETTING의 CURRENT_MODE 및 DUAL_MARKET_MONITOR_ENABLED를 확인하세요.")
