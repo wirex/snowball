@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.23.23"
+VERSION = "12.24.01"
 SEMICONDUCTOR_NEWS_KST_HOURS = (5, 8, 11, 14, 17, 20, 23, 2)
 SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
 SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
@@ -259,7 +259,6 @@ def _semiconductor_news_state_prompt(now_kst=None):
     now = _semiconductor_news_kst(now_kst)
     return (
         f"Classify SOXX's direction for today ({now:%Y-%m-%d} KST). "
-        "Do not search or use external tools. "
         "If current-day information is insufficient, answer NEUTRAL. "
         "Reply with exactly one word: BULLISH, BEARISH, or NEUTRAL."
     )
