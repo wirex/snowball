@@ -1,5 +1,7 @@
 """Tests for the read-only Gemini Google Search SOXX news observer."""
+import io
 import json
+import urllib.error
 import unittest
 from datetime import datetime
 from unittest.mock import patch
@@ -62,6 +64,36 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         self.assertIn("not a news", prompt)
         self.assertIn("BULLISH, BEARISH, or NEUTRAL", prompt)
         self.assertIn('"change_15m_pct":0.3', prompt)
+
+    def test_installed_runtime_exports_retry_helpers_and_executes_bound_503_retry(self):
+        namespace = {}
+        namespace.update(runtime.install_semiconductor_news_runtime(namespace))
+        for name in (
+            "_semiconductor_news_retry_after_seconds",
+            "_semiconductor_news_http_error_detail",
+            "_semiconductor_news_retry_delay",
+        ):
+            self.assertTrue(callable(namespace[name]))
+        payload = {"status": "completed", "steps": [
+            {"type": "model_output", "content": [{"type": "text", "text": "BULLISH"}]}
+        ]}
+        headers = {"Retry-After": "0", "x-guploader-uploadid": "bound-runtime-test"}
+        error = urllib.error.HTTPError(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            503, "Service Unavailable", headers,
+            io.BytesIO(b'{"error":{"code":503,"status":"UNAVAILABLE","message":"temporarily overloaded"}}'),
+        )
+        with (
+            patch.object(runtime.urllib.request, "urlopen", side_effect=[error, FakeResponse(payload)]) as urlopen,
+            patch.object(runtime.time, "sleep"),
+        ):
+            result = namespace["_semiconductor_news_call_gemini_soxx_state"](
+                "test-key", "gemini-test", "Classify supplied SOXX data."
+            )
+        self.assertEqual(result, "BULLISH")
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertIs(namespace["timezone"], runtime.timezone)
+        self.assertTrue(callable(namespace["parsedate_to_datetime"]))
 
     def test_soxx_state_gemini_call_does_not_enable_search_tool(self):
         payload = {"status": "completed", "steps": [
