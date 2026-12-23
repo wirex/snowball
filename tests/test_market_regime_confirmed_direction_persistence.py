@@ -415,7 +415,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(flat["direction"], "EMA_ONLY")
         self.assertTrue(flat["bypass"])
 
-    def test_usa_etf_confirmation_requires_score_direction_and_two_of_three_deltas(self):
+    def test_usa_etf_confirmation_uses_latest_single_score_delta(self):
         confirmation_snapshot = self.installed[
             "_market_regime_usa_etf_confirmation_snapshot"
         ]
@@ -440,7 +440,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
 
         second = confirmation_snapshot(make_result(16.0), "202612230805")
         self.assertEqual(second["recent_deltas"], [1.0])
-        self.assertEqual(second["direction"], "WAIT")
+        self.assertEqual(second["change_direction"], "BULLISH")
+        self.assertEqual(second["direction"], "BULLISH")
 
         third = confirmation_snapshot(make_result(17.0), "202612230810")
         self.assertEqual(third["recent_deltas"], [1.0, 1.0])
@@ -449,8 +450,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
 
         fourth = confirmation_snapshot(make_result(16.5), "202612230815")
         self.assertEqual(fourth["recent_deltas"], [1.0, 1.0, -0.5])
-        self.assertEqual(fourth["change_direction"], "BULLISH")
-        self.assertEqual(fourth["direction"], "BULLISH")
+        self.assertEqual(fourth["change_direction"], "BEARISH")
+        self.assertEqual(fourth["direction"], "WAIT")
 
     def test_usa_etf_reference_weighted_score_delta_and_five_minute_persistence(self):
         scores = {
