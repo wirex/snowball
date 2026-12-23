@@ -29,10 +29,10 @@ def make_bars(closes, *, last_forming=False):
 
 def confirmation(direction):
     if direction == "BULLISH":
-        deltas = [1.2, 0.8, -0.2]
+        deltas = [0.2, 0.8, 1.2]
         score = 24.0
     elif direction == "BEARISH":
-        deltas = [-1.2, -0.8, 0.2]
+        deltas = [-0.2, -0.8, -1.2]
         score = -24.0
     else:
         deltas = [0.0, 0.0]
