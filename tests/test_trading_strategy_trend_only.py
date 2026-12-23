@@ -174,7 +174,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
             closes,
             etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
         )
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "WAIT")
         self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["signal_event"])
         self.assertFalse(result["entry_allowed"])
