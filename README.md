@@ -1,4 +1,6 @@
-# Current production architecture — 12.23.03
+# Current production architecture — 12.23.04
+
+**12.23.04:** Add the read-only 30M_15M_TREND_CONTEXT_V1 observer for USA/SOXL. It aggregates only complete, contiguous 1-minute SQLite candles into completed 15-minute and 30-minute candles, reports EMA5/EMA20 alignment, EMA20 slope, and confirmed swing structure, and writes one diagnostic snapshot per 15-minute bucket to the local file log. Incomplete, stale, or insufficient data is reported as WAIT. The observer is not connected to official direction, ETF confirmation, Telegram, Google Sheets, entries, exits, orders, AUTO, sessions, or risk controls.
 
 **12.23.03:** Correct the official USA direction explanation: completed 5-minute EMA12/EMA26 is the base direction; non-flat ETF confirmation requires the six-ETF score direction to agree with EMA and at least two of the latest three five-minute score changes to point the same way. When a valid ETF score change is 0.00 (FLAT), the ETF filter is bypassed and EMA alone decides. Incomplete, missing or stale ETF data still fails closed to WAIT. This release corrects status wording and documentation only; calculation, direction, entry and order logic are unchanged.
 

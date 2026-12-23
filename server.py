@@ -5,8 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.03
-# 12.23.03: Clarify the flat-ETF bypass exception in official USA direction status wording; trading logic unchanged.
+# Version: 12.23.04
+# 12.23.04: Add read-only SOXL 15m/30m trend context observer; file-log only, no trade or order impact.
 # 12.23.01: Replace USA pivot/micro/BOS/rapid reversal rules with completed 5m EMA12/26 trend-only direction; require 2-bar confirmation and publish WAIT when trend is unaligned.
 # 12.22.14: Add latest-completed-3m micro HH+HL/LH+LL breakout priority over stale confirmed pivots; require completed-1m alignment and next-bar follow-through.
 # 12.22.13: Promote confirmed HH+HL/LH+LL as pre-BOS candidates; require aligned completed 1m momentum plus next-bar follow-through; publish WAIT while opposing structure remains unconfirmed.
@@ -245,7 +245,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.03"
+VERSION = "12.23.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
