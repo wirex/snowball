@@ -617,6 +617,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "soxx_rapid_override": soxx_rapid_override,
         "soxx_rapid_direction": rapid_direction if soxx_rapid_override else "WAIT",
         "soxx_rapid_category": rapid_category if soxx_rapid_override else "NORMAL",
+        "soxx_rapid_reason": str(rapid_raw.get("reason") or "") if soxx_rapid_override else "",
         "soxx_rapid_timestamp": rapid_timestamp if soxx_rapid_override else None,
         "soxx_rapid_move_pct": _number(rapid_raw.get("move_pct")) if soxx_rapid_override else None,
         "soxx_rapid_horizon_minutes": rapid_raw.get("horizon_minutes") if soxx_rapid_override else None,
