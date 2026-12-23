@@ -179,6 +179,16 @@ def evaluate_strategy_plugin(
         ),
         "reason": str(raw.get("reason") or "전략 결과")[:320],
         "source_key": str(raw.get("source_key") or base["source_key"]),
+        "latest_1m_timestamp": (
+            raw.get("latest_1m_timestamp")
+            if isinstance(raw.get("latest_1m_timestamp"), (int, float))
+            else base["latest_1m_timestamp"]
+        ),
+        "latest_3m_timestamp": (
+            raw.get("latest_3m_timestamp")
+            if isinstance(raw.get("latest_3m_timestamp"), (int, float))
+            else None
+        ),
         "score": raw.get("score") if isinstance(raw.get("score"), (int, float)) else None,
         "confidence": raw.get("confidence") if isinstance(raw.get("confidence"), (int, float)) else 0.0,
         "current_price": raw.get("current_price") if isinstance(raw.get("current_price"), (int, float)) else None,
