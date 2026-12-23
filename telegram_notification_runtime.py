@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.23.19"
+VERSION = "12.23.20"
 
 from server_runtime_binding import bind_server_function
 
@@ -338,6 +338,7 @@ def _is_telegram_official_direction_status(message):
                 "[USA_RAPID_FIRST_CONSENSUS_V1]",
                 "[PATTERN_DETECT_V1]",
                 "[STRATEGY_PLUGIN_V1]",
+                "[USA_EMA12_EMA26_3M_PRIMARY_V1]",
             )
         )
     )
@@ -350,7 +351,7 @@ def _is_official_direction_sheet_row(message):
         re.search(
             r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭)\s+)?"
             r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
-            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_RAPID_FIRST_CONSENSUS_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1)\](?:\s|$)",
+            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_RAPID_FIRST_CONSENSUS_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1|USA_EMA12_EMA26_3M_PRIMARY_V1)\](?:\s|$)",
             text,
             flags=re.IGNORECASE,
         )
@@ -1477,11 +1478,28 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 return strategy_match.group(1).upper()
             return "DECISION_ENGINE"
 
-        # KOR and USA share the same single strategy plug-in contract.
+        # Preserve the actual strategy identity in official direction rows.
+        # Startup snapshots expose the restored strategy in the source line;
+        # live direction messages expose it in the title brackets.
         if (
             is_direction_row or is_market_timing_row
             or is_start_direction_row or is_final_direction_row
         ):
+            source_match = re.search(
+                r"(?mi)^\s*•\s*공식 엔진 출처:\s*([A-Z0-9_.-]{3,80})",
+                text,
+            )
+            if source_match:
+                return source_match.group(1).upper()
+            title_match = re.search(
+                r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*"
+                r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
+                r"\[([A-Z0-9_.-]{3,80})\]",
+                text,
+                flags=re.IGNORECASE,
+            )
+            if title_match:
+                return title_match.group(1).upper()
             return "STRATEGY_PLUGIN_V1"
 
         # 비방향 관찰 알림에 명시된 전용 관찰 라벨만 별도로 보존한다.
@@ -1585,11 +1603,16 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
             )
         elif sheet_trend_direction in ("BULLISH", "BEARISH"):
             if sheet_price_market_mode == "USA":
-                # SOXX is structure-only. All USA direction/price reference rows
-                # use SOXL regardless of BULLISH or BEARISH classification.
+                # SOXL is the USA official EMA reference instrument.
                 sheet_price_ticker = USA_LEV
             else:
-                sheet_price_ticker = KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV
+                sheet_price_ticker = (
+                    KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV
+                )
+        elif sheet_price_market_mode == "USA":
+            # Keep the SOXL reference quote visible even for WAIT and
+            # restart-direction rows; this is display-only, not an order.
+            sheet_price_ticker = USA_LEV
 
     # Preserve a price embedded in the event message as the event-time PRICE.
     sheet_event_price_snapshot = None

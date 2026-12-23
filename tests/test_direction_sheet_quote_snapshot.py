@@ -37,6 +37,12 @@ class DirectionSheetQuoteTests(unittest.TestCase):
         self.assertNotIn("USA_INV", usa_direction_price)
         self.assertIn('KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV', writer)
 
+    def test_usa_wait_and_startup_direction_rows_keep_soxl_reference_quote(self):
+        writer = self.functions["log_to_sheet_col"]
+        self.assertIn('elif sheet_price_market_mode == "USA":', writer)
+        self.assertIn("even for WAIT and", writer)
+        self.assertIn("sheet_price_ticker = USA_LEV", writer)
+
     def test_usa_soxx_structure_rows_always_record_soxl_reference_quote(self):
         writer = self.functions["log_to_sheet_col"]
         self.assertIn("sheet_price_ticker = USA_LEV", writer)
