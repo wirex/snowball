@@ -232,7 +232,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertFalse(result["entry_allowed"])
         self.assertIn("ETF 필터 미충족", result["reason"])
 
-    def test_ema_bullish_is_confirmed_by_bullish_etf_score_and_two_of_three_rises(self):
+    def test_ema_bullish_is_confirmed_by_bullish_etf_score_and_latest_rise(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
         result = evaluate(closes, etf=confirmation("BULLISH"))
 
