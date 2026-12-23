@@ -3885,7 +3885,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         if not weights:
             weights = reference.get("factor_weights") if isinstance(reference.get("factor_weights"), dict) else {}
         lines = [
-            f"📊 [USA ETF UNIVERSE] [DIRECTION CONFIRMATION] {now_kst:%Y-%m-%d %H:%M:%S} KST | EMA 공식방향={direction} | ETF 참고상태={status}",
+            f"📊 [USA ETF UNIVERSE] [DIRECTION CONFIRMATION] {now_kst:%Y-%m-%d %H:%M:%S} KST | 최종방향={direction} | ETF 확인상태={status}",
             "• EMA 방향과 ETF 유니버스 방향이 일치할 때만 최종 방향을 확정합니다. 불일치·데이터 대기는 WAIT입니다.",
         ]
         lines.extend(
@@ -4137,7 +4137,7 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     bearish_gap_text = f"{bearish_gap:.2f}점" if bearish_gap is not None else "N/A"
     return (
         "🧮 [USA DIRECTION DIAGNOSTICS] "
-        f"공식 엔진=USA_EMA12_EMA26_3M_PRIMARY_V1 | ETF_UNIVERSE=REFERENCE_ONLY | 선택 패턴={source_pattern} | "
+        f"공식 엔진=USA_EMA12_EMA26_3M_PRIMARY_V1 | ETF_UNIVERSE=DIRECTION_CONFIRMATION | 선택 패턴={source_pattern} | "
         f"RAPID_REFERENCE={rapid_direction} ({rapid_reason[:120]}) | "
         f"ETF 참고 점수={score_text} | "
         f"+10 BULLISH까지={bullish_gap_text} | "
@@ -5114,7 +5114,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     ):
         _market_regime_state_save()
         return False
-    # USA EMA is the sole direction input; ETF scores are reference-only and cannot override it.
+    # USA EMA proposes direction; the ETF-universe direction must match to confirm it and cannot reverse it.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
     direction_algorithm = str(
@@ -11363,8 +11363,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         common_evaluation.get("latest_1m_timestamp"), 0.0
     ) or 0.0
 
-    # The registered EMA strategy is the only official USA direction.
-    # Missing EMA history/data safely remains DATA_WAIT.
+    # The registered strategy uses EMA as the direction proposal and ETF-universe alignment as confirmation.
+    # Missing EMA or ETF confirmation data safely remains DATA_WAIT.
     pattern_result = common_evaluation if isinstance(common_evaluation, dict) else {}
     pattern_candidate = str(
         pattern_result.get("candidate_direction") or "WAIT"
@@ -11419,6 +11419,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "consensus_threshold": None,
         "etf_reference_only": False,
         "etf_confirmation_filter_enabled": True,
+        "etf_can_block_official_direction": True,
+        "etf_can_override_official_direction": False,
+        "official_direction_confirmation": "EMA_AND_ETF_SAME_DIRECTION",
         "ema_confirmation_filter_enabled": False,
     }
     official_engine_id = COMMON_PATTERN_ENGINE_ID
@@ -11447,7 +11450,12 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "usa_etf_score_reference_status": usa_etf_confirmation.get("status", "DATA_WAIT"),
         "usa_etf_score_reference_confidence": usa_etf_confirmation.get("confidence", 0.0),
         "usa_etf_score_reference_score": usa_etf_confirmation.get("score"),
-        "usa_etf_score_reference_reason": usa_etf_confirmation.get("reason", "ETF 참고 자료 대기"),
+        "usa_etf_score_reference_reason": usa_etf_confirmation.get("reason", "ETF 확인 자료 대기"),
+        "usa_etf_confirmation_direction": usa_etf_confirmation.get("direction", "WAIT"),
+        "usa_etf_confirmation_status": usa_etf_confirmation.get("status", "DATA_WAIT"),
+        "usa_etf_confirmation_confidence": usa_etf_confirmation.get("confidence", 0.0),
+        "usa_etf_confirmation_score": usa_etf_confirmation.get("score"),
+        "usa_etf_confirmation_reason": usa_etf_confirmation.get("reason", "ETF 확인 자료 대기"),
         "score_engine_direction": "WAIT",
         **common_fields,
     })
