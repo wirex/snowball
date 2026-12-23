@@ -6,6 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.23.13
+# EMA12/26 thresholds and the 2 completed-5m confirmation bars are unchanged.
 # 12.23.13: Use the latest single completed 5m ETF score change; retain aligned QQQ/SOXX and all EMA thresholds.
 # 12.23.12: Require fresh, aligned QQQ/SOXX core ETF inputs and reweight valid optional support ETFs.
 # 12.23.11: Remove the 5m box from official USA direction/entry gating; keep box calculations diagnostic-only.
