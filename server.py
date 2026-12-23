@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.02
+# Version: 12.24.03
+# 12.24.03: Allow USA BUY/SELL across all supported KIS sessions and carry holdings across market dates.
 # 12.24.02: Start USA automatic order eligibility at KST 10:00 using the supported KIS DAY session.
 # 12.24.01: Set the manual /ai prompt to the exact three-line SOXX market-direction request.
 # 12.23.23: Give completed SOXX 1m rapid shocks top priority; bypass EMA and ETF direction confirmation.
@@ -263,7 +264,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.24.02"
+VERSION = "12.24.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4787,6 +4788,9 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         return False
     if is_observation_mode():
         return False
+    # USA uses overnight holding. Time-based USA close/forced-sale supervision is retired.
+    if mode == "USA":
+        return False
 
     now_kst = _as_kst_datetime(now_kst)
     state = _decision_engine_trade_state_load()
@@ -4833,14 +4837,6 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         session["outcome"] = outcome
         session["finished_at_kst"] = now_kst.isoformat()
         session["remaining"] = dict(remaining)
-        if (
-            mode == "USA"
-            and outcome == "SOLD"
-            and str(session.get("window_id") or "") == "USA_AFTER_CLOSE_2"
-        ):
-            usa_trade_date = now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
-            session["usa_trade_date"] = usa_trade_date
-            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = usa_trade_date
         _save()
         close_title = str(session.get("close_title") or f"{mode} MARKET CLOSE")
         summary = (
@@ -5270,10 +5266,10 @@ def _market_close_liquidation_tick(mode, now_kst=None):
     return False
 
 def decision_engine_exit_monitor_thread():
-    """Monitor strategy exits plus KOR/USA worksheet CLOSE+10 liquidation."""
+    """Monitor strategy/risk exits; only KOR retains its worksheet CLOSE liquidation."""
     log_to_file(
         "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 감시 시작 "
-        "| USA 05:50~06:00 KST + AFTER 청산2 09:50~10:00(ST)/08:50~09:00(DST) "
+        "| USA 시간 기반 강제청산 없음 — 세션/날짜를 넘어 보유 가능 "
         "| KOR 워크시트 CLOSE+10분 청산"
     )
     while True:
@@ -5282,7 +5278,6 @@ def decision_engine_exit_monitor_thread():
                 now_kst = _as_kst_datetime()
                 # CLOSE liquidation gets priority over independent strategy/risk SELLs.
                 _market_close_liquidation_tick("KOR", now_kst)
-                _market_close_liquidation_tick("USA", now_kst)
                 _decision_engine_poll_positions("KOR", now_kst)
                 _decision_engine_poll_positions("USA", now_kst)
         except Exception as exc:
@@ -5962,10 +5957,11 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| USA KIS DAY 주간주문: 10:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
-        "| USA 청산1 05:50~06:00 / 청산2 09:50~10:00(ST)·08:50~09:00(DST) "
-        "| AFTER 06:00~09:50(ST)/05:00~08:50(DST) / DST 09:00~10:00은 KIS DAY 전 GAP; ST 10:00~11:00은 KIS DAY "
-        "| KOR 분석=거래일 08:00~15:30 | USA 분석=KIS DAY/PRE/REG/AFTER 세션만, 미지원 GAP·주말·휴장일 중단 "
+        "| USA KIS DAY: 10:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
+        "| USA DAY/PRE/REG/AFTER 지원 세션에서 BUY/SELL 허용; 시간 기반 매도전용·강제청산 없음 "
+        "| ST는 KST 10:00~익일 10:00 연속 세션; DST는 09:00~10:00 KIS/NYSE GAP 제외 "
+        "| 주말·미국 휴장일·지원되지 않는 GAP은 주문 차단 "
+        "| USA 보유 포지션은 추세/반전·손절·위험관리 신호로만 청산; KOR CLOSE 정책 유지 "
         "| 서버·Telegram·보유포지션 보호/청산 감시는 계속 유지"
     )
     log_to_file(_system_start_msg)
@@ -6018,54 +6014,21 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # Reset USA daily counters only after AFTER has ended (NY 20:00)
-            # and the second close-only interval immediately before GAP was
-            # verified flat. The first 05:50~06:00 liquidation alone is not enough.
+            # Reset USA daily risk/cycle counters after the KIS DAY segment ends.
+            # This rollover never requires a flat account and never liquidates holdings.
             now_kst_us = now_kr
             kst_hm = now_kst_us.strftime("%H%M")
-            _usa_after_end_hm = "0900" if bool(now_ny.dst()) else "1000"
-            after_liquidation_done_date = str(
-                LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_DONE_DATE") or ""
-            )
-            _restore_liquidation_checked_date = str(
-                LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_RESTORE_CHECKED_DATE") or ""
-            )
-            if (
-                not after_liquidation_done_date
-                and kst_hm >= _usa_after_end_hm
-                and _restore_liquidation_checked_date != now_ny.strftime("%Y%m%d")
-            ):
-                LIVE_CONFIG["_USA_AFTER_LIQUIDATION_RESTORE_CHECKED_DATE"] = now_ny.strftime("%Y%m%d")
-                try:
-                    _close_state = _decision_engine_trade_state_load() or {}
-                    _usa_close_state = (
-                        (_close_state.get("market_close") or {}).get("USA") or {}
-                    )
-                    if (
-                        bool(_usa_close_state.get("completed"))
-                        and str(_usa_close_state.get("outcome") or "").upper() == "SOLD"
-                        and str(_usa_close_state.get("window_id") or "") == "USA_AFTER_CLOSE_2"
-                    ):
-                        after_liquidation_done_date = str(
-                            _usa_close_state.get("usa_trade_date") or ""
-                        )
-                        if not after_liquidation_done_date:
-                            _close_key = str(_usa_close_state.get("session_key") or "")
-                            after_liquidation_done_date = _close_key.rsplit(":", 1)[-1][:8]
-                        LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = after_liquidation_done_date
-                except Exception:
-                    after_liquidation_done_date = ""
+            _usa_day_end_hm = "1700" if bool(now_ny.dst()) else "1800"
             usa_is_open_day, _usa_open_reason = is_trading_day(mode="USA")
             if (
-                kst_hm >= _usa_after_end_hm
-                and after_liquidation_done_date == now_ny.strftime("%Y%m%d")
+                kst_hm >= _usa_day_end_hm
                 and usa_is_open_day
                 and not us_reset_done_today
             ):
                 log_to_all(
                     COL_SUMM,
-                    f"🇺🇸 [SYSTEM] 미국 AFTER 종료({_usa_after_end_hm[:2]}:{_usa_after_end_hm[2:]} KST) "
-                    "및 AFTER 청산전용2 전량 청산 확인 후 일일 변수 초기화 "
+                    f"🇺🇸 [SYSTEM] 미국 KIS DAY 종료({_usa_day_end_hm[:2]}:{_usa_day_end_hm[2:]} KST) "
+                    "— 일일 위험/카운터 갱신 (보유 포지션 유지) "
                     f"(처리 완료 {now_kst_us.strftime('%H:%M')})"
                 )
                 _active_mode_for_usa_reset = str(
@@ -6079,7 +6042,7 @@ if __name__ == "__main__":
                         "🛡️ [USA DAILY RESET] 활성시장은 " + _active_mode_for_usa_reset
                         + " | 미국장 초기화가 활성시장 타이밍/위험 상태를 변경하지 않음"
                     )
-                                    # Clear all premarket-only observers before the first new PRE snapshot.
+                # Clear premarket-only observers before the first new PRE snapshot.
                 global_premarket_session_reset = LIVE_CONFIG.get("_PREMARKET_SESSION_RESET_KEYS")
                 if not isinstance(global_premarket_session_reset, dict):
                     global_premarket_session_reset = {}
