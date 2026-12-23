@@ -1,3 +1,5 @@
+**12.23.21:** Simplify manual `/ai` to a short Gemini-only SOXX direction prompt. It no longer reads KIS snapshots or prices and does not use web/news search. Gemini must return exactly BULLISH, BEARISH, or NEUTRAL; insufficient current-day information means NEUTRAL.
+
 **12.23.19:** Fix the manual Telegram `/ai` Gemini retry path by exporting retry helper functions and their timezone/date parsing dependencies into the rebound server namespace. Keep the no-search SOXX KIS snapshot analysis, bounded 503/network retries, `Retry-After` handling, and sanitized provider diagnostics.
 
 **12.23.18:** Promote completed SOXL 3-minute EMA12/EMA26 to the sole official USA direction engine. BULLISH/BEARISH/WAIT now comes from the completed 3m close's alignment with EMA12/EMA26, EMA spread, and EMA26 slope. The six-ETF universe score, consensus, and QQQ/SOXX agreement remain visible as reference-only diagnostics and cannot block, replace, or override the EMA result. Missing or stale EMA bars fail closed to DATA_WAIT; valid but non-directional EMA structure remains WAIT. Retire the previous ETF-primary persisted direction latch on upgrade. KOR direction, order execution, position reconciliation, session, AUTO, and risk safeguards remain unchanged.
@@ -12,7 +14,7 @@
 
 **12.23.11:** Remove the 5-minute box breakout from the official USA/SOXL direction and entry signal. Official BULLISH/BEARISH is determined by the existing completed-5m EMA12/EMA26 trend and existing ETF confirmation (including the valid 0.00-point flat bypass). The 5m/10-bar primary box and 1m/20-bar comparison remain diagnostic-only; box state, breakout direction, gaps, or readiness cannot block, confirm, reverse, deduplicate, or alter an official signal. EMA, ETF data-quality, stale-bar/gap, AUTO, session, broker, and risk gates remain unchanged.
 
-# Current production architecture — 12.23.20
+# Current production architecture — 12.23.21
 
 **12.23.20:** Fix USA EMA12/EMA26 official-direction publication. Accept `USA_EMA12_EMA26_3M_PRIMARY_V1` in both the TRADING worksheet and Telegram direction-status filters. Preserve that exact strategy ID in DIRECTION_ALGORITHM, and populate SOXL plus its event-time quote for USA BULLISH/BEARISH/WAIT and restart-direction rows. No change to signal calculation, KOR logic, orders, AUTO, sessions, positions, or risk controls.
 

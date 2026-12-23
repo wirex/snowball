@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.23.20"
+VERSION = "12.23.21"
 SEMICONDUCTOR_NEWS_KST_HOURS = (5, 8, 11, 14, 17, 20, 23, 2)
 SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
 SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
@@ -254,78 +254,14 @@ def _semiconductor_news_analyze(now_kst=None):
     ) from None
 
 
-def _semiconductor_news_soxx_state_snapshot(now_kst=None):
-    """Build a freshness-qualified SOXX snapshot from SnowBall's KIS SQLite market data."""
+def _semiconductor_news_state_prompt(now_kst=None):
+    """Create a short Gemini-only SOXX direction prompt without market-data inputs."""
     now = _semiconductor_news_kst(now_kst)
-    reader = globals().get("_symbol_market_db_get_snapshot")
-    if not callable(reader):
-        raise RuntimeError("SOXX KIS snapshot reader is unavailable")
-    raw = reader("SOXX", now_ts=now.timestamp())
-    raw = raw if isinstance(raw, dict) else {}
-    symbol_db = raw.get("symbol_db") if isinstance(raw.get("symbol_db"), dict) else {}
-    trend = raw.get("trend") if isinstance(raw.get("trend"), dict) else {}
-    def number(value):
-        try:
-            result = float(value)
-        except (TypeError, ValueError, OverflowError):
-            return None
-        return result if result == result and abs(result) != float("inf") else None
-    last = number(raw.get("last"))
-    previous_close = number(raw.get("previous_regular_close") or raw.get("previous_close"))
-    daily_change = number(raw.get("day_change_pct"))
-    if daily_change is None and last is not None and previous_close is not None and previous_close > 0:
-        daily_change = (last / previous_close - 1.0) * 100.0
-    bar_timestamp = number(raw.get("timestamp") or symbol_db.get("bar_timestamp"))
-    bar_kst = datetime.fromtimestamp(bar_timestamp, ZoneInfo("Asia/Seoul")) if bar_timestamp and bar_timestamp > 0 else None
-    price_age = number(raw.get("age_sec"))
-    if price_age is None:
-        price_age = 1e12
-    data_today = bool(bar_kst is not None and bar_kst.date() == now.date())
-    db_ready = str(symbol_db.get("fetch_status") or "NO_DATA").upper() == "READY"
-    data_status = "READY" if (db_ready and data_today and price_age <= 180.0 and last is not None and last > 0) else "STALE_OR_UNAVAILABLE"
-    trend_age = number(raw.get("trend_age_sec"))
-    trend_ready = trend_age is not None and trend_age <= 900.0 and bool(trend)
-    return {
-        "symbol": "SOXX", "as_of_kst": now.strftime("%Y-%m-%d %H:%M:%S"),
-        "latest_bar_kst": bar_kst.strftime("%Y-%m-%d %H:%M:%S") if bar_kst else None,
-        "data_status": data_status, "source": "SnowBall KIS per-symbol market snapshot",
-        "session": str(raw.get("source_session") or raw.get("session") or ""),
-        "exchange": str(raw.get("source_exchange") or ""), "last": last,
-        "previous_regular_close": previous_close, "change_from_previous_regular_close_pct": daily_change,
-        "change_1m_pct": number(raw.get("change_1m_pct")),
-        "change_5m_pct": number(raw.get("change_5m_pct")),
-        "change_15m_pct": number(raw.get("change_15m_pct")),
-        "change_60m_pct": number(raw.get("change_60m_pct")),
-        "change_120m_pct": number(raw.get("change_120m_pct")),
-        "price_age_sec": round(price_age, 1),
-        "trend_status": "READY" if trend_ready else "STALE_OR_UNAVAILABLE",
-        "trend_age_sec": trend_age,
-        "trend_direction": str(trend.get("trend_direction") or raw.get("trend_direction") or "WAIT").upper(),
-        "trend_score": number(trend.get("trend_score", raw.get("trend_score"))),
-        "structure_pattern": str(trend.get("structure_pattern") or ""),
-        "structure_score": number(trend.get("structure_score")),
-        "horizon_returns_pct": trend.get("horizon_returns_pct") if isinstance(trend.get("horizon_returns_pct"), dict) else {},
-    }
-
-
-def _semiconductor_news_state_prompt(snapshot, now_kst=None):
-    """Ask Gemini to classify today's SOXX price action only; no news or web search."""
-    now = _semiconductor_news_kst(now_kst)
-    data = snapshot if isinstance(snapshot, dict) else {"data_status": "STALE_OR_UNAVAILABLE"}
     return (
-        "Classify the SOXX ETF market condition for today using only the supplied "
-        "SnowBall KIS market snapshot. This is a price-action and trend assessment, "
-        "not a news or company-fundamentals sentiment assessment. "
-        "Do NOT use Google Search, web search, browsing, news, or outside information. "
-        "Use intraday returns, previous regular-close change, and fresh completed-bar "
-        "trend/structure together; ignore trend fields marked stale. If data_status is not READY, "
-        "you MUST return NEUTRAL. "
-        f"Assessment time: {now:%Y-%m-%d %H:%M:%S} KST. "
-        "Return exactly one uppercase word and nothing else: BULLISH, BEARISH, or NEUTRAL. "
-        "BULLISH means today's SOXX price action and fresh trend are net upward; "
-        "BEARISH means they are net downward; NEUTRAL means mixed, flat, unclear, "
-        "stale, or insufficient data. No explanations, scores, markdown, citations, or advice.\n"
-        "SOXX_MARKET_SNAPSHOT_JSON=" + json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        f"Classify SOXX's direction for today ({now:%Y-%m-%d} KST). "
+        "Do not search or use external tools. "
+        "If current-day information is insufficient, answer NEUTRAL. "
+        "Reply with exactly one word: BULLISH, BEARISH, or NEUTRAL."
     )
 
 
@@ -454,30 +390,31 @@ def _semiconductor_news_call_gemini_soxx_state(api_key, model, prompt):
 
 
 def _semiconductor_news_analyze_soxx_state(now_kst=None):
-    """Classify today's SOXX KIS price/trend snapshot without news search."""
+    """Classify SOXX with Gemini only; do not read KIS or search the web."""
     now = _semiconductor_news_kst(now_kst)
-    snapshot = _semiconductor_news_soxx_state_snapshot(now)
     model = _semiconductor_news_model()
-    if str(snapshot.get("data_status") or "").upper() != "READY":
-        return "NEUTRAL", model, snapshot
     keys = _semiconductor_news_api_keys()
     if not keys:
         raise ValueError("Gemini API key is not configured")
-    prompt = _semiconductor_news_state_prompt(snapshot, now)
+    prompt = _semiconductor_news_state_prompt(now)
     offset = now.date().toordinal() % len(keys)
     ordered_keys = keys[offset:] + keys[:offset]
     last_error = None
     for key in ordered_keys:
         try:
             label = _semiconductor_news_call_gemini_soxx_state(key, model, prompt)
-            return label, model, snapshot
+            metadata = {"symbol": "SOXX", "source": "GEMINI_ONLY", "data_status": "NOT_USED"}
+            return label, model, metadata
         except RuntimeError as exc:
             message = str(exc)
             if any(f"Gemini HTTP {code}" in message for code in (401, 403, 429)):
                 last_error = exc
                 continue
             raise
-    raise RuntimeError(f"All {len(ordered_keys)} Gemini keys returned authentication/quota errors" + (f": {last_error}" if last_error else "")) from None
+    raise RuntimeError(
+        f"All {len(ordered_keys)} Gemini keys returned authentication/quota errors"
+        + (f": {last_error}" if last_error else "")
+    ) from None
 
 
 def _semiconductor_news_log(message):
@@ -572,8 +509,7 @@ def _semiconductor_news_run_manual():
                 _semiconductor_news_log(f"⚠️ [SOXX AI MANUAL] Telegram 전송 오류 | {type(exc).__name__}")
         _semiconductor_news_log(
             f"🧠 [SOXX AI MANUAL] KST={now:%Y-%m-%d %H:%M:%S} RESULT={label} "
-            f"model={model} data={snapshot.get('data_status')} "
-            f"source=KIS_SOXX_SNAPSHOT status={'SENT' if sent else 'TELEGRAM_NOT_SENT'} search=NONE"
+            f"model={model} source=GEMINI_ONLY status={'SENT' if sent else 'TELEGRAM_NOT_SENT'} search=NONE"
         )
         return sent
     finally:
@@ -629,7 +565,7 @@ def install_semiconductor_news_runtime(namespace):
         "_semiconductor_news_model", "_semiconductor_news_prompt",
         "_semiconductor_news_extract_model_text", "_semiconductor_news_parse_label",
         "_semiconductor_news_call_gemini", "_semiconductor_news_analyze",
-        "_semiconductor_news_soxx_state_snapshot", "_semiconductor_news_state_prompt",
+        "_semiconductor_news_state_prompt",
         "_semiconductor_news_retry_after_seconds", "_semiconductor_news_http_error_detail",
         "_semiconductor_news_retry_delay",
         "_semiconductor_news_call_gemini_soxx_state", "_semiconductor_news_analyze_soxx_state",
