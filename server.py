@@ -8,7 +8,7 @@ are installed from focused runtime modules.
 # Version: 12.23.18
 # 12.23.18: Restore SOXL completed 5m EMA12/26 as USA primary direction with ETF-universe secondary confirmation; restore /ai Gemini Google Search news-impact label.
 # 12.23.16: Run Gemini SOXX semiconductor-news sentiment checks every three hours from 05:00 KST, including 02:00.
-# USA ETF UNIVERSE is the official direction authority; SOXL 3m EMA12/26 is supplementary only.
+# USA SOXL completed 5m EMA12/26 is primary; ETF UNIVERSE is secondary confirmation only.
 # 12.23.15: Promote weighted USA ETF score/consensus and aligned QQQ/SOXX to primary direction; retain 3m EMA as non-blocking diagnostics.
 # 12.23.12: Require fresh, aligned QQQ/SOXX core ETF inputs and reweight valid optional support ETFs.
 # 12.23.11: Remove the 5m box from official USA direction/entry gating; keep box calculations diagnostic-only.
