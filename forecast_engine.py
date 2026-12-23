@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.23.01"
+VERSION = "12.23.02"
 # USA inputs are prioritized QQQ, SOXX, VIXY, then supporting ETFs.
 # KOR continues to use its separate domestic direction engine.
 
@@ -2652,3 +2652,5 @@ def score_market_forecast(market, snapshot, now_ts=None):
         # diagnostic only and must not zero the QQQ/SOXX contribution.
         return score_usa_decision(snapshot, now_ts=now_ts)
     raise ValueError("market must be 'KOR' or 'USA'")
+
+[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
