@@ -35,11 +35,14 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
     def test_soxx_state_prompt_is_short_and_does_not_use_market_data(self):
         now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
         prompt = runtime._semiconductor_news_state_prompt(now)
-        self.assertLess(len(prompt), 300)
-        self.assertIn("Classify SOXX", prompt)
-        self.assertIn("Do not search", prompt)
-        self.assertIn("current-day information is insufficient", prompt)
-        self.assertIn("BULLISH, BEARISH, or NEUTRAL", prompt)
+        expected = (
+            "Classify SOXX's market direction for today (2026-12-23 KST).\\n"
+            "If you lack reliable current-day information, return NEUTRAL.\\n"
+            "Reply with exactly one word: BULLISH, BEARISH, or NEUTRAL."
+        )
+        self.assertEqual(prompt, expected)
+        self.assertNotIn("Do not search", prompt)
+        self.assertNotIn("external tools", prompt)
         self.assertNotIn("KIS", prompt)
         self.assertNotIn("SNAPSHOT", prompt)
 
