@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.04
+# Version: 12.23.05
+# 12.23.05: Exempt restart notices from USA GAP/trade-only filters; show selected market on SYSTEM sheet row and audit channels independently.
 # 12.23.04: Add read-only SOXL 15m/30m trend context observer; file-log only, no trade or order impact.
 # 12.23.01: Replace USA pivot/micro/BOS/rapid reversal rules with completed 5m EMA12/26 trend-only direction; require 2-bar confirmation and publish WAIT when trend is unaligned.
 # 12.22.14: Add latest-completed-3m micro HH+HL/LH+LL breakout priority over stale confirmed pivots; require completed-1m alignment and next-bar follow-through.
@@ -245,7 +246,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.04"
+VERSION = "12.23.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5939,7 +5940,8 @@ if __name__ == "__main__":
         "| 서버·Telegram·보유포지션 보호/청산 감시는 계속 유지"
     )
     log_to_file(_system_start_msg)
-    _system_start_sheet_row = f"🚀 [SYSTEM] Starting SnowBall Engine Control System ({VERSION})..."
+    _startup_sheet_market_label = "+".join(sorted(_startup_direction_markets)) or "NONE"
+    _system_start_sheet_row = f"🚀 [SYSTEM] [MARKET={_startup_sheet_market_label}] Starting SnowBall Engine Control System ({VERSION})..."
     log_to_sheet_col(COL_SUMM, _system_start_sheet_row, dedup_sec=5)
     send_telegram_message(_system_start_msg, apply_direction_light=False)
     # Send one ACTIVE notice per currently open exchange immediately at boot.
