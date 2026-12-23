@@ -468,8 +468,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if ema_direction not in {"BULLISH", "BEARISH", "WAIT"}:
         ema_direction = "WAIT"
 
-    # EMA proposes direction; the weighted ETF-universe direction must agree.
-    # A disagreement or a READY-but-undirected ETF result safely produces WAIT.
+    # SOXX rapid shock is the only immediate exception: it bypasses both EMA
+    # direction alignment and weighted ETF-universe confirmation.
     etf_reference = _etf_reference_snapshot(
         context.get("usa_etf_confirmation")
     )
@@ -477,8 +477,39 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     ema_ready = bool(ema_snapshot.get("ready"))
     direction = "WAIT"
     direction_agreement = False
+    rapid_raw = context.get("usa_soxx_rapid_override")
+    rapid_raw = rapid_raw if isinstance(rapid_raw, dict) else {}
+    rapid_direction = str(rapid_raw.get("direction") or "WAIT").upper().strip()
+    rapid_timestamp = _number(rapid_raw.get("timestamp"))
+    rapid_source_key = str(rapid_raw.get("source_key") or "").strip()
+    rapid_age = _number(rapid_raw.get("age_sec"))
+    if rapid_age is None and rapid_timestamp is not None and now_ts > 0:
+        rapid_age = max(0.0, now_ts - (rapid_timestamp + 60.0))
+    rapid_symbol = str(rapid_raw.get("symbol") or "").upper().strip()
+    rapid_category = str(rapid_raw.get("category") or "").upper().strip()
+    soxx_rapid_override = bool(
+        rapid_raw.get("ready")
+        and rapid_raw.get("confirmed")
+        and rapid_symbol == "SOXX"
+        and rapid_direction in {"BULLISH", "BEARISH"}
+        and rapid_category in {"RAPID_UP", "RAPID_DOWN"}
+        and rapid_timestamp is not None
+        and rapid_timestamp > 0
+        and rapid_source_key == str(int(rapid_timestamp))
+        and rapid_age is not None
+        and 0.0 <= rapid_age <= 180.0
+        and (now_ts <= 0 or rapid_timestamp + 60.0 <= now_ts + 1.0)
+    )
     ema_reason = str(ema_snapshot.get("reason") or "완료 3분봉 EMA 데이터 대기")
-    if not ema_ready:
+    if soxx_rapid_override:
+        direction = rapid_direction
+        status = "READY"
+        reason = (
+            f"🚨 SOXX 급변 우선 신호={direction} | "
+            f"{rapid_raw.get('reason') or rapid_category} | "
+            "EMA 방향 확인 우회=TRUE | ETF 합의 확인 우회=TRUE"
+        )
+    elif not ema_ready:
         status = "DATA_WAIT"
         reason = f"EMA 방향 데이터 대기 | {ema_reason}"
     elif ema_direction not in {"BULLISH", "BEARISH"}:
@@ -505,7 +536,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             f"| {ema_reason} | {etf_reference.get('reason')}"
         )
 
-    # Do not carry the old ETF-primary latch into the new EMA-primary release.
+    # Preserve the last accepted direction across ordinary EMA and SOXX rapid
+    # events. Previous engines' latches are retired on the first upgrade tick.
     if str(state.get("last_signal_pattern") or "") != STRATEGY_ID:
         state.pop("last_accepted_direction", None)
         state.pop("last_signal_timestamp", None)
@@ -524,7 +556,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if event:
         state["last_accepted_direction"] = direction
         state["last_signal_timestamp"] = float(
-            bars_3m[-1]["timestamp"] if bars_3m
+            rapid_timestamp if soxx_rapid_override and rapid_timestamp is not None
+            else bars_3m[-1]["timestamp"] if bars_3m
             else one_minute_bars[-1]["timestamp"] if one_minute_bars
             else now_ts
         )
