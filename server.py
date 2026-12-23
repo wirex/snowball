@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.01
+# Version: 12.24.02
+# 12.24.02: Start USA automatic order eligibility at KST 10:00 using the supported KIS DAY session.
 # 12.24.01: Set the manual /ai prompt to the exact three-line SOXX market-direction request.
 # 12.23.23: Give completed SOXX 1m rapid shocks top priority; bypass EMA and ETF direction confirmation.
 # 12.23.22: Require the USA ETF-universe direction to confirm the EMA12/EMA26 direction proposal.
@@ -262,7 +263,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.24.01"
+VERSION = "12.24.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -733,7 +734,7 @@ LIVE_CONFIG = {
     # 12.03.07: Google SETTING worksheet controls actual KOR/USA order windows (KST).
     "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
     "REGULAR_TRADING_HOURS_CLOSE_KOR": "1520",
-    "REGULAR_TRADING_HOURS_OPEN_USA": "1100",
+    "REGULAR_TRADING_HOURS_OPEN_USA": "1000",
     "REGULAR_TRADING_HOURS_CLOSE_USA": "550",
     "MAX_DAILY_LOSS_PERCENT": 1.5,
     # 실제 계좌 Equity 기준 일일 손실 감시
