@@ -72,7 +72,7 @@ class UsaCoreSupportReweightTests(unittest.TestCase):
     def test_opposite_core_directions_wait_even_when_support_is_complete(self):
         snapshot = {
             "QQQ": factor(35.0),
-            "SOXX": factor(-45.0),
+            "SOXX": factor(-45.0, inverse=True),
             "VIXY": factor(-30.0, inverse=True),
             "USO": factor(-20.0, inverse=True),
             "IEF": factor(20.0, source_frequency="5m"),
@@ -121,6 +121,8 @@ class UsaEtfCompositionHistoryTests(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+        namespace["_market_regime_state_load"] = lambda: state
+        namespace["_market_regime_state_save"] = lambda: True
         confirmation = installed["_market_regime_usa_etf_confirmation_snapshot"]
         result = {
             "usa_etf_reference_details": {
