@@ -1,4 +1,6 @@
-# Current production architecture — 12.23.06
+# Current production architecture — 12.23.07
+
+**12.23.07:** Fix the USA daytime quote worker runtime binding: export the active-session guard and worker loop into the shared server namespace before starting the HDFSASP0 stream thread. Add regression coverage so server startup cannot fail on an unbound worker helper.
 
 **12.23.06:** Extend KIS USA DAY quote/order routing to begin at 10:00 KST on weekdays in standard time, including the 10:00~11:00 NY exchange-maintenance overlap. Subscribe to KIS HDFSASP0 real-time daytime order books (BAA for SOXL/SOXS) during the handoff; accept only fresh, valid bid/ask quotes consistent with the KIS DAY reference before automatic orders. Roll the USA direction-change cap at the same 10:00 KST boundary. Preserve the configured SETTING order window and fail closed on missing/stale quotes.
 
