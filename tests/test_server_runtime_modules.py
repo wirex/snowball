@@ -303,7 +303,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertNotIn("DECISION_ENGINE.evaluate_minute(", runtime_source)
         self.assertIn('common_bar_reader(\n                "069500"', runtime_source)
         self.assertIn('bar_reader(\n                "SOXL"', runtime_source)
-        self.assertIn('STRATEGY_ID = "EMA_TREND_12_26_V1"', trading_strategy_source)
+        self.assertIn('STRATEGY_ID = "EMA_TREND_12_26_ETF_CONFIRM_V1"', trading_strategy_source)
         self.assertIn("TREND_FAST_EMA_PERIOD = 12", trading_strategy_source)
         self.assertIn("TREND_SLOW_EMA_PERIOD = 26", trading_strategy_source)
         self.assertNotIn("PIVOT_BREAKOUT_V2", trading_strategy_source)
