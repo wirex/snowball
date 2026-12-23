@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.05
+# Version: 12.23.06
+# 12.23.06: Open KIS USA DAY at 10:00 KST on weekdays in standard time, align the 24-hour direction-change cycle, and fail closed on unverified early-handoff SOXL/SOXS quotes.
 # 12.23.05: Exempt restart notices from USA GAP/trade-only filters; show selected market on SYSTEM sheet row and audit channels independently.
 # 12.23.04: Add read-only SOXL 15m/30m trend context observer; file-log only, no trade or order impact.
 # 12.23.01: Replace USA pivot/micro/BOS/rapid reversal rules with completed 5m EMA12/26 trend-only direction; require 2-bar confirmation and publish WAIT when trend is unaligned.
@@ -246,7 +247,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.05"
+VERSION = "12.23.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -666,6 +667,7 @@ STATE_SAVE_LOCK = threading.Lock()
 USA_PRICE_BUFFER = {}
 # 9.24.07: KIS 해외주식 현재가의 누적 거래량(tvol)으로 1분 거래량을 복원하기 위한 상태.
 USA_LIVE_QUOTE = {}
+USA_DAYTIME_WS_THREAD = None
 USA_VOLUME_STATE = {}
 # 11.20.23: Observation-only Smart Money Flow monitor; consumes existing KIS quote snapshots.
 # 11.25.05: Independent daily SOXL swing/seasonality observer; no order access.
@@ -5920,6 +5922,7 @@ if __name__ == "__main__":
     t_stop.start()
     t_decision_exit.start()
     t_usa_regime.start()
+    start_usa_daytime_quote_stream()
     log_to_file(
         "⏸️ [USA ADAPTIVE WEIGHTS] plug-in-only 모드 — 기존 가중치/점수 알고리즘 실행 중단"
     )
@@ -5933,10 +5936,10 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| USA 23시간 세션: DAY 11:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
+        "| USA KIS DAY 주간주문: 10:00~18:00(ST)/10:00~17:00(DST), PRE/REG/AFTER "
         "| USA 청산1 05:50~06:00 / 청산2 09:50~10:00(ST)·08:50~09:00(DST) "
-        "| AFTER 06:00~09:50(ST)/05:00~08:50(DST) / GAP 10:00~11:00(ST)·09:00~10:00(DST) "
-        "| KOR 분석=거래일 08:00~15:30 | USA 분석=DAY/PRE/REG/AFTER 세션만, AFTER 종료 후 GAP·주말·휴장일 중단 "
+        "| AFTER 06:00~09:50(ST)/05:00~08:50(DST) / DST 09:00~10:00은 KIS DAY 전 GAP; ST 10:00~11:00은 KIS DAY "
+        "| KOR 분석=거래일 08:00~15:30 | USA 분석=KIS DAY/PRE/REG/AFTER 세션만, 미지원 GAP·주말·휴장일 중단 "
         "| 서버·Telegram·보유포지션 보호/청산 감시는 계속 유지"
     )
     log_to_file(_system_start_msg)

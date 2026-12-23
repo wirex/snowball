@@ -162,16 +162,20 @@ def usa_session_from_kst(now_kst: datetime) -> str:
     current_ny = current_kst.astimezone(NEW_YORK)
     kst_hm = current_kst.strftime("%H%M")
 
-    # The NY 21:00 overnight-exchange segment maps to 11:00-18:00 KST
-    # in standard time and 10:00-17:00 KST during daylight time.
+    # KIS U.S. daytime order/quote session opens at 10:00 KST in both
+    # standard time and daylight time. In standard time, 10:00~11:00 KST
+    # is NY Sunday/weekday 20:00~21:00 maintenance, but KIS daytime trading
+    # is a separate broker session and must not be treated as an exchange GAP.
+    # The NY 21:00 overnight-exchange segment still begins at 11:00 KST (ST)
+    # / 10:00 KST (DST) and is routed separately by the market-data collector.
     if current_kst.weekday() < 5:
-        day_start = "1000" if bool(current_ny.dst()) else "1100"
+        day_start = "1000"
         day_end = "1700" if bool(current_ny.dst()) else "1800"
         if day_start <= kst_hm < day_end:
             return "DAY"
 
-    # The Sunday NY 20:00~21:00 pre-open maintenance gap maps to Monday
-    # 09:00~10:00 DST / 10:00~11:00 standard KST and precedes Monday DAY.
+    # The NY 20:00~21:00 exchange maintenance gap remains GAP only when the
+    # separate KIS DAY window is not active (e.g. KST weekends or DST 09:00~10:00).
     if current_ny.weekday() == 6 and dtime(20, 0) <= current_ny.time() < dtime(21, 0):
         return "GAP"
 
@@ -190,6 +194,32 @@ def usa_session_from_kst(now_kst: datetime) -> str:
     if after_close_kst <= current_kst < gap_end_kst:
         return "GAP"
     return "CLOSED"
+
+def usa_direction_change_window_kst(now_kst: datetime) -> tuple[str, bool]:
+    """Return the 24-hour USA direction-change cycle key, rolling at 10:00 KST.
+
+    The KIS daytime session starts at 10:00 KST; direction-change counters
+    therefore roll from 10:00 today through 09:59:59 the following day.
+    """
+    current_kst = _as_kst(now_kst)
+    window_date = (
+        current_kst.date()
+        if current_kst.time().replace(tzinfo=None) >= dtime(10, 0)
+        else current_kst.date() - timedelta(days=1)
+    )
+    return window_date.strftime("%Y%m%d"), True
+
+
+def is_usa_daytime_handoff_kst(now_kst: datetime) -> bool:
+    """Whether KIS DAY is in its early standard-time-only 10:00~11:00 KST leg."""
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    return (
+        current_kst.weekday() < 5
+        and not bool(current_ny.dst())
+        and dtime(10, 0) <= current_kst.time().replace(tzinfo=None) < dtime(11, 0)
+    )
+
 
 def usa_regular_session_bounds_kst(now_kst: datetime) -> tuple[datetime, datetime]:
     """Return NY regular open/close boundaries as aware KST datetimes."""

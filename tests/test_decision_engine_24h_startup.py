@@ -852,7 +852,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("channels=FILE", notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
         self.assertIn("KOR 분석=거래일 08:00~15:30", SERVER)
-        self.assertIn("USA 분석=DAY/PRE/REG/AFTER 세션만", SERVER)
+        self.assertIn("USA 분석=KIS DAY/PRE/REG/AFTER 세션만", SERVER)
         self.assertIn("서버·Telegram·보유포지션 보호/청산 감시는 계속 유지", SERVER)
 
     def test_telegram_allows_confirmed_market_timing_regardless_of_session(self):

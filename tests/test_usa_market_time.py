@@ -17,6 +17,8 @@ from usa_market_time import (
     usa_overnight_exchange_session_bounds_kst,
     usa_overnight_exchange_session_active_kst,
     usa_session_from_kst,
+    usa_direction_change_window_kst,
+    is_usa_daytime_handoff_kst,
     usa_regular_session_bounds_kst,
     usa_regular_auto_trade_start_kst,
     is_usa_daymarket_close_window_kst,
@@ -154,12 +156,28 @@ class TestKstFirstMarketWindows(unittest.TestCase):
             (datetime(2026, 11, 14, 9, 59, tzinfo=self.kst), "AFTER"),
             (datetime(2026, 11, 14, 10, 0, tzinfo=self.kst), "GAP"),
             (datetime(2026, 11, 14, 10, 59, tzinfo=self.kst), "GAP"),
+            (datetime(2026, 11, 12, 10, 0, tzinfo=self.kst), "DAY"),
+            (datetime(2026, 11, 12, 10, 59, tzinfo=self.kst), "DAY"),
+            (datetime(2026, 11, 12, 11, 0, tzinfo=self.kst), "DAY"),
             (datetime(2026, 11, 13, 11, 0, tzinfo=self.kst), "DAY"),
             (datetime(2026, 11, 14, 11, 0, tzinfo=self.kst), "CLOSED"),
         )
         for stamp, expected in cases:
             with self.subTest(stamp=stamp):
                 self.assertEqual(usa_session_from_kst(stamp), expected)
+
+    def test_standard_time_kis_daytime_handoff_is_open_only_on_kst_weekdays(self):
+        self.assertTrue(is_usa_daytime_handoff_kst(datetime(2026, 12, 23, 10, 0, tzinfo=self.kst)))
+        self.assertTrue(is_usa_daytime_handoff_kst(datetime(2026, 12, 23, 10, 59, tzinfo=self.kst)))
+        self.assertFalse(is_usa_daytime_handoff_kst(datetime(2026, 12, 23, 11, 0, tzinfo=self.kst)))
+        self.assertFalse(is_usa_daytime_handoff_kst(datetime(2026, 12, 26, 10, 30, tzinfo=self.kst)))
+        self.assertFalse(is_usa_daytime_handoff_kst(datetime(2026, 7, 16, 10, 30, tzinfo=self.kst)))
+
+    def test_usa_direction_change_cap_rolls_at_10_kst_without_a_one_hour_pause(self):
+        before = datetime(2026, 12, 23, 9, 59, tzinfo=self.kst)
+        opening = datetime(2026, 12, 23, 10, 0, tzinfo=self.kst)
+        self.assertEqual(usa_direction_change_window_kst(before), ("20261222", True))
+        self.assertEqual(usa_direction_change_window_kst(opening), ("20261223", True))
 
     def test_new_overnight_exchange_segment_maps_to_korean_daytime_in_winter(self):
         start, end = usa_overnight_exchange_session_bounds_kst(

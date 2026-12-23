@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.23.05"
+VERSION = "12.23.06"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
@@ -827,7 +827,7 @@ def evaluate_common_pattern(
             )
             reason = f"{reason} | 방향 변경 한도(2회) 도달; 기존 방향 유지{exception_text}"
         elif coordinator_status == "CHANGE_WINDOW_PAUSE":
-            reason = f"{reason} | 23시간 집계 구간 종료(한국시간 10:00~11:00); 방향 변경 대기"
+            reason = f"{reason} | 방향 변경 허용 시간 밖; 기존 방향 유지"
         elif coordinator_status == "RTH_RAPID_REBOUND_EXCEPTION":
             reason = f"{reason} | 정규장 급반등 예외 방향 변경 허용(당일 추가 1회)"
     elif market == "KOR":
