@@ -130,8 +130,10 @@ def _semiconductor_news_model():
 def _semiconductor_news_prompt(now_kst=None):
     now = _semiconductor_news_kst(now_kst)
     return (
-        "Use Google Search to independently search for the latest semiconductor-industry "
-        "news available right now. Do not rely only on your internal knowledge. "
+        "Use Google Search to independently search for semiconductor-industry news "
+        "published today or newly reported at the current time. Do not rely only on your internal knowledge. "
+        "Prioritize today's KST publication date; distinguish an article's publication date from the actual event date. "
+        "Use older reports only when a material event is newly developing or newly reported today, and exclude stale coverage. "
         "Assess the net near-term impact of those current news reports on the SOXX "
         "(iShares Semiconductor ETF) and its major semiconductor holdings. "
         f"Analysis time: {now:%Y-%m-%d %H:%M} Korea Standard Time. "
