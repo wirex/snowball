@@ -227,6 +227,7 @@ def _etf_confirmation_direction(snapshot):
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     status = str(snapshot.get("status") or "DATA_WAIT").upper().strip()
     score = _number(snapshot.get("score"))
+    delta = _number(snapshot.get("delta"))
     score_direction = str(snapshot.get("score_direction") or "WAIT").upper().strip()
     supplied_change_direction = str(snapshot.get("change_direction") or "WAIT").upper().strip()
     supplied_direction = str(snapshot.get("direction") or "WAIT").upper().strip()
@@ -236,6 +237,22 @@ def _etf_confirmation_direction(snapshot):
         )
         if value is not None
     ][-ETF_CHANGE_CONFIRMATION_WINDOW:]
+
+    # A valid ETF score whose latest five-minute change rounds to 0.00
+    # is neutral: bypass this confirmation filter and let EMA decide alone.
+    if status == "READY" and score is not None and delta is not None and round(delta, 2) == 0.0:
+        return {
+            "confirmed": True,
+            "bypass": True,
+            "direction": "EMA_ONLY",
+            "score_direction": score_direction,
+            "change_direction": "FLAT",
+            "status": status,
+            "score": score,
+            "delta": 0.0,
+            "recent_deltas": deltas,
+            "reason": "ETF 직전 대비 0.00점 보합 — ETF 필터 생략, EMA 방향 단독 적용",
+        }
 
     positive = sum(1 for value in deltas if value > 0.0)
     negative = sum(1 for value in deltas if value < 0.0)
@@ -282,6 +299,7 @@ def _etf_confirmation_direction(snapshot):
         )
     return {
         "confirmed": confirmed,
+        "bypass": False,
         "direction": change_direction if confirmed else "WAIT",
         "score_direction": score_direction,
         "change_direction": change_direction,
@@ -324,7 +342,12 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     direction = ema_direction
     reason = str(snapshot.get("reason") or "")
     if ema_direction in {"BULLISH", "BEARISH"}:
-        if etf_confirmation["direction"] != ema_direction:
+        if etf_confirmation.get("bypass"):
+            direction = ema_direction
+            reason = (
+                f"{reason} | ETF 보합(0.00점) — ETF 필터 생략, EMA {ema_direction} 단독 적용"
+            )
+        elif etf_confirmation["direction"] != ema_direction:
             direction = "WAIT"
             reason = (
                 f"EMA {ema_direction} 추세는 확인됐으나 ETF 필터 미충족 — "
@@ -353,6 +376,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     diagnostics["trend_direction"] = ema_direction
     diagnostics["official_direction"] = direction
     diagnostics["etf_confirmation_status"] = etf_confirmation["status"]
+    diagnostics["etf_confirmation_bypassed"] = bool(etf_confirmation.get("bypass"))
     diagnostics["etf_score"] = etf_confirmation["score"]
     diagnostics["etf_score_delta"] = etf_confirmation["delta"]
     diagnostics["etf_score_direction"] = etf_confirmation["score_direction"]
@@ -386,5 +410,3 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         ),
         "diagnostics": diagnostics,
     }
-
-[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
