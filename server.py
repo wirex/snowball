@@ -4943,11 +4943,7 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             for ticker in (strategy_tickers + list(manual_tickers) + [ledger_ticker])
             if str(ticker or "").strip()
         }
-        close_title = (
-            "USA AFTER CLOSE 2"
-            if close_window.get("window_id") == "USA_AFTER_CLOSE_2"
-            else f"{mode} MARKET CLOSE"
-        )
+        close_title = f"{mode} MARKET CLOSE"
         session = {
             "session_key": session_key,
             "window_id": str(close_window.get("window_id") or ""),
@@ -4968,11 +4964,7 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         state["market_close"] = market_states
         _decision_engine_trade_state_save()
         _sync_active_flag()
-        start_label = (
-            "AFTER 종료 전 청산 전용2 시작"
-            if close_window.get("window_id") == "USA_AFTER_CLOSE_2"
-            else "워크시트 CLOSE 도달"
-        )
+        start_label = "워크시트 CLOSE 도달"
         start_msg = (
             f"🔒 [{close_title}] {start_label} "
             f"| 신규 BUY 차단 | {close_window['close_at']:%H:%M}~"
