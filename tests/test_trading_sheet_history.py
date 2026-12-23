@@ -272,7 +272,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
                 self.assertFalse(self.is_system_version_row(message))
 
         self.assertIn(
-            '_system_start_sheet_row = f"🚀 [SYSTEM] Starting SnowBall Engine Control System ({VERSION})..."',
+            '_system_start_sheet_row = f"🚀 [SYSTEM] [MARKET={_startup_sheet_market_label}] Starting SnowBall Engine Control System ({VERSION})..."',
             self.server,
         )
         self.assertIn(
