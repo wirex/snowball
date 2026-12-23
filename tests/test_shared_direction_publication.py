@@ -157,21 +157,21 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
         expected = {
-            "server.py": "12.23.21",
-            "market_regime_runtime.py": "12.23.21",
-            "telegram_notification_runtime.py": "12.23.21",
-            "market_regime_sheet_runtime.py": "12.23.21",
-            "decision_engine.py": "12.23.21",
-            "forecast_engine.py": "12.23.21",
-            "common_pattern_engine.py": "12.23.21",
-            "soxl_diagnostic_runtime.py": "12.23.21",
-            "strategy_plugin.py": "12.23.21",
+            "server.py": "12.23.22",
+            "market_regime_runtime.py": "12.23.22",
+            "telegram_notification_runtime.py": "12.23.22",
+            "market_regime_sheet_runtime.py": "12.23.22",
+            "decision_engine.py": "12.23.22",
+            "forecast_engine.py": "12.23.22",
+            "common_pattern_engine.py": "12.23.22",
+            "soxl_diagnostic_runtime.py": "12.23.22",
+            "strategy_plugin.py": "12.23.22",
         }
         for path, version in expected.items():
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn(f'VERSION = "{version}"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.23.21", server)
+        self.assertIn("# Version: 12.23.22", server)
 
 
 if __name__ == "__main__":
