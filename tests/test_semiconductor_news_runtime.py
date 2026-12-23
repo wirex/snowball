@@ -31,93 +31,31 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         self.assertEqual([(hours[(i + 1) % len(hours)] - hour) % 24 for i, hour in enumerate(hours)], [3] * 8)
 
 
-    def test_soxx_state_snapshot_uses_fresh_kis_market_data(self):
-        now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        bar_time = datetime(2026, 12, 23, 16, 59, tzinfo=ZoneInfo("Asia/Seoul")).timestamp()
-        raw = {
-            "last": 140.2,
-            "previous_regular_close": 140.7,
-            "change_1m_pct": 0.1,
-            "change_5m_pct": 0.2,
-            "change_15m_pct": -0.1,
-            "change_60m_pct": -0.3,
-            "change_120m_pct": 0.4,
-            "timestamp": bar_time,
-            "age_sec": 30.0,
-            "trend_age_sec": 80.0,
-            "source_session": "PREMARKET",
-            "source_exchange": "NAS",
-            "trend": {
-                "trend_direction": "WAIT",
-                "trend_score": 1.5,
-                "structure_pattern": "MIXED",
-                "structure_score": 0.0,
-                "horizon_returns_pct": {"15m": -0.1, "1h": -0.3},
-            },
-            "symbol_db": {"fetch_status": "READY"},
-        }
-        with patch.dict(runtime.__dict__, {
-            "_symbol_market_db_get_snapshot": lambda symbol, now_ts=None: raw
-        }):
-            result = runtime._semiconductor_news_soxx_state_snapshot(now)
-
-        self.assertEqual(result["symbol"], "SOXX")
-        self.assertEqual(result["data_status"], "READY")
-        self.assertEqual(result["last"], 140.2)
-        self.assertAlmostEqual(result["change_from_previous_regular_close_pct"], (140.2 / 140.7 - 1) * 100)
-        self.assertEqual(result["trend_direction"], "WAIT")
-        self.assertEqual(result["structure_pattern"], "MIXED")
-
-    def test_soxx_state_prompt_forbids_news_and_search(self):
-        now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        prompt = runtime._semiconductor_news_state_prompt({
-            "symbol": "SOXX",
-            "data_status": "READY",
-            "change_15m_pct": 0.3,
-        }, now)
-        self.assertIn("Do NOT use Google Search", prompt)
-        self.assertIn("not a news", prompt)
-        self.assertIn("BULLISH, BEARISH, or NEUTRAL", prompt)
-        self.assertIn('"change_15m_pct":0.3', prompt)
-
-    def test_soxx_state_gemini_call_does_not_enable_search_tool(self):
-        payload = {
-            "status": "completed",
-            "steps": [
-                {"type": "model_output", "content": [{"type": "text", "text": "NEUTRAL"}]}
-            ],
-        }
-        prompt = "Classify SOXX from supplied KIS data. Do not search."
-        with patch.object(runtime.urllib.request, "urlopen", return_value=FakeResponse(payload)) as urlopen:
-            result = runtime._semiconductor_news_call_gemini_soxx_state(
-                "test-key", "gemini-test", prompt
-            )
-        self.assertEqual(result, "NEUTRAL")
-        request = urlopen.call_args.args[0]
-        body = json.loads(request.data.decode("utf-8"))
-        self.assertNotIn("tools", body)
-        self.assertEqual(body["input"], prompt)
-
-    def test_manual_ai_sends_only_one_word_result(self):
+    def test_manual_ai_reuses_google_search_based_news_analysis(self):
+        snapshot_time = datetime(2026, 12, 23, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
         sent = []
-        snapshot = {"data_status": "READY", "symbol": "SOXX"}
+        analysis = []
+        def analyze(now):
+            analysis.append(now)
+            return "BEARISH", "gemini-test"
         def sender(message, **kwargs):
             sent.append((message, kwargs))
             return True
         with (
-            patch.object(runtime, "_semiconductor_news_analyze_soxx_state",
-                          return_value=("BEARISH", "gemini-test", snapshot)),
+            patch.object(runtime, "_semiconductor_news_kst", return_value=snapshot_time),
+            patch.object(runtime, "_semiconductor_news_analyze", side_effect=analyze),
             patch.object(runtime, "_semiconductor_news_log"),
             patch.dict(runtime.__dict__, {"send_telegram_message": sender}),
         ):
             self.assertTrue(runtime._semiconductor_news_run_manual())
+        self.assertEqual(analysis, [snapshot_time])
         self.assertEqual(sent, [("BEARISH", {"apply_direction_light": False})])
 
-    def test_manual_ai_quota_error_does_not_send_fake_neutral(self):
+    def test_manual_ai_does_not_send_fake_neutral_on_search_quota_error(self):
         sent = []
         with (
-            patch.object(runtime, "_semiconductor_news_analyze_soxx_state",
-                          side_effect=RuntimeError("Gemini HTTP 429")),
+            patch.object(runtime, "_semiconductor_news_analyze",
+                         side_effect=RuntimeError("All Gemini keys returned authentication/quota errors")),
             patch.object(runtime, "_semiconductor_news_log"),
             patch.dict(runtime.__dict__, {"send_telegram_message": lambda message, **kwargs: sent.append(message)}),
         ):
