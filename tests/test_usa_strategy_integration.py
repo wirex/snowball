@@ -16,7 +16,7 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
     def test_version_and_single_strategy_authority(self):
         version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.23.22")
+        self.assertEqual(version, "12.23.23")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
         self.assertIn(f'VERSION = "{version}"', self.regime)
@@ -37,6 +37,11 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         self.assertNotIn("_micro_structure_signal", strategy_module)
         self.assertNotIn("BOS_DOWN", strategy_module)
         self.assertNotIn("evaluate_usa_rapid_move", strategy_module)
+        self.assertIn('"USA_SOXX_RAPID_SHOCK_V1"', strategy_module)
+        self.assertIn('symbol="SOXX"', self.regime)
+        self.assertIn("usa_soxx_rapid_override=soxx_rapid_override", self.regime)
+        self.assertIn("USA_SOXX_RAPID_SHOCK_V1", self.regime)
+        self.assertIn("soxx_rapid_primary_event", self.regime)
         self.assertNotIn("DECISION_ENGINE.evaluate_minute(", self.regime)
 
         kor_start = self.regime.index("def _market_regime_kor_result(")
