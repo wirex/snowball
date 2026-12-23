@@ -11323,6 +11323,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     bar_reader = globals().get("_symbol_market_db_get_bars")
     common_bars_1m = []
     common_bars_5m = []
+    soxx_rapid_bars_1m = []
     if callable(bar_reader):
         try:
             common_bars_1m = bar_reader(
@@ -11338,6 +11339,56 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             )
         except Exception:
             common_bars_5m = []
+        try:
+            # SOXX is the highest-priority semiconductor shock source. Use its
+            # own KIS completed 1m candles, independently of SOXL EMA readiness.
+            soxx_rapid_bars_1m = bar_reader(
+                "SOXX", 1, max_bars=20,
+                now_ts=now_kst.timestamp(), cycle_key=None,
+            )
+        except Exception as rapid_data_exc:
+            soxx_rapid_bars_1m = []
+            rapid_logger = globals().get("log_event_keepalive")
+            if callable(rapid_logger):
+                rapid_logger(
+                    "USA_SOXX_RAPID_DATA_READ_ERROR",
+                    "⚠️ [SOXX RAPID] 완료 1분봉 조회 실패 — 일반 EMA+ETF 확인 경로만 사용 "
+                    f"| {type(rapid_data_exc).__name__}: {str(rapid_data_exc)[:120]}",
+                    interval_sec=300,
+                )
+
+    try:
+        soxx_rapid_override = evaluate_usa_rapid_move(
+            soxx_rapid_bars_1m,
+            now_ts=now_kst.timestamp(),
+            symbol="SOXX",
+        )
+    except Exception as rapid_eval_exc:
+        soxx_rapid_override = {
+            "ready": False,
+            "confirmed": False,
+            "category": "DATA_WAIT",
+            "direction": "WAIT",
+            "symbol": "SOXX",
+            "reason": (
+                f"SOXX 급변 계산 실패 — 일반 EMA+ETF 경로 사용 "
+                f"({type(rapid_eval_exc).__name__})"
+            ),
+        }
+    result["usa_soxx_rapid_override"] = dict(soxx_rapid_override)
+    if bool(soxx_rapid_override.get("confirmed")):
+        rapid_logger = globals().get("log_event_keepalive")
+        if callable(rapid_logger):
+            rapid_logger(
+                f"USA_SOXX_RAPID_SHOCK_{soxx_rapid_override.get('source_key')}",
+                "🚨 [USA SOXX RAPID SHOCK] "
+                f"방향={soxx_rapid_override.get('direction')} "
+                f"| 변화={soxx_rapid_override.get('move_pct')}% "
+                f"| 구간={soxx_rapid_override.get('horizon_minutes')}분 "
+                f"| 기준=±{soxx_rapid_override.get('threshold_pct')}% "
+                "| EMA 우회=TRUE | ETF 합의 확인 우회=TRUE",
+                interval_sec=60,
+            )
 
     common_evaluation = _market_regime_common_pattern_snapshot(
         "USA",
@@ -11346,6 +11397,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         now_kst=now_kst,
         regular_session=(session == "REGULAR"),
         usa_etf_confirmation=usa_etf_confirmation,
+        usa_soxx_rapid_override=soxx_rapid_override,
     )
     # The shared 10m structure snapshot is retained for diagnostics. The
     # single registered strategy plug-in below owns the official USA direction.
