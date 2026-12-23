@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.23.11"
+VERSION = "12.23.12"
 STRATEGY_ID = "EMA_TREND_12_26_ETF_CONFIRM_V1"
 
 # One deliberately slow, single-source trend model.
