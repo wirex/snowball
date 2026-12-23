@@ -14,7 +14,7 @@ import importlib
 import math
 from copy import deepcopy
 
-VERSION = "12.23.13"
+VERSION = "12.23.14"
 ENGINE_ID = "STRATEGY_PLUGIN_V1"
 STRATEGY_MODULE = "trading_strategy"
 _ALLOWED_DIRECTIONS = {"BULLISH", "BEARISH", "WAIT"}
@@ -176,6 +176,7 @@ def evaluate_strategy_plugin(
         "source_key": str(raw.get("source_key") or base["source_key"]),
         "score": raw.get("score") if isinstance(raw.get("score"), (int, float)) else None,
         "confidence": raw.get("confidence") if isinstance(raw.get("confidence"), (int, float)) else 0.0,
+        "current_price": raw.get("current_price") if isinstance(raw.get("current_price"), (int, float)) else None,
         "patterns": raw.get("patterns") if isinstance(raw.get("patterns"), list) else [],
         "state": deepcopy(raw.get("state")) if isinstance(raw.get("state"), dict) else current_state,
         "diagnostics": deepcopy(raw.get("diagnostics")) if isinstance(raw.get("diagnostics"), dict) else {},

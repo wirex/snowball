@@ -5,9 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.13
-# EMA12/26 thresholds and the 2 completed-5m confirmation bars are unchanged.
-# 12.23.13: Use the latest single completed 5m ETF score change; retain aligned QQQ/SOXX and all EMA thresholds.
+# Version: 12.23.14
+# USA ETF UNIVERSE is the official direction authority; SOXL 3m EMA12/26 is supplementary only.
+# 12.23.14: Promote weighted USA ETF score/consensus and aligned QQQ/SOXX to primary direction; retain 3m EMA as non-blocking diagnostics.
 # 12.23.12: Require fresh, aligned QQQ/SOXX core ETF inputs and reweight valid optional support ETFs.
 # 12.23.11: Remove the 5m box from official USA direction/entry gating; keep box calculations diagnostic-only.
 # 12.23.10: Use available completed 5m bars for partial EMA12/EMA26 warmup and shrink the primary box to the available prior candles.\n# 12.23.09: Require a completed 5m close outside the prior 10-bar SOXL box after EMA and ETF confirmation; retain 1m20 as observation only.
@@ -254,7 +254,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.13"
+VERSION = "12.23.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
