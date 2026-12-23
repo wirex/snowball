@@ -821,7 +821,7 @@ def stop_loss_thread():
       - KOR 15:20 이후에는 국내 비상 손절 감시/잔고 조회를 중단한다.
       - USA DAY/PREMARKET/REGULAR/AFTER에서 비상 Hard Stop만 감시한다.
       - USA AFTER에서는 매 감시 주기마다 현재가를 새로 조회하고, 오래된 가격으로 손절 판단하지 않는다.
-      - 장마감 청산 중(MARKET_CLOSE_IN_PROGRESS)에는 즉시 대기한다.
+      - 해당 시장에만 KOR CLOSE 우선 게이트를 적용한다. USA 보유 보호는 독립 유지한다.
       - 고정 비율 보조 손절과 유예 타이머는 사용하지 않는다.
     """
     global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, BALANCE_REFRESH_REQUESTED, STOP_LOSS_COOLDOWN_DICT
