@@ -3625,7 +3625,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             except (TypeError, ValueError, OverflowError):
                 bucket_gap_seconds = None
         # Never count an overnight/restart/data-outage gap as a five-minute
-        # directional sample. A missing 5m bucket restarts the 2-of-3 window.
+        # directional sample. A missing 5m bucket restarts the score-change history.
         composition_changed = bool(
             saved_bucket and saved_weight_signature != weight_signature
         )
