@@ -166,6 +166,12 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertEqual(self.sheet_logger[gate_start:gate_end].strip(), expected_gate)
         self.assertNotIn("_is_startup_direction_sheet_row", self.server)
 
+    def test_system_version_banner_records_selected_market(self):
+        message = "🚀 [SYSTEM] [MARKET=USA] Starting SnowBall Engine Control System (12.23.05)..."
+        self.assertTrue(self.is_system_version_row(message))
+        self.assertIn("_sheet_explicit_market_match", self.sheet_logger)
+        self.assertIn("MARKET", self.sheet_logger)
+
     def test_startup_direction_notice_is_not_a_trade_sheet_row(self):
         messages = (
             "🔴 [USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
@@ -266,7 +272,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
                 self.assertFalse(self.is_system_version_row(message))
 
         self.assertIn(
-            '_system_start_sheet_row = f"🚀 [SYSTEM] Starting SnowBall Engine Control System ({VERSION})..."',
+            '_system_start_sheet_row = f"🚀 [SYSTEM] [MARKET={_startup_sheet_market_label}] Starting SnowBall Engine Control System ({VERSION})..."',
             self.server,
         )
         self.assertIn(

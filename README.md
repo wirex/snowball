@@ -1,4 +1,6 @@
-# Current production architecture — 12.23.04
+# Current production architecture — 12.23.05
+
+**12.23.05:** Fix process-restart direction delivery: USA restart-direction notices bypass both GAP quiet and trade-only notification filters; Telegram and TRADING sheet success/failure are audited and retried independently. The startup SYSTEM version row records the actual selected market(s), not the fallback global CURRENT_MODE. The restored direction remains display-only, with trade decision WAIT and no order/AUTO side effects.
 
 **12.23.04:** Add the read-only 30M_15M_TREND_CONTEXT_V1 observer for USA/SOXL. It aggregates only complete, contiguous 1-minute SQLite candles into completed 15-minute and 30-minute candles, reports EMA5/EMA20 alignment, EMA20 slope, and confirmed swing structure, and writes one diagnostic snapshot per 15-minute bucket to the local file log. Incomplete, stale, or insufficient data is reported as WAIT. The observer is not connected to official direction, ETF confirmation, Telegram, Google Sheets, entries, exits, orders, AUTO, sessions, or risk controls.
 

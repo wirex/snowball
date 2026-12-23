@@ -763,6 +763,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         gap_end = source.index("    # 10.21.02:", gap_start)
         gap = source[gap_start:gap_end]
         self.assertIn("and not _telegram_market_timing", gap)
+        self.assertIn("and not _telegram_startup_direction", gap)
+        background_start = source.index("    if (\n        _background_only", start)
+        background_end = source.index("    if (\n        is_market_opening_warmup_active", background_start)
+        background_gate = source[background_start:background_end]
+        self.assertIn("and not _telegram_startup_direction", background_gate)
 
     def test_startup_direction_wait_notice_is_one_shot_until_live_timing_alert(self):
         messages = []
