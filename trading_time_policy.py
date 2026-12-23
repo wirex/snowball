@@ -213,7 +213,6 @@ def is_trade_time_allowed(
     normalized_side = str(side or "").upper().strip()
     if normalized_side == "BUY":
         return _clock_window_contains(current, start, end)
-    if normalized_side == "SELL":
         return _clock_window_contains(current, start, window["sell_end"])
     if normalized_side:
         return False
