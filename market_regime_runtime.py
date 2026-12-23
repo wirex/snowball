@@ -3595,7 +3595,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
     saved_weight_signature = str(saved.get("weight_signature") or "")
     composition_changed = False
 
-    if saved_bucket == str(bucket):
+    if saved_bucket == str(bucket) and saved_weight_signature:
         # Keep one immutable sample per five-minute bucket across duplicate ticks.
         current_score = saved_score if saved_score is not None else current_score
         previous_score = _safe_float(saved.get("previous_score"), None)
@@ -3610,7 +3610,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         reference_confidence = _safe_float(
             saved.get("confidence"), reference_confidence
         ) or 0.0
-        weight_signature = saved_weight_signature or weight_signature
+        weight_signature = saved_weight_signature
     else:
         history = saved.get("score_history")
         history = list(history) if isinstance(history, list) else []
