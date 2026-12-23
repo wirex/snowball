@@ -544,6 +544,13 @@ def send_telegram_message(
         # notify_market_session_boundaries treats this as handled, preventing a later replay.
         return True
 
+    if _telegram_usa_gap and _telegram_startup_direction:
+        log_event_keepalive(
+            "USA_GAP_STARTUP_DIRECTION_EXEMPT",
+            "✅ [TELEGRAM GAP EXEMPT] USA 재시작 방향 알림은 GAP 중에도 전송 허용",
+            interval_sec=60,
+        )
+
     if (
         _telegram_usa_gap
         and not _manual_command_output
@@ -551,6 +558,7 @@ def send_telegram_message(
         and not _telegram_gap_critical
         and not _telegram_session_boundary
         and not _telegram_startup_notice
+        and not _telegram_startup_direction
         and not _telegram_decision_status
         and not _telegram_market_timing
         and not _telegram_kor_crash_warning
@@ -592,6 +600,7 @@ def send_telegram_message(
         and not _manual_command_output
         and not _telegram_session_boundary
         and not _telegram_startup_notice
+        and not _telegram_startup_direction
         and not _telegram_decision_status
     ):
         log_to_file(
@@ -1127,7 +1136,7 @@ def _is_system_version_sheet_row(message):
     title_line = next((line for line in text.splitlines() if line.strip()), "").strip()
     return bool(
         re.fullmatch(
-            r"🚀 \[SYSTEM\] Starting SnowBall Engine Control System \(\d{1,2}\.\d{2}\.\d{2}\)\.\.\.",
+            r"🚀 \[SYSTEM\](?: \[MARKET=(?:KOR|USA|KOR\+USA|NONE)\])? Starting SnowBall Engine Control System \(\d{1,2}\.\d{2}\.\d{2}\)\.\.\.",
             title_line,
             flags=re.IGNORECASE,
         )
@@ -1265,6 +1274,11 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
     # Resolve the event market before choosing B열. For trade lifecycle rows,
     # the traded ticker, not CURRENT_MODE, outranks the active global mode;
     # never borrow the other market's shared LIVE_CONFIG direction.
+    _sheet_explicit_market_match = re.search(
+        r"\[\s*MARKET\s*=\s*(KOR\+USA|KOR|USA|NONE)\s*\]",
+        log_msg,
+        flags=re.IGNORECASE,
+    )
     _sheet_event_market_match = re.search(
         r"\[\s*(KOR|USA)\b[^\]]*\]",
         log_msg,
@@ -1290,12 +1304,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 _sheet_event_ticker_market = _ticker_market
                 break
     _sheet_event_market_code = (
-        _sheet_event_market_match.group(1).upper()
+        _sheet_explicit_market_match.group(1).upper().replace(" ", "")
+        if _sheet_explicit_market_match
+        else _sheet_event_market_match.group(1).upper()
         if _sheet_event_market_match
         else _sheet_event_ticker_market
         or str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "").upper().strip()
     )
-    if _sheet_event_market_code not in ("USA", "KOR"):
+    if _sheet_event_market_code not in ("USA", "KOR", "KOR+USA", "NONE"):
         _sheet_event_market_code = ""
 
 
