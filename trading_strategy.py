@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.23.08"
+VERSION = "12.23.09"
 STRATEGY_ID = "EMA_TREND_12_26_ETF_CONFIRM_V1"
 
 # One deliberately slow, single-source trend model.
@@ -310,8 +310,139 @@ def _etf_confirmation_direction(snapshot):
         "reason": reason,
     }
 
+
+
+# USA entry timing is gated by a fixed lookback box built from prior completed bars.
+# The current completed candle is always excluded from the box and tested for breakout.
+BOX_PRIMARY_TIMEFRAME_MINUTES = 5
+BOX_PRIMARY_LOOKBACK_BARS = 10
+BOX_SHADOW_TIMEFRAME_MINUTES = 1
+BOX_SHADOW_LOOKBACK_BARS = 20
+BOX_MAX_GAP_MULTIPLIER = 2.0
+
+
+def _completed_1m_bars(rows, now_ts):
+    """Normalize real completed 1m OHLC bars for the comparison-only box."""
+    by_timestamp = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        stamp = _number(row.get("timestamp"))
+        values = {
+            key: _number(row.get(key))
+            for key in ("open", "high", "low", "close")
+        }
+        if stamp is None or stamp <= 0:
+            continue
+        if any(value is None or value <= 0 for value in values.values()):
+            continue
+        if values["high"] < max(values["open"], values["close"], values["low"]):
+            continue
+        if values["low"] > min(values["open"], values["close"], values["high"]):
+            continue
+        if now_ts > 0 and stamp + 60.0 > now_ts:
+            continue
+        by_timestamp[stamp] = {
+            "timestamp": stamp,
+            **values,
+            "volume": max(0.0, _number(row.get("volume")) or 0.0),
+        }
+    return [by_timestamp[key] for key in sorted(by_timestamp)][-240:]
+
+
+def _box_breakout_snapshot(
+    bars, *, timeframe_minutes, lookback_bars, now_ts, label,
+    max_bar_age_seconds,
+):
+    """Build a box from N prior completed bars; test the latest close outside it."""
+    interval_seconds = float(timeframe_minutes) * 60.0
+    required = int(lookback_bars) + 1
+    selected = list(bars[-required:]) if isinstance(bars, list) else []
+    result = {
+        "ready": False,
+        "timeframe": str(label),
+        "timeframe_minutes": int(timeframe_minutes),
+        "lookback_bars": int(lookback_bars),
+        "direction": "WAIT",
+        "state": "DATA_WAIT",
+        "box_high": None,
+        "box_low": None,
+        "latest_close": None,
+        "candidate_timestamp": None,
+        "range_start_timestamp": None,
+        "range_end_timestamp": None,
+        "reason": f"{label} 완료봉 부족({len(selected)}/{required})",
+    }
+    if len(selected) < required:
+        return result
+
+    timestamps = [_number(row.get("timestamp")) for row in selected]
+    if any(value is None or value <= 0 for value in timestamps):
+        result["reason"] = f"{label} 박스 시간 데이터 오류"
+        return result
+    if any(
+        timestamps[index] - timestamps[index - 1]
+        > interval_seconds * BOX_MAX_GAP_MULTIPLIER + 1.0
+        for index in range(1, len(timestamps))
+    ):
+        result["reason"] = f"{label} 박스 구간에 큰 데이터 공백"
+        return result
+
+    candidate = selected[-1]
+    candidate_age = (
+        max(0.0, float(now_ts) - (candidate["timestamp"] + interval_seconds))
+        if now_ts and float(now_ts) > 0 else 0.0
+    )
+    if candidate_age > float(max_bar_age_seconds):
+        result["reason"] = (
+            f"{label} 최신 완료봉 지연({candidate_age:.0f}초)"
+        )
+        return result
+
+    range_bars = selected[:-1]
+    box_high = max(float(row["high"]) for row in range_bars)
+    box_low = min(float(row["low"]) for row in range_bars)
+    latest_close = float(candidate["close"])
+    if latest_close > box_high:
+        direction, state = "BULLISH", "BREAKOUT_UP"
+        reason = (
+            f"{label} {lookback_bars}개 박스 상단 종가 돌파 "
+            f"({latest_close:.4f}>{box_high:.4f})"
+        )
+    elif latest_close < box_low:
+        direction, state = "BEARISH", "BREAKOUT_DOWN"
+        reason = (
+            f"{label} {lookback_bars}개 박스 하단 종가 이탈 "
+            f"({latest_close:.4f}<{box_low:.4f})"
+        )
+    else:
+        direction, state = "WAIT", "IN_BOX"
+        reason = (
+            f"{label} {lookback_bars}개 박스 내부 "
+            f"({box_low:.4f}~{box_high:.4f}, 종가 {latest_close:.4f})"
+        )
+
+    result.update({
+        "ready": True,
+        "direction": direction,
+        "state": state,
+        "box_high": box_high,
+        "box_low": box_low,
+        "latest_close": latest_close,
+        "candidate_timestamp": float(candidate["timestamp"]),
+        "range_start_timestamp": float(range_bars[0]["timestamp"]),
+        "range_end_timestamp": float(range_bars[-1]["timestamp"]),
+        "candidate_age_sec": candidate_age,
+        "range_width_pct": (
+            (box_high / box_low - 1.0) * 100.0 if box_low > 0 else None
+        ),
+        "reason": reason,
+    })
+    return result
+
+
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Official USA direction uses only completed 5m EMA trend."""
+    """Official USA direction requires EMA/ETF agreement plus a completed 5m box breakout."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
     state = dict(context.get("state") or {})
@@ -329,32 +460,67 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
 
     now_ts = _number(context.get("now_ts")) or 0.0
     bars = _completed_5m_bars(bars_5m, now_ts)
+    one_minute_bars = _completed_1m_bars(bars_1m, now_ts)
     snapshot = _trend_snapshot(bars, now_ts)
     ema_direction = snapshot["direction"] if snapshot["ready"] else "WAIT"
     etf_confirmation = _etf_confirmation_direction(
         context.get("usa_etf_confirmation")
-    ) if market == "USA" else {
-        "confirmed": False, "direction": "WAIT",
-        "score_direction": "WAIT", "change_direction": "WAIT",
-        "status": "NOT_APPLICABLE", "score": None, "delta": None,
-        "recent_deltas": [], "reason": "USA 전용 확인 필터",
-    }
-    direction = ema_direction
-    reason = str(snapshot.get("reason") or "")
+    )
+    filter_direction = "WAIT"
+    filter_reason = str(snapshot.get("reason") or "")
+
     if ema_direction in {"BULLISH", "BEARISH"}:
         if etf_confirmation.get("bypass"):
-            direction = ema_direction
-            reason = (
-                f"{reason} | ETF 보합(0.00점) — ETF 필터 생략, EMA {ema_direction} 단독 적용"
+            filter_direction = ema_direction
+            filter_reason = (
+                f"{filter_reason} | ETF 보합(0.00점) — ETF 필터 생략, "
+                f"EMA {ema_direction} 단독 적용"
             )
         elif etf_confirmation["direction"] != ema_direction:
-            direction = "WAIT"
-            reason = (
+            filter_reason = (
                 f"EMA {ema_direction} 추세는 확인됐으나 ETF 필터 미충족 — "
                 f"{etf_confirmation['reason']}"
             )
         else:
-            reason = f"{reason} | {etf_confirmation['reason']}"
+            filter_direction = ema_direction
+            filter_reason = f"{filter_reason} | {etf_confirmation['reason']}"
+
+    primary_box = _box_breakout_snapshot(
+        bars,
+        timeframe_minutes=BOX_PRIMARY_TIMEFRAME_MINUTES,
+        lookback_bars=BOX_PRIMARY_LOOKBACK_BARS,
+        now_ts=now_ts,
+        label="5분봉",
+        max_bar_age_seconds=TREND_MAX_BAR_AGE_SECONDS,
+    )
+    shadow_box = _box_breakout_snapshot(
+        one_minute_bars,
+        timeframe_minutes=BOX_SHADOW_TIMEFRAME_MINUTES,
+        lookback_bars=BOX_SHADOW_LOOKBACK_BARS,
+        now_ts=now_ts,
+        label="1분봉(비교관찰)",
+        max_bar_age_seconds=180.0,
+    )
+
+    direction = "WAIT"
+    reason = filter_reason
+    if filter_direction in {"BULLISH", "BEARISH"}:
+        if not primary_box["ready"]:
+            reason = (
+                f"{filter_reason} | 5분봉 10개 박스 확인 대기 — "
+                f"{primary_box['reason']}"
+            )
+        elif primary_box["direction"] == filter_direction:
+            direction = filter_direction
+            reason = f"{filter_reason} | {primary_box['reason']} — 진입 방향 일치"
+        elif primary_box["direction"] in {"BULLISH", "BEARISH"}:
+            reason = (
+                f"{filter_reason} | 박스 이탈 방향({primary_box['direction']})과 "
+                f"EMA·ETF 필터({filter_direction}) 불일치 — WAIT"
+            )
+        else:
+            reason = f"{filter_reason} | {primary_box['reason']} — 돌파 확인 전 WAIT"
+
     previous_direction = str(
         state.get("last_accepted_direction") or "WAIT"
     ).upper()
@@ -369,25 +535,40 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         state["last_accepted_direction"] = direction
         state["last_signal_timestamp"] = float(bars[-1]["timestamp"])
         state["last_signal_pattern"] = STRATEGY_ID
+        state["last_box_timeframe"] = "5m"
+        state["last_box_lookback_bars"] = BOX_PRIMARY_LOOKBACK_BARS
+        state["last_box_high"] = primary_box.get("box_high")
+        state["last_box_low"] = primary_box.get("box_low")
 
-    status = "READY" if snapshot["ready"] else "DATA_WAIT"
+    status = (
+        "READY"
+        if snapshot["ready"] and primary_box["ready"]
+        else "DATA_WAIT"
+    )
     diagnostics = dict(snapshot.get("diagnostics") or {})
-    diagnostics["trend_ema_direction"] = ema_direction
-    diagnostics["trend_direction"] = ema_direction
-    diagnostics["official_direction"] = direction
-    diagnostics["etf_confirmation_status"] = etf_confirmation["status"]
-    diagnostics["etf_confirmation_bypassed"] = bool(etf_confirmation.get("bypass"))
-    diagnostics["etf_score"] = etf_confirmation["score"]
-    diagnostics["etf_score_delta"] = etf_confirmation["delta"]
-    diagnostics["etf_score_direction"] = etf_confirmation["score_direction"]
-    diagnostics["etf_change_direction"] = etf_confirmation["change_direction"]
-    diagnostics["etf_confirmation_direction"] = etf_confirmation["direction"]
-    diagnostics["etf_recent_deltas"] = etf_confirmation["recent_deltas"]
-    diagnostics["etf_confirmation_reason"] = etf_confirmation["reason"]
-    diagnostics["last_confirmed_direction"] = previous_direction
-    diagnostics["trend_signal_event"] = event
+    diagnostics.update({
+        "trend_ema_direction": ema_direction,
+        "trend_direction": ema_direction,
+        "etf_confirmation_status": etf_confirmation["status"],
+        "etf_confirmation_bypassed": bool(etf_confirmation.get("bypass")),
+        "etf_score": etf_confirmation["score"],
+        "etf_score_delta": etf_confirmation["delta"],
+        "etf_score_direction": etf_confirmation["score_direction"],
+        "etf_change_direction": etf_confirmation["change_direction"],
+        "etf_confirmation_direction": etf_confirmation["direction"],
+        "etf_recent_deltas": etf_confirmation["recent_deltas"],
+        "etf_confirmation_reason": etf_confirmation["reason"],
+        "ema_etf_filter_direction": filter_direction,
+        "official_direction": direction,
+        "last_confirmed_direction": previous_direction,
+        "trend_signal_event": event,
+        "box_primary": primary_box,
+        "box_shadow_1m20": shadow_box,
+        "box_shadow_is_observation_only": True,
+    })
 
     latest_ts = float(bars[-1]["timestamp"]) if bars else 0.0
+    box_candidate_ts = int(primary_box.get("candidate_timestamp") or latest_ts)
     return {
         "status": status,
         "direction": direction,
@@ -399,7 +580,9 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "selected_pattern": STRATEGY_ID,
         "reason": reason,
         "source_key": (
-            f"USA:{STRATEGY_ID}:5m:{int(latest_ts)}:{direction}"
+            f"USA:{STRATEGY_ID}:5m:{int(latest_ts)}:"
+            f"BOX{BOX_PRIMARY_TIMEFRAME_MINUTES}M{BOX_PRIMARY_LOOKBACK_BARS}:"
+            f"{box_candidate_ts}:{direction}"
             if latest_ts > 0 else ""
         ),
         "state": state,
