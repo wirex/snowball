@@ -485,7 +485,7 @@ def _box_breakout_snapshot(
 
 
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Official USA direction requires EMA/ETF agreement plus a completed 5m box breakout."""
+    """Official USA direction uses completed 5m EMA/ETF confirmation; boxes are diagnostic-only."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
     state = dict(context.get("state") or {})
