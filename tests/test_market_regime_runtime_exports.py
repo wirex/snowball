@@ -2,6 +2,7 @@
 import unittest
 
 from market_regime_runtime import install_market_regime_runtime
+from usa_market_time import usa_direction_change_window_kst
 from vertex_direction_coordinator import (
     COORDINATOR_ID,
     analyze_usa_vertex_detection_split,
@@ -10,6 +11,23 @@ from vertex_direction_coordinator import (
 
 
 class MarketRegimeRuntimeExportTests(unittest.TestCase):
+
+    def test_direction_change_window_helper_is_exported_to_rebound_server_namespace(self):
+        namespace = {}
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+
+        self.assertIs(
+            namespace["usa_direction_change_window_kst"],
+            usa_direction_change_window_kst,
+        )
+        snapshot = namespace["_market_regime_common_pattern_snapshot"]
+        self.assertIs(snapshot.__globals__, namespace)
+        self.assertIs(
+            snapshot.__globals__["usa_direction_change_window_kst"],
+            usa_direction_change_window_kst,
+        )
+
     def test_split_vertex_coordinator_helpers_are_exported_to_server_namespace(self):
         namespace = {}
         installed = install_market_regime_runtime(namespace)
