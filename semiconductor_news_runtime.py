@@ -406,8 +406,6 @@ def install_semiconductor_news_runtime(namespace):
         "_semiconductor_news_model", "_semiconductor_news_prompt",
         "_semiconductor_news_extract_model_text", "_semiconductor_news_parse_label",
         "_semiconductor_news_call_gemini", "_semiconductor_news_analyze",
-        "_semiconductor_news_soxx_state_snapshot", "_semiconductor_news_state_prompt",
-        "_semiconductor_news_call_gemini_soxx_state", "_semiconductor_news_analyze_soxx_state",
         "_semiconductor_news_run_manual",
         "_semiconductor_news_log", "_semiconductor_news_run_slot",
         "semiconductor_news_gemini_thread",
