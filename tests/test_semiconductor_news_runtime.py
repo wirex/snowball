@@ -23,8 +23,11 @@ class FakeResponse:
 
 
 class SemiconductorNewsRuntimeTests(unittest.TestCase):
-    def test_schedule_is_exactly_three_kst_runs(self):
-        self.assertEqual(runtime.SEMICONDUCTOR_NEWS_KST_HOURS, (10, 17, 22))
+    def test_schedule_runs_every_three_hours_starting_at_0500_kst(self):
+        hours = runtime.SEMICONDUCTOR_NEWS_KST_HOURS
+        self.assertEqual(hours, (5, 8, 11, 14, 17, 20, 23, 2))
+        self.assertEqual(hours[0], 5)
+        self.assertEqual([(hours[(i + 1) % len(hours)] - hour) % 24 for i, hour in enumerate(hours)], [3] * 8)
 
     def test_gemini_prompt_asks_for_direct_current_google_search_and_one_label(self):
         now = datetime(2026, 12, 23, 10, 0, tzinfo=ZoneInfo("Asia/Seoul"))
