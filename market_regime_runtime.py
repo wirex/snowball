@@ -1502,7 +1502,10 @@ def _market_regime_status_message(
         else:
             target = "SOXL BUY" if direction == "BULLISH" else "SOXS BUY"
         price = _safe_float(common.get("current_price"), None)
-        price_interval = "3분봉" if mode == "USA" else "1분봉"
+        price_interval = (
+            "1분봉" if mode == "USA" and rapid_override_active
+            else "3분봉" if mode == "USA" else "1분봉"
+        )
         price_line = (
             f"• 기준 종목: {common.get('symbol')} | 최신 완료 {price_interval} 종가={price:,.2f}"
             if price is not None
@@ -1516,6 +1519,7 @@ def _market_regime_status_message(
             common.get("diagnostics")
             if isinstance(common.get("diagnostics"), dict) else {}
         )
+        rapid_override_active = bool(strategy_diagnostics.get("soxx_rapid_override"))
         def _diag_price(key):
             value = _safe_float(strategy_diagnostics.get(key), None)
             return f"{value:.4f}" if value is not None else "N/A"
@@ -1530,8 +1534,9 @@ def _market_regime_status_message(
             strategy_diagnostics.get("trend_direction") or "WAIT"
         )
         trend_diagnostic_line = (
-            "• 공식 EMA 진단: 완료 3분봉 EMA12/EMA26 "
-            f"| EMA 방향={trend_direction} "
+            ("• EMA 참고 진단(급변 예외로 우회): " if rapid_override_active else "• EMA 방향 제안 진단: ")
+            + "완료 3분봉 EMA12/EMA26 "
+            + f"| EMA 방향={trend_direction} "
             f"| EMA12={fast_ema_text} | EMA26={slow_ema_text} "
             f"| 간격={ema_spread_text} | EMA26 기울기={slow_slope_text} "
             f"| 확인={strategy_diagnostics.get('trend_confirmation_bars', 0)}봉 "
@@ -1547,11 +1552,14 @@ def _market_regime_status_message(
             f"| 참고 점수방향={strategy_diagnostics.get('etf_reference_score_direction', 'WAIT')} "
             f"| 최근변화={etf_delta_text} "
             f"| 변화추세={strategy_diagnostics.get('etf_reference_change_direction', 'WAIT')} "
-            f"| 참고방향={strategy_diagnostics.get('etf_reference_direction', 'WAIT')} "
-            f"| 일반 방향은 EMA 후보와 ETF 방향이 일치해야 확정"
+            f"| ETF 방향={strategy_diagnostics.get('etf_reference_direction', 'WAIT')} "
+            + (
+                "| SOXX 급변 우선 신호로 ETF 합의 확인 우회=TRUE"
+                if rapid_override_active
+                else "| 일반 방향은 EMA 후보와 ETF 방향이 일치해야 확정"
+            )
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
-        rapid_override_active = bool(strategy_diagnostics.get("soxx_rapid_override"))
         rapid_line = (
             f"🚨 [SOXX RAPID OVERRIDE] {rapid.get('direction') or direction} "
             f"| {rapid.get('reason') or strategy_diagnostics.get('reason') or 'SOXX 급변'} "
