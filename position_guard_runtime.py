@@ -578,7 +578,8 @@ def manual_position_guard_thread():
                 mode = str(position.get("mode") or "").upper().strip()
                 if mode not in ("USA", "KOR"):
                     continue
-                if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
+                _market_close_state = (LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(mode) or {}
+                if bool(_market_close_state.get("active")):
                     continue
 
                 session_allowed, session = _manual_position_session(mode)
@@ -844,11 +845,6 @@ def stop_loss_thread():
 
             # 9.29.1: 당일 Equity 손실한도는 실제 자동매매 BUY 직전의
             # Risk Gate에서만 확인한다. 보유 평가액 변동을 15초마다 감시하지 않는다.
-            # ★ 장마감 강제 청산이 진행 중이면 손절/잔고 조회를 완전히 멈춘다.
-            if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
-                time.sleep(5)
-                continue
-
             # No post-/auto on arming delay: emergency Hard Stop is checked immediately
             # on this normal risk-monitor cycle, subject to session/account/quote guards below.
 
@@ -880,6 +876,11 @@ def stop_loss_thread():
 
             if bal_mode not in ("KOR", "USA"):
                 time.sleep(10)
+                continue
+
+            _market_close_state = (LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(bal_mode) or {}
+            if bool(_market_close_state.get("active")):
+                time.sleep(5)
                 continue
 
             # 10.21.15: 보유 포지션 손절 감시는 모든 자동거래 가능 USA 세션에서 수행한다.
@@ -924,8 +925,9 @@ def stop_loss_thread():
                 if ticker not in norm_holdings:
                     continue
 
-                # ★ 장마감 청산이 다른 스레드에서 시작된 순간 즉시 탈출.
-                if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
+                # ★ 해당 시장의 CLOSE 청산이 시작된 순간에만 감시를 중단한다.
+                _market_close_state = (LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(bal_mode) or {}
+                if bool(_market_close_state.get("active")):
                     break
 
                 fail_until = float(
