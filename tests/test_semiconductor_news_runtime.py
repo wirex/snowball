@@ -102,17 +102,18 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         self.assertNotIn("tools", body)
         self.assertEqual(body["input"], prompt)
 
-    def test_stale_soxx_snapshot_returns_neutral_without_calling_gemini(self):
+    def test_ai_analysis_does_not_depend_on_market_data_availability(self):
         now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        stale = {"symbol": "SOXX", "data_status": "STALE_OR_UNAVAILABLE"}
         with (
-            patch.object(runtime, "_semiconductor_news_soxx_state_snapshot", return_value=stale),
+            patch.object(runtime, "_semiconductor_news_api_keys", return_value=["test-key"]),
             patch.object(runtime, "_semiconductor_news_model", return_value="gemini-test"),
-            patch.object(runtime, "_semiconductor_news_api_keys",
-                         side_effect=AssertionError("Gemini must not be called without fresh data")),
+            patch.object(runtime, "_semiconductor_news_call_gemini_soxx_state", return_value="NEUTRAL") as call,
+            patch.dict(runtime.__dict__, {"_symbol_market_db_get_snapshot": lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("must not call KIS"))}),
         ):
             result = runtime._semiconductor_news_analyze_soxx_state(now)
-        self.assertEqual(result, ("NEUTRAL", "gemini-test", stale))
+        self.assertEqual(result[0], "NEUTRAL")
+        self.assertEqual(result[2]["source"], "GEMINI_ONLY")
+        self.assertTrue(call.called)
 
     def test_manual_ai_sends_only_one_word_result_without_news_search(self):
         sent = []
