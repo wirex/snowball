@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.23.15"
+VERSION = "12.23.16"
 # USA core direction uses fresh, aligned QQQ/SOXX; VIXY/USO/IEF/UUP are optional weighted support.
 # KOR continues to use its separate domestic direction engine.
 
