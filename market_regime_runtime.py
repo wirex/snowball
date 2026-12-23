@@ -1530,24 +1530,25 @@ def _market_regime_status_message(
             strategy_diagnostics.get("trend_direction") or "WAIT"
         )
         trend_diagnostic_line = (
-            "• EMA 보조 진단: 완료 3분봉 EMA12/EMA26 "
+            "• EMA 메인 엔진: 완료 5분봉 EMA12/EMA26 "
             f"| 방향={trend_direction} "
             f"| EMA12={fast_ema_text} | EMA26={slow_ema_text} "
             f"| 간격={ema_spread_text} | EMA26 기울기={slow_slope_text} "
             f"| 연속 확인={strategy_diagnostics.get('trend_confirmation_bars', 0)}봉 "
-            f"| 데이터={strategy_diagnostics.get('completed_3m_bars', 0)}봉 | 공식 ETF 방향을 차단하지 않음"
+            f"| 데이터={strategy_diagnostics.get('completed_5m_bars', 0)}봉"
         )
         etf_score = _safe_float(strategy_diagnostics.get("etf_score"), None)
         etf_delta = _safe_float(strategy_diagnostics.get("etf_score_delta"), None)
         etf_score_text = f"{etf_score:+.2f}점" if etf_score is not None else "N/A"
         etf_delta_text = f"{etf_delta:+.2f}점" if etf_delta is not None else "N/A"
         etf_diagnostic_line = (
-            "• 공식 메인 엔진: USA ETF UNIVERSE "
+            "• ETF UNIVERSE 보조 확인 "
             f"점수={etf_score_text} "
             f"| 점수방향={strategy_diagnostics.get('etf_score_direction', 'WAIT')} "
             f"| 최근변화={etf_delta_text} "
             f"| 변화추세={strategy_diagnostics.get('etf_change_direction', 'WAIT')} "
-            f"| 공식방향={strategy_diagnostics.get('etf_confirmation_direction', 'WAIT')} "
+            f"| ETF방향={strategy_diagnostics.get('etf_confirmation_direction', 'WAIT')} "
+            f"| 확인상태={strategy_diagnostics.get('etf_confirmation_state', 'DATA_WAIT')} "
             f"| 근거={strategy_diagnostics.get('etf_confirmation_reason', '자료 대기')}"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
@@ -1580,17 +1581,17 @@ def _market_regime_status_message(
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
             (
-                f"• 공식 메인 엔진: USA ETF UNIVERSE | 선택={selected} | 3분 EMA 보조={trend_direction}"
+                f"• 공식 메인 엔진: SOXL 5분봉 EMA12/EMA26 | 선택={selected} | EMA 방향={trend_direction}"
                 if mode == "USA"
                 else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
             ),
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
             *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
             *([
-                "• 공식 방향 기준: USA ETF UNIVERSE 가중 점수와 방향 합의도가 최종 방향을 결정합니다.",
-                "• 핵심 조건: QQQ·SOXX 최신 입력 정상 및 방향 일치 + 점수 ±10 이상 + 방향 합의도 60% 이상.",
-                "• 3분봉 EMA12/26은 추세 보조 진단입니다. ETF 방향과 반대이거나 EMA 데이터가 부족해도 ETF 공식 방향을 차단·변경하지 않습니다.",
-                "• ETF 점수 변화는 3분 단위 진단 정보이며, 변화 표본 부족·보합·반대 변화만으로 공식 신호를 지연시키지 않습니다. 핵심 ETF 입력 이상 시에는 WAIT 합니다."
+                "• 공식 방향 기준: SOXL 완료 5분봉 EMA12/EMA26이 메인 방향을 결정하고 ETF UNIVERSE는 보조 확인으로 사용합니다.",
+                "• ETF 보조 조건: 최신 핵심 QQQ·SOXX 입력 정상 + EMA와 같은 방향 + 점수 ±10 이상 + 방향 합의도 60% 이상.",
+                "• ETF가 EMA와 반대이거나 보조 자료가 미완성일 때는 방향을 뒤집지 않고 WAIT로 보류합니다.",
+                "• ETF 점수 변화가 0.00(보합)이면 보조 필터를 우회하고 EMA 방향을 사용합니다."
             ] if mode == "USA" else [
                 f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
@@ -3296,14 +3297,15 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
     saved_source_display = (
-        "USA_ETF_UNIVERSE_PRIMARY_V1" if mode == "USA" else COMMON_PATTERN_ENGINE_ID
+        "USA_SOXL_5M_EMA12_26_PRIMARY_V1" if mode == "USA" else COMMON_PATTERN_ENGINE_ID
     )
     light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
     if mode == "USA":
         guidance = (
-            "• 공식 방향 엔진: USA ETF UNIVERSE PRIMARY (가중 점수·합의도·QQQ/SOXX 정합성)\n"
-            "• SOXL 완료 3분봉 EMA12/26은 추세 보조 진단이며 공식 ETF 방향을 차단·변경하지 않습니다.\n"
-            "• 핵심 ETF 입력 이상 또는 점수 ±10/합의도 60% 미달 시 WAIT입니다.\n"
+            "• 공식 방향 엔진: SOXL 완료 5분봉 EMA12/EMA26\n"
+            "• ETF UNIVERSE는 보조 확인이며 EMA 방향을 반대로 바꾸지 않습니다.\n"
+            "• ETF가 같은 방향이고 점수 ±10/합의도 60% 이상이면 확인, 반대/자료 누락이면 WAIT입니다.\n"
+            "• ETF 점수 변화 0.00(보합)이면 보조 필터를 우회하고 EMA를 사용합니다.\n"
             "• 방향 매핑: BULLISH=SOXL BUY, BEARISH=SOXS BUY\n"
         )
     else:
@@ -4133,17 +4135,17 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     bearish_gap_text = f"{bearish_gap:.2f}점" if bearish_gap is not None else "N/A"
     return (
         "🧮 [USA DIRECTION DIAGNOSTICS] "
-        f"공식 엔진=USA_ETF_UNIVERSE_PRIMARY_V1 | 보조 EMA=3m | 선택 패턴={source_pattern} | "
+        f"공식 엔진=SOXL_5M_EMA12_26_PRIMARY | 보조 ETF UNIVERSE 확인 | 선택 패턴={source_pattern} | "
         f"RAPID_REFERENCE={rapid_direction} ({rapid_reason[:120]}) | "
-        f"ETF 공식 점수={score_text} | "
+        f"ETF 보조 점수={score_text} | "
         f"+10 BULLISH까지={bullish_gap_text} | "
         f"-10 BEARISH까지={bearish_gap_text} | "
         f"BULLISH 합의도={bullish_consensus:.2f}% | "
         f"BEARISH 합의도={bearish_consensus:.2f}% | "
-        f"공식 합의 기준={consensus_threshold:.2f}% | "
-        f"원시 ETF 점수 방향={reference_direction} | ETF 공식 WAIT 사유={reference_wait_reason} | "
+        f"ETF 보조 합의 기준={consensus_threshold:.2f}% | "
+        f"ETF 보조 점수방향={reference_direction} | ETF 보조 확인대기 사유={reference_wait_reason} | "
         f"공식 WAIT 사유={official_wait_reason} | "
-        f"ETF 유니버스 최종={official_direction} | 공식 판정 근거={official_wait_reason}"
+        f"ETF 보조 확인 판정={official_direction} | EMA 메인 판정 참고={official_wait_reason}"
     )
 
 def _market_regime_publish_status(mode, result, now_kst=None):
@@ -11276,8 +11278,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     # Adaptive scoring is disabled in plug-in-only mode.
     shadow_elapsed = 0.0
 
-    # STRATEGY_PLUGIN_V1 publishes the ETF-universe primary direction.
-    # Completed 3m EMA is supplementary diagnostics and never gates the ETF result.
+    # STRATEGY_PLUGIN_V1 publishes the completed 5m SOXL EMA12/26 primary direction.
+    # The ETF universe score/consensus is passed separately as secondary confirmation.
     etf_reference = {
         "direction": str(result.get("direction") or "WAIT").upper().strip(),
         "status": str(result.get("status") or "DATA_WAIT").upper().strip(),
@@ -11406,12 +11408,12 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     common_fields["data_key"] = pattern_source_key
     common_fields["bar_key"] = pattern_source_key
     common_fields["score_model"]["etf_score_reference_only"] = False
-    common_fields["score_model"]["etf_confirmation_filter_enabled"] = False
+    common_fields["score_model"]["etf_confirmation_filter_enabled"] = True
     common_fields["score_model"]["ema_confirmation_filter_enabled"] = False
-    common_fields["score_model"]["direction_engine"] = "USA_ETF_UNIVERSE_PRIMARY_V1"
-    common_fields["score_model"]["official_direction_basis"] = "USA_ETF_UNIVERSE_PRIMARY_V1"
-    common_fields["score_model"]["etf_consensus_role"] = "PRIMARY_DIRECTION_ENGINE"
-    common_fields["score_model"]["ema_role"] = "SUPPLEMENTARY_ONLY"
+    common_fields["score_model"]["direction_engine"] = "USA_SOXL_5M_EMA12_26_PRIMARY_V1"
+    common_fields["score_model"]["official_direction_basis"] = "USA_SOXL_5M_EMA12_26_PRIMARY_V1"
+    common_fields["score_model"]["etf_consensus_role"] = "SECONDARY_CONFIRMATION"
+    common_fields["score_model"]["ema_role"] = "PRIMARY_DIRECTION_ENGINE"
     common_fields["score_model"]["rapid_move_priority"] = False
     common_fields["score_model"]["rapid_override"] = False
     common_fields["score_model"]["official_source_pattern"] = selected_source_pattern
@@ -11453,7 +11455,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result["pattern_valid"] = pattern_valid
     result["score_model"] = dict(result.get("score_model") or {})
     result["score_model"].update({
-        "direction_engine": "USA_ETF_UNIVERSE_PRIMARY_V1",
+        "direction_engine": "USA_SOXL_5M_EMA12_26_PRIMARY_V1",
         "pattern_detectors": [
             {
                 "pattern_id": item.get("pattern_id"),
@@ -11464,11 +11466,11 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             if isinstance(item, dict)
         ],
         "etf_score_reference_only": False,
-        "etf_confirmation_filter_enabled": False,
+        "etf_confirmation_filter_enabled": True,
         "ema_confirmation_filter_enabled": False,
-        "official_direction_basis": "USA_ETF_UNIVERSE_PRIMARY_V1",
-        "etf_consensus_role": "PRIMARY_DIRECTION_ENGINE",
-        "ema_role": "SUPPLEMENTARY_ONLY",
+        "official_direction_basis": "USA_SOXL_5M_EMA12_26_PRIMARY_V1",
+        "etf_consensus_role": "SECONDARY_CONFIRMATION",
+        "ema_role": "PRIMARY_DIRECTION_ENGINE",
         "rapid_move_priority": False,
         "rapid_override": False,
         "official_source_pattern": selected_source_pattern,
