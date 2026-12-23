@@ -66,7 +66,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
             "_usa_session_time_range_label": lambda _session: "NY 04:00~09:30 / KST 18:00~23:30 (표준시)",
             "get_trade_allowed_windows": lambda _settings: {
                 "KOR": {"label": "KST 10:30~15:20", "liquidation_label": "KST 15:20~15:30"},
-                "USA": {"label": "KST 10:00 (표준시) / 10:00 (서머타임)~익일 05:50 + AFTER", "liquidation_label": "KST 05:50~06:00 + AFTER 청산전용2 09:50~10:00 (표준시) / 08:50~09:00 (서머타임)"},
+                "USA": {"label": "KST 10:00 시작 — DAY/PREMARKET/REGULAR/AFTER 지원 세션에서 BUY/SELL 연속 허용", "liquidation_label": "없음 — USA 시간 기반 매도전용/강제청산 없음"},
             },
             "is_trade_time_allowed": lambda market, now, settings, side=None: False,
             "VERSION": "12.08.16",
@@ -96,9 +96,9 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertIn("[SESSION] START", messages[1])
         self.assertNotIn("[SESSION] END", messages[1])
         for message in messages:
-            self.assertIn("주문 허용 시간(SETTING): KST 10:00 (표준시) / 10:00 (서머타임)", message)
+            self.assertIn("주문 허용 시간(SETTING): KST 10:00 시작 — DAY/PREMARKET/REGULAR/AFTER 지원 세션에서 BUY/SELL 연속 허용", message)
             self.assertIn(
-                "청산 전용 시간(SETTING): KST 05:50~06:00 + AFTER 청산전용2 09:50~10:00 (표준시) / 08:50~09:00 (서머타임)",
+                "청산 전용 시간(SETTING): 없음 — USA 시간 기반 매도전용/강제청산 없음",
                 message,
             )
             self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", message)
