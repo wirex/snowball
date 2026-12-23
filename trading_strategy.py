@@ -1,12 +1,12 @@
-"""USA completed 3-minute EMA12/EMA26 primary direction strategy."""
+"""USA EMA12/EMA26 direction with same-direction ETF-universe confirmation."""
 from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.23.21"
+VERSION = "12.23.22"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
-# Completed SOXL 3m EMA12/EMA26 is the sole official USA direction source; ETF universe is reference-only.
+# Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
 TREND_TIMEFRAME_MINUTES = 3
 TREND_FAST_EMA_PERIOD = 12
 TREND_SLOW_EMA_PERIOD = 26
@@ -232,7 +232,7 @@ def _trend_snapshot(bars, now_ts):
 
 
 def _etf_reference_snapshot(snapshot):
-    """Build a read-only ETF-universe reference snapshot; never use it to gate EMA direction."""
+    """Normalize the ETF-universe direction used to confirm the EMA proposal."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     status = str(snapshot.get("status") or "DATA_WAIT").upper().strip()
     score = _number(snapshot.get("score"))
@@ -266,10 +266,10 @@ def _etf_reference_snapshot(snapshot):
     if status != "READY":
         reason = f"ETF 유니버스 입력 미완성({status})"
     elif direction == "WAIT":
-        reason = (
+        reason = str(snapshot.get("reason") or (
             f"ETF 합산점수·합의 조건 미충족(score={score if score is not None else 'N/A'}, "
             f"합의도={confidence:.1f}%, 방향={score_direction})"
-        )
+        ))
     else:
         delta_text = f", 3분 변화={delta:+.2f}" if delta is not None else ""
         reason = (
@@ -468,13 +468,42 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if ema_direction not in {"BULLISH", "BEARISH", "WAIT"}:
         ema_direction = "WAIT"
 
-    # The ETF-universe score is retained for observability only. Its direction,
-    # consensus, score threshold, and data readiness never gate this EMA result.
+    # EMA proposes direction; the weighted ETF-universe direction must agree.
+    # A disagreement or a READY-but-undirected ETF result safely produces WAIT.
     etf_reference = _etf_reference_snapshot(
         context.get("usa_etf_confirmation")
     )
-    direction = ema_direction
-    status = "READY" if ema_snapshot.get("ready") else "DATA_WAIT"
+    etf_direction = str(etf_reference.get("direction") or "WAIT").upper().strip()
+    ema_ready = bool(ema_snapshot.get("ready"))
+    direction = "WAIT"
+    direction_agreement = False
+    ema_reason = str(ema_snapshot.get("reason") or "완료 3분봉 EMA 데이터 대기")
+    if not ema_ready:
+        status = "DATA_WAIT"
+        reason = f"EMA 방향 데이터 대기 | {ema_reason}"
+    elif ema_direction not in {"BULLISH", "BEARISH"}:
+        status = "WAIT"
+        reason = f"EMA 방향 미확정 | EMA={ema_direction} | ETF 확인={etf_direction}"
+    elif str(etf_reference.get("status") or "DATA_WAIT").upper() != "READY":
+        status = "DATA_WAIT"
+        reason = (
+            f"EMA 후보={ema_direction} | ETF 유니버스 확인 데이터 대기 "
+            f"({etf_reference.get('status')}) | {etf_reference.get('reason')}"
+        )
+    elif etf_direction != ema_direction:
+        status = "WAIT"
+        reason = (
+            f"방향 일치 대기 | EMA 후보={ema_direction} | ETF 확인={etf_direction} "
+            f"| {etf_reference.get('reason')}"
+        )
+    else:
+        direction = ema_direction
+        status = "READY"
+        direction_agreement = True
+        reason = (
+            f"최종 방향 확정={direction} | EMA 3분봉 EMA12/EMA26과 ETF 유니버스 방향 일치 "
+            f"| {ema_reason} | {etf_reference.get('reason')}"
+        )
 
     # Do not carry the old ETF-primary latch into the new EMA-primary release.
     if str(state.get("last_signal_pattern") or "") != STRATEGY_ID:
@@ -500,14 +529,6 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             else now_ts
         )
         state["last_signal_pattern"] = STRATEGY_ID
-
-    ema_diagnostics = dict(ema_snapshot.get("diagnostics") or {})
-    ema_reason = str(ema_snapshot.get("reason") or "완료 3분봉 EMA 데이터 대기")
-    reason = (
-        f"완료 3분봉 EMA12/EMA26 공식 방향={direction} | {ema_reason}"
-        if status == "READY"
-        else f"EMA 공식 방향 데이터 대기 | {ema_reason}"
-    )
 
     primary_box = _box_breakout_snapshot(
         bars_3m,
@@ -552,7 +573,11 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "ema_can_block_official_direction": True,
         "ema_can_override_official_direction": True,
         "ema_confirmation_status": status,
-        "etf_reference_only": True,
+        "official_direction_confirmation": "EMA_AND_ETF_SAME_DIRECTION",
+        "ema_candidate_direction": ema_direction,
+        "etf_confirmation_direction": etf_direction,
+        "ema_etf_direction_agreement": direction_agreement,
+        "etf_reference_only": False,
         "etf_reference_status": etf_reference["status"],
         "etf_reference_direction": etf_reference["direction"],
         "etf_reference_score_direction": etf_reference["score_direction"],
@@ -562,9 +587,10 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "etf_reference_score_delta": etf_reference["delta"],
         "etf_reference_reason": etf_reference["reason"],
         "etf_is_primary_engine": False,
-        "etf_can_block_official_direction": False,
+        "etf_can_block_official_direction": True,
         "etf_can_override_official_direction": False,
-        "etf_confirmation_filter_enabled": False,
+        "etf_confirmation_filter_enabled": True,
+        "etf_role": "DIRECTION_CONFIRMATION",
         "last_confirmed_direction": previous_direction,
         "trend_signal_event": event,
         "box_primary": primary_box,
