@@ -1,4 +1,6 @@
-# Current production architecture — 12.23.08
+# Current production architecture — 12.23.09
+
+**12.23.09:** Add a final USA entry trigger using a fixed rolling box from the prior 10 completed SOXL 5-minute candles. A completed 5-minute close above the box high is BULLISH; a close below the box low is BEARISH. EMA12/26 and the existing six-ETF confirmation remain mandatory gates. The 1-minute 20-bar box is recorded for comparison only and cannot issue trades. Wick-only moves, incomplete bars, and large data gaps do not trigger an entry.
 
 **12.23.08:** Fix the USA Direction Engine runtime binding: export `usa_direction_change_window_kst` into the shared server namespace used by rebound Market Regime functions. Add regression coverage for the helper export and rebound global lookup; no signal, session, broker-order, or risk policy changes.
 
