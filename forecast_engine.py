@@ -1930,7 +1930,9 @@ def score_kor_decision(snapshot, now_ts=None):
     # Use the exact USA Decision Engine scorer for every embedded U.S. ETF.
     # This preserves its session-specific trend anchors, support-trend fallbacks,
     # 1m momentum handling, inverse adjustments, and quality-weighted consensus.
-    usa_context_result = score_usa_decision(us_market, now_ts=now_value)
+    usa_context_result = score_usa_decision(
+        us_market, now_ts=now_value, apply_core_support_policy=False,
+    )
     usa_component_scores = (
         usa_context_result.get("component_scores")
         if isinstance(usa_context_result.get("component_scores"), dict) else {}
