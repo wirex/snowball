@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.21"
+VERSION = "12.23.22"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1542,7 +1542,7 @@ def _market_regime_status_message(
         etf_score_text = f"{etf_score:+.2f}점" if etf_score is not None else "N/A"
         etf_delta_text = f"{etf_delta:+.2f}점" if etf_delta is not None else "N/A"
         etf_diagnostic_line = (
-            "• ETF 유니버스 참고(신호 비관여): "
+            "• ETF 유니버스 방향 확인: "
             f"점수={etf_score_text} "
             f"| 참고 점수방향={strategy_diagnostics.get('etf_reference_score_direction', 'WAIT')} "
             f"| 최근변화={etf_delta_text} "
@@ -3535,7 +3535,7 @@ def _market_regime_usa_etf_weighted_score_line(current_score, previous_score=Non
 
 
 def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
-    """Build a read-only ETF-universe score/consensus reference; never gates EMA direction."""
+    """Build the ETF-universe direction used to confirm the EMA proposal."""
     current_score = _market_regime_usa_etf_weighted_score(result)
     reference = result.get("usa_etf_reference_details") if isinstance(result, dict) else {}
     reference = reference if isinstance(reference, dict) else {}
@@ -3597,8 +3597,8 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
     ):
         score_direction = "BEARISH"
 
-    # The 3-minute bucket is for ETF reference-score diagnostics only. A missing
-    # or unchanged delta has no effect on the official EMA direction.
+    # The 3-minute bucket tracks ETF-score movement for diagnostics. Final direction
+    # still requires the weighted ETF direction to agree with the EMA proposal.
     state_loader = globals().get("_market_regime_state_load")
     state_saver = globals().get("_market_regime_state_save")
     try:
@@ -3702,15 +3702,15 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
     delta = latest_delta
 
     if reference_status != "READY":
-        reason = f"ETF 참고 핵심 입력 미완성({reference_status})"
+        reason = f"ETF 확인 핵심 입력 미완성({reference_status})"
     elif not core_contract_ok:
         reason = (
-            "참고 QQQ/SOXX 방향 불일치 또는 상태 미확인 "
+            "ETF 확인용 QQQ/SOXX 방향 불일치 또는 상태 미확인 "
             f"(QQQ/SOXX direction={core_direction or reference_direction})"
         )
     elif score_direction == "WAIT":
         reason = (
-            f"ETF 참고 점수·합의 조건 미충족 "
+            f"ETF 확인 점수·합의 조건 미충족 "
             f"(score={current_score if current_score is not None else 'N/A'}, "
             f"합의도={reference_confidence:.1f}%, 기준=±10/60%)"
         )
@@ -3720,7 +3720,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             if delta is not None else " | 3분 점수 변화 진단 표본 수집 중"
         )
         reason = (
-            f"ETF 유니버스 참고 방향={score_direction} "
+            f"ETF 유니버스 확인 방향={score_direction} "
             f"(점수={current_score:+.2f}, 합의도={reference_confidence:.1f}%)"
             + delta_text
         )
@@ -3885,8 +3885,8 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         if not weights:
             weights = reference.get("factor_weights") if isinstance(reference.get("factor_weights"), dict) else {}
         lines = [
-            f"📊 [USA ETF UNIVERSE] [REFERENCE ONLY] {now_kst:%Y-%m-%d %H:%M:%S} KST | EMA 공식방향={direction} | ETF 참고상태={status}",
-            "• ETF 점수·합의도는 참고 진단 전용이며, 공식 방향은 SOXL 완료 3분봉 EMA12/EMA26으로 결정합니다.",
+            f"📊 [USA ETF UNIVERSE] [DIRECTION CONFIRMATION] {now_kst:%Y-%m-%d %H:%M:%S} KST | EMA 공식방향={direction} | ETF 참고상태={status}",
+            "• EMA 방향과 ETF 유니버스 방향이 일치할 때만 최종 방향을 확정합니다. 불일치·데이터 대기는 WAIT입니다.",
         ]
         lines.extend(
             "  - " + _row_text(key, rows.get(key), scores, weights, us_names)
@@ -11206,8 +11206,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "usa_timing_3m_bucket": "DISABLED",
         "usa_timing_5m_diagnostic": "NOT_USED_BY_ETF_PRIMARY_ENGINE",
     }
-    # The six-ETF score is calculated only as reference diagnostics.
-    # The official EMA strategy does not read it as a direction filter.
+    # EMA proposes the USA direction; weighted ETF-universe direction confirms it.
+    # A mismatch or unavailable ETF confirmation must leave the official result at WAIT.
     try:
         from forecast_engine import score_usa_decision
 
@@ -11301,8 +11301,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     # Adaptive scoring is disabled in plug-in-only mode.
     shadow_elapsed = 0.0
 
-    # STRATEGY_PLUGIN_V1 executes the registered EMA-primary USA strategy.
-    # The ETF-universe score is reference-only and cannot gate EMA direction.
+    # STRATEGY_PLUGIN_V1 executes the EMA-primary strategy with mandatory ETF alignment.
     etf_reference = {
         "direction": str(result.get("direction") or "WAIT").upper().strip(),
         "status": str(result.get("status") or "DATA_WAIT").upper().strip(),
@@ -11418,8 +11417,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "bullish_consensus": 0.0,
         "bearish_consensus": 0.0,
         "consensus_threshold": None,
-        "etf_reference_only": True,
-        "etf_confirmation_filter_enabled": False,
+        "etf_reference_only": False,
+        "etf_confirmation_filter_enabled": True,
         "ema_confirmation_filter_enabled": False,
     }
     official_engine_id = COMMON_PATTERN_ENGINE_ID
@@ -11430,14 +11429,15 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     common_fields["direction_algorithm"] = "USA_EMA12_EMA26_3M_PRIMARY_V1"
     common_fields["data_key"] = pattern_source_key
     common_fields["bar_key"] = pattern_source_key
-    common_fields["score_model"]["etf_score_reference_only"] = True
-    common_fields["score_model"]["etf_confirmation_filter_enabled"] = False
+    common_fields["score_model"]["etf_score_reference_only"] = False
+    common_fields["score_model"]["etf_confirmation_filter_enabled"] = True
+    common_fields["score_model"]["etf_can_block_official_direction"] = True
     common_fields["score_model"]["ema_confirmation_filter_enabled"] = False
     common_fields["score_model"]["ema_is_primary_engine"] = True
     common_fields["score_model"]["etf_can_override_official_direction"] = False
     common_fields["score_model"]["direction_engine"] = "USA_EMA12_EMA26_3M_PRIMARY_V1"
     common_fields["score_model"]["official_direction_basis"] = "USA_EMA12_EMA26_3M_PRIMARY_V1"
-    common_fields["score_model"]["etf_consensus_role"] = "REFERENCE_ONLY"
+    common_fields["score_model"]["etf_consensus_role"] = "DIRECTION_CONFIRMATION"
     common_fields["score_model"]["ema_role"] = "PRIMARY_DIRECTION_ENGINE"
     common_fields["score_model"]["rapid_move_priority"] = False
     common_fields["score_model"]["rapid_override"] = False
@@ -11490,13 +11490,14 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             for item in common_pattern.get("patterns", [])
             if isinstance(item, dict)
         ],
-        "etf_score_reference_only": True,
-        "etf_confirmation_filter_enabled": False,
+        "etf_score_reference_only": False,
+        "etf_confirmation_filter_enabled": True,
+        "etf_can_block_official_direction": True,
         "ema_confirmation_filter_enabled": False,
         "ema_is_primary_engine": True,
         "etf_can_override_official_direction": False,
         "official_direction_basis": "USA_EMA12_EMA26_3M_PRIMARY_V1",
-        "etf_consensus_role": "REFERENCE_ONLY",
+        "etf_consensus_role": "DIRECTION_CONFIRMATION",
         "ema_role": "PRIMARY_DIRECTION_ENGINE",
         "rapid_move_priority": False,
         "rapid_override": False,
