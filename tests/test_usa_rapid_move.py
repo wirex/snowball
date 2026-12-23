@@ -91,6 +91,35 @@ class UsaRapidMoveTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["category"], "DATA_WAIT")
 
+
+    def test_soxx_symbol_uses_the_same_rapid_up_thresholds(self):
+        closes = [100.0] * 24 + [100.0, 101.0]
+        result = evaluate_usa_rapid_move(make_bars(closes), symbol="SOXX")
+        self.assertEqual(result["symbol"], "SOXX")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["category"], "RAPID_UP")
+        self.assertEqual(result["horizon_minutes"], 1)
+        self.assertIn("SOXX", result["reason"])
+
+    def test_soxx_symbol_uses_the_same_rapid_down_thresholds(self):
+        closes = [100.0] * 24 + [100.0, 99.0]
+        result = evaluate_usa_rapid_move(make_bars(closes), symbol="SOXX")
+        self.assertEqual(result["symbol"], "SOXX")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["category"], "RAPID_DOWN")
+        self.assertEqual(result["horizon_minutes"], 1)
+        self.assertIn("SOXX", result["reason"])
+
+    def test_forming_one_minute_bar_is_excluded_from_shock_detection(self):
+        bars = make_bars([100.0, 100.0, 100.0, 101.0], start_ts=1_800_000_000)
+        result = evaluate_usa_rapid_move(
+            bars, now_ts=bars[-1]["timestamp"] + 59, symbol="SOXX"
+        )
+        self.assertFalse(result["ready"])
+        self.assertFalse(result["confirmed"])
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["category"], "DATA_WAIT")
+
     def test_simultaneous_opposite_shocks_wait_for_direction(self):
         closes = [100.0] * 24 + [100.0, 98.0, 97.0, 98.1]
         result = evaluate_usa_rapid_move(make_bars(closes))
