@@ -222,7 +222,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
 
     def test_incomplete_5m_candle_is_excluded(self):
         bars = make_5m_bars([100.0 + index * 0.2 for index in range(10)])
-        completed = _completed_5m_bars(bars, bars[-1]["timestamp"] + 300.0)
+        completed = _completed_5m_bars(bars, bars[-1]["timestamp"] + 299.0)
         self.assertEqual(len(completed), len(bars) - 1)
 
     def test_5m_ema_uses_native_completed_candles_not_synthetic_1m_buckets(self):
