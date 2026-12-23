@@ -140,11 +140,7 @@ def get_market_close_window(
     now: datetime | None = None,
     settings: dict | None = None,
 ) -> dict | None:
-    """Return an active ten-minute KST sell-only interval.
-
-    This covers the worksheet CLOSE interval and the USA AFTER close-only
-    interval immediately before the New York 20:00 maintenance GAP.
-    """
+    """Return an active ten-minute KST sell-only interval for KOR only."""
     market = str(mode or "").upper().strip()
     # USA positions carry across sessions and dates; never create a clock-based
     # forced-liquidation window for the U.S. market.
@@ -155,27 +151,6 @@ def get_market_close_window(
         return None
 
     current = _as_kst(now)
-
-    # USA AFTER has a second sell-only interval immediately before the
-    # New York 20:00~21:00 maintenance GAP. Keep it aligned with the exchange:
-    # 09:50~10:00 KST in standard time, 08:50~09:00 during U.S. DST.
-    if market == "USA":
-        current_ny = current.astimezone(ZoneInfo("America/New_York"))
-        after_end = time(9, 0) if bool(current_ny.dst()) else time(10, 0)
-        after_start = _shift_clock_minutes(after_end, -10)
-        current_clock = current.time().replace(tzinfo=None)
-        if after_start <= current_clock < after_end:
-            close_at = datetime.combine(
-                current.date(), after_start, tzinfo=KST
-            )
-            deadline = close_at + timedelta(minutes=10)
-            return {
-                "mode": market,
-                "close_at": close_at,
-                "deadline": deadline,
-                "session_key": f"USA:AFTER_CLOSE_2:{close_at:%Y%m%d%H%M}",
-                "window_id": "USA_AFTER_CLOSE_2",
-            }
 
     for day_offset in (0, -1):
         close_date = current.date() + timedelta(days=day_offset)
@@ -198,14 +173,11 @@ def is_trade_time_allowed(
     settings: dict | None = None,
     side: str | None = None,
 ) -> bool:
-    """Check KST USA worksheet windows and the fixed worksheet CLOSE interval.
+    """Check KOR worksheet hours and USA availability in supported KIS sessions.
 
-    USA defaults to a 10:00 KST opening for the supported KIS DAY route.
-    Later configured openings still shift one hour earlier during DST, but
-    never before 10:00 KST. The configured CLOSE retains its ten-minute
-    sell-only interval; AFTER has a second sell-only interval during the ten
-    minutes before the NY 20:00 maintenance GAP (09:50~10:00 KST standard time,
-    08:50~09:00 during DST). KOR semantics remain unchanged.
+    USA ignores the worksheet CLOSE setting: BUY and SELL remain available
+    throughout DAY/PREMARKET/REGULAR/AFTER. Actual session gaps still fail closed.
+    KOR keeps its configured BUY window and ten-minute SELL-only close interval.
     """
     market = str(mode or "").upper().strip()
     window = get_trade_allowed_windows(settings).get(market)
@@ -216,8 +188,6 @@ def is_trade_time_allowed(
     current = current_dt.time().replace(tzinfo=None)
     start = window["start"]
     end = window["end"]
-    if start == end:
-        return True
 
     if market == "USA":
         # All supported broker sessions accept both BUY and SELL. Only actual
@@ -237,12 +207,17 @@ def is_trade_time_allowed(
         normalized_side = str(side or "").upper().strip()
         return normalized_side in {"", "BUY", "SELL"}
 
+    if start == end:
+        return True
+
     normalized_side = str(side or "").upper().strip()
     if normalized_side == "BUY":
-        return (
-            not usa_after_close_2
-            and (after_extension or _clock_window_contains(current, start, end))
-        )
+        return _clock_window_contains(current, start, end)
+    if normalized_side == "SELL":
+        return _clock_window_contains(current, start, window["sell_end"])
+    if normalized_side:
+        return False
+    return _clock_window_contains(current, start, end)
     if normalized_side == "SELL":
         return after_extension or _clock_window_contains(current, start, window["sell_end"])
     if normalized_side:
