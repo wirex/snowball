@@ -1,7 +1,7 @@
-"""KOR/USA market-regime state, confirmation, and routing runtime."""
+"""KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.11"
+VERSION = "12.23.12"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -3533,6 +3533,19 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
     reference = reference if isinstance(reference, dict) else {}
     reference_status = str(reference.get("status") or ("READY" if current_score is not None else "DATA_WAIT")).upper().strip()
     reference_direction = str(reference.get("direction") or "WAIT").upper().strip()
+    component_scores = (
+        reference.get("component_scores")
+        if isinstance(reference.get("component_scores"), dict) else {}
+    )
+    factor_weights = (
+        reference.get("factor_weights")
+        if isinstance(reference.get("factor_weights"), dict) else {}
+    )
+    weight_signature = "|".join(
+        key for key in USA_ETF_DISPLAY_ORDER
+        if _safe_float(component_scores.get(key), None) is not None
+        and (_safe_float(factor_weights.get(key), 0.0) or 0.0) > 0.0
+    )
     reference_confidence = _safe_float(reference.get("confidence"), 0.0) or 0.0
     if reference_direction not in {"BULLISH", "BEARISH"}:
         if current_score is not None and reference_confidence >= 60.0:
@@ -3551,7 +3564,9 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             "change_direction": "WAIT",
             "direction": "WAIT",
             "confidence": reference_confidence,
-            "reason": f"ETF 6종 점수 확인 불가({reference_status})",
+            "weight_signature": weight_signature,
+            "composition_changed": False,
+            "reason": f"ETF 핵심 입력 확인 불가 또는 점수 미완성({reference_status})",
         }
 
     state_loader = globals().get("_market_regime_state_load")
@@ -3568,6 +3583,8 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             "change_direction": "WAIT",
             "direction": "WAIT",
             "confidence": reference_confidence,
+            "weight_signature": weight_signature,
+            "composition_changed": False,
             "reason": "ETF 최근 변화 이력 저장소 확인 대기",
         }
 
@@ -3575,8 +3592,10 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
     saved = saved if isinstance(saved, dict) else {}
     saved_bucket = str(saved.get("bucket") or "")
     saved_score = _safe_float(saved.get("score"), None)
+    saved_weight_signature = str(saved.get("weight_signature") or "")
+    composition_changed = False
 
-    if saved_bucket == str(bucket):
+    if saved_bucket == str(bucket) and saved_weight_signature:
         # Keep one immutable sample per five-minute bucket across duplicate ticks.
         current_score = saved_score if saved_score is not None else current_score
         previous_score = _safe_float(saved.get("previous_score"), None)
@@ -3591,6 +3610,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         reference_confidence = _safe_float(
             saved.get("confidence"), reference_confidence
         ) or 0.0
+        weight_signature = saved_weight_signature
     else:
         history = saved.get("score_history")
         history = list(history) if isinstance(history, list) else []
@@ -3606,7 +3626,17 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
                 bucket_gap_seconds = None
         # Never count an overnight/restart/data-outage gap as a five-minute
         # directional sample. A missing 5m bucket restarts the 2-of-3 window.
-        if bucket_gap_seconds is None or bucket_gap_seconds > 360.0 or bucket_gap_seconds <= 0.0:
+        composition_changed = bool(
+            saved_bucket and saved_weight_signature != weight_signature
+        )
+        if (
+            bucket_gap_seconds is None
+            or bucket_gap_seconds > 360.0
+            or bucket_gap_seconds <= 0.0
+            or composition_changed
+        ):
+            # Never compare scores calculated from different ETF contributor
+            # sets; a weight redistribution is not a market move.
             history = []
             saved_score = None
         if saved_score is not None and (
@@ -3624,6 +3654,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             "reference_status": reference_status,
             "score_direction": reference_direction,
             "confidence": reference_confidence,
+            "weight_signature": weight_signature,
             "updated_at": _as_kst_datetime().isoformat(timespec="seconds"),
         }
         if callable(state_saver):
@@ -3687,7 +3718,11 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             "confidence": reference_confidence,
             "reason": "ETF 직전 대비 0.00점 보합 — ETF 필터 생략, EMA 방향 단독 적용",
         }
-    if score_direction == "WAIT":
+    if composition_changed:
+        reason = (
+            "ETF 점수 입력 구성 변경 — 새 구성 기준의 5분 변화 표본 재수집"
+        )
+    elif score_direction == "WAIT":
         reason = (
             f"ETF 합산점수/합의 미확정(score={current_score:+.2f}, "
             f"합의도={reference_confidence:.1f}%, direction={reference_direction})"
@@ -3714,6 +3749,8 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         "direction": confirmed_direction,
         "bypass": False,
         "confidence": reference_confidence,
+        "weight_signature": weight_signature,
+        "composition_changed": composition_changed,
         "reason": reason,
     }
 
@@ -3815,7 +3852,17 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             if flow_parts:
                 line += " | " + " · ".join(flow_parts)
         reason = str(row.get("reason") or "").strip()
-        if price is None and score is None and reason:
+        missing_fields = [
+            str(item).strip()
+            for item in (row.get("missing_fields") or [])
+            if str(item).strip()
+        ]
+        if mode == "USA" and (
+            score is None or weight is None or weight <= 0.0
+        ):
+            detail = reason or " · ".join(missing_fields) or "입력 누락·지연"
+            line += f" | 반영=제외 | 사유={detail}"
+        elif price is None and score is None and reason:
             line += f" | 사유={reason}"
         return line
 

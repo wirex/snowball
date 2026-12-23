@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.11
+# Version: 12.23.12
+# 12.23.12: Require fresh, aligned QQQ/SOXX core ETF inputs and reweight valid optional support ETFs.
 # 12.23.11: Remove the 5m box from official USA direction/entry gating; keep box calculations diagnostic-only.
 # 12.23.10: Use available completed 5m bars for partial EMA12/EMA26 warmup and shrink the primary box to the available prior candles.\n# 12.23.09: Require a completed 5m close outside the prior 10-bar SOXL box after EMA and ETF confirmation; retain 1m20 as observation only.
 # 12.23.08: Export the USA direction-change KST window helper into the rebound Market Regime runtime namespace.
@@ -251,7 +252,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.11"
+VERSION = "12.23.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

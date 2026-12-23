@@ -48,7 +48,8 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIn("비KIS 데이터 거부", result["errors"]["QQQ"])
 
 
-    def test_usa_quote_age_does_not_gate_a_completed_kis_signal(self):
+
+    def test_stale_core_quote_age_blocks_direction_even_when_other_etfs_are_valid(self):
         from forecast_engine import score_usa_decision
 
         now_ts = 1_800_000_000.0
@@ -74,17 +75,14 @@ class MarketRegimeStrategyTests(unittest.TestCase):
             key: ready_factor()
             for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
         }
-        snapshot["SOXX"] = ready_factor(age_sec=9180.0)
+        snapshot["SOXX"] = ready_factor(age_sec=240.0)
 
         result = score_usa_decision(snapshot, now_ts=now_ts)
 
-        self.assertEqual(result["status"], "READY")
-        self.assertIsNotNone(result["score"])
-        self.assertIsNotNone(result["component_scores"]["QQQ"])
-        self.assertIsNotNone(result["component_scores"]["SOXX"])
-        self.assertNotIn("freshness_state", result["factor_rows"]["SOXX"])
-        self.assertNotIn("age_sec", result["factor_rows"]["SOXX"])
-        self.assertNotIn("오래된 분봉", result["reason"])
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["component_scores"]["SOXX"])
+        self.assertFalse(result["factor_rows"]["SOXX"]["freshness_ok"])
+        self.assertIn("SOXX", result["core_etf_missing"])
 
     def test_kor_and_usa_flash_crash_latches_survive_session_date_rollover(self):
         import market_regime_runtime as runtime
@@ -661,20 +659,29 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         }
 
         usa_result = score_usa_decision(us_snapshot, now_ts=now_ts)
+        legacy_reference = score_usa_decision(
+            us_snapshot, now_ts=now_ts, apply_core_support_policy=False
+        )
         kor_result = score_kor_decision(domestic_snapshot, now_ts=now_ts)
 
+        # USA's official core/support contract is intentionally distinct from
+        # the legacy six-ETF reference embedded in the KOR composite.
+        self.assertNotEqual(
+            usa_result["factor_weights"],
+            legacy_reference["factor_weights"],
+        )
         self.assertEqual(
             kor_result["us_market_scores"],
-            usa_result["component_scores"],
+            legacy_reference["component_scores"],
         )
         self.assertAlmostEqual(
             kor_result["component_scores"]["US_MARKET"],
-            usa_result["score"],
+            legacy_reference["score"],
             places=2,
         )
         self.assertEqual(
             kor_result["us_market_rows"],
-            usa_result["factor_rows"],
+            legacy_reference["factor_rows"],
         )
 
     def test_kor_partial_score_lists_missing_us_context_without_blaming_ready_factors(self):

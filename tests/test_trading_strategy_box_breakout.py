@@ -339,7 +339,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["box_primary"]["requested_lookback_bars"], 10)
 
     def test_release_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.23.11")
+        self.assertEqual(VERSION, "12.23.12")
 
     def test_box_window_defaults_are_fixed_to_5m10_primary_and_1m20_shadow(self):
         self.assertEqual(BOX_PRIMARY_TIMEFRAME_MINUTES, 5)
