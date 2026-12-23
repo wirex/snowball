@@ -3898,9 +3898,9 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         if not scores:
             scores = details.get("component_values") if isinstance(details.get("component_values"), dict) else {}
         weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
-        # In plug-in-only mode the official result deliberately has no ETF
-        # score details. Use the separate observer-only reference calculation
-        # populated by _market_regime_usa_tick; never use it for direction.
+        # In plug-in-only mode the official strategy consumes the separately calculated
+        # ETF-universe direction as its confirmation input. Keep the detailed
+        # factor inventory alongside the official result for auditability.
         reference = result.get("usa_etf_reference_details")
         reference = reference if isinstance(reference, dict) else {}
         if not rows:
@@ -4088,7 +4088,7 @@ def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
 
 
 def _market_regime_score_diagnostic_log_message(mode, result):
-    """Log read-only USA six-ETF reference score/consensus beside the EMA official result."""
+    """Log the USA ETF-universe confirmation inputs beside the official EMA/SOXX result."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if (
