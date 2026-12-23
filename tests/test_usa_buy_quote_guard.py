@@ -41,6 +41,27 @@ class USABuyQuoteGuardTests(unittest.TestCase):
         buy = _function(ORDER, "execute_buy")
         self.assertIn("order=ASK1:{order_price:.2f}", buy)
         self.assertIn("last={price:.2f} bid1={bid:.2f} ask1={ask:.2f}", buy)
+    def test_early_daytime_auto_orders_require_valid_two_sided_quote(self):
+        order = _function(ORDER, "_execute_order_impl")
+        self.assertIn("is_usa_daytime_handoff_kst", order)
+        self.assertIn("USA_DAYTIME_TWO_SIDED_QUOTE_UNAVAILABLE", order)
+        self.assertIn("_valid_two_sided_book = bool(bid > 0 and ask > bid)", order)
+        self.assertIn("not _valid_two_sided_book", order)
+        self.assertIn("not is_manual", order)
+
+    def test_early_daytime_bidask_uses_fresh_usa_hdfsasp0_stream_only(self):
+        quote = _function(TRANSPORT, "fetch_usa_bid_ask")
+        self.assertIn("is_usa_daytime_handoff_kst", quote)
+        self.assertIn("return get_usa_daytime_bid_ask(ticker)", quote)
+        self.assertLess(quote.index("return get_usa_daytime_bid_ask(ticker)"), quote.index("inquire-asking-price"))
+
+    def test_daytime_quote_stream_subscribes_to_amex_and_has_freshness_guard(self):
+        source = TRANSPORT
+        self.assertIn('"tr_id": "HDFSASP0"', source)
+        self.assertIn('"tr_key": f"RBAA{symbol}"', source)
+        self.assertIn("max_age_sec=12.0", source)
+        self.assertIn("websocket-client", source)
+
 
 if __name__ == "__main__":
     unittest.main()

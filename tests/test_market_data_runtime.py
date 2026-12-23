@@ -1074,6 +1074,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
             routes("QQQ", "DAY", now_ts=winter_before_open), ("BAQ",)
         )
         self.assertEqual(
+            routes("SOXL", "DAY", now_ts=winter_before_open), ("BAA",)
+        )
+        self.assertEqual(
             routes("QQQ", "DAY", now_ts=winter_open), ("NAS", "BAQ")
         )
         self.assertEqual(

@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.23.05"
+VERSION = "12.23.06"
 
 from server_runtime_binding import bind_server_function
 
@@ -481,8 +481,10 @@ def send_telegram_message(
             msg = _filtered_telegram_msg
             _msg_lower = str(msg or "").lower()
 
-    # USA NY 20:00~21:00 GAP (KST 09:00~10:00 DST / 10:00~11:00 ST)
-    # is a maintenance/notification gap, not a synthetic-candle interval.
+    # USA NY 20:00~21:00 is an exchange maintenance interval. KIS DAY is
+    # nevertheless available from 10:00 KST on weekdays in standard time;
+    # only actual KIS GAP periods (e.g. DST 09:00~10:00, weekends/holidays)
+    # remain quiet below. It is never a synthetic-candle interval.
     # KIS 분봉/EMA/BOS/CHoCH 상태 계산은 data_thread에서 계속 진행하며,
     # 여기서는 일반 방향·관찰·세션 메시지만 차단한다. 실제 체결/주문 및 위험 알림,
     # 사용자가 직접 입력한 명령 응답은 예외로 보존한다.
@@ -565,7 +567,7 @@ def send_telegram_message(
         and not _telegram_30m_pattern_filter
     ):
         log_to_file(
-            f"⏭️ [TELEGRAM GAP QUIET] USA NY20:00~21:00 (KST 09:00~10:00 DST / 10:00~11:00 ST) 일반 알림 억제 "
+            f"⏭️ [TELEGRAM GAP QUIET] KIS DAY 미지원 GAP/주말·휴장 구간 일반 알림 억제 "
             f"| prefix={str(msg).splitlines()[0][:120]}"
         )
         # Treat intentional suppression as handled: do not retry or replay it at 10:00.

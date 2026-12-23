@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.05"
+VERSION = "12.23.06"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from threading import RLock
 from zoneinfo import ZoneInfo
 
-from usa_market_time import usa_session_from_kst
+from usa_market_time import usa_session_from_kst, usa_direction_change_window_kst
 
 COMMON_PATTERN_PROCESS_START_TS = datetime.now(timezone.utc).timestamp()
 COMMON_PATTERN_MAX_BAR_AGE_SEC = 180.0
@@ -468,8 +468,9 @@ def _market_regime_engine_window_active(mode, now_kst=None):
 
     KOR analysis: KOR trading days, 08:00~15:30 KST.
     USA analysis: valid NY/KIS DAY, PREMARKET, REGULAR and AFTER sessions.
-    NY 20:00 AFTER close becomes 10:00 KST in standard time / 09:00 KST
-    during daylight time. GAP, CLOSED, weekends and exchange holidays idle.
+    KIS DAY begins at 10:00 KST in both standard and daylight time. In
+    standard time its first hour overlaps the NY 20:00~21:00 exchange pause;
+    the KIS daytime route remains eligible. GAP, CLOSED, weekends and holidays idle.
     """
     mode = str(mode or "").upper().strip()
     if mode not in {"KOR", "USA"}:
@@ -5770,17 +5771,9 @@ def _market_regime_common_pattern_snapshot(
     change_window_key = ""
     change_window_active = True
     if mode == "USA":
-        local_clock = now_kst.time().replace(tzinfo=None)
-        if local_clock.hour >= 11:
-            change_window_date = now_kst.date()
-        elif local_clock.hour < 10:
-            change_window_date = now_kst.date() - _timedelta(days=1)
-        else:
-            # The requested cap window is exactly 23 hours: 11:00 through
-            # 09:59:59 KST. Hold reversals during the 10:00–10:59 gap.
-            change_window_date = now_kst.date()
-            change_window_active = False
-        change_window_key = change_window_date.strftime("%Y%m%d")
+        change_window_key, change_window_active = usa_direction_change_window_kst(
+            now_kst
+        )
 
     rolling_lookback_seconds = 120.0 * 60.0
 
@@ -11632,7 +11625,8 @@ def usa_market_regime_thread():
     log_to_file(
         "🇺🇸 [USA STRATEGY PLUGIN] 실행 예약 시작 "
         "| 분석시간=USA 거래일 DAY/PREMARKET/REGULAR/AFTER 세션만 "
-        "| AFTER 종료(ST 10:00 KST / DST 09:00 KST)부터 GAP·주말·휴장일 분석 중단 "
+        "| KIS DAY 시작=KST 10:00 (표준시/서머타임) | NY 20:00~21:00 거래소 휴지시간도 KIS DAY 경로로 분석 "
+        "| 주말·미국 휴장일 및 KIS DAY 종료 후 분석 중단 "
         "| 공식 방향=trading_strategy.py 단일 모듈 | 미등록 시 WAIT "
         "| AUTO·계좌·주문·청산·손절·위험 게이트는 기존 실행 런타임이 담당 "
         "| AUTO=/auto 단일 스위치 (기본 OFF) "

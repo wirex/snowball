@@ -78,8 +78,8 @@ def _usa_session_time_range_label(session) -> str:
     """미국 세션의 NY 시간과 KST 환산(서머타임/표준시)을 함께 표시한다."""
     session = str(session or "").upper().strip()
     labels = {
-        "DAY": "NY 21:00~04:00 / KST 10:00~17:00 (서머타임) / 11:00~18:00 (표준시)",
-        "GAP": "NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / 10:00~11:00 (표준시) — 신규 주문 중단",
+        "DAY": "KIS 주간주문 KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시); 표준시 10:00~11:00은 NY 거래소 휴지시간의 별도 KIS DAY 경로",
+        "GAP": "NY 20:00~21:00 / KST 09:00~10:00 (서머타임) 또는 주말·휴장일 — 신규 주문 중단",
         "PREMARKET": (
             "NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / "
             "18:00~23:30 (표준시)"
@@ -131,7 +131,7 @@ def notify_market_session_boundaries():
             "PREMARKET": "USA PREMARKET 프리마켓",
             "REGULAR": "USA REGULAR 정규장",
             "AFTER": "USA AFTER 애프터마켓",
-            "GAP": "USA GAP 거래 공백",
+            "GAP": "USA GAP 거래 공백 (KIS DAY 미지원 시간/주말·휴장)",
             "CLOSED": "USA 장외/휴장",
         }
         usa_date = _usa_trade_date_for_session(now_ny, usa_session)
@@ -952,7 +952,7 @@ def _previous_usa_trading_date_for_kis_day(kst_day):
         return datetime.now(ZoneInfo("Asia/Seoul")).date() - timedelta(days=1)
 
 def _usa_trade_date_for_session(now_ny=None, session=None) -> str:
-    """Return the shared KST/NY cycle key for the 23-hour USA session schedule."""
+    """Return the shared KST/NY cycle key for the KIS daytime/overnight USA schedule."""
     try:
         now_kst = _as_kst_datetime(now_ny)
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
@@ -1161,8 +1161,8 @@ def update_hybrid_market_mode():
                 usa_session = get_usa_session()
                 LIVE_CONFIG["USA_SESSION"] = usa_session
                 session_label = {
-                    "DAY": "USA 주간거래 (KST 10:00~17:00 DST / 11:00~18:00 ST)",
-                    "GAP": "USA 세션 공백 (KST 09:00~10:00 DST / 10:00~11:00 ST, 주문 중단)",
+                    "DAY": "USA KIS 주간거래 (KST 10:00~17:00 DST / 10:00~18:00 ST)",
+                    "GAP": "USA 세션 공백 (DST 09:00~10:00 / 주말·휴장일, 주문 중단)",
                     "PREMARKET": f"USA 프리마켓 ({_usa_session_time_range_label('PREMARKET')})",
                     "REGULAR": f"USA 정규장 ({_usa_session_time_range_label('REGULAR')})",
                     "AFTER": f"USA 애프터마켓 ({_usa_session_time_range_label('AFTER')})",

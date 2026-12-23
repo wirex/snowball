@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.14.08"
+VERSION = "12.23.06"
 
 from server_runtime_binding import bind_server_function
 
@@ -530,11 +530,243 @@ def fetch_kor_bid_ask(ticker):
         log_to_file(f"❌ [BIDASK][KOR] {ticker} 호가 조회 예외: {e}")
         return 0.0, 0.0
 
+def parse_usa_daytime_ws_quote(message):
+    """Parse one KIS HDFSASP0 U.S. daytime order-book message."""
+    try:
+        text = message.decode("utf-8", errors="replace") if isinstance(message, bytes) else str(message or "")
+        parts = text.split("|", 3)
+        if len(parts) < 4 or parts[1].strip() != "HDFSASP0":
+            return None
+        values = parts[3].split("^")
+        # KIS HDFSASP0 fields: RSYM, SYMB, ZDIV, XYMD, XHMS, KYMD,
+        # KHMS, BVOL, AVOL, BDVL, ADVL, PBID1, PASK1, ...
+        if len(values) < 13:
+            return None
+        ticker = str(values[1] or "").upper().strip()
+        bid = float(str(values[11] or "0").replace(",", "").strip() or 0)
+        ask = float(str(values[12] or "0").replace(",", "").strip() or 0)
+        exchange_key = str(values[0] or "").strip().upper()
+        if ticker not in {"SOXL", "SOXS"} or not (bid > 0 and ask > bid):
+            return None
+        if not exchange_key.startswith("RBAA"):
+            return None
+        return {"ticker": ticker, "bid": bid, "ask": ask, "exchange": "BAA"}
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+
+
+def get_usa_daytime_bid_ask(ticker, max_age_sec=12.0):
+    """Return only a fresh HDFSASP0 daytime BBO; never substitute a stale quote."""
+    ticker = str(ticker or "").upper().strip()
+    quote = (USA_LIVE_QUOTE or {}).get(f"_DAY_BIDASK_{ticker}") or {}
+    try:
+        bid = float(quote.get("bid") or 0)
+        ask = float(quote.get("ask") or 0)
+        received_at = float(quote.get("received_at") or 0)
+        age = max(0.0, time.time() - received_at) if received_at > 0 else float("inf")
+    except (TypeError, ValueError, OverflowError):
+        bid, ask, age = 0.0, 0.0, float("inf")
+    if age > max(0.0, float(max_age_sec)) or not (bid > 0 and ask > bid):
+        log_event_keepalive(
+            f"USA_DAYTIME_WS_QUOTE_STALE_{ticker}",
+            f"⛔ [USA DAYTIME WS] {ticker} 실시간 1호가 미확인/만료 "
+            f"| age={age:.1f}s | bid1={bid:.4f} ask1={ask:.4f} "
+            "| REST 정규장 호가/마지막 체결가 대체 금지",
+            interval_sec=15,
+        )
+        return 0.0, 0.0
+    return bid, ask
+
+
+def _usa_daytime_quote_stream_active(now_kst=None):
+    from usa_market_time import is_usa_daytime_handoff_kst
+    try:
+        now_kst = _as_kst_datetime(now_kst)
+        if not is_usa_daytime_handoff_kst(now_kst):
+            return False
+        if not is_market_selected("USA"):
+            return False
+        market_day = is_trading_day(mode="USA", now_kst=now_kst)
+        return bool(market_day[0] if isinstance(market_day, tuple) else market_day)
+    except Exception:
+        return False
+
+
+def _usa_daytime_quote_stream_loop():
+    """Maintain the KIS HDFSASP0 stream for SOXL/SOXS during the 10:00~11:00 ST handoff."""
+    state = LIVE_CONFIG.setdefault("_USA_DAYTIME_WS_STATE", {})
+    state.update({"running": True, "connected": False, "last_error": ""})
+    while True:
+        if not _usa_daytime_quote_stream_active():
+            time.sleep(5)
+            continue
+        try:
+            import websocket
+        except Exception as exc:
+            state.update({"connected": False, "last_error": "WEBSOCKET_CLIENT_MISSING"})
+            log_event_keepalive(
+                "USA_DAYTIME_WS_DEPENDENCY_MISSING",
+                f"🛑 [USA DAYTIME WS] websocket-client 설치 필요 — 자동주문은 호가 미확인으로 차단 | {type(exc).__name__}",
+                interval_sec=300,
+            )
+            time.sleep(30)
+            continue
+
+        try:
+            base_url = str(CONFIG.get("URL_BASE") or "").strip().lower()
+            app_key = str(CONFIG.get("APP_KEY") or "").strip()
+            app_secret = str(CONFIG.get("APP_SECRET") or "").strip()
+            if not (base_url and app_key and app_secret):
+                raise RuntimeError("KIS websocket authentication settings are incomplete")
+            approval_response = requests.post(
+                f"{CONFIG['URL_BASE'].rstrip('/')}/oauth2/Approval",
+                headers={"content-type": "application/json"},
+                json={
+                    "grant_type": "client_credentials",
+                    "appkey": app_key,
+                    "secretkey": app_secret,
+                },
+                timeout=6,
+            )
+            approval_response.raise_for_status()
+            approval_key = str(approval_response.json().get("approval_key") or "").strip()
+            if not approval_key:
+                raise RuntimeError("KIS websocket approval response did not include approval_key")
+
+            ws_port = "31000" if "openapivts" in base_url else "21000"
+            ws_url = f"ws://ops.koreainvestment.com:{ws_port}/tryitout"
+
+            def _on_open(ws):
+                state.update({"connected": True, "connected_at": time.time(), "last_error": ""})
+                for symbol in ("SOXL", "SOXS"):
+                    subscription = {
+                        "header": {
+                            "approval_key": approval_key,
+                            "custtype": "P",
+                            "tr_type": "1",
+                            "content-type": "utf-8",
+                        },
+                        "body": {"input": {"tr_id": "HDFSASP0", "tr_key": f"RBAA{symbol}"}},
+                    }
+                    ws.send(json.dumps(subscription))
+                log_to_file(
+                    "📡 [USA DAYTIME WS] KIS 미국주간 실시간 호가 구독 요청 "
+                    "| tr_id=HDFSASP0 | exchange=BAA | symbols=SOXL,SOXS"
+                )
+
+                def _close_after_handoff():
+                    while _usa_daytime_quote_stream_active():
+                        time.sleep(2)
+                    try:
+                        ws.close()
+                    except Exception:
+                        pass
+                threading.Thread(
+                    target=_close_after_handoff,
+                    name="USADaytimeQuoteCloseGuard",
+                    daemon=True,
+                ).start()
+
+            def _on_message(ws, message):
+                parsed = parse_usa_daytime_ws_quote(message)
+                if parsed:
+                    received_at = time.time()
+                    quote = dict(parsed, received_at=received_at, source="KIS_WS_HDFSASP0")
+                    USA_LIVE_QUOTE[f"_DAY_BIDASK_{parsed['ticker']}"] = quote
+                    state["last_message_at"] = received_at
+                    state["last_symbol"] = parsed["ticker"]
+                    log_event_keepalive(
+                        f"USA_DAYTIME_WS_QUOTE_{parsed['ticker']}",
+                        f"✅ [USA DAYTIME WS] {parsed['ticker']} BAA 실시간 호가 "
+                        f"| bid1=${parsed['bid']:.4f} ask1=${parsed['ask']:.4f} "
+                        f"| source=HDFSASP0 | age=0s",
+                        interval_sec=20,
+                    )
+                    return
+                try:
+                    system_message = json.loads(
+                        message.decode("utf-8", errors="replace")
+                        if isinstance(message, bytes) else str(message)
+                    )
+                    header = system_message.get("header") or {}
+                    if str(header.get("tr_id") or "").upper() == "PINGPONG":
+                        ws.send(message, opcode=websocket.ABNF.OPCODE_PING)
+                        return
+                    body = system_message.get("body") or {}
+                    if str(body.get("rt_cd") or "") not in {"", "0"}:
+                        state["last_error"] = str(body.get("msg1") or "KIS_WS_SUBSCRIPTION_ERROR")[:160]
+                        log_event_keepalive(
+                            "USA_DAYTIME_WS_SUBSCRIPTION_ERROR",
+                            f"⚠️ [USA DAYTIME WS] KIS 호가 구독 응답 오류 | {state['last_error']}",
+                            interval_sec=60,
+                        )
+                except Exception:
+                    pass
+
+            def _on_error(_ws, error):
+                state.update({"connected": False, "last_error": f"{type(error).__name__}: {error}"[:160]})
+                log_event_keepalive(
+                    "USA_DAYTIME_WS_CONNECTION_ERROR",
+                    f"⚠️ [USA DAYTIME WS] 연결 오류 | {type(error).__name__}: {error}",
+                    interval_sec=30,
+                )
+
+            def _on_close(_ws, status_code, close_message):
+                state["connected"] = False
+                log_to_file(
+                    f"ℹ️ [USA DAYTIME WS] 연결 종료 | code={status_code} | {str(close_message or '')[:100]}"
+                )
+
+            state.update({"approval_ready": True, "last_error": "", "ws_url": ws_url})
+            ws_app = websocket.WebSocketApp(
+                ws_url,
+                on_open=_on_open,
+                on_message=_on_message,
+                on_error=_on_error,
+                on_close=_on_close,
+            )
+            ws_app.run_forever(ping_interval=20, ping_timeout=10)
+        except Exception as exc:
+            state.update({"connected": False, "last_error": f"{type(exc).__name__}: {exc}"[:160]})
+            log_event_keepalive(
+                "USA_DAYTIME_WS_START_ERROR",
+                f"⚠️ [USA DAYTIME WS] 연결/인증 실패 | {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+        state["connected"] = False
+        time.sleep(5 if _usa_daytime_quote_stream_active() else 15)
+
+
+def start_usa_daytime_quote_stream():
+    """Start the guarded KIS daytime quote stream worker once per server process."""
+    global USA_DAYTIME_WS_THREAD
+    state = LIVE_CONFIG.setdefault("_USA_DAYTIME_WS_STATE", {})
+    current = USA_DAYTIME_WS_THREAD
+    if current is not None and current.is_alive():
+        return current
+    worker = threading.Thread(
+        target=_usa_daytime_quote_stream_loop,
+        name="USADaytimeQuoteStream",
+        daemon=True,
+    )
+    USA_DAYTIME_WS_THREAD = worker
+    state.update({"running": True, "thread_name": "USADaytimeQuoteStream"})
+    worker.start()
+    log_to_file(
+        "🧵 [USA DAYTIME WS] 실시간 호가 감시 스레드 시작 "
+        "| KST 평일 10:00~11:00 표준시만 구독 | AUTO 주문과 독립"
+    )
+    return worker
+
+
 def fetch_usa_bid_ask(ticker):
-    """미국주식 현재가 1호가. KIS inquire-asking-price의 output2를 사용한다."""
+    """Return U.S. best bid/ask; use HDFSASP0 BAA stream during the KIS-only handoff."""
     ticker = str(ticker).upper().strip()
     if not ticker:
         return 0.0, 0.0
+    from usa_market_time import is_usa_daytime_handoff_kst
+    if is_usa_daytime_handoff_kst(_as_kst_datetime()):
+        return get_usa_daytime_bid_ask(ticker)
 
     # inquire-asking-price는 정규 거래소 코드(NYS/NAS/AMS)를 사용한다.
     # 주간거래 전용 코드(BAY/BAQ/BAA)는 price/candle API용이므로 여기서 사용하지 않는다.
@@ -1227,6 +1459,9 @@ def install_kis_transport_runtime(namespace):
         "_safe_int",
         "fetch_kor_bid_ask",
         "fetch_usa_bid_ask",
+        "parse_usa_daytime_ws_quote",
+        "get_usa_daytime_bid_ask",
+        "start_usa_daytime_quote_stream",
         "_format_usa_gap_data_context",
         "_usa_exchange_for_ticker",
         "_usa_kis_quote_exchange_code",

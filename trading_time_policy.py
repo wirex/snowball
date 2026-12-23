@@ -193,7 +193,7 @@ def is_trade_time_allowed(
     settings: dict | None = None,
     side: str | None = None,
 ) -> bool:
-    """Check the KST USA 23-hour windows and the fixed worksheet CLOSE interval.
+    """Check KST USA worksheet windows and the fixed worksheet CLOSE interval.
 
     USA uses the configured winter-time opening (11:00 by default), shifted
     one hour earlier during DST. The configured CLOSE retains its ten-minute

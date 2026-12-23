@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 from trading_time_policy import is_trade_time_allowed, get_trade_allowed_windows
+from usa_market_time import is_usa_daytime_handoff_kst
 
 def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None, max_total_qty=None, is_daily_strategy=False, single_attempt=False):
     """매수 실행.
@@ -1823,6 +1824,63 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
             )
 
             bid, ask = fetch_usa_bid_ask(ticker)
+
+            # During the KIS-only standard-time 10:00~11:00 daytime handoff,
+            # the legacy NYSE/Nasdaq order-book endpoint may still expose an
+            # old/empty book while the BAA/BAQ DAY quote route is active. Never
+            # let an automatic SOXL/SOXS sell fall back to a stale last price.
+            _early_daytime_handoff = bool(
+                _usa_order_session == "DAY"
+                and not is_manual
+                and ticker in {USA_LEV, USA_INV, "SOXL", "SOXS"}
+                and is_usa_daytime_handoff_kst(_as_kst_datetime())
+            )
+            if _early_daytime_handoff:
+                _day_reference_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+                _valid_two_sided_book = bool(bid > 0 and ask > bid)
+                _quote_deviation_pct = (
+                    abs(((float(bid) + float(ask)) / 2.0) - _day_reference_price)
+                    / _day_reference_price * 100.0
+                    if _valid_two_sided_book and _day_reference_price > 0 else float("inf")
+                )
+                try:
+                    _max_daytime_quote_deviation = max(
+                        0.0,
+                        float(LIVE_CONFIG.get("USA_DAYTIME_MAX_BOOK_DEVIATION_PCT", 0.50) or 0.50),
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    _max_daytime_quote_deviation = 0.50
+                if (
+                    not _valid_two_sided_book
+                    or _day_reference_price <= 0
+                    or _quote_deviation_pct > _max_daytime_quote_deviation
+                ):
+                    _reason = (
+                        "USA_DAYTIME_TWO_SIDED_QUOTE_UNAVAILABLE"
+                        if not _valid_two_sided_book or _day_reference_price <= 0
+                        else "USA_DAYTIME_BOOK_PRICE_MISMATCH"
+                    )
+                    LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                        "status": "BLOCKED", "reason": _reason,
+                    })
+                    log_event_keepalive(
+                        f"USA_DAYTIME_QUOTE_BLOCK_{ticker}_{side}",
+                        f"🛑 [USA DAYTIME QUOTE GATE] 자동 {side} 차단 {ticker} "
+                        f"| KIS DAY last=${_day_reference_price:.4f} "
+                        f"| bid1=${float(bid or 0):.4f} ask1=${float(ask or 0):.4f} "
+                        f"| midpoint deviation={_quote_deviation_pct:.3f}% "
+                        f"| max={_max_daytime_quote_deviation:.3f}% "
+                        f"| reason={_reason} — stale price fallback 금지",
+                        interval_sec=15,
+                    )
+                    return False
+                log_to_file(
+                    f"✅ [USA DAYTIME QUOTE GATE] {ticker} {side} "
+                    f"| DAY last=${_day_reference_price:.4f} "
+                    f"| bid1=${float(bid):.4f} ask1=${float(ask):.4f} "
+                    f"| midpoint deviation={_quote_deviation_pct:.3f}%"
+                )
+
             explicit_price = 0.0
             if order_price is not None and float(order_price) > 0:
                 explicit_price = float(order_price)

@@ -4192,10 +4192,11 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         if not ticker or ticker.isdigit():
             return pd.DataFrame()
 
-        # NY 20:00~21:00 is the AFTER-to-DAY handoff:
-        # KST 09:00~10:00 during DST / 10:00~11:00 during standard time.
-        # Keep the analysis loop alive using the last real market bars, but do
-        # not manufacture flat one-minute candles or imply that a fresh quote exists.
+        # GAP is monitoring-only when the KIS daytime session is not active.
+        # On KST weekdays during standard time, 10:00~11:00 is now classified DAY
+        # and must use the KIS daytime quote/candle route, even though NY is in
+        # its 20:00~21:00 exchange maintenance interval.
+        # Never manufacture flat one-minute candles during a true GAP.
         if str(get_usa_session() or "").upper().strip() == "GAP":
             _gap_rows = USA_PRICE_BUFFER.get(ticker, []) if isinstance(USA_PRICE_BUFFER, dict) else []
             if isinstance(_gap_rows, list) and _gap_rows:
@@ -4204,7 +4205,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 log_event_keepalive(
                     f"USA_GAP_CACHED_MONITOR_{ticker}",
                     f"👀 [USA GAP MONITOR] {ticker} 마지막 정상 시장봉으로 상태 감시 "
-                    f"| cached_rows={len(_gap_frame)} | KST 09:00~10:00 (DST) / 10:00~11:00 (ST) 신규 주문 중단",
+                    f"| cached_rows={len(_gap_frame)} | KIS DAY 미지원 시간/주말·휴장: 신규 주문 중단",
                     interval_sec=300,
                 )
                 return _gap_frame
@@ -4240,7 +4241,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # REG   : 09:30 ~ 16:00 NY
         # AFTER : NY 16:00~20:00, KST 05:00~09:00(DST) / 06:00~10:00(ST)
         # GAP   : NY 20:00~21:00, KST 09:00~10:00(DST) / 10:00~11:00(ST)
-        # DAY   : NY 21:00~04:00, KST 10:00~17:00(DST) / 11:00~18:00(ST)
+        # DAY   : KIS 주간주문 KST 10:00~17:00(DST) / 10:00~18:00(ST);
+        #          NY 21:00 overnight exchange route joins at 10:00(DST) / 11:00(ST)
         #
         # ★ 11.05.09:
         # KST DAY 구간은 직전 미국 거래일의 마지막 구간으로 취급한다.
@@ -4297,7 +4299,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                             break
 
                 new_session_label = (
-                    "DAY 주간거래 (KST 10:00)"
+                    "KIS DAY 주간거래 시작 (KST 10:00)"
                     if current_session == "DAY"
                     else (
                         f"PREMARKET (미장 프리마켓 시작 | "

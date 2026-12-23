@@ -1,4 +1,7 @@
-# Current production architecture — 12.23.05
+# Current production architecture — 12.23.06
+
+**12.23.06:** Extend KIS USA DAY quote/order routing to begin at 10:00 KST on weekdays in standard time, including the 10:00~11:00 NY exchange-maintenance overlap. Subscribe to KIS HDFSASP0 real-time daytime order books (BAA for SOXL/SOXS) during the handoff; accept only fresh, valid bid/ask quotes consistent with the KIS DAY reference before automatic orders. Roll the USA direction-change cap at the same 10:00 KST boundary. Preserve the configured SETTING order window and fail closed on missing/stale quotes.
+
 
 **12.23.05:** Fix process-restart direction delivery: USA restart-direction notices bypass both GAP quiet and trade-only notification filters; Telegram and TRADING sheet success/failure are audited and retried independently. The startup SYSTEM version row records the actual selected market(s), not the fallback global CURRENT_MODE. The restored direction remains display-only, with trade decision WAIT and no order/AUTO side effects.
 
@@ -50,7 +53,9 @@
 
 **12.17.02:** KOR now runs up to three scheduled trade cycles per KST session (configured opening window, 11:30, and 14:30), including same-direction SELL → verified-flat → BUY rebalance. One separately confirmed rapid-move cycle is allowed per day. Cycle quotas advance only after the BUY is accepted or pending; failed orders remain retryable without exceeding the limits. USA execution logic is unchanged.
 
-**12.17.01:** USA official direction now uses complete SOXL 10-minute candles across a 100-minute structure window. Small countertrend pullbacks and 1-minute rapid moves cannot reverse the official direction. A reversal requires the opposite 10-minute structure on two distinct completed bars. The normal cap is two changes in each 23-hour KST window from 11:00 through 09:59 the next day; during the 10:00–10:59 gap, direction changes pause. One additional change is allowed only for a confirmed bullish rapid rebound during the US regular session, after the same 10-minute reversal confirmation. The previous 12.16.07 position reconciliation and risk protections remain in force.
+**12.17.01:** USA official direction uses complete SOXL 10-minute candles across a 100-minute structure window. Small countertrend pullbacks and 1-minute rapid moves cannot reverse the official direction. A reversal requires the opposite 10-minute structure on two distinct completed bars. One additional change is allowed only for a confirmed bullish rapid rebound during the US regular session, after the same 10-minute reversal confirmation. Existing position reconciliation and risk protections remain in force.
+
+**12.23.06:** The normal USA direction-change cap remains two changes, now counted in each 24-hour KST window from 10:00 through 09:59 the next day so the newly enabled KIS daytime hour does not pause reversals.
 
 **12.16.07:** USA account holdings, including `/b` holdings, follow direction reconciliation: keep same-direction positions and wait through the configured three-minute mismatch grace before selling. The independent USA `/b` price stop/take-profit guard is suppressed while AUTO is on. Countertrend one-minute rapid moves cannot override a confirmed structural bias. Inverse head-and-shoulders diagnostics are reported separately from the broader trend.
 
@@ -212,9 +217,9 @@ TRADING worksheet policy — 12.09.20: Record confirmed KOR/USA [매매] BUY/SEL
 
 **USA 23-hour trading schedule and 05:50~06:00 KST liquidation — 12.08.14:**
 
-The U.S. session cycle follows New York exchange time. DAY/overnight begins at NY 21:00 (KST 11:00 standard time / 10:00 daylight time); PREMARKET is NY 04:00~09:30; REGULAR is NY 09:30~16:00; AFTER is NY 16:00~20:00; and the NY 20:00~21:00 GAP is maintenance-only.
+The U.S. session cycle uses KIS broker sessions plus New York exchange time. KIS DAY daytime order/quote access begins at 10:00 KST in both standard and daylight time (standard-time 10:00~11:00 overlaps NY 20:00~21:00 exchange maintenance); the NY 21:00 overnight-exchange route joins at 11:00 KST standard time / 10:00 daylight time. PREMARKET is NY 04:00~09:30; REGULAR is NY 09:30~16:00; AFTER is NY 16:00~20:00.
 
-In KST during standard time the schedule is DAY 11:00~18:00, PREMARKET 18:00~23:30, REGULAR 23:30~06:00, AFTER 06:00~09:50, AFTER close-only liquidation 09:50~10:00, and GAP 10:00~11:00. During U.S. DST it shifts to DAY 10:00~17:00, PREMARKET 17:00~22:30, REGULAR 22:30~05:00, AFTER 05:00~08:50, AFTER close-only liquidation 08:50~09:00, and GAP 09:00~10:00.
+In KST during standard time the schedule is KIS DAY 10:00~18:00, PREMARKET 18:00~23:30, REGULAR 23:30~06:00, AFTER 06:00~09:50, and AFTER close-only liquidation 09:50~10:00. During U.S. DST it is KIS DAY 10:00~17:00, PREMARKET 17:00~22:30, REGULAR 22:30~05:00, AFTER 05:00~08:50, AFTER close-only liquidation 08:50~09:00, and the NY 20:00~21:00 maintenance GAP 09:00~10:00.
 
 The fixed 05:50~06:00 KST interval remains SELL-only. A second USA sell-only interval now liquidates tracked positions immediately before the AFTER/GAP boundary (09:50~10:00 standard time / 08:50~09:00 DST). The common verified close supervisor handles both intervals for tracked USA strategy/manual positions as well as KOR. Strategy-owned actual liquidation requires AUTO ON; AUTO OFF and observation mode remain hard blocks. Fresh-balance verification, working-order query/cancel/reconciliation, duplicate-sell prevention, deadline enforcement, and residual-position reporting remain in force. AFTER normal BUY/SELL orders run from 06:00 KST (05:00 DST) until ten minutes before the GAP.
 
@@ -413,7 +418,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 `/auto on` is the master automatic-trading switch. USA automatic orders are allowed during every supported KIS session inside the Decision Engine's 18:00~17:00 KST operating window; KOR order times remain unchanged.
 
 - **KOR automatic orders:** KST 09:00–15:30 on Korean trading days only.
-- **USA automatic orders:** KIS DAY, PREMARKET, REGULAR, and AFTER sessions are eligible for BUY/SELL while `/auto on` and the exchange session/calendar are valid. The NY 20:00~21:00 GAP is maintenance-only (KST 10:00~11:00 standard / 09:00~10:00 DST). The fixed 05:50~06:00 KST CLOSE window blocks BUY and liquidates tracked USA holdings.
+- **USA automatic orders:** KIS DAY (starting 10:00 KST standard/DST), PREMARKET, REGULAR, and AFTER sessions are eligible for BUY/SELL only while `/auto on`, the exchange calendar, and the user-configured SETTING window all allow them. The early standard-time 10:00~11:00 leg uses KIS daytime quote/order routes while NY exchanges remain in their maintenance interval. Missing/invalid two-sided SOXL/SOXS quotes fail closed. The fixed 05:50~06:00 KST CLOSE window blocks BUY and liquidates tracked USA holdings.
 - **KOR close policy:** `REGULAR_TRADING_HOURS_CLOSE_KOR` is the sell-only liquidation start. With the current default of 15:20 KST, BUY is blocked from 15:20 and KOR holdings are submitted for liquidation through 15:30. The actual configured SETTING value takes precedence.
 - **USA close policy:** `REGULAR_TRADING_HOURS_CLOSE_USA` is the sell-only liquidation start. With the current default of 05:50 KST, BUY is blocked from 05:50 and USA holdings are submitted for liquidation through 06:00. The actual configured SETTING value takes precedence.
 - The USA order gate is enforced again at the final broker-order layer. Fresh-balance verification, pending-order reconciliation, duplicate-order protection, manual-position protection, Hard Stop, stop-loss, and observation-mode blocks remain active.

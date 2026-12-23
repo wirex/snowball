@@ -110,8 +110,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         namespace, sent, sheet_rows, _clock, _live, _send_flags, file_logs, _keepalive = self._namespace([])
         namespace["get_usa_session"] = lambda _now=None: "GAP"
         namespace["_usa_session_time_range_label"] = lambda session: (
-            "NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / "
-            "10:00~11:00 (표준시) — 신규 주문 중단"
+            "NY 20:00~21:00 / KST 09:00~10:00 (서머타임) 또는 주말·휴장일 — 신규 주문 중단"
             if session == "GAP" else ""
         )
 
@@ -122,8 +121,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         messages = [line for line in file_logs if "[SESSION] END" in line or "[SESSION] START" in line]
         self.assertEqual(len(messages), 2)
         self.assertIn(
-            "세션 시간: NY 20:00~21:00 / KST 09:00~10:00 (서머타임) / "
-            "10:00~11:00 (표준시) — 신규 주문 중단",
+            "세션 시간: NY 20:00~21:00 / KST 09:00~10:00 (서머타임) 또는 주말·휴장일 — 신규 주문 중단",
             messages[1],
         )
 

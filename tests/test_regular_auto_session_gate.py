@@ -130,9 +130,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         # The next KST midnight maps to Monday regular hours in New York.
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 1, 0)))
 
-    def test_usa_ny_21_00_day_session_uses_the_new_kst_trade_date(self):
-        # Monday 11:00 KST in winter is Sunday 21:00 in New York.
-        monday_day = self.kst(2026, 12, 7, 11, 0)
+    def test_usa_kis_daytime_session_starts_at_10_kst_and_uses_kst_trade_date(self):
+        # Monday 10:30 KST in winter is Sunday 20:30 in New York, but KIS DAY is open.
+        monday_day = self.kst(2026, 12, 7, 10, 30)
         self.assertEqual(usa_session_from_kst(monday_day), "DAY")
         self.assertEqual(
             self.namespace["_usa_trade_date_for_session"](monday_day, "DAY"),
@@ -154,15 +154,15 @@ class RegularAutoSessionGateTests(unittest.TestCase):
             self.namespace["is_trading_day"]("USA", now_kst=christmas_day)[0]
         )
 
-    def test_usa_sunday_20_00_gap_maps_to_monday_trade_date(self):
-        sunday_gap = self.kst(2026, 12, 7, 10, 30)
-        self.assertEqual(usa_session_from_kst(sunday_gap), "GAP")
+    def test_standard_time_weekend_maintenance_gap_remains_monitor_only(self):
+        saturday_gap = self.kst(2026, 12, 12, 10, 30)
+        self.assertEqual(usa_session_from_kst(saturday_gap), "GAP")
         self.assertEqual(
-            self.namespace["_usa_trade_date_for_session"](sunday_gap, "GAP"),
-            "2026-12-07",
+            self.namespace["_usa_trade_date_for_session"](saturday_gap, "GAP"),
+            "2026-12-11",
         )
         self.assertTrue(
-            self.namespace["is_trading_day"]("USA", now_kst=sunday_gap)[0]
+            self.namespace["is_trading_day"]("USA", now_kst=saturday_gap)[0]
         )
 
     def test_auto_off_does_not_change_market_session_eligibility(self):
