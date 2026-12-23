@@ -972,22 +972,30 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                     SIMPLE_US_WEIGHTS[key] * 0.60,
                 )
 
-    def test_only_vixy_support_input_is_excluded_after_freshness_limit(self):
+
+    def test_all_stale_support_etfs_are_excluded_and_core_weights_rebalanced(self):
         snapshot = {
             key: snap(
-                -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
+                35.0,
                 key, key if key not in {"QQQ", "SOXX"} else "",
-                age=2 * 24 * 3600.0,
+                age=30.0 if key in {"QQQ", "SOXX"} else 2 * 24 * 3600.0,
             )
             for key in SIMPLE_US_WEIGHTS
         }
         result = score_usa_decision(snapshot, now_ts=NOW)
 
-        self.assertEqual(result["status"], "PARTIAL")
-        self.assertIsNone(result["component_scores"]["VIXY"])
-        self.assertFalse(result["factor_rows"]["VIXY"]["freshness_ok"])
-        for key in ("USO", "IEF", "UUP"):
-            self.assertIsNotNone(result["component_scores"][key])
+        self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["core_etf_aligned"])
+        self.assertEqual(result["core_etf_direction"], "BULLISH")
+        for key in ("VIXY", "USO", "IEF", "UUP"):
+            with self.subTest(symbol=key):
+                self.assertIsNone(result["component_scores"][key])
+                self.assertEqual(result["factor_weights"][key], 0.0)
+                self.assertFalse(result["factor_rows"][key]["freshness_ok"])
+        self.assertAlmostEqual(sum(result["factor_weights"].values()), 100.0, places=5)
+        self.assertAlmostEqual(result["factor_weights"]["QQQ"], 33.333333, places=4)
+        self.assertAlmostEqual(result["factor_weights"]["SOXX"], 66.666667, places=4)
+        self.assertEqual(set(result["support_etf_excluded"]), {"VIXY", "USO", "IEF", "UUP"})
 
     def test_usa_slow_context_sparse_trend_uses_multi_session_window(self):
         # IEF/UUP may have long gaps between completed candles across sessions.
@@ -1035,7 +1043,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertGreater(result["trend_score"], 0.0)
         self.assertAlmostEqual(result["regression_r2"], 1.0, places=4)
 
-    def test_usa_sparse_regression_r2_reduces_trend_leg_but_keeps_vixy_momentum(self):
+
+    def test_usa_sparse_regression_r2_reduces_support_weight_but_keeps_vixy_momentum(self):
         snapshot = {
             key: snap(
                 -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
@@ -1061,29 +1070,15 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "READY")
         self.assertAlmostEqual(row["trend_quality_r2"], 0.01, places=4)
         self.assertAlmostEqual(row["trend_quality_factor"], 0.10, places=4)
-        # Trend leg: -40 × 10% fit quality × 60%; VIXY reverses the sign.
         self.assertAlmostEqual(row["trend_quality_adjusted_score"], -4.0, places=2)
-        # VIXY is inverse: positive price momentum can outweigh the small
-        # positive market contribution from the low-quality bearish trend.
         self.assertLess(result["component_scores"]["VIXY"], 0.0)
         self.assertGreater(row["momentum_score"], 0.0)
         self.assertAlmostEqual(row["signal_quality_factor"], 0.46, places=4)
-        expected_component = -(
-            0.6 * (-0.40 * 0.10)
-            + 0.4 * (row["momentum_score"] / 100.0)
-        ) * 100.0
-        self.assertAlmostEqual(
-            result["component_scores"]["VIXY"], expected_component, places=2
-        )
-        self.assertAlmostEqual(row["effective_score"], expected_component, places=2)
-        self.assertAlmostEqual(
-            result["effective_factor_weights"]["VIXY"],
-            SIMPLE_US_WEIGHTS["VIXY"] * 0.46,
-            places=2,
-        )
+        self.assertLess(result["factor_weights"]["VIXY"], SIMPLE_US_WEIGHTS["VIXY"])
+        self.assertAlmostEqual(sum(result["factor_weights"].values()), 100.0, places=5)
         self.assertTrue(any(
             "VIXY" in item and "R²=0.01" in item
             for item in result["signal_quality_fallbacks"]
@@ -1120,40 +1115,46 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["trend_score"], None)
 
-    def test_usa_soxx_age_does_not_block_current_score(self):
+
+    def test_stale_soxx_core_input_blocks_direction_confirmation(self):
         result = score_usa_decision({
             "off_session": False,
-            "QQQ": snap(10, "QQQ"),
-            "SOXX": snap(-34.8, "SOXX", age=37297.0),
+            "QQQ": snap(40, "QQQ"),
+            "SOXX": snap(40, "SOXX", age=37297.0),
             "VIXY": snap(30, "VIXY", "VIXY"),
-            "USO": snap(-25, "USO", "USO"),
+            "USO": snap(25, "USO", "USO"),
             "IEF": snap(10, "IEF", "IEF"),
             "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
-        self.assertEqual(result["status"], "READY")
-        self.assertIsNotNone(result["component_scores"]["SOXX"])
-        self.assertNotIn("freshness_ok", result["factor_rows"]["SOXX"])
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["component_scores"]["SOXX"])
+        self.assertFalse(result["core_etf_ready"])
+        self.assertIn("SOXX", result["core_etf_missing"])
+        self.assertFalse(result["factor_rows"]["SOXX"]["freshness_ok"])
 
-    def test_usa_soxx_one_minute_snapshot_has_no_age_gate(self):
-        soxx = snap(-20, "SOXX", age=250.0)
+
+    def test_stale_one_minute_soxx_core_is_rejected(self):
+        soxx = snap(40, "SOXX", age=250.0)
         soxx["source_frequency"] = "1m"
         soxx["trend_source_frequency"] = "5m"
         result = score_usa_decision({
             "off_session": False,
-            "QQQ": snap(10, "QQQ"),
+            "QQQ": snap(40, "QQQ"),
             "SOXX": soxx,
             "VIXY": snap(30, "VIXY", "VIXY"),
-            "USO": snap(-25, "USO", "USO"),
+            "USO": snap(25, "USO", "USO"),
             "IEF": snap(10, "IEF", "IEF"),
             "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
-        self.assertEqual(result["status"], "READY")
-        self.assertIsNotNone(result["component_scores"]["SOXX"])
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["component_scores"]["SOXX"])
+        self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
 
-    def test_usa_soxx_five_minute_fallback_uses_trend_only_without_age_gate(self):
-        soxx = snap(-20, "SOXX", age=250.0)
+
+    def test_fresh_native_five_minute_soxx_uses_trend_only(self):
+        soxx = snap(20, "SOXX", age=250.0)
         soxx["source_frequency"] = "5m"
         result = score_usa_decision({
             "off_session": False,
@@ -1165,10 +1166,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "READY")
         self.assertIsNotNone(result["score"])
-        self.assertNotIn("freshness_limit_sec", result["factor_rows"]["SOXX"])
+        self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 300.0)
         self.assertEqual(result["factor_rows"]["SOXX"]["momentum_fallback"], "TREND_ONLY")
+
 
     def test_usa_day_core_uses_previous_regular_trend_or_observed_momentum(self):
         snapshot = {
@@ -1188,7 +1190,6 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 "required_bars": 10,
                 "reason": f"희소 5m 완료봉 부족({bars}/10)",
             }
-
         snapshot["QQQ"]["usa_day_anchor_trend"] = {
             "ready": True,
             "trend_score": 40.0,
@@ -1200,21 +1201,17 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         result = score_usa_decision(snapshot, now_ts=NOW)
 
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["core_etf_aligned"])
         self.assertIsNotNone(result["component_scores"]["QQQ"])
         self.assertIsNotNone(result["component_scores"]["SOXX"])
         self.assertAlmostEqual(result["factor_rows"]["QQQ"]["trend_score"], 40.0)
-        self.assertAlmostEqual(
-            result["effective_factor_weights"]["QQQ"], 20.0, places=2
-        )
-        self.assertEqual(
-            result["factor_rows"]["SOXX"]["momentum_fallback"], "MOMENTUM_ONLY"
-        )
-        self.assertAlmostEqual(
-            result["effective_factor_weights"]["SOXX"], 16.0, places=2
-        )
+        self.assertAlmostEqual(result["factor_weights"]["QQQ"], 33.333333, places=4)
+        self.assertAlmostEqual(result["factor_weights"]["SOXX"], 66.666667, places=4)
+        self.assertEqual(result["factor_rows"]["SOXX"]["momentum_fallback"], "MOMENTUM_ONLY")
         self.assertIn("직전 REGULAR", result["reason"])
         self.assertIn("DAY 초기 추세 미확정", result["reason"])
+
 
     def test_usa_regular_uses_momentum_without_day_core_warmup_fallback(self):
         snapshot = {
@@ -1243,7 +1240,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             }
 
         result = score_usa_decision(snapshot, now_ts=NOW)
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "READY")
         for key in ("QQQ", "SOXX"):
             self.assertIsNotNone(result["component_scores"][key])
             row = result["factor_rows"][key]
@@ -1254,11 +1251,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             for item in result.get("trend_fallbacks", [])
         ))
 
-    def test_usa_old_uso_data_is_scored_without_age_decay(self):
+
+    def test_usa_old_uso_support_is_excluded_without_blocking_core(self):
         result = score_usa_decision({
             "off_session": False,
-            "QQQ": snap(10, "QQQ"),
-            "SOXX": snap(-20, "SOXX"),
+            "QQQ": snap(40, "QQQ"),
+            "SOXX": snap(20, "SOXX"),
             "VIXY": snap(30, "VIXY", "VIXY"),
             "USO": snap(-25, "USO", "USO", age=24862.0),
             "IEF": snap(10, "IEF", "IEF"),
@@ -1266,8 +1264,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["core_etf_aligned"])
         self.assertIsNotNone(result["score"])
-        self.assertIsNotNone(result["component_scores"]["USO"])
+        self.assertIsNone(result["component_scores"]["USO"])
+        self.assertFalse(result["factor_rows"]["USO"]["freshness_ok"])
+        self.assertEqual(result["factor_weights"]["USO"], 0.0)
 
     def test_usa_bearish_risk_factors_reduce_score(self):
         result = score_usa_decision({
@@ -1282,13 +1283,15 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertLess(result["score"], -18.0)
         self.assertEqual(result["direction"], "BEARISH")
 
-    def test_missing_primary_usa_anchor_returns_partial_reference_score(self):
+
+    def test_missing_primary_usa_core_anchor_fails_closed(self):
         result = score_usa_decision({
             "QQQ": None, "SOXX": snap(50), "VIXY": snap(20),
         }, now_ts=NOW)
-        self.assertEqual(result["status"], "PARTIAL")
-        self.assertIsNotNone(result["score"])
-        self.assertTrue(any("QQQ" in item for item in result["missing"]))
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertFalse(result["core_etf_ready"])
+        self.assertIn("QQQ", result["core_etf_missing"])
 
     def test_partial_result_keeps_score_but_requires_directional_consensus(self):
         engine = DecisionEngine(
@@ -1313,6 +1316,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
 
 
+
     def test_native_5m_input_uses_trend_only_without_fabricating_momentum(self):
         snapshot = {
             key: snap(40.0, key, key if key not in {"QQQ", "SOXX"} else "")
@@ -1321,7 +1325,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         for row in snapshot.values():
             row["source_frequency"] = "5m"
         result = score_usa_decision(snapshot, now_ts=NOW)
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["core_etf_aligned"])
         self.assertIsNotNone(result["score"])
         self.assertTrue(all(
             result["factor_rows"][key]["momentum_fallback"] == "TREND_ONLY"
@@ -1332,8 +1337,6 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             not in result["factor_rows"][key]["missing_fields"]
             for key in SIMPLE_US_WEIGHTS
         ))
-
-
 
     def test_kor_momentum_uses_real_elapsed_time_not_row_positions(self):
         from forecast_engine import momentum_features_from_bars
@@ -1372,7 +1375,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
 
 
-    def test_usa_requires_qqq_soxx_vixy_core_and_treats_other_etfs_as_optional(self):
+
+    def test_usa_requires_fresh_aligned_qqq_soxx_and_treats_other_etfs_as_optional(self):
         complete = {
             key: snap(35.0, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
@@ -1382,29 +1386,28 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 incomplete = {key: dict(value) for key, value in complete.items()}
                 incomplete[missing_key] = None
                 result = score_usa_decision(incomplete, now_ts=NOW)
-                self.assertEqual(result["status"], "PARTIAL")
-                self.assertIsNotNone(result["score"])
+                if missing_key in {"QQQ", "SOXX"}:
+                    self.assertEqual(result["status"], "DATA_WAIT")
+                    self.assertFalse(result["core_etf_ready"])
+                else:
+                    self.assertEqual(result["status"], "READY")
+                    self.assertTrue(result["core_etf_aligned"])
+                    self.assertIn(missing_key, result["support_etf_excluded"])
                 self.assertIsNone(result["component_scores"][missing_key])
-                self.assertTrue(any(missing_key in item for item in result["missing"]))
+                self.assertEqual(result["factor_weights"][missing_key], 0.0)
 
         core_only = {key: dict(value) for key, value in complete.items()}
-        for key in ("USO", "IEF", "UUP"):
+        for key in ("VIXY", "USO", "IEF", "UUP"):
             core_only[key] = None
         core_result = score_usa_decision(core_only, now_ts=NOW)
-        self.assertEqual(core_result["status"], "PARTIAL")
-        self.assertIsNotNone(core_result["score"])
-        self.assertIsNotNone(core_result["component_scores"]["VIXY"])
-
-        missing_vixy = {key: dict(value) for key, value in complete.items()}
-        missing_vixy["VIXY"] = None
-        unavailable = score_usa_decision(missing_vixy, now_ts=NOW)
-        self.assertEqual(unavailable["status"], "PARTIAL")
-        self.assertIsNotNone(unavailable["score"])
-        self.assertIsNone(unavailable["component_scores"]["VIXY"])
-        self.assertTrue(any("VIXY" in item for item in unavailable["missing"]))
+        self.assertEqual(core_result["status"], "READY")
+        self.assertTrue(core_result["core_etf_aligned"])
+        self.assertAlmostEqual(core_result["factor_weights"]["QQQ"], 33.333333, places=4)
+        self.assertAlmostEqual(core_result["factor_weights"]["SOXX"], 66.666667, places=4)
+        self.assertAlmostEqual(sum(core_result["factor_weights"].values()), 100.0, places=5)
 
 
-    def test_usa_ief_uup_old_context_does_not_decay_with_age(self):
+    def test_usa_ief_uup_old_context_is_excluded_as_stale_support(self):
         snapshot = {
             key: snap(
                 -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
@@ -1413,26 +1416,16 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             )
             for key in SIMPLE_US_WEIGHTS
         }
-        for key in ("IEF", "UUP"):
-            snapshot[key]["source_frequency"] = "1m"
-            snapshot[key]["change_1m_pct"] = 9.0
-            snapshot[key]["change_5m_pct"] = 9.0
-            snapshot[key]["change_15m_pct"] = 9.0
-
         result = score_usa_decision(snapshot, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["core_etf_aligned"])
         for key in ("IEF", "UUP"):
-            row = result["factor_rows"][key]
-            self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
-            self.assertIsNone(row["momentum_score"])
-            self.assertNotIn("freshness_state", row)
-            self.assertAlmostEqual(
-                result["effective_factor_weights"][key],
-                SIMPLE_US_WEIGHTS[key] * 0.60,
-                places=2,
-            )
+            self.assertIsNone(result["component_scores"][key])
+            self.assertFalse(result["factor_rows"][key]["freshness_ok"])
+            self.assertEqual(result["factor_weights"][key], 0.0)
 
-    def test_usa_ief_uup_persisted_trend_context_is_used_without_momentum(self):
+
+    def test_usa_old_persisted_ief_uup_trend_is_excluded_as_stale_support(self):
         snapshot = {
             key: snap(
                 -35.0 if key in {"VIXY", "USO", "UUP"} else 35.0,
@@ -1465,29 +1458,30 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
         for key in ("IEF", "UUP"):
-            row = result["factor_rows"][key]
-            self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
-            self.assertIsNone(row["momentum_score"])
-            self.assertEqual(row["trend_score"], 28.0)
-            self.assertNotIn("freshness_state", row)
-            self.assertFalse(any(key in item for item in result["missing"]))
+            self.assertIsNone(result["component_scores"][key])
+            self.assertFalse(result["factor_rows"][key]["freshness_ok"])
+            self.assertEqual(result["factor_weights"][key], 0.0)
 
-    def test_usa_day_session_scores_available_prior_macro_context_without_age_gate(self):
+
+    def test_usa_day_session_excludes_old_optional_macro_context(self):
         result = score_usa_decision({
             "off_session": True,
-            "QQQ": snap(10, "QQQ", age=30.0),
-            "SOXX": snap(-20, "SOXX", age=30.0),
+            "QQQ": snap(20, "QQQ", age=30.0),
+            "SOXX": snap(25, "SOXX", age=30.0),
             "VIXY": snap(30, "VIXY", "VIXY", age=30.0),
             "USO": snap(-25, "USO", "USO", age=30.0),
             "IEF": snap(25, "IEF", "IEF", age=14_400.0),
             "UUP": None,
         }, now_ts=NOW)
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["core_etf_aligned"])
         self.assertIsNotNone(result["score"])
-        self.assertIsNotNone(result["component_scores"]["IEF"])
-        self.assertNotIn("freshness_ok", result["factor_rows"]["IEF"])
+        self.assertIsNone(result["component_scores"]["IEF"])
+        self.assertFalse(result["factor_rows"]["IEF"]["freshness_ok"])
+        self.assertEqual(result["factor_weights"]["IEF"], 0.0)
 
-    def test_low_directional_consensus_keeps_result_neutral(self):
+
+    def test_qqq_soxx_core_disagreement_keeps_direction_wait(self):
         inputs = {
             key: snap(-7.14, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
@@ -1496,10 +1490,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         for key in ("VIXY", "USO", "UUP"):
             inputs[key]["trend_score"] = -100.0
         result = score_usa_decision(inputs, now_ts=NOW)
-        self.assertEqual(result["status"], "READY")
-        self.assertGreater(result["score"], 10.0)
-        self.assertEqual(result["direction"], "NEUTRAL")
-        self.assertLess(result["confidence"], 60.0)
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertFalse(result["core_etf_aligned"])
+        self.assertEqual(result["core_etf_direction"], "WAIT")
+        self.assertNotEqual(result["direction"], "BULLISH")
 
     def test_direction_thresholds_are_inclusive_plus_minus_ten(self):
         cases = (
@@ -1546,7 +1540,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(calls, {"kor": 2, "usa": 2})
         self.assertEqual(kor["direction"], "BULLISH")
 
-    def test_duplicate_usa_bar_refresh_rechecks_stale_vixy_reference_input(self):
+
+    def test_duplicate_usa_bar_refresh_rechecks_stale_core_and_support_inputs(self):
         snapshot = {
             key: snap(20.0, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
@@ -1563,11 +1558,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         expected_reference = score_usa_decision(snapshot, now_ts=NOW)
         refreshed = engine.evaluate_minute("USA", "same-completed-key", snapshot=snapshot)
-        self.assertEqual(refreshed["status"], "PARTIAL")
+        self.assertEqual(expected_reference["status"], "DATA_WAIT")
+        self.assertEqual(refreshed["status"], "DATA_WAIT")
         self.assertFalse(refreshed["evaluated"])
         self.assertTrue(refreshed["duplicate_bar"])
-        self.assertAlmostEqual(refreshed["score"], expected_reference["score"], places=6)
         details = refreshed["details"]
+        self.assertFalse(details["core_etf_ready"])
         self.assertIsNone(details["component_scores"]["VIXY"])
         self.assertFalse(details["factor_rows"]["VIXY"]["freshness_ok"])
         self.assertEqual(details["factor_weights"]["VIXY"], 0.0)
