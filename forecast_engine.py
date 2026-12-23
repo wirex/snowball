@@ -2334,6 +2334,21 @@ def score_usa_decision(
                 if key in USA_SLOW_CONTEXT_ETF_KEYS:
                     scoring_item["source_frequency"] = "5m"
 
+        if key in USA_SLOW_CONTEXT_ETF_KEYS and isinstance(scoring_item, dict):
+            # Slow macro trend age is measured independently of the latest
+            # quote. Use the older timestamp so a recent price cannot make an
+            # hours-old IEF/UUP trend look fresh.
+            quote_age = _snapshot_age(scoring_item, now_value)
+            trend_age = _number(
+                item.get("usa_support_trend_age_sec"), None
+            ) if isinstance(item, dict) else None
+            known_ages = [
+                value for value in (quote_age, trend_age)
+                if value is not None
+            ]
+            if known_ages:
+                scoring_item["age_sec"] = max(known_ages)
+
         source_frequency = (
             str(scoring_item.get("source_frequency") or "").lower().strip()
             if isinstance(scoring_item, dict) else ""
