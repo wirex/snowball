@@ -1,4 +1,4 @@
-"""Tests for the read-only Gemini Google Search SOXX news observer."""
+"""Tests for scheduled SOXX news search and manual Gemini-only direction."""
 import io
 import json
 import urllib.error
@@ -32,38 +32,33 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         self.assertEqual(hours[0], 5)
         self.assertEqual([(hours[(i + 1) % len(hours)] - hour) % 24 for i, hour in enumerate(hours)], [3] * 8)
 
-    def test_soxx_state_snapshot_uses_fresh_kis_market_data(self):
+    def test_soxx_state_prompt_is_short_and_does_not_use_market_data(self):
         now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        bar_time = datetime(2026, 12, 23, 16, 59, tzinfo=ZoneInfo("Asia/Seoul")).timestamp()
-        raw = {
-            "last": 140.2, "previous_regular_close": 140.7,
-            "change_1m_pct": 0.1, "change_5m_pct": 0.2, "change_15m_pct": -0.1,
-            "change_60m_pct": -0.3, "change_120m_pct": 0.4,
-            "timestamp": bar_time, "age_sec": 30.0, "trend_age_sec": 80.0,
-            "source_session": "PREMARKET", "source_exchange": "NAS",
-            "trend": {"trend_direction": "WAIT", "trend_score": 1.5,
-                      "structure_pattern": "MIXED", "structure_score": 0.0,
-                      "horizon_returns_pct": {"15m": -0.1, "1h": -0.3}},
-            "symbol_db": {"fetch_status": "READY"},
-        }
-        with patch.dict(runtime.__dict__, {"_symbol_market_db_get_snapshot": lambda symbol, now_ts=None: raw}):
-            snapshot = runtime._semiconductor_news_soxx_state_snapshot(now)
-        self.assertEqual(snapshot["symbol"], "SOXX")
-        self.assertEqual(snapshot["data_status"], "READY")
-        self.assertEqual(snapshot["last"], 140.2)
-        self.assertAlmostEqual(snapshot["change_from_previous_regular_close_pct"], (140.2 / 140.7 - 1) * 100)
-        self.assertEqual(snapshot["trend_direction"], "WAIT")
-        self.assertEqual(snapshot["structure_pattern"], "MIXED")
-
-    def test_soxx_state_prompt_forbids_news_and_search(self):
-        now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        prompt = runtime._semiconductor_news_state_prompt({
-            "symbol": "SOXX", "data_status": "READY", "change_15m_pct": 0.3
-        }, now)
-        self.assertIn("Do NOT use Google Search", prompt)
-        self.assertIn("not a news", prompt)
+        prompt = runtime._semiconductor_news_state_prompt(now)
+        self.assertLess(len(prompt), 300)
+        self.assertIn("Classify SOXX", prompt)
+        self.assertIn("Do not search", prompt)
+        self.assertIn("current-day information is insufficient", prompt)
         self.assertIn("BULLISH, BEARISH, or NEUTRAL", prompt)
-        self.assertIn('"change_15m_pct":0.3', prompt)
+        self.assertNotIn("KIS", prompt)
+        self.assertNotIn("SNAPSHOT", prompt)
+
+    def test_soxx_analysis_does_not_read_kis_data_or_pass_market_snapshot(self):
+        now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        def forbidden_kis(*_args, **_kwargs):
+            raise AssertionError("KIS data must not be read by /ai")
+        with (
+            patch.object(runtime, "_semiconductor_news_api_keys", return_value=["test-key"]),
+            patch.object(runtime, "_semiconductor_news_model", return_value="gemini-test"),
+            patch.object(runtime, "_semiconductor_news_call_gemini_soxx_state", return_value="BULLISH") as call,
+            patch.dict(runtime.__dict__, {"_symbol_market_db_get_snapshot": forbidden_kis}),
+        ):
+            result = runtime._semiconductor_news_analyze_soxx_state(now)
+        self.assertEqual(result[0:2], ("BULLISH", "gemini-test"))
+        self.assertEqual(result[2]["source"], "GEMINI_ONLY")
+        self.assertEqual(result[2]["data_status"], "NOT_USED")
+        self.assertNotIn("KIS", call.call_args.args[2])
+        self.assertNotIn("SNAPSHOT", call.call_args.args[2])
 
     def test_installed_runtime_exports_retry_helpers_and_executes_bound_503_retry(self):
         namespace = {}
@@ -121,7 +116,7 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
 
     def test_manual_ai_sends_only_one_word_result_without_news_search(self):
         sent = []
-        snapshot = {"data_status": "READY", "symbol": "SOXX"}
+        snapshot = {"data_status": "NOT_USED", "symbol": "SOXX", "source": "GEMINI_ONLY"}
         def sender(message, **kwargs):
             sent.append((message, kwargs))
             return True
