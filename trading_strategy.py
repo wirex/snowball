@@ -1,4 +1,4 @@
-"""USA ETF-universe primary direction with supplementary completed 3-minute EMA."""
+"""Completed 5-minute SOXL EMA12/26 primary direction with ETF secondary confirmation."""
 from __future__ import annotations
 
 from math import isfinite
@@ -134,13 +134,13 @@ def _ema_series(values, period):
 
 
 def _trend_snapshot(bars, now_ts):
-    """Describe the latest completed 5m EMA12/26 state; it never gates ETF direction."""
+    """Classify the latest completed 5m SOXL EMA12/26 primary direction."""
     count = len(bars)
     if count < TREND_MIN_SIGNAL_BARS:
         return {
             "ready": False,
             "direction": "WAIT",
-            "reason": f"5분봉 EMA 보조 데이터 부족({count}/{TREND_MIN_SIGNAL_BARS})",
+            "reason": f"5분봉 EMA 메인 데이터 부족({count}/{TREND_MIN_SIGNAL_BARS})",
             "diagnostics": {
                 "completed_5m_bars": count,
                 "trend_direction": "WAIT",
@@ -162,7 +162,7 @@ def _trend_snapshot(bars, now_ts):
         return {
             "ready": False,
             "direction": "WAIT",
-            "reason": f"완료 5분봉 EMA 보조 데이터 지연({age_sec:.0f}초)",
+            "reason": f"완료 5분봉 EMA 메인 데이터 지연({age_sec:.0f}초)",
             "diagnostics": {
                 "completed_5m_bars": count,
                 "trend_direction": "WAIT",
@@ -206,7 +206,7 @@ def _trend_snapshot(bars, now_ts):
         return {
             "ready": False,
             "direction": "WAIT",
-            "reason": "5분봉 EMA 보조 계산 자료 부족",
+            "reason": "5분봉 EMA 메인 계산 자료 부족",
             "diagnostics": {
                 "completed_5m_bars": count,
                 "trend_direction": "WAIT",
@@ -235,7 +235,7 @@ def _trend_snapshot(bars, now_ts):
 
     warmup_status = "MATURE" if count >= TREND_SLOW_EMA_PERIOD else "PARTIAL"
     reason = (
-        f"5분봉 EMA12/EMA26 보조방향={direction} "
+        f"5분봉 EMA12/EMA26 메인방향={direction} "
         f"| EMA 간격={spread_pct:+.3f}% | EMA26 기울기={slow_slope_pct:+.3f}%"
     )
     if warmup_status == "PARTIAL":
@@ -504,7 +504,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         etf["status"] == "READY"
         and (
             etf["change_direction"] == "FLAT"
-            or (
+            and etf["delta"] is not None
+            and (
                 etf["delta"] is not None
                 and round(float(etf["delta"]), 2) == 0.0
             )
