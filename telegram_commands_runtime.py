@@ -89,6 +89,17 @@ def handle_telegram_command(text, chat_id):
         log_to_file(f"⚠️ [TELEGRAM] 제거된 AUTO 별칭 거부: {cmd}")
         return
 
+    if cmd == "/ai":
+        if len(parts) != 1:
+            send_telegram_message("사용법: /ai")
+            return
+        manual_runner = globals().get("_semiconductor_news_run_manual")
+        if not callable(manual_runner):
+            log_to_file("⚠️ [SOXX AI MANUAL] Gemini SOXX 상태 분석기가 설치되지 않았습니다.")
+            return
+        manual_runner()
+        return
+
     try:
         sync_sheet_settings()
         log_to_file("🔄 [TELEGRAM] 메시지 수신에 따른 구글 시트 자동 동기화 완료")
@@ -213,7 +224,7 @@ def handle_telegram_command(text, chat_id):
         msg = (
             f"🤖 SnowBall 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
             "📊 상태 / 설정\n"
-            "• /help : 이 명령어 안내\n"
+            "• /help : 이 명령어 안내\n"            "• /ai : 오늘 SOXX 시세·추세를 Gemini가 BULLISH/BEARISH/NEUTRAL 한 단어로 판정 (뉴스 검색 없음)\n"
             "• /status 또는 /st : 시스템 상태 조회\n"
             "• /balance 또는 /bal : AUTO OFF에서도 KIS 잔고 읽기 전용 조회 (주문 없음)\n"
             "• /sync, /sy, /sheet : Google Sheet 설정 동기화\n"
