@@ -659,20 +659,29 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         }
 
         usa_result = score_usa_decision(us_snapshot, now_ts=now_ts)
+        legacy_reference = score_usa_decision(
+            us_snapshot, now_ts=now_ts, apply_core_support_policy=False
+        )
         kor_result = score_kor_decision(domestic_snapshot, now_ts=now_ts)
 
+        # USA's official core/support contract is intentionally distinct from
+        # the legacy six-ETF reference embedded in the KOR composite.
+        self.assertNotEqual(
+            usa_result["factor_weights"],
+            legacy_reference["factor_weights"],
+        )
         self.assertEqual(
             kor_result["us_market_scores"],
-            usa_result["component_scores"],
+            legacy_reference["component_scores"],
         )
         self.assertAlmostEqual(
             kor_result["component_scores"]["US_MARKET"],
-            usa_result["score"],
+            legacy_reference["score"],
             places=2,
         )
         self.assertEqual(
             kor_result["us_market_rows"],
-            usa_result["factor_rows"],
+            legacy_reference["factor_rows"],
         )
 
     def test_kor_partial_score_lists_missing_us_context_without_blaming_ready_factors(self):
