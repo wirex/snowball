@@ -293,7 +293,7 @@ def _etf_reference_snapshot(snapshot):
     }
 
 
-# Legacy range boxes remain diagnostics only; they cannot gate ETF-primary direction.
+# Legacy range boxes remain diagnostics only; final direction uses EMA plus ETF-universe agreement.
 BOX_PRIMARY_TIMEFRAME_MINUTES = 3
 BOX_PRIMARY_LOOKBACK_BARS = 10
 BOX_SHADOW_TIMEFRAME_MINUTES = 1
@@ -441,7 +441,7 @@ def _box_breakout_snapshot(
 
 
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Use completed SOXL 3m EMA12/EMA26 as the sole official USA direction."""
+    """Use completed 3m EMA12/EMA26 as proposal, confirmed by aligned ETF-universe direction."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
     state = dict(context.get("state") or {})
@@ -561,6 +561,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         if data_timestamp > 0 else f"USA:{STRATEGY_ID}:DATA_WAIT"
     )
 
+    ema_diagnostics = dict(ema_snapshot.get("diagnostics") or {})
     diagnostics = dict(ema_diagnostics)
     diagnostics.update({
         "official_direction_basis": STRATEGY_ID,
