@@ -240,18 +240,44 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["etf_confirmation_direction"], "BULLISH")
         self.assertTrue(result["entry_allowed"])
 
-    def test_etf_recent_change_needs_two_of_three_samples(self):
+    def test_ema_bullish_confirms_with_one_latest_etf_change_sample(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        etf = confirmation("BULLISH")
+        etf["recent_deltas"] = [2.03]
+        etf["delta"] = 2.03
+        etf["change_direction"] = "BULLISH"
+        etf["direction"] = "BULLISH"
+        result = evaluate(closes, etf=etf)
+
+        self.assertEqual(result["diagnostics"]["trend_ema_direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["etf_change_direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+
+    def test_latest_etf_change_overrides_opposite_older_delta(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        etf = confirmation("BULLISH")
+        etf["recent_deltas"] = [-0.8, 2.03]
+        etf["delta"] = 2.03
+        etf["change_direction"] = "BULLISH"
+        etf["direction"] = "BULLISH"
+        result = evaluate(closes, etf=etf)
+
+        self.assertEqual(result["diagnostics"]["etf_recent_deltas"], [-0.8, 2.03])
+        self.assertEqual(result["diagnostics"]["etf_change_direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
+
+    def test_latest_opposite_etf_change_still_blocks_direction(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
         etf = confirmation("BULLISH")
         etf["recent_deltas"] = [1.0, -0.5]
-        etf["change_direction"] = "WAIT"
+        etf["delta"] = -0.5
+        etf["change_direction"] = "BEARISH"
         etf["direction"] = "WAIT"
         result = evaluate(closes, etf=etf)
 
         self.assertEqual(result["direction"], "WAIT")
-        self.assertEqual(result["diagnostics"]["etf_change_direction"], "WAIT")
         self.assertFalse(result["entry_allowed"])
-
 
     def test_flat_etf_score_change_bypasses_filter_and_uses_ema_only(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
