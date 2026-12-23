@@ -14,7 +14,7 @@ import importlib
 import math
 from copy import deepcopy
 
-VERSION = "12.23.22"
+VERSION = "12.23.23"
 ENGINE_ID = "STRATEGY_PLUGIN_V1"
 STRATEGY_MODULE = "trading_strategy"
 _ALLOWED_DIRECTIONS = {"BULLISH", "BEARISH", "WAIT"}
@@ -172,8 +172,23 @@ def evaluate_strategy_plugin(
         "entry_allowed": bool(event and raw.get("entry_allowed", False)),
         "trade_cycle_event": bool(event and raw.get("trade_cycle_event", False)),
         "selected_pattern": str(raw.get("selected_pattern") or ENGINE_ID)[:80],
+        "symbol": str(raw.get("symbol") or base.get("symbol") or "")[:16],
+        "rapid_move": (
+            deepcopy(raw.get("rapid_move"))
+            if isinstance(raw.get("rapid_move"), dict) else {}
+        ),
         "reason": str(raw.get("reason") or "전략 결과")[:320],
         "source_key": str(raw.get("source_key") or base["source_key"]),
+        "latest_1m_timestamp": (
+            raw.get("latest_1m_timestamp")
+            if isinstance(raw.get("latest_1m_timestamp"), (int, float))
+            else base["latest_1m_timestamp"]
+        ),
+        "latest_3m_timestamp": (
+            raw.get("latest_3m_timestamp")
+            if isinstance(raw.get("latest_3m_timestamp"), (int, float))
+            else None
+        ),
         "score": raw.get("score") if isinstance(raw.get("score"), (int, float)) else None,
         "confidence": raw.get("confidence") if isinstance(raw.get("confidence"), (int, float)) else 0.0,
         "current_price": raw.get("current_price") if isinstance(raw.get("current_price"), (int, float)) else None,

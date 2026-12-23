@@ -1,6 +1,10 @@
+**12.23.23:** Add the top-priority USA SOXX rapid-shock override. A fresh completed SOXX 1-minute candle sequence triggers BULLISH/BEARISH immediately at the existing thresholds (1m ±1.00%, 2m ±1.25%, 3m ±1.50%), bypassing both the EMA proposal and ETF-universe direction agreement. The event is de-duplicated by direction/source candle and uses the existing official Telegram/TRADING publication path. It does not bypass AUTO, session, account/balance, pending-order, SELL-to-flat reconciliation, entry-risk, stop-loss, or daily loss safeguards. Without a confirmed SOXX shock, the regular USA path remains SOXL completed 3-minute EMA12/EMA26 proposal plus same-direction ETF-universe confirmation. KOR remains unchanged.
+
+# Current production architecture — 12.23.23
+
 **12.23.22:** USA official direction now uses two-stage confirmation: completed SOXL 3-minute EMA12/EMA26 proposes BULLISH/BEARISH, then the weighted ETF-universe direction must match. A mismatch or a READY ETF result without a directional score produces WAIT; missing or stale ETF confirmation data produces DATA_WAIT. Logs record the EMA proposal, ETF confirmation, and final agreement. KOR logic, scheduled Gemini news, orders, AUTO, sessions, positions, and risk safeguards remain unchanged.
 
-# Current production architecture — 12.23.22
+## Previous USA confirmation release — 12.23.22
 
 **12.23.21:** Simplify manual `/ai` to a short Gemini-only SOXX direction prompt. It no longer reads KIS snapshots or prices and does not use web/news search. Gemini must return exactly BULLISH, BEARISH, or NEUTRAL; insufficient current-day information means NEUTRAL.
 

@@ -1,8 +1,8 @@
-"""Independent 1m/2m/3m rapid-move classifier for completed USA SOXL bars.
+"""Independent 1m/2m/3m rapid-move classifier for completed USA ETF bars.
 
-This module classifies completed-bar price movement only. The runtime consumes
-its result as an official Vertex override and routes any trade through the
-existing AUTO, account, session, order, and risk safeguards.
+The default symbol remains SOXL for legacy/backtest use. Live USA direction
+uses the same strict completed-bar thresholds on SOXX as an EMA-bypassing shock
+override, while all orders still pass through the existing safety gates.
 """
 from __future__ import annotations
 
@@ -35,8 +35,10 @@ def evaluate_usa_rapid_move(
     bars: list[Mapping[str, Any]] | None,
     *,
     now_ts: float | None = None,
+    symbol: str = "SOXL",
 ) -> dict[str, Any]:
-    """Classify only signed 1m, 2m, and 3m changes from completed 1m bars."""
+    """Classify signed 1m/2m/3m moves from completed bars for the requested symbol."""
+    symbol = str(symbol or "SOXL").upper().strip() or "SOXL"
     rows: list[dict[str, float]] = []
     for item in list(bars or [])[-20:]:
         if not isinstance(item, Mapping):
@@ -44,6 +46,10 @@ def evaluate_usa_rapid_move(
         timestamp = _finite(item.get("timestamp"))
         close = _finite(item.get("close"))
         if timestamp is None or close is None or close <= 0:
+            continue
+        # When a clock is supplied, never classify a forming one-minute candle.
+        now_value = _finite(now_ts) if now_ts is not None else None
+        if now_value is not None and timestamp + 60.0 > now_value:
             continue
         rows.append({"timestamp": timestamp, "close": close})
 
@@ -54,8 +60,9 @@ def evaluate_usa_rapid_move(
             "confirmed": False,
             "category": "DATA_WAIT",
             "direction": "WAIT",
-            "reason": f"완료 1분봉 부족({len(rows)}/4)",
+            "reason": f"{symbol} 완료 1분봉 부족({len(rows)}/4)",
             "bars": len(rows),
+            "symbol": symbol,
         }
 
     recent = rows[-4:]
@@ -69,8 +76,9 @@ def evaluate_usa_rapid_move(
             "confirmed": False,
             "category": "DATA_WAIT",
             "direction": "WAIT",
-            "reason": "최근 완료 1분봉 공백 또는 중복 — 급변 판정 보류",
+            "reason": f"{symbol} 최근 완료 1분봉 공백 또는 중복 — 급변 판정 보류",
             "bars": len(rows),
+            "symbol": symbol,
         }
 
     current = recent[-1]
@@ -85,6 +93,7 @@ def evaluate_usa_rapid_move(
                 "direction": "WAIT",
                 "reason": "현재 시각 데이터 오류",
                 "bars": len(rows),
+                "symbol": symbol,
             }
         # KIS minute-bar timestamps identify the start of each completed bar.
         age_sec = max(0.0, now_value - (current["timestamp"] + 60.0))
@@ -94,9 +103,10 @@ def evaluate_usa_rapid_move(
                 "confirmed": False,
                 "category": "DATA_WAIT",
                 "direction": "WAIT",
-                "reason": f"SOXL 완료 1분봉 지연({age_sec:.0f}s)",
+                "reason": f"{symbol} 완료 1분봉 지연({age_sec:.0f}s)",
                 "bars": len(rows),
                 "age_sec": age_sec,
+                "symbol": symbol,
             }
 
     closes = [row["close"] for row in recent]
@@ -111,8 +121,9 @@ def evaluate_usa_rapid_move(
             "confirmed": False,
             "category": "DATA_WAIT",
             "direction": "WAIT",
-            "reason": "1~3분 가격 기준 데이터 부족",
+            "reason": f"{symbol} 1~3분 가격 기준 데이터 부족",
             "bars": len(rows),
+            "symbol": symbol,
         }
 
     down_hits = [
@@ -131,7 +142,7 @@ def evaluate_usa_rapid_move(
         "confirmed": False,
         "category": "NORMAL",
         "direction": "WAIT",
-        "reason": "1~3분 급등·급락 기준 미도달 — 정상 구간",
+        "reason": f"{symbol} 1~3분 급등·급락 기준 미도달 — 정상 구간",
         "timestamp": current["timestamp"],
         "source_key": str(int(current["timestamp"])),
         "price": current["close"],
@@ -143,12 +154,13 @@ def evaluate_usa_rapid_move(
         "move_pct": None,
         "age_sec": age_sec,
         "bars": len(rows),
+        "symbol": symbol,
     }
 
     if down_hits and up_hits:
         result.update({
             "category": "MIXED",
-            "reason": "1~3분 구간에서 상·하방 급변 기준 동시 충족 — 방향 판정 보류",
+            "reason": f"{symbol} 1~3분 구간에서 상·하방 급변 기준 동시 충족 — 방향 판정 보류",
         })
         return result
 
@@ -164,7 +176,7 @@ def evaluate_usa_rapid_move(
         "category": "RAPID_DOWN" if direction == "BEARISH" else "RAPID_UP",
         "direction": direction,
         "reason": (
-            f"SOXL {minutes}분 변화 {change_pct:+.2f}% "
+            f"{symbol} {minutes}분 변화 {change_pct:+.2f}% "
             f"(급변 기준 ±{threshold_pct:.2f}%) — {movement} 감지"
         ),
         "horizon_minutes": minutes,
