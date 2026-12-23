@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.23.12"
+VERSION = "12.23.13"
 STRATEGY_ID = "EMA_TREND_12_26_ETF_CONFIRM_V1"
 
 # One deliberately slow, single-source trend model.
@@ -16,7 +16,7 @@ TREND_MIN_EMA_SPREAD_PCT = 0.03
 TREND_MIN_SLOW_EMA_SLOPE_PCT = 0.02
 ETF_SCORE_DIRECTION_THRESHOLD = 10.0
 ETF_CHANGE_CONFIRMATION_WINDOW = 3
-ETF_MIN_DIRECTIONAL_CHANGES = 2
+ETF_MIN_DIRECTIONAL_CHANGES = 1
 TREND_MAX_BAR_AGE_SECONDS = 900.0
 TREND_MIN_SIGNAL_BARS = max(
     TREND_SLOPE_LOOKBACK_BARS + 1,
@@ -282,13 +282,15 @@ def _etf_confirmation_direction(snapshot):
             "reason": "ETF 직전 대비 0.00점 보합 — ETF 필터 생략, EMA 방향 단독 적용",
         }
 
-    positive = sum(1 for value in deltas if value > 0.0)
-    negative = sum(1 for value in deltas if value < 0.0)
+    # Keep up to three deltas for diagnostics, but use the newest completed
+    # five-minute change as the single current confirmation sample. The
+    # upstream READY ETF reference still requires fresh aligned QQQ/SOXX.
+    latest_delta = deltas[-1] if deltas else None
     change_direction = "WAIT"
-    if len(deltas) >= ETF_MIN_DIRECTIONAL_CHANGES:
-        if positive >= ETF_MIN_DIRECTIONAL_CHANGES:
+    if latest_delta is not None:
+        if latest_delta > 0.0:
             change_direction = "BULLISH"
-        elif negative >= ETF_MIN_DIRECTIONAL_CHANGES:
+        elif latest_delta < 0.0:
             change_direction = "BEARISH"
 
     score_threshold_ok = bool(
