@@ -6,7 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.23.17
-# 12.23.17: Restore /ai as an immediate, no-search Gemini assessment of today's SOXX KIS price/trend snapshot; output one BULLISH/BEARISH/NEUTRAL label.
+# 12.23.17: Restore /ai as an immediate Gemini Google Search assessment of today's semiconductor news impact on SOXX; output one BULLISH/BEARISH/NEUTRAL label.
 # 12.23.16: Run Gemini SOXX semiconductor-news sentiment checks every three hours from 05:00 KST, including 02:00.
 # USA ETF UNIVERSE is the official direction authority; SOXL 3m EMA12/26 is supplementary only.
 # 12.23.15: Promote weighted USA ETF score/consensus and aligned QQQ/SOXX to primary direction; retain 3m EMA as non-blocking diagnostics.
