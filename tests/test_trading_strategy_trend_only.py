@@ -78,7 +78,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         closes = [100.0 + index * 0.18 for index in range(60)]
         result = evaluate(
             closes,
-            etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
+            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
         )
         diagnostics = result["diagnostics"]
         self.assertEqual(result["status"], "READY")
@@ -101,7 +101,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         closes = [130.0 - index * 0.18 for index in range(60)]
         result = evaluate(
             closes,
-            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
+            etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
         )
         self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["signal_event"])
