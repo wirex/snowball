@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.18
+# Version: 12.23.19
 # 12.23.18: Promote completed SOXL 3m EMA12/EMA26 to official USA direction; ETF universe is reference-only.
+# 12.23.19: Export /ai retry helpers into the rebound server namespace; fix NameError on Gemini 5xx retry path.
 # 12.23.17: Restore /ai as an immediate no-search Gemini assessment of today's SOXX KIS price/trend snapshot; send one BULLISH/BEARISH/NEUTRAL label.
 # 12.23.16: Run Gemini SOXX semiconductor-news sentiment checks every three hours from 05:00 KST, including 02:00.
 # USA completed 3m SOXL EMA12/EMA26 is the official direction authority; ETF universe is reference-only.
@@ -257,7 +258,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.18"
+VERSION = "12.23.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

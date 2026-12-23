@@ -9,15 +9,19 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.23.18"
+VERSION = "12.23.19"
 SEMICONDUCTOR_NEWS_KST_HOURS = (5, 8, 11, 14, 17, 20, 23, 2)
 SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
 SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
+SEMICONDUCTOR_NEWS_SOXX_RETRY_ATTEMPTS = 3
+SEMICONDUCTOR_NEWS_SOXX_RETRY_BASE_SEC = 2.0
+SEMICONDUCTOR_NEWS_SOXX_RETRY_MAX_SEC = 30.0
 _SEMICONDUCTOR_NEWS_RUN_LOCK = threading.Lock()
 _SEMICONDUCTOR_NEWS_MANUAL_LOCK = threading.Lock()
 
@@ -325,25 +329,128 @@ def _semiconductor_news_state_prompt(snapshot, now_kst=None):
     )
 
 
-def _semiconductor_news_call_gemini_soxx_state(api_key, model, prompt):
-    """Call Gemini without any search tools to classify supplied SOXX market data."""
-    body = {"model": str(model), "input": str(prompt)}
-    request = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
-        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json", "x-goog-api-key": str(api_key)},
-        method="POST",
-    )
+def _semiconductor_news_retry_after_seconds(value):
+    """Parse Retry-After as seconds or an HTTP date; return None if absent/invalid."""
+    text = str(value or "").strip()
+    if not text:
+        return None
     try:
-        with urllib.request.urlopen(request, timeout=SEMICONDUCTOR_NEWS_TIMEOUT_SEC) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        status = int(exc.code)
-        exc.close()
-        raise RuntimeError(f"Gemini HTTP {status}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError(f"Gemini connection {type(exc).__name__}") from None
-    return _semiconductor_news_parse_label(_semiconductor_news_extract_model_text(payload))
+        return max(0.0, float(text))
+    except (TypeError, ValueError, OverflowError):
+        pass
+    try:
+        when = parsedate_to_datetime(text)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    except Exception:
+        return None
+
+
+def _semiconductor_news_http_error_detail(exc):
+    """Return a bounded, credential-free summary of a Gemini HTTP error."""
+    headers = getattr(exc, "headers", None)
+    retry_after = headers.get("Retry-After") if headers else None
+    request_id = ""
+    server_timing = ""
+    if headers:
+        request_id = str(
+            headers.get("x-guploader-uploadid")
+            or headers.get("x-goog-request-id")
+            or headers.get("x-request-id")
+            or ""
+        ).strip()
+        server_timing = str(headers.get("Server-Timing") or "").strip()
+    body_text = ""
+    try:
+        body_text = exc.read(2048).decode("utf-8", "replace")
+    except Exception:
+        pass
+    finally:
+        try:
+            exc.close()
+        except Exception:
+            pass
+    provider_message = ""
+    provider_status = ""
+    try:
+        payload = json.loads(body_text) if body_text else {}
+        error = payload.get("error") if isinstance(payload, dict) else {}
+        if isinstance(error, dict):
+            provider_message = str(error.get("message") or "").strip()
+            provider_status = str(error.get("status") or "").strip()
+    except Exception:
+        provider_message = re.sub(r"\s+", " ", body_text).strip()
+    parts = [f"Gemini HTTP {int(exc.code)}"]
+    if provider_status:
+        parts.append(f"status={provider_status}")
+    if provider_message:
+        parts.append(f"message={provider_message[:220]}")
+    if retry_after:
+        parts.append(f"retry_after={str(retry_after)[:40]}")
+    if request_id:
+        parts.append(f"request_id={request_id[:100]}")
+    if server_timing:
+        parts.append(f"server_timing={server_timing[:120]}")
+    return " | ".join(parts)
+
+
+def _semiconductor_news_retry_delay(attempt, retry_after=None):
+    """Bound exponential backoff while honoring a valid provider Retry-After."""
+    backoff = SEMICONDUCTOR_NEWS_SOXX_RETRY_BASE_SEC * (2 ** max(0, int(attempt) - 1))
+    requested = _semiconductor_news_retry_after_seconds(retry_after)
+    delay = max(backoff, requested or 0.0)
+    return min(float(SEMICONDUCTOR_NEWS_SOXX_RETRY_MAX_SEC), delay)
+
+
+def _semiconductor_news_call_gemini_soxx_state(api_key, model, prompt):
+    """Call Gemini without search tools; retry transient 5xx/network failures safely."""
+    last_error = "Gemini request failed"
+    retryable_http_statuses = {500, 502, 503, 504}
+    attempts = max(1, int(SEMICONDUCTOR_NEWS_SOXX_RETRY_ATTEMPTS))
+    for attempt in range(1, attempts + 1):
+        body = {"model": str(model), "input": str(prompt)}
+        request = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json", "x-goog-api-key": str(api_key)},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=SEMICONDUCTOR_NEWS_TIMEOUT_SEC) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            return _semiconductor_news_parse_label(
+                _semiconductor_news_extract_model_text(payload)
+            )
+        except urllib.error.HTTPError as exc:
+            status = int(exc.code)
+            headers = getattr(exc, "headers", None)
+            retry_after = headers.get("Retry-After") if headers else None
+            last_error = _semiconductor_news_http_error_detail(exc)
+            if status not in retryable_http_statuses or attempt >= attempts:
+                raise RuntimeError(last_error) from None
+            delay = _semiconductor_news_retry_delay(attempt, retry_after)
+            _semiconductor_news_log(
+                f"⏳ [SOXX AI MANUAL] Gemini 일시 오류 | 시도={attempt}/{attempts} "
+                f"| {last_error} | {delay:.1f}초 후 재시도"
+            )
+            time.sleep(delay)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            reason = getattr(exc, "reason", None)
+            reason_name = type(reason).__name__ if reason is not None else type(exc).__name__
+            reason_text = str(reason if reason is not None else exc).replace("\n", " ")[:180]
+            last_error = f"Gemini connection {type(exc).__name__} reason={reason_name}: {reason_text}"
+            if "CertificateError" in reason_name or "SSLCertVerificationError" in reason_name:
+                raise RuntimeError(last_error) from None
+            if attempt >= attempts:
+                raise RuntimeError(last_error) from None
+            delay = _semiconductor_news_retry_delay(attempt)
+            _semiconductor_news_log(
+                f"⏳ [SOXX AI MANUAL] Gemini 연결 일시 오류 | 시도={attempt}/{attempts} "
+                f"| {last_error} | {delay:.1f}초 후 재시도"
+            )
+            time.sleep(delay)
+    raise RuntimeError(last_error) from None
 
 
 def _semiconductor_news_analyze_soxx_state(now_kst=None):
@@ -502,12 +609,16 @@ def install_semiconductor_news_runtime(namespace):
     dependencies = {
         "json": json, "os": os, "re": re, "sqlite3": sqlite3,
         "threading": threading, "time": time, "urllib": urllib,
-        "datetime": datetime, "ZoneInfo": ZoneInfo,
+        "datetime": datetime, "timezone": timezone,
+        "parsedate_to_datetime": parsedate_to_datetime, "ZoneInfo": ZoneInfo,
     }
     constants = {
         "SEMICONDUCTOR_NEWS_KST_HOURS": SEMICONDUCTOR_NEWS_KST_HOURS,
         "SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES": SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES,
         "SEMICONDUCTOR_NEWS_TIMEOUT_SEC": SEMICONDUCTOR_NEWS_TIMEOUT_SEC,
+        "SEMICONDUCTOR_NEWS_SOXX_RETRY_ATTEMPTS": SEMICONDUCTOR_NEWS_SOXX_RETRY_ATTEMPTS,
+        "SEMICONDUCTOR_NEWS_SOXX_RETRY_BASE_SEC": SEMICONDUCTOR_NEWS_SOXX_RETRY_BASE_SEC,
+        "SEMICONDUCTOR_NEWS_SOXX_RETRY_MAX_SEC": SEMICONDUCTOR_NEWS_SOXX_RETRY_MAX_SEC,
         "_SEMICONDUCTOR_NEWS_RUN_LOCK": _SEMICONDUCTOR_NEWS_RUN_LOCK,
         "_SEMICONDUCTOR_NEWS_MANUAL_LOCK": _SEMICONDUCTOR_NEWS_MANUAL_LOCK,
     }
@@ -519,6 +630,8 @@ def install_semiconductor_news_runtime(namespace):
         "_semiconductor_news_extract_model_text", "_semiconductor_news_parse_label",
         "_semiconductor_news_call_gemini", "_semiconductor_news_analyze",
         "_semiconductor_news_soxx_state_snapshot", "_semiconductor_news_state_prompt",
+        "_semiconductor_news_retry_after_seconds", "_semiconductor_news_http_error_detail",
+        "_semiconductor_news_retry_delay",
         "_semiconductor_news_call_gemini_soxx_state", "_semiconductor_news_analyze_soxx_state",
         "_semiconductor_news_run_manual",
         "_semiconductor_news_log", "_semiconductor_news_run_slot",
