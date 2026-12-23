@@ -252,7 +252,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("변화추세=FLAT", message)
         self.assertIn("최종확인=EMA_ONLY", message)
         self.assertIn("• 공식 방향 기준: 완료 5분봉 EMA12/26이 기본 방향을 결정합니다.", message)
-        self.assertIn("• ETF 확인 조건: ETF 6종 합산점수 방향이 EMA 방향과 일치하고, 최근 5분 점수 변화 3개 중 2개 이상이 같은 방향일 때 확인 통과합니다.", message)
+        self.assertIn("• ETF 확인 조건: ETF 점수 방향이 EMA 방향과 일치하고, 최신 완료 5분 점수 변화 1개가 같은 방향일 때 통과합니다. QQQ·SOXX 핵심 방향 일치도 필수입니다.", message)
         self.assertIn("• ETF 보합 예외: 유효한 ETF 점수의 직전 대비 변화가 0.00점이면 ETF 확인 필터를 생략하고 EMA12/26 방향만 적용합니다.", message)
         self.assertIn("• ETF 데이터 예외: ETF 점수가 미완성·누락·지연된 경우에는 ETF 필터를 우회하지 않고 WAIT 합니다.", message)
         self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
@@ -415,7 +415,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(flat["direction"], "EMA_ONLY")
         self.assertTrue(flat["bypass"])
 
-    def test_usa_etf_confirmation_requires_score_direction_and_two_of_three_deltas(self):
+    def test_usa_etf_confirmation_uses_latest_single_score_delta(self):
         confirmation_snapshot = self.installed[
             "_market_regime_usa_etf_confirmation_snapshot"
         ]
@@ -440,7 +440,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
 
         second = confirmation_snapshot(make_result(16.0), "202612230805")
         self.assertEqual(second["recent_deltas"], [1.0])
-        self.assertEqual(second["direction"], "WAIT")
+        self.assertEqual(second["change_direction"], "BULLISH")
+        self.assertEqual(second["direction"], "BULLISH")
 
         third = confirmation_snapshot(make_result(17.0), "202612230810")
         self.assertEqual(third["recent_deltas"], [1.0, 1.0])
@@ -449,8 +450,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
 
         fourth = confirmation_snapshot(make_result(16.5), "202612230815")
         self.assertEqual(fourth["recent_deltas"], [1.0, 1.0, -0.5])
-        self.assertEqual(fourth["change_direction"], "BULLISH")
-        self.assertEqual(fourth["direction"], "BULLISH")
+        self.assertEqual(fourth["change_direction"], "BEARISH")
+        self.assertEqual(fourth["direction"], "WAIT")
 
     def test_usa_etf_reference_weighted_score_delta_and_five_minute_persistence(self):
         scores = {

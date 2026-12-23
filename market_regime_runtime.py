@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.12"
+VERSION = "12.23.13"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1588,7 +1588,7 @@ def _market_regime_status_message(
             *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
             *([
                 "• 공식 방향 기준: 완료 5분봉 EMA12/26이 기본 방향을 결정합니다.",
-                "• ETF 확인 조건: ETF 6종 합산점수 방향이 EMA 방향과 일치하고, 최근 5분 점수 변화 3개 중 2개 이상이 같은 방향일 때 확인 통과합니다.",
+                "• ETF 확인 조건: ETF 점수 방향이 EMA 방향과 일치하고, 최신 완료 5분 점수 변화 1개가 같은 방향일 때 통과합니다. QQQ·SOXX 핵심 방향 일치도 필수입니다.",
                 "• ETF 보합 예외: 유효한 ETF 점수의 직전 대비 변화가 0.00점이면 ETF 확인 필터를 생략하고 EMA12/26 방향만 적용합니다.",
                 "• ETF 데이터 예외: ETF 점수가 미완성·누락·지연된 경우에는 ETF 필터를 우회하지 않고 WAIT 합니다."
             ] if mode == "USA" else [
@@ -3625,7 +3625,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             except (TypeError, ValueError, OverflowError):
                 bucket_gap_seconds = None
         # Never count an overnight/restart/data-outage gap as a five-minute
-        # directional sample. A missing 5m bucket restarts the 2-of-3 window.
+        # directional sample. A missing 5m bucket restarts the score-change history.
         composition_changed = bool(
             saved_bucket and saved_weight_signature != weight_signature
         )
@@ -3669,13 +3669,14 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         round(score_values[index] - score_values[index - 1], 2)
         for index in range(1, len(score_values))
     ][-3:]
-    positive = sum(1 for value in recent_deltas if value > 0.0)
-    negative = sum(1 for value in recent_deltas if value < 0.0)
+    # The newest completed five-minute score change determines direction;
+    # older deltas remain in recent_deltas for diagnostics only.
+    latest_delta = recent_deltas[-1] if recent_deltas else None
     change_direction = "WAIT"
-    if len(recent_deltas) >= 2:
-        if positive >= 2:
+    if latest_delta is not None:
+        if latest_delta > 0.0:
             change_direction = "BULLISH"
-        elif negative >= 2:
+        elif latest_delta < 0.0:
             change_direction = "BEARISH"
 
     score_direction = "WAIT"
@@ -3729,8 +3730,9 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         )
     elif change_direction == "WAIT":
         reason = (
-            f"ETF 최근 5분 변화 추세 확인 대기({len(recent_deltas)}개 변화 중 "
-            "2개 이상 같은 방향 필요)"
+            "ETF 최신 완료 5분 점수 변화 방향 확인 대기"
+            if not recent_deltas else
+            f"최신 ETF 점수 변화({recent_deltas[-1]:+.2f})와 점수 방향 불일치"
         )
     elif score_direction != change_direction:
         reason = (
