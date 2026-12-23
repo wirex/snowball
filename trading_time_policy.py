@@ -10,8 +10,9 @@ KST = ZoneInfo("Asia/Seoul")
 # Safe defaults are used until the SETTING worksheet supplies valid overrides.
 _DEFAULT_CLOCKS = {
     "KOR": (time(10, 30), time(15, 20)),
-    # Spreadsheet 2400 is interpreted as 24:00 / 00:00 KST.
-    "USA": (time(11, 0), time(5, 50)),
+    # USA automatic orders start with the KIS DAY route at 10:00 KST.
+    # The 09:50~10:00 AFTER sell-only close window remains unchanged.
+    "USA": (time(10, 0), time(5, 50)),
 }
 
 _SETTING_KEYS = {
@@ -85,6 +86,8 @@ def get_trade_allowed_windows(settings: dict | None = None) -> dict:
         sell_end = _shift_clock_minutes(end, 10)
         if market == "USA":
             dst_start = _shift_clock_minutes(start, -60)
+            # KIS DAY does not open before 10:00 KST in either season.
+            dst_start = max(dst_start, time(10, 0))
             label = (
                 f"KST {start:%H:%M} (표준시) / {dst_start:%H:%M} (서머타임)"
                 f"~익일 {end:%H:%M} + AFTER 06:00~09:50 (표준시) / 05:00~08:50 (서머타임)"
@@ -221,6 +224,8 @@ def is_trade_time_allowed(
         is_dst = bool(current_ny.dst())
         if is_dst:
             start = _shift_clock_minutes(start, -60)
+            # Keep the configured window aligned with the earliest supported KIS DAY order time.
+            start = max(start, time(10, 0))
 
         # AFTER is tradable from 06:00 KST (05:00 during DST) after the first
         # close-only interval. The second interval closes it before the GAP.
