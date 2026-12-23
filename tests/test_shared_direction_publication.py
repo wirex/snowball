@@ -171,7 +171,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn(f'VERSION = "{version}"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.23.20", server)
+        self.assertIn("# Version: 12.23.21", server)
 
 
 if __name__ == "__main__":
