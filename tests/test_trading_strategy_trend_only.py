@@ -27,8 +27,34 @@ def make_bars(closes, *, last_forming=False):
     return bars
 
 
-def evaluate(closes, *, state=None, now_offset=301, bars_1m=None):
+def confirmation(direction):
+    if direction == "BULLISH":
+        deltas = [1.2, 0.8, -0.2]
+        score = 24.0
+    elif direction == "BEARISH":
+        deltas = [-1.2, -0.8, 0.2]
+        score = -24.0
+    else:
+        deltas = [0.0, 0.0]
+        score = 0.0
+    return {
+        "status": "READY",
+        "score": score,
+        "delta": deltas[-1],
+        "recent_deltas": deltas,
+        "score_direction": direction,
+        "change_direction": direction,
+        "direction": direction,
+    }
+
+
+def evaluate(closes, *, state=None, now_offset=301, bars_1m=None, etf=None):
     bars = make_bars(closes)
+    inferred = (
+        "BULLISH" if closes[-1] > closes[0]
+        else "BEARISH" if closes[-1] < closes[0]
+        else "WAIT"
+    )
     return evaluate_strategy(
         "USA",
         bars_1m or [],
@@ -36,13 +62,14 @@ def evaluate(closes, *, state=None, now_offset=301, bars_1m=None):
         {
             "now_ts": bars[-1]["timestamp"] + now_offset,
             "state": state or {},
+            "usa_etf_confirmation": etf if etf is not None else confirmation(inferred),
         },
     )
 
 
 class TrendOnlyStrategyTests(unittest.TestCase):
     def test_strategy_is_the_new_ema_trend_engine(self):
-        self.assertEqual(STRATEGY_ID, "EMA_TREND_12_26_V1")
+        self.assertEqual(STRATEGY_ID, "EMA_TREND_12_26_ETF_CONFIRM_V1")
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)
         self.assertEqual(TREND_SLOW_EMA_PERIOD, 26)
 
@@ -143,7 +170,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         now_ts = bars[-1]["timestamp"] + 120
         result = evaluate_strategy(
             "USA", [], bars,
-            {"now_ts": now_ts, "state": {}},
+            {"now_ts": now_ts, "state": {}, "usa_etf_confirmation": confirmation("BULLISH")},
         )
 
         self.assertEqual(result["status"], "READY")
@@ -189,6 +216,64 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         ]
         result = evaluate(flat_5m, bars_1m=falling_1m)
 
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+
+
+    def test_ema_bullish_waits_when_etf_score_or_change_trend_disagrees(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        result = evaluate(closes, etf=confirmation("BEARISH"))
+
+        self.assertEqual(result["diagnostics"]["trend_ema_direction"], "BULLISH")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+        self.assertIn("ETF 필터 미충족", result["reason"])
+
+    def test_ema_bullish_is_confirmed_by_bullish_etf_score_and_two_of_three_rises(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        result = evaluate(closes, etf=confirmation("BULLISH"))
+
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["etf_confirmation_direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+
+    def test_etf_recent_change_needs_two_of_three_samples(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        etf = confirmation("BULLISH")
+        etf["recent_deltas"] = [1.0, -0.5]
+        etf["change_direction"] = "WAIT"
+        etf["direction"] = "WAIT"
+        result = evaluate(closes, etf=etf)
+
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertEqual(result["diagnostics"]["etf_change_direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+
+
+    def test_flat_etf_score_change_bypasses_filter_and_uses_ema_only(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        etf = {
+            "status": "READY",
+            "score": 0.0,
+            "delta": 0.0,
+            "recent_deltas": [0.4, -0.3, 0.0],
+            "score_direction": "WAIT",
+            "change_direction": "FLAT",
+            "direction": "EMA_ONLY",
+        }
+        result = evaluate(closes, etf=etf)
+
+        self.assertEqual(result["diagnostics"]["trend_ema_direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertTrue(result["diagnostics"]["etf_confirmation_bypassed"])
+        self.assertIn("ETF 보합(0.00점)", result["reason"])
+
+    def test_missing_etf_confirmation_fails_closed(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        result = evaluate(closes, etf={})
+
+        self.assertEqual(result["diagnostics"]["trend_ema_direction"], "BULLISH")
         self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["entry_allowed"])
 

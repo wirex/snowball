@@ -174,7 +174,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             {
                 "status": "READY",
                 "direction": "WAIT",
-                "selected_pattern": "EMA_TREND_12_26_V1",
+                "selected_pattern": "EMA_TREND_12_26_ETF_CONFIRM_V1",
                 "diagnostics": {"trend_direction": "WAIT"},
             },
             [
@@ -222,7 +222,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 "symbol": "SOXL",
                 "current_price": 42.74,
                 "trend_bias": "BEARISH",
-                "selected_pattern": "EMA_TREND_12_26_V1",
+                "selected_pattern": "EMA_TREND_12_26_ETF_CONFIRM_V1",
                 "candidate_direction": "WAIT",
                 "coordinator_status": "WAIT_FOR_CONFIRMATION",
                 "patterns": [],
@@ -239,7 +239,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("최신 완료 5분봉 종가=42.74", message)
-        self.assertIn("공식 전략: EMA_TREND_12_26_V1 | 5분 추세=WAIT", message)
+        self.assertIn("공식 전략: EMA_TREND_12_26_ETF_CONFIRM_V1 | 5분 추세=WAIT", message)
         self.assertIn("EMA12=42.7000", message)
         self.assertIn("EMA26=42.8000", message)
         self.assertIn("EMA26 기울기=-0.08%", message)
@@ -337,6 +337,68 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertNotIn("STR legacy result", self.messages[0])
 
 
+
+
+    def test_flat_etf_delta_returns_ema_only_bypass(self):
+        confirmation_snapshot = self.installed[
+            "_market_regime_usa_etf_confirmation_snapshot"
+        ]
+        weights = {
+            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+        }
+        result = {"usa_etf_reference_details": {
+            "status": "READY",
+            "direction": "NEUTRAL",
+            "confidence": 40.0,
+            "component_scores": {key: 0.0 for key in weights},
+            "factor_weights": weights,
+        }}
+        confirmation_snapshot(result, "202612230700")
+        flat = confirmation_snapshot(result, "202612230705")
+
+        self.assertEqual(flat["delta"], 0.0)
+        self.assertEqual(flat["change_direction"], "FLAT")
+        self.assertEqual(flat["direction"], "EMA_ONLY")
+        self.assertTrue(flat["bypass"])
+
+    def test_usa_etf_confirmation_requires_score_direction_and_two_of_three_deltas(self):
+        confirmation_snapshot = self.installed[
+            "_market_regime_usa_etf_confirmation_snapshot"
+        ]
+        weights = {
+            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+        }
+
+        def make_result(score):
+            return {"usa_etf_reference_details": {
+                "status": "READY",
+                "direction": "BULLISH" if score >= 10 else "BEARISH",
+                "confidence": 80.0,
+                "component_scores": {key: score for key in weights},
+                "factor_weights": weights,
+            }}
+
+        first = confirmation_snapshot(make_result(15.0), "202612230800")
+        self.assertEqual(first["score_direction"], "BULLISH")
+        self.assertEqual(first["change_direction"], "WAIT")
+        self.assertEqual(first["direction"], "WAIT")
+
+        second = confirmation_snapshot(make_result(16.0), "202612230805")
+        self.assertEqual(second["recent_deltas"], [1.0])
+        self.assertEqual(second["direction"], "WAIT")
+
+        third = confirmation_snapshot(make_result(17.0), "202612230810")
+        self.assertEqual(third["recent_deltas"], [1.0, 1.0])
+        self.assertEqual(third["change_direction"], "BULLISH")
+        self.assertEqual(third["direction"], "BULLISH")
+
+        fourth = confirmation_snapshot(make_result(16.5), "202612230815")
+        self.assertEqual(fourth["recent_deltas"], [1.0, 1.0, -0.5])
+        self.assertEqual(fourth["change_direction"], "BULLISH")
+        self.assertEqual(fourth["direction"], "BULLISH")
+
     def test_usa_etf_reference_weighted_score_delta_and_five_minute_persistence(self):
         scores = {
             "SOXX": -58.6, "VIXY": 0.9, "QQQ": -17.1,
@@ -403,3 +465,4 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
