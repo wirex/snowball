@@ -36,8 +36,8 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
         prompt = runtime._semiconductor_news_state_prompt(now)
         expected = (
-            "Classify SOXX's market direction for today (2026-12-23 KST).\\n"
-            "If you lack reliable current-day information, return NEUTRAL.\\n"
+            "Classify SOXX's market direction for today (2026-12-23 KST).\n"
+            "If you lack reliable current-day information, return NEUTRAL.\n"
             "Reply with exactly one word: BULLISH, BEARISH, or NEUTRAL."
         )
         self.assertEqual(prompt, expected)
