@@ -45,7 +45,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         )
         return installed, state, messages, now
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_installer_publishes_usa_timing_constants_to_shared_namespace(self):
         namespace = {}
         install_market_regime_runtime(namespace)
@@ -113,7 +113,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertIn("SOXX:FREQ_1m", result["reason"])
 
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_same_5m_bucket_is_counted_once_and_second_consecutive_bucket_sends(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
@@ -128,7 +128,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertTrue(any("[DIRECTION TIMING — FILE LOG ONLY]" in line for line in state["file_logs"]))
         self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_partial_sample_breaks_confirmation_and_never_sends(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
@@ -144,7 +144,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertEqual(messages, [])
         self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_low_six_etf_reference_score_does_not_block_soxx_direction_alert(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
@@ -157,7 +157,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertEqual(messages, [])
         self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_direction_reversal_requires_two_new_consecutive_5m_bars(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]
@@ -175,7 +175,7 @@ class UsaTimingFiveMinuteConfirmationTests(unittest.TestCase):
         self.assertTrue(any("BULLISH 2/2 완료" in line for line in state["file_logs"]))
         self.assertTrue(any("BEARISH 2/2 완료" in line for line in state["file_logs"]))
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_gap_in_5m_buckets_restarts_confirmation_at_one(self):
         installed, state, messages, now = self._build_runtime()
         notify = installed["_market_regime_notify_direction_change"]

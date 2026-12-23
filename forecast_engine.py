@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "12.23.17"
+VERSION = "12.23.18"
 # USA core direction uses fresh, aligned QQQ/SOXX; VIXY/USO/IEF/UUP are optional weighted support.
 # KOR continues to use its separate domestic direction engine.
 
@@ -74,7 +74,7 @@ SIMPLE_US_WEIGHTS = {
     "UUP": 5.0,
 }
 
-# This fixed six-ETF score is the sole official USA direction input.
+# This fixed six-ETF score is a read-only USA reference diagnostic.
 # Inverse price factors are normalized by _factor_signal before scoring.
 USA_DIRECTION_WEIGHTS = dict(SIMPLE_US_WEIGHTS)
 

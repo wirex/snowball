@@ -72,7 +72,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn('clearer("STR")', command)
         self.assertNotIn("다른 전략이 ON", command)
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_usa_tick_routes_only_the_canonical_abcd_signal(self):
         tick = _block(
             RUNTIME,
@@ -105,7 +105,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.23.17")
+        self.assertEqual(version, "12.23.18")
         for name in ("decision_engine.py", "forecast_engine.py", "market_regime_runtime.py", "market_regime_sheet_runtime.py", "telegram_notification_runtime.py", "common_pattern_engine.py", "soxl_diagnostic_runtime.py"):
             self.assertIn(f'VERSION = "{version}"', (ROOT / name).read_text(encoding="utf-8"))
 

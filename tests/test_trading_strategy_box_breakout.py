@@ -1,4 +1,4 @@
-"""USA 3m EMA observer-only and ETF-primary direction regressions."""
+"""USA 3m EMA-primary direction and observer-only box regressions."""
 import unittest
 
 from trading_strategy import (
@@ -6,6 +6,7 @@ from trading_strategy import (
     BOX_PRIMARY_TIMEFRAME_MINUTES,
     BOX_SHADOW_LOOKBACK_BARS,
     VERSION,
+    STRATEGY_ID,
     _box_breakout_snapshot,
     _completed_3m_bars,
     evaluate_strategy,
@@ -111,7 +112,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         ))
         self.assertNotIn(START + 180, [item["timestamp"] for item in aggregated])
 
-    def test_ema_opposite_direction_and_score_delta_never_block_etf_signal(self):
+    def test_ema_opposite_direction_overrides_bullish_etf_reference(self):
         rows = falling_1m()
         now_ts = rows[-1]["timestamp"] + 61
         result = evaluate_strategy(
@@ -125,15 +126,16 @@ class USABOXBreakoutTests(unittest.TestCase):
             },
         )
         self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["entry_allowed"])
         self.assertEqual(result["diagnostics"]["ema_direction"], "BEARISH")
-        self.assertEqual(result["diagnostics"]["ema_alignment"], "OPPOSED")
-        self.assertFalse(result["diagnostics"]["ema_can_block_official_direction"])
+        self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BULLISH")
+        self.assertTrue(result["diagnostics"]["ema_can_block_official_direction"])
+        self.assertFalse(result["diagnostics"]["etf_can_block_official_direction"])
         self.assertTrue(result["diagnostics"]["box_primary_is_observation_only"])
         self.assertFalse(result["diagnostics"]["box_primary_signal_gate_enabled"])
 
-    def test_no_three_minute_ema_history_still_allows_valid_etf_direction(self):
+    def test_no_three_minute_ema_history_blocks_direction_even_if_etf_is_bullish(self):
         result = evaluate_strategy(
             "USA",
             [],
@@ -144,11 +146,12 @@ class USABOXBreakoutTests(unittest.TestCase):
                 "state": {},
             },
         )
-        self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["direction"], "BULLISH")
-        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["etf_reference_status"], "READY")
         self.assertEqual(result["diagnostics"]["ema_direction"], "WAIT")
-        self.assertEqual(result["diagnostics"]["ema_alignment"], "NEUTRAL")
+        self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BULLISH")
 
     def test_one_minute_box_is_observation_only_and_does_not_issue_direction(self):
         rows = rising_1m(24)
@@ -169,7 +172,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertTrue(result["diagnostics"]["box_shadow_is_observation_only"])
         self.assertTrue(result["entry_allowed"])
 
-    def test_opposite_etf_universe_direction_controls_official_reversal(self):
+    def test_ema_direction_controls_reversal_even_if_etf_reference_is_opposite(self):
         rows = rising_1m()
         now_ts = rows[-1]["timestamp"] + 61
         result = evaluate_strategy(
@@ -179,15 +182,19 @@ class USABOXBreakoutTests(unittest.TestCase):
             {
                 "now_ts": now_ts,
                 "usa_etf_confirmation": bearish_etf(),
-                "state": {"last_accepted_direction": "BULLISH"},
+                "state": {
+                    "last_accepted_direction": "BEARISH",
+                    "last_signal_pattern": STRATEGY_ID,
+                },
             },
         )
-        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["signal_event"])
         self.assertTrue(result["entry_allowed"])
-        self.assertEqual(result["state"]["last_accepted_direction"], "BEARISH")
+        self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BEARISH")
+        self.assertEqual(result["state"]["last_accepted_direction"], "BULLISH")
 
-    def test_invalid_etf_inputs_still_fail_closed(self):
+    def test_invalid_etf_inputs_do_not_block_valid_ema_direction(self):
         result = evaluate_strategy(
             "USA",
             rising_1m(),
@@ -204,12 +211,13 @@ class USABOXBreakoutTests(unittest.TestCase):
                 "state": {},
             },
         )
-        self.assertEqual(result["status"], "DATA_WAIT")
-        self.assertEqual(result["direction"], "WAIT")
-        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["etf_reference_status"], "DATA_WAIT")
 
     def test_release_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.23.17")
+        self.assertEqual(VERSION, "12.23.18")
 
 
 if __name__ == "__main__":

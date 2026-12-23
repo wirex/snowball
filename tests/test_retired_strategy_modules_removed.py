@@ -48,7 +48,7 @@ class RetiredStrategyPruningTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotIn(f"def {name}(", self.server)
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_vertex_v3_is_the_shared_official_usa_soxl_and_kor_engine(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         strategy = (ROOT / "steady_trend_reversal_v1.py").read_text(encoding="utf-8")
