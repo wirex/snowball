@@ -31,7 +31,7 @@ def make_bars(count=120, start=1_800_000_000, change_pct=0.04, initial=100.0):
 
 class CommonPatternEngineTests(unittest.TestCase):
     def test_version_profiles_and_engine_identity(self):
-        self.assertEqual(VERSION, "12.24.02")
+        self.assertEqual(VERSION, "12.24.03")
         self.assertEqual(ENGINE_ID, "COMMON_PATTERN_ENGINE_V1")
         self.assertEqual(
             PROFILES["KOR"]["rapid_thresholds"],
