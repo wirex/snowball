@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.23.14"
+VERSION = "12.23.15"
 STRATEGY_ID = "USA_ETF_UNIVERSE_PRIMARY_V1"
 
 # ETF universe is the official USA direction source; 3m EMA is diagnostics only.

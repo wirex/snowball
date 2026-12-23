@@ -5,9 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.14
+# Version: 12.23.15
 # USA ETF UNIVERSE is the official direction authority; SOXL 3m EMA12/26 is supplementary only.
-# 12.23.14: Promote weighted USA ETF score/consensus and aligned QQQ/SOXX to primary direction; retain 3m EMA as non-blocking diagnostics.
+# 12.23.15: Promote weighted USA ETF score/consensus and aligned QQQ/SOXX to primary direction; retain 3m EMA as non-blocking diagnostics.
 # 12.23.12: Require fresh, aligned QQQ/SOXX core ETF inputs and reweight valid optional support ETFs.
 # 12.23.11: Remove the 5m box from official USA direction/entry gating; keep box calculations diagnostic-only.
 # 12.23.10: Use available completed 5m bars for partial EMA12/EMA26 warmup and shrink the primary box to the available prior candles.\n# 12.23.09: Require a completed 5m close outside the prior 10-bar SOXL box after EMA and ETF confirmation; retain 1m20 as observation only.
@@ -254,7 +254,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.14"
+VERSION = "12.23.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -291,8 +291,9 @@ from auto_mode_state_runtime import save_auto_mode_state
 # 11.30.17: Automatic direction and reversal are owned exclusively by the shared Decision Engine.
 # Trend scoring uses completed source bars; no BOS, Stochastic, or legacy EMA strategy is loaded.
 MARKET_REGIME_TRADING_ENABLED = True
-# Keep the adaptive-weight Gemini code installed, but do not schedule or query it.
+# USA adaptive-weight Gemini remains disabled; SOXX news sentiment is a separate read-only observer.
 USA_ADAPTIVE_WEIGHTS_ENABLED = False
+SEMICONDUCTOR_NEWS_GEMINI_ENABLED = True
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
 DECISION_ENGINE_TREND = "STRATEGY_PLUGIN_V1"
@@ -5702,6 +5703,8 @@ from market_regime_sheet_runtime import install_market_regime_sheet_runtime as _
 globals().update(_install_market_regime_sheet_runtime(globals()))
 from adaptive_weight_runtime import install_adaptive_weight_runtime as _install_adaptive_weight_runtime
 globals().update(_install_adaptive_weight_runtime(globals()))
+from semiconductor_news_runtime import install_semiconductor_news_runtime as _install_semiconductor_news_runtime
+globals().update(_install_semiconductor_news_runtime(globals()))
 from position_exit_runtime import install_position_exit_runtime as _install_position_exit_runtime
 globals().update(_install_position_exit_runtime(globals()))
 
@@ -5921,6 +5924,11 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
+    t_semiconductor_news = threading.Thread(
+        target=semiconductor_news_gemini_thread,
+        name="SemiconductorNewsGemini",
+        daemon=True,
+    )
     # Legacy pattern-observer thread intentionally not started in plug-in-only mode.
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
@@ -5929,6 +5937,8 @@ if __name__ == "__main__":
     t_stop.start()
     t_decision_exit.start()
     t_usa_regime.start()
+    if SEMICONDUCTOR_NEWS_GEMINI_ENABLED:
+        t_semiconductor_news.start()
     start_usa_daytime_quote_stream()
     log_to_file(
         "⏸️ [USA ADAPTIVE WEIGHTS] plug-in-only 모드 — 기존 가중치/점수 알고리즘 실행 중단"
