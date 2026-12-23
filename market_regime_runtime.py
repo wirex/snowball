@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.22"
+VERSION = "12.23.23"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -5711,7 +5711,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
 def _market_regime_common_pattern_snapshot(
     mode, bars_1m, bars_5m=None, now_kst=None, regular_session=False,
-    usa_etf_confirmation=None,
+    usa_etf_confirmation=None, usa_soxx_rapid_override=None,
 ):
     """Evaluate the shared engine on recent completed bars in a rolling 120-minute window."""
     from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
@@ -5904,15 +5904,26 @@ def _market_regime_common_pattern_snapshot(
         kor_entry_start_minutes=_clock_minutes(kor_windows.get("start"), 9 * 60),
         kor_entry_end_minutes=_clock_minutes(kor_windows.get("end"), 15 * 60 + 20),
         usa_etf_confirmation=(usa_etf_confirmation if mode == "USA" else None),
+        usa_soxx_rapid_override=(
+            usa_soxx_rapid_override if mode == "USA" else None
+        ),
     )
     next_state = evaluated.get("state")
     if isinstance(next_state, dict):
         market_state["strategy_plugin_state"] = dict(next_state)
     latest_ts = float(evaluated.get("latest_1m_timestamp") or 0.0)
-    source_key = (
-        f"{mode}:{COMMON_PATTERN_ENGINE_ID}:1m:{int(latest_ts)}"
-        if latest_ts > 0.0 else ""
-    )
+    selected_pattern = str(evaluated.get("selected_pattern") or "")
+    if (
+        mode == "USA"
+        and selected_pattern == "USA_SOXX_RAPID_SHOCK_V1"
+        and str(evaluated.get("source_key") or "").strip()
+    ):
+        source_key = str(evaluated.get("source_key") or "").strip()
+    else:
+        source_key = (
+            f"{mode}:{COMMON_PATTERN_ENGINE_ID}:1m:{int(latest_ts)}"
+            if latest_ts > 0.0 else ""
+        )
     evaluated["source_key"] = source_key
     evaluated["fresh_bar_start_timestamp"] = fresh_bar_start
     evaluated["fresh_1m_bar_count"] = len(fresh_1m)
