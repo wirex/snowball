@@ -77,7 +77,7 @@ class TradeAllowedWindowTests(unittest.TestCase):
 
     def test_usa_23h_window_and_two_sell_only_liquidations(self):
         # Winter: AFTER is tradable from 06:00 to 09:50, then the second
-        # sell-only liquidation runs immediately before the 10:00 KST GAP.
+        # sell-only liquidation ends at 10:00 KST, when the separate KIS DAY route begins.
         # KIS DAY opens at 10:00 KST in standard time; do not keep the old 11:00 dead hour.
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 10, 0), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 10, 59), side="BUY"))
@@ -93,8 +93,9 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 9, 50)))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 9, 50), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 9, 59), side="SELL"))
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 10, 0), side="BUY"))
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 10, 0), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 10, 0), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 10, 0), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 10, 59), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 11, 0), side="BUY"))
 
     def test_usa_day_and_after_order_windows_shift_with_dst(self):
