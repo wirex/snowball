@@ -69,7 +69,7 @@ def evaluate(closes, *, state=None, one_minute_bars=None, etf=None, rapid=None, 
 
 class TrendOnlyStrategyTests(unittest.TestCase):
     def test_release_version_and_primary_engine_identity(self):
-        self.assertEqual(VERSION, "12.23.23")
+        self.assertEqual(VERSION, "12.24.01")
         self.assertEqual(STRATEGY_ID, "USA_EMA12_EMA26_3M_PRIMARY_V1")
         self.assertEqual(TREND_TIMEFRAME_MINUTES, 3)
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)

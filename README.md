@@ -1,6 +1,8 @@
+**12.24.01:** Set the manual Telegram `/ai` prompt to exactly three lines: classify SOXX's market direction for the current KST date; return NEUTRAL when reliable current-day information is unavailable; and reply with exactly one word, BULLISH, BEARISH, or NEUTRAL. No extra prompt sentence is included. The runtime date is substituted automatically. No market-direction engine, KIS data flow, scheduling, trading, or order logic is changed.
+
 **12.23.23:** Add the top-priority USA SOXX rapid-shock override. A fresh completed SOXX 1-minute candle sequence triggers BULLISH/BEARISH immediately at the existing thresholds (1m ±1.00%, 2m ±1.25%, 3m ±1.50%), bypassing both the EMA proposal and ETF-universe direction agreement. The event is de-duplicated by direction/source candle and uses the existing official Telegram/TRADING publication path. It does not bypass AUTO, session, account/balance, pending-order, SELL-to-flat reconciliation, entry-risk, stop-loss, or daily loss safeguards. Without a confirmed SOXX shock, the regular USA path remains SOXL completed 3-minute EMA12/EMA26 proposal plus same-direction ETF-universe confirmation. KOR remains unchanged.
 
-# Current production architecture — 12.23.23
+# Current production architecture — 12.24.01
 
 **12.23.22:** USA official direction now uses two-stage confirmation: completed SOXL 3-minute EMA12/EMA26 proposes BULLISH/BEARISH, then the weighted ETF-universe direction must match. A mismatch or a READY ETF result without a directional score produces WAIT; missing or stale ETF confirmation data produces DATA_WAIT. Logs record the EMA proposal, ETF confirmation, and final agreement. KOR logic, scheduled Gemini news, orders, AUTO, sessions, positions, and risk safeguards remain unchanged.
 
