@@ -586,7 +586,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     )
     latest_3m_ts = float(bars_3m[-1]["timestamp"]) if bars_3m else 0.0
     current_price = (
-        float(bars_3m[-1]["close"]) if bars_3m
+        _number(rapid_raw.get("price")) if soxx_rapid_override
+        else float(bars_3m[-1]["close"]) if bars_3m
         else float(one_minute_bars[-1]["close"]) if one_minute_bars else None
     )
     data_timestamp = latest_3m_ts or latest_1m_ts
@@ -611,8 +612,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             if soxx_rapid_override else "PRIMARY_DIRECTION_ENGINE"
         ),
         "ema_direction": ema_direction,
-        "ema_is_primary_engine": True,
-        "ema_is_supplementary_only": False,
+        "ema_is_primary_engine": not soxx_rapid_override,
+        "ema_is_supplementary_only": soxx_rapid_override,
         "soxx_rapid_override": soxx_rapid_override,
         "soxx_rapid_direction": rapid_direction if soxx_rapid_override else "WAIT",
         "soxx_rapid_category": rapid_category if soxx_rapid_override else "NORMAL",
@@ -668,6 +669,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "entry_allowed": event,
         "trade_cycle_event": False,
         "selected_pattern": selected_pattern,
+        "symbol": "SOXX" if soxx_rapid_override else "SOXL",
         "reason": reason,
         "rapid_move": dict(rapid_raw) if soxx_rapid_override else {},
         "source_key": source_key,
