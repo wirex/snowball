@@ -106,6 +106,7 @@ def evaluate_usa_rapid_move(
                 "reason": f"{symbol} 완료 1분봉 지연({age_sec:.0f}s)",
                 "bars": len(rows),
                 "age_sec": age_sec,
+                "symbol": symbol,
             }
 
     closes = [row["close"] for row in recent]
@@ -175,7 +176,7 @@ def evaluate_usa_rapid_move(
         "category": "RAPID_DOWN" if direction == "BEARISH" else "RAPID_UP",
         "direction": direction,
         "reason": (
-            f"{symbol} {minutes}분 변화 {change_pct:+.2f}% 
+            f"{symbol} {minutes}분 변화 {change_pct:+.2f}% "
             f"(급변 기준 ±{threshold_pct:.2f}%) — {movement} 감지"
         ),
         "horizon_minutes": minutes,
