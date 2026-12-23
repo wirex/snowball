@@ -209,7 +209,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertFalse(result["entry_allowed"])
 
     def test_release_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.23.17")
+        self.assertEqual(VERSION, "12.23.18")
 
 
 if __name__ == "__main__":
