@@ -1,4 +1,6 @@
-# Current production architecture — 12.23.09
+# Current production architecture — 12.23.10
+
+**12.23.10:** Allow the official USA/SOXL strategy to calculate EMA12/EMA26 from the completed 5-minute bars currently available during warmup. Mature history keeps the original SMA-seeded EMA; a shorter sample seeds the EMA from its first available close and records PARTIAL warmup diagnostics instead of blocking at 30 bars. The 5-minute primary box uses up to 10 prior completed bars, shrinking to the actual available range when fewer are present; it requires at least two prior bars plus one completed breakout candle. The 1-minute/20-bar comparison remains observation-only. ETF confirmation, close-only breakout, stale-data, gap, AUTO, session, broker, and risk gates remain unchanged.
 
 **12.23.09:** Add a final USA entry trigger using a fixed rolling box from the prior 10 completed SOXL 5-minute candles. A completed 5-minute close above the box high is BULLISH; a close below the box low is BEARISH. EMA12/26 and the existing six-ETF confirmation remain mandatory gates. The 1-minute 20-bar box is recorded for comparison only and cannot issue trades. Wick-only moves, incomplete bars, and large data gaps do not trigger an entry.
 
