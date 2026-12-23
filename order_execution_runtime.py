@@ -1587,13 +1587,14 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
     # ★ 장마감 강제청산 진행 중 일반 자동 주문 차단
     # 장마감 청산 주문(is_market_close=True)은 이 함수 자체가 강제청산 호출임을 명시하므로 예외 허용.
     # 수동 Telegram 주문(is_manual=True)도 기존대로 허용한다.
+    _market_close_active = bool(_close_state.get("active"))
     if (
-        bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False))
+        _market_close_active
         and not is_manual
         and not is_market_close
     ):
         log_to_file(
-            f"🛑 [EXECUTE] 장마감 청산 진행 중 — 자동 {side} 차단: {ticker}"
+            f"🛑 [EXECUTE] {mode} 청산 우선 처리 중 — 자동 {side} 차단: {ticker}"
         )
         return False
 
