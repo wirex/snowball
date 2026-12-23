@@ -15,7 +15,7 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertEqual(set(TRADE_ALLOWED_WINDOWS), {"KOR", "USA"})
         self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["start"].strftime("%H:%M"), "10:30")
         self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["end"].strftime("%H:%M"), "15:20")
-        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["start"].strftime("%H:%M"), "11:00")
+        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["start"].strftime("%H:%M"), "10:00")
         self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["end"].strftime("%H:%M"), "05:50")
 
     def test_kor_boundary_semantics(self):
@@ -78,7 +78,9 @@ class TradeAllowedWindowTests(unittest.TestCase):
     def test_usa_23h_window_and_two_sell_only_liquidations(self):
         # Winter: AFTER is tradable from 06:00 to 09:50, then the second
         # sell-only liquidation runs immediately before the 10:00 KST GAP.
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 10, 59), side="BUY"))
+        # KIS DAY opens at 10:00 KST in standard time; do not keep the old 11:00 dead hour.
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 10, 0), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 10, 59), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 11, 0), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 23, 59), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 49), side="BUY"))
