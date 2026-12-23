@@ -12391,7 +12391,8 @@ def install_market_regime_runtime(namespace):
         {"last_log_bucket": None},
     )
     namespace.setdefault("observe_soxl_diagnostic", observe_soxl_diagnostic)
-    namespace.setdefault("evaluate_common_pattern", evaluate_common_pattern)\n    namespace.setdefault("usa_direction_change_window_kst", usa_direction_change_window_kst)
+    namespace.setdefault("evaluate_common_pattern", evaluate_common_pattern)
+    namespace.setdefault("usa_direction_change_window_kst", usa_direction_change_window_kst)
     namespace.setdefault("strategy_is_registered", strategy_is_registered)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)
