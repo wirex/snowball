@@ -3640,6 +3640,20 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         round(current_score - previous_score, 2)
         if previous_score is not None else None
     )
+    if reference_status == "READY" and delta is not None and delta == 0.0:
+        return {
+            "status": reference_status,
+            "score": current_score,
+            "previous_score": previous_score,
+            "delta": 0.0,
+            "recent_deltas": recent_deltas,
+            "score_direction": score_direction,
+            "change_direction": "FLAT",
+            "direction": "EMA_ONLY",
+            "bypass": True,
+            "confidence": reference_confidence,
+            "reason": "ETF 직전 대비 0.00점 보합 — ETF 필터 생략, EMA 방향 단독 적용",
+        }
     if score_direction == "WAIT":
         reason = (
             f"ETF 합산점수/합의 미확정(score={current_score:+.2f}, "
@@ -3665,6 +3679,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         "score_direction": score_direction,
         "change_direction": change_direction,
         "direction": confirmed_direction,
+        "bypass": False,
         "confidence": reference_confidence,
         "reason": reason,
     }
@@ -12451,5 +12466,3 @@ def install_market_regime_runtime(namespace):
             for name in names
         },
     }
-
-[executed on device: Minion-2.local (d1dbae32-33e0-4961-956a-171b60460776)]
