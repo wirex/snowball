@@ -1,0 +1,367 @@
+"""Scheduled Google-Search-grounded Gemini sentiment label for SOXX."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from server_runtime_binding import bind_server_function
+
+VERSION = "12.23.15"
+SEMICONDUCTOR_NEWS_KST_HOURS = (10, 17, 22)
+SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
+SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
+_SEMICONDUCTOR_NEWS_RUN_LOCK = threading.Lock()
+
+def _semiconductor_news_kst(value=None):
+    tz = ZoneInfo("Asia/Seoul")
+    if value is None:
+        clock = globals().get("_as_kst_datetime")
+        value = clock() if callable(clock) else datetime.now(tz)
+    if value.tzinfo is None:
+        return value.replace(tzinfo=tz)
+    return value.astimezone(tz)
+
+
+def _semiconductor_news_database_path():
+    root = str(globals().get("SYS_DIR") or "").strip() or os.getcwd()
+    os.makedirs(root, exist_ok=True)
+    return os.path.join(os.path.abspath(os.path.expanduser(root)), "semiconductor_news.sqlite3")
+
+
+def _semiconductor_news_connect():
+    connection = sqlite3.connect(_semiconductor_news_database_path(), timeout=8.0)
+    connection.execute("PRAGMA busy_timeout=8000")
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS semiconductor_news_runs (
+            slot_key TEXT PRIMARY KEY,
+            scheduled_at_kst TEXT NOT NULL,
+            completed_at REAL,
+            result TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'RUNNING',
+            model TEXT NOT NULL DEFAULT '',
+            error TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    connection.commit()
+    return connection
+
+
+def _semiconductor_news_claim_slot(scheduled_at):
+    scheduled = _semiconductor_news_kst(scheduled_at).replace(minute=0, second=0, microsecond=0)
+    slot_key = scheduled.strftime("%Y-%m-%dT%H:00+09:00")
+    connection = _semiconductor_news_connect()
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        cursor = connection.execute(
+            """
+            INSERT OR IGNORE INTO semiconductor_news_runs
+                (slot_key, scheduled_at_kst, status)
+            VALUES (?, ?, 'RUNNING')
+            """,
+            (slot_key, scheduled.isoformat(timespec="seconds")),
+        )
+        connection.commit()
+        return cursor.rowcount == 1, slot_key
+    finally:
+        connection.close()
+
+
+def _semiconductor_news_save_run(slot_key, *, result="", status="ERROR", model="", error=""):
+    connection = _semiconductor_news_connect()
+    try:
+        connection.execute(
+            """
+            UPDATE semiconductor_news_runs
+               SET completed_at=?, result=?, status=?, model=?, error=?
+             WHERE slot_key=?
+            """,
+            (time.time(), str(result or ""), str(status), str(model or "")[:100],
+             str(error or "")[:300], str(slot_key)),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _semiconductor_news_api_keys():
+    getter = globals().get("_adaptive_weights_api_keys")
+    if callable(getter):
+        try:
+            values = getter()
+            if isinstance(values, (list, tuple)):
+                return list(dict.fromkeys(
+                    str(value).strip() for value in values if str(value or "").strip()
+                ))
+        except Exception:
+            pass
+    keys = []
+    for source_name in ("CONFIG", "LIVE_CONFIG"):
+        source = globals().get(source_name)
+        if isinstance(source, dict):
+            for name in ("GEMINI_API_KEY", "GEMINI_API_KEY2", "GEMINI_API_KEY3", "GOOGLE_API_KEY"):
+                value = str(source.get(name) or "").strip()
+                if value and value not in keys:
+                    keys.append(value)
+    return keys
+
+
+def _semiconductor_news_model():
+    getter = globals().get("_adaptive_weights_model")
+    if callable(getter):
+        try:
+            value = str(getter() or "").strip()
+            if value:
+                return value
+        except Exception:
+            pass
+    return "gemini-3.7-flash"
+
+def _semiconductor_news_prompt(now_kst=None):
+    now = _semiconductor_news_kst(now_kst)
+    return (
+        "Use Google Search to independently search for the latest semiconductor-industry "
+        "news available right now. Do not rely only on your internal knowledge. "
+        "Assess the net near-term impact of those current news reports on the SOXX "
+        "(iShares Semiconductor ETF) and its major semiconductor holdings. "
+        f"Analysis time: {now:%Y-%m-%d %H:%M} Korea Standard Time. "
+        "Consider demand, AI accelerators, GPU/CPU, memory/HBM/DRAM/NAND, foundry, "
+        "semiconductor equipment, supply chains, export controls, regulations, and "
+        "material company-specific developments. Weigh both positive and negative "
+        "developments; ignore unrelated market news. "
+        "Return exactly one uppercase word and nothing else: BULLISH, BEARISH, or NEUTRAL. "
+        "BULLISH means the latest verified news is net positive for SOXX; BEARISH means "
+        "net negative; NEUTRAL means mixed, immaterial, or insufficient evidence. "
+        "Do not provide explanations, confidence scores, citations, markdown, or trading advice."
+    )
+
+
+def _semiconductor_news_extract_model_text(payload):
+    if not isinstance(payload, dict):
+        return ""
+    output = payload.get("output_text")
+    if isinstance(output, str) and output.strip():
+        return output.strip()
+
+    texts = []
+    for step in payload.get("steps") or []:
+        if not isinstance(step, dict) or step.get("type") != "model_output":
+            continue
+        content = step.get("content") or []
+        if isinstance(content, str):
+            texts.append(content)
+        elif isinstance(content, list):
+            for block in content:
+                if isinstance(block, dict) and block.get("type") == "text":
+                    value = block.get("text")
+                    if value:
+                        texts.append(str(value))
+    return "\n".join(texts).strip()
+
+
+def _semiconductor_news_parse_label(output):
+    cleaned = str(output or "").strip()
+    marker = chr(96) * 3
+    if cleaned.startswith(marker):
+        cleaned = cleaned[len(marker):]
+        if cleaned.endswith(marker):
+            cleaned = cleaned[:-len(marker)]
+        cleaned = cleaned.strip()
+    if cleaned.lower().startswith("text"):
+        cleaned = cleaned[4:].strip()
+    cleaned = cleaned.strip().strip('"').strip("'").strip()
+    if re.fullmatch(r"(?i)(BULLISH|BEARISH|NEUTRAL)[.!]?", cleaned):
+        return re.sub(r"[.!]$", "", cleaned).upper()
+    raise ValueError("Gemini output must be exactly BULLISH, BEARISH, or NEUTRAL")
+
+
+def _semiconductor_news_call_gemini(api_key, model, now_kst=None):
+    body = {
+        "model": str(model),
+        "input": _semiconductor_news_prompt(now_kst),
+        "tools": [{"type": "google_search"}],
+    }
+    request = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": str(api_key),
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=SEMICONDUCTOR_NEWS_TIMEOUT_SEC) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        status = int(exc.code)
+        exc.close()
+        raise RuntimeError(f"Gemini HTTP {status}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Gemini connection {type(exc).__name__}") from None
+
+    steps = payload.get("steps") if isinstance(payload, dict) else []
+    used_google_search = any(
+        isinstance(step, dict) and step.get("type") == "google_search_call"
+        for step in (steps or [])
+    )
+    if not used_google_search:
+        raise ValueError("Gemini response did not confirm a Google Search call")
+    return _semiconductor_news_parse_label(
+        _semiconductor_news_extract_model_text(payload)
+    )
+
+
+def _semiconductor_news_analyze(now_kst=None):
+    keys = _semiconductor_news_api_keys()
+    if not keys:
+        raise ValueError("Gemini API key is not configured")
+    model = _semiconductor_news_model()
+    now = _semiconductor_news_kst(now_kst)
+    slot_index = (
+        SEMICONDUCTOR_NEWS_KST_HOURS.index(now.hour)
+        if now.hour in SEMICONDUCTOR_NEWS_KST_HOURS else 0
+    )
+    offset = (now.date().toordinal() + slot_index) % len(keys)
+    ordered_keys = keys[offset:] + keys[:offset]
+    last_error = None
+    for key in ordered_keys:
+        try:
+            return _semiconductor_news_call_gemini(key, model, now), model
+        except RuntimeError as exc:
+            message = str(exc)
+            if any(f"Gemini HTTP {code}" in message for code in (401, 403, 429)):
+                last_error = exc
+                continue
+            raise
+    raise RuntimeError(
+        f"All {len(ordered_keys)} Gemini keys returned authentication/quota errors"
+        + (f": {last_error}" if last_error else "")
+    ) from None
+
+def _semiconductor_news_log(message):
+    logger = globals().get("log_to_file")
+    if callable(logger):
+        try:
+            logger(str(message))
+        except Exception:
+            pass
+
+
+def _semiconductor_news_run_slot(scheduled_at):
+    if not _SEMICONDUCTOR_NEWS_RUN_LOCK.acquire(blocking=False):
+        return False
+    try:
+        scheduled = _semiconductor_news_kst(scheduled_at).replace(
+            minute=0, second=0, microsecond=0
+        )
+        claimed, slot_key = _semiconductor_news_claim_slot(scheduled)
+        if not claimed:
+            return False
+
+        model = _semiconductor_news_model()
+        try:
+            label, model = _semiconductor_news_analyze(scheduled)
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {str(exc)[:220]}"
+            _semiconductor_news_save_run(
+                slot_key, result="", status="ERROR", model=model, error=error
+            )
+            _semiconductor_news_log(
+                f"⚠️ [SOXX NEWS GEMINI] KST={scheduled:%Y-%m-%d %H:%M} "
+                f"검색/판정 실패 | {error}"
+            )
+            return False
+
+        # The Telegram payload intentionally contains only one word.
+        sender = globals().get("send_telegram_message")
+        sent = False
+        if callable(sender):
+            try:
+                sent = bool(sender(label, apply_direction_light=False))
+            except TypeError:
+                try:
+                    sent = bool(sender(label))
+                except Exception as exc:
+                    _semiconductor_news_log(
+                        f"⚠️ [SOXX NEWS GEMINI] Telegram 전송 오류 | {type(exc).__name__}"
+                    )
+            except Exception as exc:
+                _semiconductor_news_log(
+                    f"⚠️ [SOXX NEWS GEMINI] Telegram 전송 오류 | {type(exc).__name__}"
+                )
+        status = "SENT" if sent else "TELEGRAM_NOT_SENT"
+        self_log = (
+            f"🧠 [SOXX NEWS GEMINI] KST={scheduled:%Y-%m-%d %H:%M} "
+            f"RESULT={label} model={model} status={status} search=GOOGLE_SEARCH"
+        )
+        _semiconductor_news_log(self_log)
+        _semiconductor_news_save_run(
+            slot_key, result=label, status=status, model=model
+        )
+        return sent
+    finally:
+        _SEMICONDUCTOR_NEWS_RUN_LOCK.release()
+
+
+def semiconductor_news_gemini_thread():
+    """Ask Gemini to search semiconductor news at 10:00, 17:00, and 22:00 KST daily."""
+    schedule = ", ".join(f"{hour:02d}:00" for hour in SEMICONDUCTOR_NEWS_KST_HOURS)
+    _semiconductor_news_log(
+        f"🧠 [SOXX NEWS GEMINI] 스케줄 시작 | 매일 KST {schedule} "
+        "| Gemini Google Search 직접 검색 | Telegram 결과는 라벨 1단어만"
+    )
+    while True:
+        try:
+            now = _semiconductor_news_kst()
+            if (
+                now.hour in SEMICONDUCTOR_NEWS_KST_HOURS
+                and 0 <= now.minute < SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES
+            ):
+                scheduled = now.replace(minute=0, second=0, microsecond=0)
+                _semiconductor_news_run_slot(scheduled)
+            time.sleep(15.0)
+        except Exception as exc:
+            _semiconductor_news_log(
+                f"⚠️ [SOXX NEWS GEMINI] 스케줄러 예외 | {type(exc).__name__}: {str(exc)[:160]}"
+            )
+            time.sleep(30.0)
+
+
+def install_semiconductor_news_runtime(namespace):
+    """Install news-only Gemini functions into the shared server namespace."""
+    dependencies = {
+        "json": json, "os": os, "re": re, "sqlite3": sqlite3,
+        "threading": threading, "time": time, "urllib": urllib,
+        "datetime": datetime, "ZoneInfo": ZoneInfo,
+    }
+    constants = {
+        "SEMICONDUCTOR_NEWS_KST_HOURS": SEMICONDUCTOR_NEWS_KST_HOURS,
+        "SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES": SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES,
+        "SEMICONDUCTOR_NEWS_TIMEOUT_SEC": SEMICONDUCTOR_NEWS_TIMEOUT_SEC,
+        "_SEMICONDUCTOR_NEWS_RUN_LOCK": _SEMICONDUCTOR_NEWS_RUN_LOCK,
+    }
+    names = (
+        "_semiconductor_news_kst", "_semiconductor_news_database_path",
+        "_semiconductor_news_connect", "_semiconductor_news_claim_slot",
+        "_semiconductor_news_save_run", "_semiconductor_news_api_keys",
+        "_semiconductor_news_model", "_semiconductor_news_prompt",
+        "_semiconductor_news_extract_model_text", "_semiconductor_news_parse_label",
+        "_semiconductor_news_call_gemini", "_semiconductor_news_analyze",
+        "_semiconductor_news_log", "_semiconductor_news_run_slot",
+        "semiconductor_news_gemini_thread",
+    )
+    return {
+        **dependencies,
+        **constants,
+        **{name: bind_server_function(globals()[name], namespace) for name in names},
+    }
