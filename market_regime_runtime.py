@@ -3342,6 +3342,9 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         try:
             if bool(send_telegram_message(message, apply_direction_light=False)):
                 telegram_sent_modes.add(mode)
+                log_to_file(
+                    f"✅ [{mode}] 재시작 방향 Telegram 전달 확인 | channel=TELEGRAM | display_only=TRUE"
+                )
             else:
                 log_event_keepalive(
                     f"STARTUP_DIRECTION_TELEGRAM_FILTERED_{mode}",
@@ -3360,6 +3363,15 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                 sheet_pending_modes.discard(mode)
                 if success:
                     sheet_sent_modes.add(mode)
+                    log_to_file(
+                        f"✅ [{mode}] 재시작 방향 워크시트 기록 완료 | channel=TRADING | display_only=TRUE"
+                    )
+                else:
+                    log_event_keepalive(
+                        f"STARTUP_DIRECTION_SHEET_WRITE_FAILED_{mode}",
+                        f"⚠️ [{mode}] 재시작 방향 워크시트 기록 실패 | channel=TRADING | 다음 평가에서 재시도",
+                        interval_sec=30,
+                    )
                 LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_PENDING"] = sheet_pending_modes
                 LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_SENT"] = sheet_sent_modes
 
@@ -3370,7 +3382,11 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
                     trend_direction=direction,
                     on_complete=_startup_sheet_write_completed,
                 )
-                if not queued:
+                if queued:
+                    log_to_file(
+                        f"📤 [{mode}] 재시작 방향 워크시트 기록 큐 등록 | channel=TRADING"
+                    )
+                else:
                     sheet_pending_modes.discard(mode)
                     log_event_keepalive(
                         f"STARTUP_DIRECTION_SHEET_QUEUE_REJECTED_{mode}",
@@ -3390,6 +3406,13 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     LIVE_CONFIG["_STARTUP_DIRECTION_TELEGRAM_SENT"] = telegram_sent_modes
     LIVE_CONFIG["_STARTUP_DIRECTION_SHEET_SENT"] = sheet_sent_modes
     if mode not in telegram_sent_modes or mode not in sheet_sent_modes:
+        telegram_status = "SENT" if mode in telegram_sent_modes else "RETRY"
+        sheet_status = "SENT" if mode in sheet_sent_modes else "PENDING"
+        log_event_keepalive(
+            f"STARTUP_DIRECTION_DELIVERY_PENDING_{mode}",
+            f"ℹ️ [{mode}] 재시작 방향 채널별 전달 상태 | TELEGRAM={telegram_status} | TRADING={sheet_status}",
+            interval_sec=30,
+        )
         LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
         return False
     wait_sent.add(mode)
