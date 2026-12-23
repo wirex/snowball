@@ -6,7 +6,8 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.23.08
-# 12.23.08: Export the USA direction-change KST window helper into the rebound Market Regime runtime namespace.\n# 12.23.07: Export the KIS daytime WebSocket worker and active-session guard into the shared server runtime before starting the 10:00 KST quote thread.
+# 12.23.08: Export the USA direction-change KST window helper into the rebound Market Regime runtime namespace.
+# 12.23.07: Export the KIS daytime WebSocket worker and active-session guard into the shared server runtime before starting the 10:00 KST quote thread.
 # 12.23.06: Open KIS USA DAY at 10:00 KST on weekdays in standard time, align the 24-hour direction-change cycle, and fail closed on unverified early-handoff SOXL/SOXS quotes.
 # 12.23.05: Exempt restart notices from USA GAP/trade-only filters; show selected market on SYSTEM sheet row and audit channels independently.
 # 12.23.04: Add read-only SOXL 15m/30m trend context observer; file-log only, no trade or order impact.
