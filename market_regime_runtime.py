@@ -1548,12 +1548,17 @@ def _market_regime_status_message(
             f"| 최근변화={etf_delta_text} "
             f"| 변화추세={strategy_diagnostics.get('etf_reference_change_direction', 'WAIT')} "
             f"| 참고방향={strategy_diagnostics.get('etf_reference_direction', 'WAIT')} "
-            f"| EMA 공식방향에는 영향 없음"
+            f"| 일반 방향은 EMA 후보와 ETF 방향이 일치해야 확정"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
+        rapid_override_active = bool(strategy_diagnostics.get("soxx_rapid_override"))
         rapid_line = (
-            f"• 급등락: {rapid.get('direction')} | {rapid.get('reason') or '급등락 기준 미도달'}"
-            if rapid else "• 급등락: 자료 대기"
+            f"🚨 [SOXX RAPID OVERRIDE] {rapid.get('direction') or direction} "
+            f"| {rapid.get('reason') or strategy_diagnostics.get('reason') or 'SOXX 급변'} "
+            "| EMA 우회=TRUE | ETF 합의 우회=TRUE"
+            if rapid_override_active else
+            f"• SOXX 급변 감시: {rapid.get('direction') or 'WAIT'} "
+            f"| {rapid.get('reason') or '±1.00%/1m, ±1.25%/2m, ±1.50%/3m 미도달'}"
         )
         if mode == "KOR" and trade_cycle_event:
             if trade_cycle_kind == "RAPID_EXTRA":
@@ -1580,23 +1585,35 @@ def _market_regime_status_message(
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
             (
-                f"• 공식 메인 엔진: 완료 3분봉 EMA12/EMA26 | 선택={selected} | 공식방향={trend_direction}"
+                (
+                    f"🚨 공식 우선 엔진: SOXX 급변 감지 | 선택={selected} "
+                    f"| 공식방향={direction} | EMA 우회=TRUE"
+                    if rapid_override_active else
+                    f"• 공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 "
+                    f"| 선택={selected} | EMA 후보={trend_direction} | 공식방향={direction}"
+                )
                 if mode == "USA"
                 else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
             ),
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
             *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
             *([
-                "• 공식 방향 기준: SOXL 완료 3분봉 EMA12/EMA26과 EMA26 기울기·종가 정렬이 최종 방향을 결정합니다.",
-                "• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.",
-                "• EMA 완료봉 데이터가 부족하거나 지연되면 DATA_WAIT이며, 유효한 EMA가 중립이면 WAIT입니다.",
-                "• ETF 유니버스 점수·합의도·QQQ/SOXX 정합성은 참고 진단만 제공하며 EMA 공식 방향을 차단하거나 변경하지 않습니다."
+                *([
+                    "• 최우선 예외: SOXX 완료 1분봉 급등·급락 기준 초과 시 EMA와 ETF 합의 확인을 즉시 우회합니다.",
+                    "• 급변 기준: 1분 ±1.00%, 2분 ±1.25%, 3분 ±1.50%; SOXX 신호가 SOXL/SOXS 방향을 직접 결정합니다.",
+                    "• 급변 신호도 AUTO·세션·잔고·미체결·주문·손실·위험관리 검사는 우회하지 않습니다."
+                ] if rapid_override_active else [
+                    "• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.",
+                    "• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.",
+                    "• EMA 또는 ETF 확인 데이터가 부족·지연되면 DATA_WAIT이며, 방향이 불일치하면 WAIT입니다.",
+                    "• SOXX의 급변 기준 초과 시에는 EMA·ETF 합의 확인을 기다리지 않는 최우선 예외가 적용됩니다."
+                ])
             ] if mode == "USA" else [
                 f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
             ]),
             event_line,
-            *([f"• 세부 검출: {pattern_line}", rapid_line] if mode == "KOR" else []),
+            *([f"• 세부 검출: {pattern_line}", rapid_line] if mode == "KOR" else [rapid_line]),
             *([] if mode == "USA" else [
                 "• 15분 단기 추세는 참고 전용이며 공식 방향을 단독 변경하지 않습니다."
             ]),
