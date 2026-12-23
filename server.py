@@ -5,8 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.09
-# 12.23.09: Require a completed 5m close outside the prior 10-bar SOXL box after EMA and ETF confirmation; retain 1m20 as observation only.
+# Version: 12.23.10
+# 12.23.10: Use available completed 5m bars for partial EMA12/EMA26 warmup and shrink the primary box to the available prior candles.\n# 12.23.09: Require a completed 5m close outside the prior 10-bar SOXL box after EMA and ETF confirmation; retain 1m20 as observation only.
 # 12.23.08: Export the USA direction-change KST window helper into the rebound Market Regime runtime namespace.
 # 12.23.07: Export the KIS daytime WebSocket worker and active-session guard into the shared server runtime before starting the 10:00 KST quote thread.
 # 12.23.06: Open KIS USA DAY at 10:00 KST on weekdays in standard time, align the 24-hour direction-change cycle, and fail closed on unverified early-handoff SOXL/SOXS quotes.
