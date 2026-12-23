@@ -1705,13 +1705,15 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         LIVE_CONFIG["_EXECUTE_ORDER_LOCK_HELD"] = True
         # ★ Lock 획득 후 장마감 상태 재검사
         # 장마감 강제청산 주문(is_market_close=True)은 예외.
+        _market_close_state = (LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(mode) or {}
+        _market_close_active = bool(_market_close_state.get("active"))
         if (
-            bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False))
+            _market_close_active
             and not is_manual
             and not is_market_close
         ):
             log_to_file(
-                f"🛑 [EXECUTE] 락 획득 후 장마감 청산 중 자동 주문 차단: {ticker} {side}"
+                f"🛑 [EXECUTE] 락 획득 후 {mode} 장마감 청산 중 자동 주문 차단: {ticker} {side}"
             )
             return False
 
