@@ -3730,7 +3730,9 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         )
     elif change_direction == "WAIT":
         reason = (
-            f"ETF 최신 5분 변화 방향 확인 대기({len(recent_deltas)}개 변화 저장, 최신 1개 필요)"
+            "ETF 최신 완료 5분 점수 변화 방향 확인 대기"
+            if not recent_deltas else
+            f"최신 ETF 점수 변화({recent_deltas[-1]:+.2f})와 점수 방향 불일치"
         )
     elif score_direction != change_direction:
         reason = (
