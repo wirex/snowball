@@ -89,6 +89,17 @@ def handle_telegram_command(text, chat_id):
         log_to_file(f"⚠️ [TELEGRAM] 제거된 AUTO 별칭 거부: {cmd}")
         return
 
+    if cmd == "/ai":
+        if len(parts) != 1:
+            send_telegram_message("사용법: /ai")
+            return
+        manual_runner = globals().get("_semiconductor_news_run_manual")
+        if not callable(manual_runner):
+            log_to_file("⚠️ [SOXX AI MANUAL] Gemini SOXX 상태 분석기가 설치되지 않았습니다.")
+            return
+        manual_runner()
+        return
+
     try:
         sync_sheet_settings()
         log_to_file("🔄 [TELEGRAM] 메시지 수신에 따른 구글 시트 자동 동기화 완료")
