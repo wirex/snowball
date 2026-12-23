@@ -16,7 +16,7 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
     def test_version_and_single_strategy_authority(self):
         version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.23.21")
+        self.assertEqual(version, "12.23.22")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
         self.assertIn(f'VERSION = "{version}"', self.regime)
@@ -30,6 +30,8 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         self.assertIn('STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"', strategy_module)
         self.assertIn("TREND_TIMEFRAME_MINUTES = 3", strategy_module)
         self.assertIn('"ema_can_block_official_direction": True', strategy_module)
+        self.assertIn('"etf_can_block_official_direction": True', strategy_module)
+        self.assertIn('"etf_confirmation_filter_enabled": True', strategy_module)
         self.assertNotIn("PIVOT_BREAKOUT_V2", strategy_module)
         self.assertNotIn("_confirmed_pivots", strategy_module)
         self.assertNotIn("_micro_structure_signal", strategy_module)

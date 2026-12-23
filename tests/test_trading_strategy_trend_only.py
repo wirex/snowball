@@ -68,17 +68,17 @@ def evaluate(closes, *, state=None, one_minute_bars=None, etf=None, now_offset=6
 
 class TrendOnlyStrategyTests(unittest.TestCase):
     def test_release_version_and_primary_engine_identity(self):
-        self.assertEqual(VERSION, "12.23.21")
+        self.assertEqual(VERSION, "12.23.22")
         self.assertEqual(STRATEGY_ID, "USA_EMA12_EMA26_3M_PRIMARY_V1")
         self.assertEqual(TREND_TIMEFRAME_MINUTES, 3)
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)
         self.assertEqual(TREND_SLOW_EMA_PERIOD, 26)
 
-    def test_rising_completed_ema_drives_bullish_even_when_etf_reference_is_bearish(self):
+    def test_rising_ema_is_confirmed_by_bullish_etf_direction(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
         result = evaluate(
             closes,
-            etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
+            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
         )
         diagnostics = result["diagnostics"]
         self.assertEqual(result["status"], "READY")
@@ -90,33 +90,65 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(diagnostics["ema_is_primary_engine"])
         self.assertFalse(diagnostics["ema_is_supplementary_only"])
         self.assertEqual(diagnostics["ema_role"], "PRIMARY_DIRECTION_ENGINE")
-        self.assertEqual(diagnostics["etf_reference_direction"], "BEARISH")
-        self.assertFalse(diagnostics["etf_can_block_official_direction"])
+        self.assertEqual(diagnostics["etf_reference_direction"], "BULLISH")
+        self.assertTrue(diagnostics["etf_can_block_official_direction"])
+        self.assertTrue(diagnostics["etf_confirmation_filter_enabled"])
+        self.assertTrue(diagnostics["ema_etf_direction_agreement"])
         self.assertGreater(diagnostics["trend_ema_spread_pct"], 0.03)
         self.assertGreater(diagnostics["trend_slow_ema_slope_pct"], 0.02)
 
-    def test_falling_completed_ema_drives_bearish_even_when_etf_reference_is_bullish(self):
+    def test_falling_ema_is_confirmed_by_bearish_etf_direction(self):
         closes = [130.0 - index * 0.18 for index in range(60)]
         result = evaluate(
             closes,
-            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
+            etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
         )
         self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["signal_event"])
         self.assertTrue(result["entry_allowed"])
         self.assertEqual(result["diagnostics"]["trend_direction"], "BEARISH")
-        self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BEARISH")
 
-    def test_etf_wait_or_low_score_does_not_block_bullish_ema(self):
+    def test_etf_wait_or_low_score_keeps_bullish_ema_at_wait(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
         result = evaluate(
             closes,
             etf=etf_reference("WAIT", score=0.0, confidence=0.0),
         )
-        self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["direction"], "BULLISH")
-        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(result["status"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["ema_candidate_direction"], "BULLISH")
         self.assertEqual(result["diagnostics"]["etf_reference_direction"], "WAIT")
+        self.assertFalse(result["diagnostics"]["ema_etf_direction_agreement"])
+
+    def test_opposite_etf_direction_blocks_bullish_ema(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        result = evaluate(closes, etf=etf_reference("BEARISH", score=-30.0, confidence=95.0))
+        self.assertEqual(result["status"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["signal_event"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["ema_candidate_direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["etf_confirmation_direction"], "BEARISH")
+
+    def test_opposite_etf_direction_blocks_bearish_ema(self):
+        closes = [130.0 - index * 0.18 for index in range(60)]
+        result = evaluate(closes, etf=etf_reference("BULLISH", score=30.0, confidence=95.0))
+        self.assertEqual(result["status"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["signal_event"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["ema_candidate_direction"], "BEARISH")
+        self.assertEqual(result["diagnostics"]["etf_confirmation_direction"], "BULLISH")
+
+    def test_missing_etf_confirmation_data_holds_ema_direction_at_data_wait(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        result = evaluate(closes, etf=etf_reference("BULLISH", status="DATA_WAIT", score=30.0, confidence=95.0))
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["signal_event"])
+        self.assertFalse(result["entry_allowed"])
 
     def test_missing_or_stale_ema_data_is_data_wait_even_when_etf_is_bullish(self):
         rows = make_1m_bars([100.0 + index * 0.18 for index in range(60)])
@@ -142,7 +174,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
             closes,
             etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
         )
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "WAIT")
         self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["signal_event"])
         self.assertFalse(result["entry_allowed"])
@@ -155,7 +187,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
                 "last_accepted_direction": "BEARISH",
                 "last_signal_pattern": "USA_ETF_UNIVERSE_PRIMARY_V1",
             },
-            etf=etf_reference("BEARISH"),
+            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
         )
         self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["signal_event"])
@@ -170,7 +202,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
                 "last_accepted_direction": "BULLISH",
                 "last_signal_pattern": STRATEGY_ID,
             },
-            etf=etf_reference("BEARISH"),
+            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
         )
         self.assertEqual(result["direction"], "BULLISH")
         self.assertFalse(result["signal_event"])
