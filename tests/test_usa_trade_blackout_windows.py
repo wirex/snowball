@@ -58,9 +58,11 @@ class TradeAllowedWindowTests(unittest.TestCase):
                 self.assertTrue(is_trade_time_allowed("USA", self.kst(3, hour, minute), side="SELL"))
             self.assertIsNone(get_market_close_window("USA", self.kst(3, hour, minute)))
 
-    def test_usa_daytime_session_starts_at_10_kst(self):
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 9, 59), side="BUY"))
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 9, 59), side="SELL"))
+    def test_usa_daytime_session_starts_at_10_kst_after_supported_after_session(self):
+        # 09:59 KST is still NY 19:59 / AFTER in standard time and stays tradable.
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 9, 59), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 9, 59), side="SELL"))
+        # At 10:00 KST the KIS DAY route takes over; both sides remain available.
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 10, 0), side="BUY"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 10, 0), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 10, 59), side="BUY"))
