@@ -297,16 +297,19 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         for source in (plugin_source, trading_strategy_source, telegram_source):
             self.assertIn(f'VERSION = "{version}"', source)
 
-        # Official direction is the single strategy plug-in, not the retired
-        # score/consensus/rapid/Vertex/STR/ABCD engines.
+        # Normal direction is the single strategy plug-in; SOXX rapid shock
+        # is the explicitly permitted highest-priority bypass of EMA/ETF confirmation.
         self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", runtime_source)
         self.assertIn("evaluated = evaluate_common_pattern(", runtime_source)
         self.assertNotIn("DECISION_ENGINE.evaluate_minute(", runtime_source)
         self.assertIn('common_bar_reader(\n                "069500"', runtime_source)
         self.assertIn('bar_reader(\n                "SOXL"', runtime_source)
+        self.assertIn('bar_reader(\n                "SOXX"', runtime_source)
+        self.assertIn("evaluate_usa_rapid_move(", runtime_source)
+        self.assertIn('symbol="SOXX"', runtime_source)
         self.assertIn('STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"', trading_strategy_source)
         self.assertIn("TREND_TIMEFRAME_MINUTES = 3", trading_strategy_source)
-        self.assertIn('"ema_can_block_official_direction": True', trading_strategy_source)
+        self.assertIn('"ema_can_block_official_direction": not soxx_rapid_override', trading_strategy_source)
         self.assertIn("TREND_FAST_EMA_PERIOD = 12", trading_strategy_source)
         self.assertIn("TREND_SLOW_EMA_PERIOD = 26", trading_strategy_source)
         self.assertNotIn("PIVOT_BREAKOUT_V2", trading_strategy_source)
