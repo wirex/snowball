@@ -1,4 +1,4 @@
-"""Unit tests for the USA 5m/10-bar box breakout entry gate."""
+"""Unit tests for the USA box observer and EMA/ETF official signal path."""
 import unittest
 
 from trading_strategy import (
@@ -135,7 +135,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["state"], "DATA_WAIT")
         self.assertIn("공백", result["reason"])
 
-    def test_ema_and_etf_filters_must_pass_before_box_breakout_becomes_official(self):
+    def test_ema_and_etf_filters_determine_official_direction_independent_of_box(self):
         bars, now_ts = _rising_ema_bars(100.40)
         result = evaluate_strategy(
             "USA",
@@ -149,7 +149,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         )
         self.assertEqual(result["direction"], "BULLISH")
         self.assertTrue(result["entry_allowed"])
-        self.assertIn("상단 종가 돌파", result["reason"])
+        self.assertIn("박스 엔진 제외·관찰 전용", result["reason"])
         self.assertEqual(result["diagnostics"]["box_primary"]["lookback_bars"], 10)
 
         opposite_etf = _bullish_etf_confirmation()
@@ -174,7 +174,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(rejected["direction"], "WAIT")
         self.assertFalse(rejected["entry_allowed"])
 
-    def test_inside_box_waits_even_when_ema_and_etf_pass(self):
+    def test_inside_box_does_not_block_ema_etf_signal(self):
         bars, now_ts = _rising_ema_bars(100.06)
         result = evaluate_strategy(
             "USA",
@@ -189,8 +189,10 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["trend_ema_direction"], "BULLISH")
         self.assertEqual(result["diagnostics"]["ema_etf_filter_direction"], "BULLISH")
         self.assertEqual(result["diagnostics"]["box_primary"]["state"], "IN_BOX")
-        self.assertEqual(result["direction"], "WAIT")
-        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertTrue(result["diagnostics"]["box_primary_is_observation_only"])
+        self.assertFalse(result["diagnostics"]["box_primary_signal_gate_enabled"])
 
     def test_one_minute_20_box_is_observation_only(self):
         bars, now_ts = _rising_ema_bars(100.06)
@@ -207,8 +209,27 @@ class USABOXBreakoutTests(unittest.TestCase):
         )
         self.assertEqual(result["diagnostics"]["box_shadow_1m20"]["direction"], "BULLISH")
         self.assertTrue(result["diagnostics"]["box_shadow_is_observation_only"])
-        self.assertEqual(result["direction"], "WAIT")
-        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+
+    def test_box_data_gap_is_observation_only_and_does_not_block_signal(self):
+        bars, now_ts = _short_rising_ema_bars(23)
+        for index in range(14, len(bars)):
+            bars[index]["timestamp"] += 1200.0
+        now_ts += 1200.0
+        result = evaluate_strategy(
+            "USA", [], bars,
+            {
+                "now_ts": now_ts,
+                "usa_etf_confirmation": _bullish_etf_confirmation(),
+                "state": {},
+            },
+        )
+        self.assertFalse(result["diagnostics"]["box_primary"]["ready"])
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["entry_allowed"])
+        self.assertFalse(result["diagnostics"]["box_primary_signal_gate_enabled"])
 
 
     def test_box_uses_available_completed_bars_when_less_than_requested(self):
@@ -318,7 +339,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["box_primary"]["requested_lookback_bars"], 10)
 
     def test_release_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.23.10")
+        self.assertEqual(VERSION, "12.23.11")
 
     def test_box_window_defaults_are_fixed_to_5m10_primary_and_1m20_shadow(self):
         self.assertEqual(BOX_PRIMARY_TIMEFRAME_MINUTES, 5)

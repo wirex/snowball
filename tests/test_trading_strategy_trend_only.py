@@ -156,7 +156,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertFalse(result["signal_event"])
         self.assertFalse(result["entry_allowed"])
 
-    def test_short_five_minute_history_uses_available_ema_and_box_bars(self):
+    def test_short_five_minute_history_uses_available_ema_bars(self):
         closes = [100.0 + index * 0.3 for index in range(20)]
         result = evaluate(closes)
 

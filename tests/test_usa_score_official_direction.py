@@ -23,10 +23,10 @@ class StrategyPluginAuthorityTests(unittest.TestCase):
     def test_runtime_release_and_single_direction_authority(self):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        self.assertEqual(VERSION, "12.23.10")
+        self.assertEqual(VERSION, "12.23.11")
         self.assertEqual(ENGINE_ID, "STRATEGY_PLUGIN_V1")
-        self.assertIn('VERSION = "12.23.10"', server)
-        self.assertIn("# Version: 12.23.10", server)
+        self.assertIn('VERSION = "12.23.11"', server)
+        self.assertIn("# Version: 12.23.11", server)
         self.assertIn("from strategy_plugin import", runtime)
         self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", runtime)
 

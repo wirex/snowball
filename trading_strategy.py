@@ -1,9 +1,9 @@
-"""Completed 5-minute EMA trend-only direction strategy for USA / SOXL."""
+"""Completed 5-minute EMA/ETF direction strategy; box calculations are observer-only."""
 from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.23.10"
+VERSION = "12.23.11"
 STRATEGY_ID = "EMA_TREND_12_26_ETF_CONFIRM_V1"
 
 # One deliberately slow, single-source trend model.
@@ -485,7 +485,7 @@ def _box_breakout_snapshot(
 
 
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Official USA direction requires EMA/ETF agreement plus a completed 5m box breakout."""
+    """Official USA direction uses completed 5m EMA/ETF confirmation; boxes are diagnostic-only."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
     state = dict(context.get("state") or {})
@@ -545,24 +545,12 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         max_bar_age_seconds=180.0,
     )
 
-    direction = "WAIT"
+    # Primary and shadow boxes are retained for diagnostics only.
+    # They must never block, confirm, reverse, or deduplicate an official signal.
+    direction = filter_direction
     reason = filter_reason
-    if filter_direction in {"BULLISH", "BEARISH"}:
-        if not primary_box["ready"]:
-            reason = (
-                f"{filter_reason} | 5분봉 박스 확인 대기 — "
-                f"{primary_box['reason']}"
-            )
-        elif primary_box["direction"] == filter_direction:
-            direction = filter_direction
-            reason = f"{filter_reason} | {primary_box['reason']} — 진입 방향 일치"
-        elif primary_box["direction"] in {"BULLISH", "BEARISH"}:
-            reason = (
-                f"{filter_reason} | 박스 이탈 방향({primary_box['direction']})과 "
-                f"EMA·ETF 필터({filter_direction}) 불일치 — WAIT"
-            )
-        else:
-            reason = f"{filter_reason} | {primary_box['reason']} — 돌파 확인 전 WAIT"
+    if direction in {"BULLISH", "BEARISH"}:
+        reason = f"{filter_reason} | 공식 방향 확정: EMA+ETF (5분 박스 엔진 제외·관찰 전용)"
 
     previous_direction = str(
         state.get("last_accepted_direction") or "WAIT"
@@ -578,17 +566,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         state["last_accepted_direction"] = direction
         state["last_signal_timestamp"] = float(bars[-1]["timestamp"])
         state["last_signal_pattern"] = STRATEGY_ID
-        state["last_box_timeframe"] = "5m"
-        state["last_box_lookback_bars"] = primary_box.get("lookback_bars", 0)
-        state["last_box_requested_lookback_bars"] = BOX_PRIMARY_LOOKBACK_BARS
-        state["last_box_high"] = primary_box.get("box_high")
-        state["last_box_low"] = primary_box.get("box_low")
 
-    status = (
-        "READY"
-        if snapshot["ready"] and primary_box["ready"]
-        else "DATA_WAIT"
-    )
+    status = "READY" if snapshot["ready"] else "DATA_WAIT"
     diagnostics = dict(snapshot.get("diagnostics") or {})
     diagnostics.update({
         "trend_ema_direction": ema_direction,
@@ -608,11 +587,12 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "trend_signal_event": event,
         "box_primary": primary_box,
         "box_shadow_1m20": shadow_box,
+        "box_primary_is_observation_only": True,
+        "box_primary_signal_gate_enabled": False,
         "box_shadow_is_observation_only": True,
     })
 
     latest_ts = float(bars[-1]["timestamp"]) if bars else 0.0
-    box_candidate_ts = int(primary_box.get("candidate_timestamp") or latest_ts)
     return {
         "status": status,
         "direction": direction,
@@ -624,9 +604,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "selected_pattern": STRATEGY_ID,
         "reason": reason,
         "source_key": (
-            f"USA:{STRATEGY_ID}:5m:{int(latest_ts)}:"
-            f"BOX{BOX_PRIMARY_TIMEFRAME_MINUTES}M{primary_box.get('lookback_bars', 0)}:"
-            f"{box_candidate_ts}:{direction}"
+            f"USA:{STRATEGY_ID}:5m:{int(latest_ts)}:{direction}"
             if latest_ts > 0 else ""
         ),
         "state": state,
