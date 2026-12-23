@@ -208,7 +208,7 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         self.assertNotIn("출처=", message)
         self.assertNotIn("KIS OpenAPI", message)
 
-    def test_snapshot_logger_is_throttled_per_market_to_five_minute_buckets(self):
+    def test_snapshot_logger_is_throttled_per_market_to_three_minute_buckets(self):
         logs = []
         namespace = self._namespace(logs)
         namespace["log_to_file"] = logs.append
@@ -217,8 +217,8 @@ class MarketRegimeEtfUniverseLogTests(unittest.TestCase):
         logger = installed["_market_regime_log_etf_universe_snapshot"]
         result = {"status": "DATA_WAIT", "direction": "WAIT"}
         first = datetime(2026, 12, 21, 12, 1, tzinfo=ZoneInfo("Asia/Seoul"))
-        same_bucket = datetime(2026, 12, 21, 12, 4, tzinfo=ZoneInfo("Asia/Seoul"))
-        next_bucket = datetime(2026, 12, 21, 12, 5, tzinfo=ZoneInfo("Asia/Seoul"))
+        same_bucket = datetime(2026, 12, 21, 12, 2, tzinfo=ZoneInfo("Asia/Seoul"))
+        next_bucket = datetime(2026, 12, 21, 12, 3, tzinfo=ZoneInfo("Asia/Seoul"))
         self.assertTrue(logger("USA", result, first))
         self.assertFalse(logger("USA", result, same_bucket))
         self.assertTrue(logger("USA", result, next_bucket))

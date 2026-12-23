@@ -174,7 +174,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             {
                 "status": "READY",
                 "direction": "WAIT",
-                "selected_pattern": "EMA_TREND_12_26_ETF_CONFIRM_V1",
+                "selected_pattern": "USA_ETF_UNIVERSE_PRIMARY_V1",
                 "diagnostics": {"trend_direction": "WAIT"},
             },
             [
@@ -222,7 +222,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 "symbol": "SOXL",
                 "current_price": 42.74,
                 "trend_bias": "BEARISH",
-                "selected_pattern": "EMA_TREND_12_26_ETF_CONFIRM_V1",
+                "selected_pattern": "USA_ETF_UNIVERSE_PRIMARY_V1",
                 "candidate_direction": "WAIT",
                 "coordinator_status": "WAIT_FOR_CONFIRMATION",
                 "patterns": [],
@@ -232,29 +232,29 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                     "trend_slow_ema": 42.80,
                     "trend_ema_spread_pct": -0.23,
                     "trend_slow_ema_slope_pct": -0.08,
-                    "trend_confirmation_bars": 2,
-                    "completed_5m_bars": 40,
+                    "trend_confirmation_bars": 1,
+                    "completed_3m_bars": 40,
                     "etf_score": 12.50,
                     "etf_score_delta": 0.0,
                     "etf_score_direction": "BULLISH",
                     "etf_change_direction": "FLAT",
-                    "etf_confirmation_direction": "EMA_ONLY",
-                    "etf_confirmation_reason": "ETF 직전 대비 0.00점 보합 — ETF 필터 생략, EMA 방향 단독 적용",
+                    "etf_confirmation_direction": "BULLISH",
+                    "etf_confirmation_reason": "ETF 유니버스 공식 방향=BULLISH",
                 },
             },
         }
         message = builder("USA", result, now_kst=self.now)
-        self.assertIn("최신 완료 5분봉 종가=42.74", message)
-        self.assertIn("공식 전략: EMA_TREND_12_26_ETF_CONFIRM_V1 | 5분 추세=WAIT", message)
+        self.assertIn("최신 완료 3분봉 종가=42.74", message)
+        self.assertIn("공식 메인 엔진: USA ETF UNIVERSE | 선택=USA_ETF_UNIVERSE_PRIMARY_V1 | 3분 EMA 보조=WAIT", message)
         self.assertIn("EMA12=42.7000", message)
         self.assertIn("EMA26=42.8000", message)
         self.assertIn("EMA26 기울기=-0.08%", message)
         self.assertIn("변화추세=FLAT", message)
-        self.assertIn("최종확인=EMA_ONLY", message)
-        self.assertIn("• 공식 방향 기준: 완료 5분봉 EMA12/26이 기본 방향을 결정합니다.", message)
-        self.assertIn("• ETF 확인 조건: ETF 점수 방향이 EMA 방향과 일치하고, 최신 완료 5분 점수 변화 1개가 같은 방향일 때 통과합니다. QQQ·SOXX 핵심 방향 일치도 필수입니다.", message)
-        self.assertIn("• ETF 보합 예외: 유효한 ETF 점수의 직전 대비 변화가 0.00점이면 ETF 확인 필터를 생략하고 EMA12/26 방향만 적용합니다.", message)
-        self.assertIn("• ETF 데이터 예외: ETF 점수가 미완성·누락·지연된 경우에는 ETF 필터를 우회하지 않고 WAIT 합니다.", message)
+        self.assertIn("공식방향=BULLISH", message)
+        self.assertIn("• 공식 방향 기준: USA ETF UNIVERSE 가중 점수와 방향 합의도가 최종 방향을 결정합니다.", message)
+        self.assertIn("• 핵심 조건: QQQ·SOXX 최신 입력 정상 및 방향 일치 + 점수 ±10 이상 + 방향 합의도 60% 이상.", message)
+        self.assertIn("• 3분봉 EMA12/26은 추세 보조 진단입니다. ETF 방향과 반대이거나 EMA 데이터가 부족해도 ETF 공식 방향을 차단·변경하지 않습니다.", message)
+        self.assertIn("• ETF 점수 변화는 3분 단위 진단 정보이며, 변화 표본 부족·보합·반대 변화만으로 공식 신호를 지연시키지 않습니다. 핵심 ETF 입력 이상 시에는 WAIT 합니다.", message)
         self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
         self.assertNotIn("완료 5분봉 가격 대기", message)
         self.assertNotIn("NO_STRATEGY_REGISTERED", message)
@@ -354,7 +354,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("STRATEGY_PLUGIN_V1", self.messages[0])
+        self.assertIn("USA_ETF_UNIVERSE_PRIMARY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -371,7 +371,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertIn("공식 방향 재계산 대기", self.messages[0])
-        self.assertIn("STRATEGY_PLUGIN_V1", self.messages[0])
+        self.assertIn("USA_ETF_UNIVERSE_PRIMARY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -384,7 +384,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("STRATEGY_PLUGIN_V1", self.messages[0])
+        self.assertIn("USA_ETF_UNIVERSE_PRIMARY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn("현재 방향: BULLISH", self.messages[0])
         self.assertNotIn("STR legacy result", self.messages[0])
@@ -392,7 +392,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
 
 
 
-    def test_flat_etf_delta_returns_ema_only_bypass(self):
+    def test_flat_etf_delta_does_not_create_ema_only_bypass(self):
         confirmation_snapshot = self.installed[
             "_market_regime_usa_etf_confirmation_snapshot"
         ]
@@ -408,14 +408,14 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "factor_weights": weights,
         }}
         confirmation_snapshot(result, "202612230700")
-        flat = confirmation_snapshot(result, "202612230705")
+        flat = confirmation_snapshot(result, "202612230703")
 
         self.assertEqual(flat["delta"], 0.0)
         self.assertEqual(flat["change_direction"], "FLAT")
-        self.assertEqual(flat["direction"], "EMA_ONLY")
-        self.assertTrue(flat["bypass"])
+        self.assertEqual(flat["direction"], "WAIT")
+        self.assertFalse(flat["bypass"])
 
-    def test_usa_etf_confirmation_uses_latest_single_score_delta(self):
+    def test_usa_etf_direction_is_ready_without_waiting_for_score_delta(self):
         confirmation_snapshot = self.installed[
             "_market_regime_usa_etf_confirmation_snapshot"
         ]
@@ -436,24 +436,24 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         first = confirmation_snapshot(make_result(15.0), "202612230800")
         self.assertEqual(first["score_direction"], "BULLISH")
         self.assertEqual(first["change_direction"], "WAIT")
-        self.assertEqual(first["direction"], "WAIT")
+        self.assertEqual(first["direction"], "BULLISH")
 
-        second = confirmation_snapshot(make_result(16.0), "202612230805")
+        second = confirmation_snapshot(make_result(16.0), "202612230803")
         self.assertEqual(second["recent_deltas"], [1.0])
         self.assertEqual(second["change_direction"], "BULLISH")
         self.assertEqual(second["direction"], "BULLISH")
 
-        third = confirmation_snapshot(make_result(17.0), "202612230810")
+        third = confirmation_snapshot(make_result(17.0), "202612230806")
         self.assertEqual(third["recent_deltas"], [1.0, 1.0])
         self.assertEqual(third["change_direction"], "BULLISH")
         self.assertEqual(third["direction"], "BULLISH")
 
-        fourth = confirmation_snapshot(make_result(16.5), "202612230815")
+        fourth = confirmation_snapshot(make_result(16.5), "202612230809")
         self.assertEqual(fourth["recent_deltas"], [1.0, 1.0, -0.5])
         self.assertEqual(fourth["change_direction"], "BEARISH")
-        self.assertEqual(fourth["direction"], "WAIT")
+        self.assertEqual(fourth["direction"], "BULLISH")
 
-    def test_usa_etf_reference_weighted_score_delta_and_five_minute_persistence(self):
+    def test_usa_etf_reference_weighted_score_delta_and_three_minute_persistence(self):
         scores = {
             "SOXX": -58.6, "VIXY": 0.9, "QQQ": -17.1,
             "USO": -61.1, "IEF": -0.0, "UUP": 0.8,
@@ -485,26 +485,26 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "component_scores": {**scores, "SOXX": -48.6},
             "factor_weights": weights,
         }}
-        rising = trend_line(rising_result, "202612222125")
+        rising = trend_line(rising_result, "202612222123")
         self.assertIn("+4.00점 🟢 상승", rising)
         self.assertEqual(
             self.state["usa_etf_universe_weighted_score"]["previous_score"], -29.65
         )
 
-        # Replaying a sample in the same five-minute bucket keeps its original
+        # Replaying a sample in the same three-minute bucket keeps its original
         # comparison rather than comparing the repeated sample with itself.
         repeated = trend_line(
             {"usa_etf_reference_details": {
                 "component_scores": {**scores, "SOXX": -10.0},
                 "factor_weights": weights,
             }},
-            "202612222125",
+            "202612222123",
         )
         self.assertEqual(repeated, rising)
 
-        falling = trend_line(result, "202612222130")
+        falling = trend_line(result, "202612222126")
         self.assertIn("-4.00점 🔴 하락", falling)
-        flat = trend_line(result, "202612222135")
+        flat = trend_line(result, "202612222129")
         self.assertIn("+0.00점 🟡 보합", flat)
 
         prior_record = dict(self.state["usa_etf_universe_weighted_score"])
@@ -512,7 +512,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "component_scores": {key: None for key in scores},
             "factor_weights": weights,
         }}
-        waiting = trend_line(invalid, "202612222140")
+        waiting = trend_line(invalid, "202612222132")
         self.assertIn("점수 계산 대기", waiting)
         self.assertEqual(self.state["usa_etf_universe_weighted_score"], prior_record)
 

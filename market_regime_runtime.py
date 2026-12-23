@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.13"
+VERSION = "12.23.14"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1502,7 +1502,7 @@ def _market_regime_status_message(
         else:
             target = "SOXL BUY" if direction == "BULLISH" else "SOXS BUY"
         price = _safe_float(common.get("current_price"), None)
-        price_interval = "5분봉" if mode == "USA" else "1분봉"
+        price_interval = "3분봉" if mode == "USA" else "1분봉"
         price_line = (
             f"• 기준 종목: {common.get('symbol')} | 최신 완료 {price_interval} 종가={price:,.2f}"
             if price is not None
@@ -1530,24 +1530,24 @@ def _market_regime_status_message(
             strategy_diagnostics.get("trend_direction") or "WAIT"
         )
         trend_diagnostic_line = (
-            "• 공식 추세 진단: 완료 5분봉 EMA12/EMA26 "
+            "• EMA 보조 진단: 완료 3분봉 EMA12/EMA26 "
             f"| 방향={trend_direction} "
             f"| EMA12={fast_ema_text} | EMA26={slow_ema_text} "
             f"| 간격={ema_spread_text} | EMA26 기울기={slow_slope_text} "
             f"| 연속 확인={strategy_diagnostics.get('trend_confirmation_bars', 0)}봉 "
-            f"| 데이터={strategy_diagnostics.get('completed_5m_bars', 0)}봉"
+            f"| 데이터={strategy_diagnostics.get('completed_3m_bars', 0)}봉 | 공식 ETF 방향을 차단하지 않음"
         )
         etf_score = _safe_float(strategy_diagnostics.get("etf_score"), None)
         etf_delta = _safe_float(strategy_diagnostics.get("etf_score_delta"), None)
         etf_score_text = f"{etf_score:+.2f}점" if etf_score is not None else "N/A"
         etf_delta_text = f"{etf_delta:+.2f}점" if etf_delta is not None else "N/A"
         etf_diagnostic_line = (
-            "• ETF 6종 확인 필터: "
+            "• 공식 메인 엔진: USA ETF UNIVERSE "
             f"점수={etf_score_text} "
             f"| 점수방향={strategy_diagnostics.get('etf_score_direction', 'WAIT')} "
             f"| 최근변화={etf_delta_text} "
             f"| 변화추세={strategy_diagnostics.get('etf_change_direction', 'WAIT')} "
-            f"| 최종확인={strategy_diagnostics.get('etf_confirmation_direction', 'WAIT')} "
+            f"| 공식방향={strategy_diagnostics.get('etf_confirmation_direction', 'WAIT')} "
             f"| 근거={strategy_diagnostics.get('etf_confirmation_reason', '자료 대기')}"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
@@ -1580,17 +1580,17 @@ def _market_regime_status_message(
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
             (
-                f"• 공식 전략: {selected} | 5분 추세={trend_direction}"
+                f"• 공식 메인 엔진: USA ETF UNIVERSE | 선택={selected} | 3분 EMA 보조={trend_direction}"
                 if mode == "USA"
                 else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
             ),
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
             *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
             *([
-                "• 공식 방향 기준: 완료 5분봉 EMA12/26이 기본 방향을 결정합니다.",
-                "• ETF 확인 조건: ETF 점수 방향이 EMA 방향과 일치하고, 최신 완료 5분 점수 변화 1개가 같은 방향일 때 통과합니다. QQQ·SOXX 핵심 방향 일치도 필수입니다.",
-                "• ETF 보합 예외: 유효한 ETF 점수의 직전 대비 변화가 0.00점이면 ETF 확인 필터를 생략하고 EMA12/26 방향만 적용합니다.",
-                "• ETF 데이터 예외: ETF 점수가 미완성·누락·지연된 경우에는 ETF 필터를 우회하지 않고 WAIT 합니다."
+                "• 공식 방향 기준: USA ETF UNIVERSE 가중 점수와 방향 합의도가 최종 방향을 결정합니다.",
+                "• 핵심 조건: QQQ·SOXX 최신 입력 정상 및 방향 일치 + 점수 ±10 이상 + 방향 합의도 60% 이상.",
+                "• 3분봉 EMA12/26은 추세 보조 진단입니다. ETF 방향과 반대이거나 EMA 데이터가 부족해도 ETF 공식 방향을 차단·변경하지 않습니다.",
+                "• ETF 점수 변화는 3분 단위 진단 정보이며, 변화 표본 부족·보합·반대 변화만으로 공식 신호를 지연시키지 않습니다. 핵심 ETF 입력 이상 시에는 WAIT 합니다."
             ] if mode == "USA" else [
                 f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
@@ -3295,14 +3295,16 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         "REGULAR" if now_kst.weekday() < 5 and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30) else "CLOSED"
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
-    saved_source_display = COMMON_PATTERN_ENGINE_ID
+    saved_source_display = (
+        "USA_ETF_UNIVERSE_PRIMARY_V1" if mode == "USA" else COMMON_PATTERN_ENGINE_ID
+    )
     light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
     if mode == "USA":
         guidance = (
-            "• 공식 방향 엔진: STRATEGY_PLUGIN_V1 (trading_strategy.py)\n"
-            "• 전략 모듈의 완료봉 분석 결과만 공식 방향으로 사용합니다.\n"
-            "• 전략 모듈이 없거나 결과가 유효하지 않으면 WAIT이며 신규 자동진입은 없습니다.\n"
-            "• 방향 매핑: BULLISH=SOXL 매수, BEARISH=SOXS 매수\n"
+            "• 공식 방향 엔진: USA ETF UNIVERSE PRIMARY (가중 점수·합의도·QQQ/SOXX 정합성)\n"
+            "• SOXL 완료 3분봉 EMA12/26은 추세 보조 진단이며 공식 ETF 방향을 차단·변경하지 않습니다.\n"
+            "• 핵심 ETF 입력 이상 또는 점수 ±10/합의도 60% 미달 시 WAIT입니다.\n"
+            "• 방향 매핑: BULLISH=SOXL BUY, BEARISH=SOXS BUY\n"
         )
     else:
         guidance = (
@@ -3316,10 +3318,10 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     detail_lines = []
     if saved_at: detail_lines.append(f"• 마지막 확정/저장 시각: {saved_at}")
     if saved_score is not None:
-        saved_score_label = "직전 USA ETF 참고 점수" if mode == "USA" else "저장 점수"
+        saved_score_label = "직전 USA ETF 공식 점수" if mode == "USA" else "저장 점수"
         detail_lines.append(f"• {saved_score_label}: {saved_score:+.2f}/100")
     if saved_confidence is not None:
-        saved_confidence_label = "직전 USA ETF 참고 합의도" if mode == "USA" else "저장 신뢰도"
+        saved_confidence_label = "직전 USA ETF 방향 합의도" if mode == "USA" else "저장 신뢰도"
         detail_lines.append(f"• {saved_confidence_label}: {saved_confidence:.1f}%")
     if saved_source_key: detail_lines.append(f"• 저장 데이터 키: {saved_source_key}")
     message = (
@@ -3466,7 +3468,7 @@ def _market_regime_data_source_log_message(mode, result):
 
 
 def _market_regime_usa_etf_weighted_score(result):
-    """Return the displayed six-ETF weighted score; observer-only, never a trade signal."""
+    """Return the six-ETF weighted score used by the official USA direction engine."""
     result = result if isinstance(result, dict) else {}
     reference = result.get("usa_etf_reference_details")
     if not isinstance(reference, dict):
@@ -3506,10 +3508,10 @@ def _market_regime_usa_etf_weighted_score_line(current_score, previous_score=Non
     current = _safe_float(current_score, None)
     previous = _safe_float(previous_score, None)
     if current is None:
-        return "• ETF 6종 가중 합산 참고점수: N/A | 직전 대비: 점수 계산 대기"
+        return "• ETF 6종 공식 가중 합산점수: N/A | 직전 대비: 점수 계산 대기"
     if previous is None:
         return (
-            f"• ETF 6종 가중 합산 참고점수: {current:+.2f}점 "
+            f"• ETF 6종 공식 가중 합산점수: {current:+.2f}점 "
             "| 🟡 직전 대비: 비교 기준 저장"
         )
 
@@ -3521,18 +3523,26 @@ def _market_regime_usa_etf_weighted_score_line(current_score, previous_score=Non
     else:
         light, label = "🟡", "보합"
     return (
-        f"• ETF 6종 가중 합산 참고점수: {current:+.2f}점 "
+        f"• ETF 6종 공식 가중 합산점수: {current:+.2f}점 "
         f"| 직전 대비: {delta:+.2f}점 {light} {label}"
     )
 
 
+
 def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
-    """Build one stable five-minute ETF confirmation sample for the EMA strategy."""
+    """Build the ETF-primary direction from current score/consensus; 3m deltas are diagnostics."""
     current_score = _market_regime_usa_etf_weighted_score(result)
     reference = result.get("usa_etf_reference_details") if isinstance(result, dict) else {}
     reference = reference if isinstance(reference, dict) else {}
-    reference_status = str(reference.get("status") or ("READY" if current_score is not None else "DATA_WAIT")).upper().strip()
+    reference_status = str(
+        reference.get("status")
+        or ("READY" if current_score is not None else "DATA_WAIT")
+    ).upper().strip()
     reference_direction = str(reference.get("direction") or "WAIT").upper().strip()
+    reference_confidence = _safe_float(reference.get("confidence"), 0.0) or 0.0
+    core_ready = reference.get("core_etf_ready")
+    core_aligned = reference.get("core_etf_aligned")
+    core_direction = str(reference.get("core_etf_direction") or "").upper().strip()
     component_scores = (
         reference.get("component_scores")
         if isinstance(reference.get("component_scores"), dict) else {}
@@ -3546,74 +3556,83 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         if _safe_float(component_scores.get(key), None) is not None
         and (_safe_float(factor_weights.get(key), 0.0) or 0.0) > 0.0
     )
-    reference_confidence = _safe_float(reference.get("confidence"), 0.0) or 0.0
+
     if reference_direction not in {"BULLISH", "BEARISH"}:
         if current_score is not None and reference_confidence >= 60.0:
             if current_score >= 10.0:
                 reference_direction = "BULLISH"
             elif current_score <= -10.0:
                 reference_direction = "BEARISH"
-    if current_score is None or reference_status != "READY":
-        return {
-            "status": reference_status,
-            "score": current_score,
-            "previous_score": None,
-            "delta": None,
-            "recent_deltas": [],
-            "score_direction": "WAIT",
-            "change_direction": "WAIT",
-            "direction": "WAIT",
-            "confidence": reference_confidence,
-            "weight_signature": weight_signature,
-            "composition_changed": False,
-            "reason": f"ETF 핵심 입력 확인 불가 또는 점수 미완성({reference_status})",
-        }
 
+    score_direction = "WAIT"
+    core_contract_ok = (
+        (core_ready is None or bool(core_ready))
+        and (core_aligned is None or bool(core_aligned))
+        and (
+            core_direction not in {"BULLISH", "BEARISH"}
+            or core_direction == reference_direction
+        )
+    )
+    if (
+        reference_status == "READY"
+        and core_contract_ok
+        and reference_confidence >= 60.0
+        and current_score is not None
+        and current_score >= 10.0
+        and reference_direction == "BULLISH"
+    ):
+        score_direction = "BULLISH"
+    elif (
+        reference_status == "READY"
+        and core_contract_ok
+        and reference_confidence >= 60.0
+        and current_score is not None
+        and current_score <= -10.0
+        and reference_direction == "BEARISH"
+    ):
+        score_direction = "BEARISH"
+
+    # The 3-minute bucket is for score-change diagnostics only. A missing or
+    # unchanged delta must never hold the primary ETF direction in WAIT.
     state_loader = globals().get("_market_regime_state_load")
     state_saver = globals().get("_market_regime_state_save")
-    state = state_loader() if callable(state_loader) else None
-    if not isinstance(state, dict) or bool(state.get("state_load_error")):
-        return {
-            "status": "STATE_WAIT",
-            "score": current_score,
-            "previous_score": None,
-            "delta": None,
-            "recent_deltas": [],
-            "score_direction": reference_direction,
-            "change_direction": "WAIT",
-            "direction": "WAIT",
-            "confidence": reference_confidence,
-            "weight_signature": weight_signature,
-            "composition_changed": False,
-            "reason": "ETF 최근 변화 이력 저장소 확인 대기",
-        }
-
-    saved = state.get("usa_etf_universe_weighted_score")
+    try:
+        state = state_loader() if callable(state_loader) else None
+    except Exception:
+        state = None
+    state_available = isinstance(state, dict) and not bool(state.get("state_load_error"))
+    saved = (
+        state.get("usa_etf_universe_weighted_score")
+        if state_available else {}
+    )
     saved = saved if isinstance(saved, dict) else {}
     saved_bucket = str(saved.get("bucket") or "")
     saved_score = _safe_float(saved.get("score"), None)
     saved_weight_signature = str(saved.get("weight_signature") or "")
-    composition_changed = False
+    composition_changed = bool(
+        saved_bucket and saved_weight_signature
+        and saved_weight_signature != weight_signature
+    )
 
-    if saved_bucket == str(bucket) and saved_weight_signature:
-        # Keep one immutable sample per five-minute bucket across duplicate ticks.
-        current_score = saved_score if saved_score is not None else current_score
-        previous_score = _safe_float(saved.get("previous_score"), None)
-        history = saved.get("score_history")
-        history = list(history) if isinstance(history, list) else []
+    history = saved.get("score_history")
+    history = list(history) if isinstance(history, list) else []
+    same_bucket = bool(
+        saved_bucket == str(bucket)
+        and saved_weight_signature == weight_signature
+    )
+    previous_score = _safe_float(saved.get("previous_score"), None)
+    sampled_score = current_score
+    if same_bucket:
+        if saved_score is not None:
+            sampled_score = saved_score
+        # Use the immutable bucket sample for the diagnostic delta while the
+        # live current_score above continues to drive the official direction.
         if not history:
             if previous_score is not None:
                 history.append({"bucket": "previous", "score": previous_score})
-            history.append({"bucket": saved_bucket, "score": current_score})
-        reference_status = str(saved.get("reference_status") or reference_status)
-        reference_direction = str(saved.get("score_direction") or reference_direction).upper()
-        reference_confidence = _safe_float(
-            saved.get("confidence"), reference_confidence
-        ) or 0.0
-        weight_signature = saved_weight_signature
+            if saved_score is not None:
+                history.append({"bucket": saved_bucket, "score": saved_score})
     else:
-        history = saved.get("score_history")
-        history = list(history) if isinstance(history, list) else []
         bucket_gap_seconds = None
         if saved_bucket:
             try:
@@ -3624,41 +3643,40 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
                 ).total_seconds()
             except (TypeError, ValueError, OverflowError):
                 bucket_gap_seconds = None
-        # Never count an overnight/restart/data-outage gap as a five-minute
-        # directional sample. A missing 5m bucket restarts the score-change history.
-        composition_changed = bool(
-            saved_bucket and saved_weight_signature != weight_signature
-        )
         if (
             bucket_gap_seconds is None
-            or bucket_gap_seconds > 360.0
+            or bucket_gap_seconds > 240.0
             or bucket_gap_seconds <= 0.0
             or composition_changed
         ):
-            # Never compare scores calculated from different ETF contributor
-            # sets; a weight redistribution is not a market move.
             history = []
             saved_score = None
-        if saved_score is not None and (
-            not history or str(history[-1].get("bucket") or "") != saved_bucket
-        ):
-            history.append({"bucket": saved_bucket or "previous", "score": saved_score})
-        previous_score = saved_score
-        history.append({"bucket": str(bucket), "score": current_score})
-        history = history[-4:]
-        state["usa_etf_universe_weighted_score"] = {
-            "bucket": str(bucket),
-            "score": current_score,
-            "previous_score": previous_score,
-            "score_history": history,
-            "reference_status": reference_status,
-            "score_direction": reference_direction,
-            "confidence": reference_confidence,
-            "weight_signature": weight_signature,
-            "updated_at": _as_kst_datetime().isoformat(timespec="seconds"),
-        }
-        if callable(state_saver):
-            state_saver()
+            previous_score = None
+        else:
+            previous_score = saved_score
+            if saved_score is not None and (
+                not history or str(history[-1].get("bucket") or "") != saved_bucket
+            ):
+                history.append({"bucket": saved_bucket or "previous", "score": saved_score})
+        if current_score is not None and state_available:
+            history.append({"bucket": str(bucket), "score": current_score})
+            history = history[-4:]
+            state["usa_etf_universe_weighted_score"] = {
+                "bucket": str(bucket),
+                "score": current_score,
+                "previous_score": previous_score,
+                "score_history": history,
+                "reference_status": reference_status,
+                "score_direction": reference_direction,
+                "confidence": reference_confidence,
+                "weight_signature": weight_signature,
+                "updated_at": _as_kst_datetime().isoformat(timespec="seconds"),
+            }
+            if callable(state_saver):
+                try:
+                    state_saver()
+                except Exception:
+                    pass
 
     score_values = [
         _safe_float(item.get("score"), None)
@@ -3669,99 +3687,68 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         round(score_values[index] - score_values[index - 1], 2)
         for index in range(1, len(score_values))
     ][-3:]
-    # The newest completed five-minute score change determines direction;
-    # older deltas remain in recent_deltas for diagnostics only.
     latest_delta = recent_deltas[-1] if recent_deltas else None
-    change_direction = "WAIT"
-    if latest_delta is not None:
-        if latest_delta > 0.0:
-            change_direction = "BULLISH"
-        elif latest_delta < 0.0:
-            change_direction = "BEARISH"
-
-    score_direction = "WAIT"
-    if (
-        reference_status == "READY"
-        and reference_confidence >= 60.0
-        and current_score >= 10.0
-        and reference_direction == "BULLISH"
-    ):
-        score_direction = "BULLISH"
-    elif (
-        reference_status == "READY"
-        and reference_confidence >= 60.0
-        and current_score <= -10.0
-        and reference_direction == "BEARISH"
-    ):
-        score_direction = "BEARISH"
-
-    confirmed_direction = (
-        score_direction
-        if score_direction in {"BULLISH", "BEARISH"}
-        and score_direction == change_direction
+    change_direction = (
+        "BULLISH" if latest_delta is not None and latest_delta > 0.0
+        else "BEARISH" if latest_delta is not None and latest_delta < 0.0
+        else "FLAT" if latest_delta == 0.0
         else "WAIT"
     )
-    delta = (
-        round(current_score - previous_score, 2)
-        if previous_score is not None else None
-    )
-    if reference_status == "READY" and delta is not None and delta == 0.0:
-        return {
-            "status": reference_status,
-            "score": current_score,
-            "previous_score": previous_score,
-            "delta": 0.0,
-            "recent_deltas": recent_deltas,
-            "score_direction": score_direction,
-            "change_direction": "FLAT",
-            "direction": "EMA_ONLY",
-            "bypass": True,
-            "confidence": reference_confidence,
-            "reason": "ETF 직전 대비 0.00점 보합 — ETF 필터 생략, EMA 방향 단독 적용",
-        }
-    if composition_changed:
+    delta = latest_delta
+
+    if reference_status != "READY":
+        reason = f"ETF 유니버스 핵심 입력 미완성({reference_status})"
+    elif not core_contract_ok:
         reason = (
-            "ETF 점수 입력 구성 변경 — 새 구성 기준의 5분 변화 표본 재수집"
+            "QQQ/SOXX 핵심 ETF 방향 불일치 또는 핵심 상태 미확인 "
+            f"(QQQ/SOXX direction={core_direction or reference_direction})"
         )
     elif score_direction == "WAIT":
         reason = (
-            f"ETF 합산점수/합의 미확정(score={current_score:+.2f}, "
-            f"합의도={reference_confidence:.1f}%, direction={reference_direction})"
-        )
-    elif change_direction == "WAIT":
-        reason = (
-            "ETF 최신 완료 5분 점수 변화 방향 확인 대기"
-            if not recent_deltas else
-            f"최신 ETF 점수 변화({recent_deltas[-1]:+.2f})와 점수 방향 불일치"
-        )
-    elif score_direction != change_direction:
-        reason = (
-            f"ETF 점수 방향({score_direction})과 변화 추세({change_direction}) 불일치"
+            f"ETF 유니버스 점수·합의 조건 미충족 "
+            f"(score={current_score if current_score is not None else 'N/A'}, "
+            f"합의도={reference_confidence:.1f}%, 기준=±10/60%)"
         )
     else:
-        reason = f"ETF 점수 {current_score:+.2f}점 및 최근 변화 {change_direction} 확인"
+        delta_text = (
+            f" | 최근 3분 점수 변화={delta:+.2f}점({change_direction})"
+            if delta is not None else " | 3분 점수 변화 진단 표본 수집 중"
+        )
+        reason = (
+            f"ETF 유니버스 공식 방향={score_direction} "
+            f"(점수={current_score:+.2f}, 합의도={reference_confidence:.1f}%)"
+            + delta_text
+        )
+        if composition_changed:
+            reason += " | 입력 구성 변경으로 점수 변화 이력 재수집"
+
     return {
         "status": reference_status,
         "score": current_score,
+        "sample_score": sampled_score,
         "previous_score": previous_score,
         "delta": delta,
         "recent_deltas": recent_deltas,
         "score_direction": score_direction,
         "change_direction": change_direction,
-        "direction": confirmed_direction,
+        "direction": score_direction,
         "bypass": False,
         "confidence": reference_confidence,
         "weight_signature": weight_signature,
         "composition_changed": composition_changed,
+        "core_etf_ready": core_ready,
+        "core_etf_aligned": core_aligned,
+        "core_etf_direction": core_direction or reference_direction,
+        "bucket": str(bucket),
+        "source_key": str(result.get("data_key") or result.get("bar_key") or ""),
         "reason": reason,
     }
 
-
 def _market_regime_usa_etf_weighted_score_trend_line(result, bucket):
-    """Format the existing five-minute score-delta line from the saved sample."""
+    """Format the three-minute ETF score-delta diagnostic from the saved sample."""
     confirmation = _market_regime_usa_etf_confirmation_snapshot(result, bucket)
     return _market_regime_usa_etf_weighted_score_line(
-        confirmation.get("score"), confirmation.get("previous_score")
+        confirmation.get("sample_score", confirmation.get("score")), confirmation.get("previous_score")
     )
 
 
@@ -3894,7 +3881,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             weights = reference.get("factor_weights") if isinstance(reference.get("factor_weights"), dict) else {}
         lines = [
             f"📊 [USA ETF UNIVERSE] {now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} | 상태={status}",
-            "• 점수/합의 참고 ETF 6종 (주문 방향은 공식 방향 엔진이 별도 결정)",
+            "• 공식 방향 입력: ETF 가중 점수·합의도 (3분 EMA는 보조 진단 전용)",
         ]
         lines.extend(
             "  - " + _row_text(key, rows.get(key), scores, weights, us_names)
@@ -3998,7 +3985,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
     return "\n".join(lines)
 
 def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
-    """Write one ETF-universe diagnostic per market every five minutes, file log only."""
+    """Write USA ETF diagnostics every three minutes and KOR diagnostics every five minutes."""
     mode = str(mode or "").upper().strip()
     if mode not in {"KOR", "USA"}:
         return False
@@ -4006,7 +3993,11 @@ def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
     if not callable(logger):
         return False
     now_kst = _as_kst_datetime(now_kst)
-    bucket = now_kst.replace(minute=(now_kst.minute // 5) * 5, second=0, microsecond=0).strftime("%Y%m%d%H%M")
+    bucket_minutes = 3 if mode == "USA" else 5
+    bucket = now_kst.replace(
+        minute=(now_kst.minute // bucket_minutes) * bucket_minutes,
+        second=0, microsecond=0,
+    ).strftime("%Y%m%d%H%M")
     live_config = globals().get("LIVE_CONFIG")
     if not isinstance(live_config, dict):
         live_config = {}
@@ -4033,13 +4024,13 @@ def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
 
 
 def _market_regime_score_diagnostic_log_message(mode, result):
-    """Log USA six-ETF score, weighted consensus, and the official WAIT reason."""
+    """Log USA six-ETF primary score, weighted consensus, and the official WAIT reason."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if (
         mode != "USA"
         or str(result.get("direction_source") or "").upper().strip()
-        not in {"PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"}
+        not in {COMMON_PATTERN_ENGINE_ID, "PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"}
     ):
         return ""
 
@@ -4113,22 +4104,19 @@ def _market_regime_score_diagnostic_log_message(mode, result):
         )
     reference_wait_reason = "; ".join(reference_wait_reasons) or "공식 점수·합의 기준 통과"
 
-    pattern = result.get("pattern_detect_v1")
-    pattern = pattern if isinstance(pattern, dict) else {}
     official_direction = str(
         result.get("final_trade_signal") or result.get("direction") or "WAIT"
     ).upper().strip()
     if official_direction not in {"BULLISH", "BEARISH"}:
         official_direction = "WAIT"
-    pattern_state = str(
-        result.get("pattern_state") or pattern.get("state") or "WAIT"
-    ).upper().strip()
-    pattern_reason = str(
-        pattern.get("reason") or result.get("reason") or "SOXL 패턴 방향 확인 대기"
-    ).strip()
     official_wait_reason = (
-        "해당 없음" if official_direction in {"BULLISH", "BEARISH"}
-        else f"PATTERN_DETECT_V1 상태={pattern_state}: {pattern_reason[:220]}"
+        "해당 없음"
+        if official_direction in {"BULLISH", "BEARISH"}
+        else str(
+            result.get("usa_etf_score_reference_reason")
+            or reference_wait_reason
+            or "ETF 유니버스 공식 판정 대기"
+        )[:220]
     )
     score_model = result.get("score_model") if isinstance(result.get("score_model"), dict) else {}
     source_pattern = str(
@@ -4145,17 +4133,17 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     bearish_gap_text = f"{bearish_gap:.2f}점" if bearish_gap is not None else "N/A"
     return (
         "🧮 [USA DIRECTION DIAGNOSTICS] "
-        f"공식 엔진=PATTERN_DETECT_V1 | 선택 패턴={source_pattern} | "
+        f"공식 엔진=USA_ETF_UNIVERSE_PRIMARY_V1 | 보조 EMA=3m | 선택 패턴={source_pattern} | "
         f"RAPID_REFERENCE={rapid_direction} ({rapid_reason[:120]}) | "
-        f"ETF 참고 점수={score_text} | "
+        f"ETF 공식 점수={score_text} | "
         f"+10 BULLISH까지={bullish_gap_text} | "
         f"-10 BEARISH까지={bearish_gap_text} | "
         f"BULLISH 합의도={bullish_consensus:.2f}% | "
         f"BEARISH 합의도={bearish_consensus:.2f}% | "
-        f"ETF 참고 합의 기준={consensus_threshold:.2f}% | "
-        f"원시 ETF 점수 방향={reference_direction} | ETF 참고 WAIT 사유={reference_wait_reason} | "
+        f"공식 합의 기준={consensus_threshold:.2f}% | "
+        f"원시 ETF 점수 방향={reference_direction} | ETF 공식 WAIT 사유={reference_wait_reason} | "
         f"공식 WAIT 사유={official_wait_reason} | "
-        f"PATTERN_DETECT_V1 최종={official_direction} | 공식 판정 근거={official_wait_reason}"
+        f"ETF 유니버스 최종={official_direction} | 공식 판정 근거={official_wait_reason}"
     )
 
 def _market_regime_publish_status(mode, result, now_kst=None):
@@ -4191,7 +4179,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         status_builder = globals().get("_market_regime_status_message")
         if isinstance(live_config, dict) and callable(file_logger) and callable(status_builder):
             diagnostic_bucket = now_kst.replace(
-                minute=(now_kst.minute // 5) * 5, second=0, microsecond=0
+                minute=(now_kst.minute // 3) * 3, second=0, microsecond=0
             ).strftime("%Y%m%d%H%M")
             previous_bucket = str(live_config.get("_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET") or "")
             if diagnostic_bucket != previous_bucket:
@@ -6638,7 +6626,20 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "trade_cycle_kind": str(evaluation.get("trade_cycle_kind") or ""),
         "trade_cycle_slot": evaluation.get("trade_cycle_slot"),
         "status": status,
-        "confidence": 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0,
+        **(
+            {
+                "score": evaluation.get("score"),
+                "confidence": (
+                    evaluation.get("confidence")
+                    if isinstance(evaluation.get("confidence"), (int, float))
+                    else 0.0
+                ),
+            }
+            if mode == "USA"
+            else {
+                "confidence": 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
+            }
+        ),
         "data_status": "READY" if source_key else "DATA_WAIT",
         "data_key": source_key,
         "bar_key": source_key,
@@ -11099,6 +11100,8 @@ def _market_regime_usa_strategy_display_fields(pattern_result, completed_5m_bars
     # Prefer the completed 5m close used by the strategy's own trend calculation.
     current_price = _safe_float(trend_data.get("close"), None)
     if current_price is None:
+        current_price = _safe_float(pattern_result.get("current_price"), None)
+    if current_price is None:
         for bar in reversed(completed_5m_bars or []):
             if not isinstance(bar, dict):
                 continue
@@ -11174,8 +11177,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "bar_key": completed_bar_key,
         "evaluated": bool(completed_bar_key),
         "score_model": {},
-        "usa_timing_5m_bucket": "DISABLED",
-        "usa_timing_5m_diagnostic": "STRATEGY_PLUGIN_ONLY",
+        "usa_timing_3m_bucket": "DISABLED",
+        "usa_timing_5m_diagnostic": "NOT_USED_BY_ETF_PRIMARY_ENGINE",
     }
     # The six-ETF score is calculated with unchanged weights and formulas.
     # It is passed only as confirmation to the official EMA strategy; it
@@ -11236,6 +11239,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 reference_result.get("factor_weights")
                 if isinstance(reference_result.get("factor_weights"), dict) else {}
             ),
+            "core_etf_ready": reference_result.get("core_etf_ready"),
+            "core_etf_aligned": reference_result.get("core_etf_aligned"),
+            "core_etf_direction": reference_result.get("core_etf_direction"),
         }
     except Exception as reference_exc:
         # A diagnostic failure must not affect the official strategy result.
@@ -11257,7 +11263,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 interval_sec=300,
             )
     usa_etf_bucket = now_kst.replace(
-        minute=(now_kst.minute // 5) * 5, second=0, microsecond=0
+        minute=(now_kst.minute // 3) * 3, second=0, microsecond=0
     ).strftime("%Y%m%d%H%M")
     usa_etf_confirmation = _market_regime_usa_etf_confirmation_snapshot(
         result, usa_etf_bucket,
@@ -11270,8 +11276,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     # Adaptive scoring is disabled in plug-in-only mode.
     shadow_elapsed = 0.0
 
-    # STRATEGY_PLUGIN_V1 is the only official USA direction authority.
-    # EMA direction must agree with the six-ETF score and recent score changes.
+    # STRATEGY_PLUGIN_V1 publishes the ETF-universe primary direction.
+    # Completed 3m EMA is supplementary diagnostics and never gates the ETF result.
     etf_reference = {
         "direction": str(result.get("direction") or "WAIT").upper().strip(),
         "status": str(result.get("status") or "DATA_WAIT").upper().strip(),
@@ -11388,7 +11394,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "bearish_consensus": 0.0,
         "consensus_threshold": None,
         "etf_reference_only": False,
-        "etf_confirmation_filter_enabled": True,
+        "etf_confirmation_filter_enabled": False,
+        "ema_confirmation_filter_enabled": False,
     }
     official_engine_id = COMMON_PATTERN_ENGINE_ID
     common_fields = _market_regime_common_pattern_direction_fields(
@@ -11399,10 +11406,12 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     common_fields["data_key"] = pattern_source_key
     common_fields["bar_key"] = pattern_source_key
     common_fields["score_model"]["etf_score_reference_only"] = False
-    common_fields["score_model"]["etf_confirmation_filter_enabled"] = True
-    common_fields["score_model"]["direction_engine"] = official_engine_id
-    common_fields["score_model"]["official_direction_basis"] = official_engine_id
-    common_fields["score_model"]["etf_consensus_role"] = "EMA_CONFIRMATION_ONLY"
+    common_fields["score_model"]["etf_confirmation_filter_enabled"] = False
+    common_fields["score_model"]["ema_confirmation_filter_enabled"] = False
+    common_fields["score_model"]["direction_engine"] = "USA_ETF_UNIVERSE_PRIMARY_V1"
+    common_fields["score_model"]["official_direction_basis"] = "USA_ETF_UNIVERSE_PRIMARY_V1"
+    common_fields["score_model"]["etf_consensus_role"] = "PRIMARY_DIRECTION_ENGINE"
+    common_fields["score_model"]["ema_role"] = "SUPPLEMENTARY_ONLY"
     common_fields["score_model"]["rapid_move_priority"] = False
     common_fields["score_model"]["rapid_override"] = False
     common_fields["score_model"]["official_source_pattern"] = selected_source_pattern
@@ -11444,7 +11453,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result["pattern_valid"] = pattern_valid
     result["score_model"] = dict(result.get("score_model") or {})
     result["score_model"].update({
-        "direction_engine": COMMON_PATTERN_ENGINE_ID,
+        "direction_engine": "USA_ETF_UNIVERSE_PRIMARY_V1",
         "pattern_detectors": [
             {
                 "pattern_id": item.get("pattern_id"),
@@ -11455,9 +11464,11 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             if isinstance(item, dict)
         ],
         "etf_score_reference_only": False,
-        "etf_confirmation_filter_enabled": True,
-        "official_direction_basis": "EMA_TREND_12_26_ETF_CONFIRM_V1",
-        "etf_consensus_role": "EMA_CONFIRMATION_ONLY",
+        "etf_confirmation_filter_enabled": False,
+        "ema_confirmation_filter_enabled": False,
+        "official_direction_basis": "USA_ETF_UNIVERSE_PRIMARY_V1",
+        "etf_consensus_role": "PRIMARY_DIRECTION_ENGINE",
+        "ema_role": "SUPPLEMENTARY_ONLY",
         "rapid_move_priority": False,
         "rapid_override": False,
         "official_source_pattern": selected_source_pattern,
@@ -11664,8 +11675,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         f" | evaluated={bool(result.get('evaluated'))}"
         f" | status={result.get('status') or '-'}"
         f" | direction={result.get('direction') or '-'}"
-        f" | timing_5m_bucket={result.get('usa_timing_5m_bucket') or 'WAIT'}"
-        f" | timing_5m_detail={result.get('usa_timing_5m_diagnostic') or 'UNAVAILABLE'}"
+        f" | ema_assist=3m | timing_3m_bucket={result.get('usa_timing_3m_bucket') or 'DISABLED'}"
+        f" | timing_3m_detail={result.get('usa_timing_3m_diagnostic') or 'ETF_PRIMARY_ENGINE'}"
         f" | inputs={' '.join(input_ages)}"
     )
     return result
