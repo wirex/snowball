@@ -174,7 +174,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             {
                 "status": "READY",
                 "direction": "WAIT",
-                "selected_pattern": "USA_ETF_UNIVERSE_PRIMARY_V1",
+                "selected_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
                 "diagnostics": {"trend_direction": "WAIT"},
             },
             [
@@ -214,7 +214,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         result = {
             "direction": "WAIT",
             "final_trade_signal": "WAIT",
-            "direction_algorithm": "STRATEGY_PLUGIN_V1",
+            "direction_algorithm": "USA_EMA12_EMA26_3M_PRIMARY_V1",
             "direction_source": "STRATEGY_PLUGIN_V1",
             "status": "WAIT",
             "reason": "구조 확인 대기",
@@ -222,7 +222,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 "symbol": "SOXL",
                 "current_price": 42.74,
                 "trend_bias": "BEARISH",
-                "selected_pattern": "USA_ETF_UNIVERSE_PRIMARY_V1",
+                "selected_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
                 "candidate_direction": "WAIT",
                 "coordinator_status": "WAIT_FOR_CONFIRMATION",
                 "patterns": [],
@@ -234,27 +234,26 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                     "trend_slow_ema_slope_pct": -0.08,
                     "trend_confirmation_bars": 1,
                     "completed_3m_bars": 40,
-                    "etf_score": 12.50,
-                    "etf_score_delta": 0.0,
-                    "etf_score_direction": "BULLISH",
-                    "etf_change_direction": "FLAT",
-                    "etf_confirmation_direction": "BULLISH",
-                    "etf_confirmation_reason": "ETF 유니버스 공식 방향=BULLISH",
+                    "etf_reference_score": 12.50,
+                    "etf_reference_score_delta": 0.0,
+                    "etf_reference_score_direction": "BULLISH",
+                    "etf_reference_change_direction": "FLAT",
+                    "etf_reference_direction": "BULLISH",
+                    "etf_reference_reason": "ETF 유니버스 참고 방향=BULLISH",
                 },
             },
         }
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("최신 완료 3분봉 종가=42.74", message)
-        self.assertIn("공식 메인 엔진: USA ETF UNIVERSE | 선택=USA_ETF_UNIVERSE_PRIMARY_V1 | 3분 EMA 보조=WAIT", message)
+        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | 공식방향=WAIT", message)
         self.assertIn("EMA12=42.7000", message)
         self.assertIn("EMA26=42.8000", message)
         self.assertIn("EMA26 기울기=-0.08%", message)
         self.assertIn("변화추세=FLAT", message)
-        self.assertIn("공식방향=BULLISH", message)
-        self.assertIn("• 공식 방향 기준: USA ETF UNIVERSE 가중 점수와 방향 합의도가 최종 방향을 결정합니다.", message)
-        self.assertIn("• 핵심 조건: QQQ·SOXX 최신 입력 정상 및 방향 일치 + 점수 ±10 이상 + 방향 합의도 60% 이상.", message)
-        self.assertIn("• 3분봉 EMA12/26은 추세 보조 진단입니다. ETF 방향과 반대이거나 EMA 데이터가 부족해도 ETF 공식 방향을 차단·변경하지 않습니다.", message)
-        self.assertIn("• ETF 점수 변화는 3분 단위 진단 정보이며, 변화 표본 부족·보합·반대 변화만으로 공식 신호를 지연시키지 않습니다. 핵심 ETF 입력 이상 시에는 WAIT 합니다.", message)
+        self.assertIn("참고방향=BULLISH", message)
+        self.assertIn("• 공식 방향 기준: SOXL 완료 3분봉 EMA12/EMA26과 EMA26 기울기·종가 정렬이 최종 방향을 결정합니다.", message)
+        self.assertIn("• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.", message)
+        self.assertIn("• ETF 유니버스 점수·합의도·QQQ/SOXX 정합성은 참고 진단만 제공하며 EMA 공식 방향을 차단하거나 변경하지 않습니다.", message)
         self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
         self.assertNotIn("완료 5분봉 가격 대기", message)
         self.assertNotIn("NO_STRATEGY_REGISTERED", message)
@@ -354,7 +353,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("USA_ETF_UNIVERSE_PRIMARY_V1", self.messages[0])
+        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -371,7 +370,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertIn("공식 방향 재계산 대기", self.messages[0])
-        self.assertIn("USA_ETF_UNIVERSE_PRIMARY_V1", self.messages[0])
+        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -384,7 +383,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("USA_ETF_UNIVERSE_PRIMARY_V1", self.messages[0])
+        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn("현재 방향: BULLISH", self.messages[0])
         self.assertNotIn("STR legacy result", self.messages[0])

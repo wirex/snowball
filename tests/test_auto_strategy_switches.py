@@ -13,7 +13,7 @@ def _block(source, start, end):
 
 
 class AutoStrategySwitchTests(unittest.TestCase):
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_usa_tick_uses_abcd_as_only_official_direction(self):
         tick = _block(RUNTIME, "def _market_regime_usa_tick(", "\ndef usa_market_regime_thread(")
         self.assertIn("_market_regime_abcd_observe", tick)

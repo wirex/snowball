@@ -562,7 +562,7 @@ class MarketRegimeABCDTests(unittest.TestCase):
         self.assertEqual(official["final_trade_signal"], "WAIT")
         self.assertEqual(official["regime_direction"], "BULLISH")
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_both_market_workers_route_official_direction_to_common_engine(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         kor_tick = source[source.index("def _market_regime_kor_tick("):source.index("def _market_regime_usa_flash_crash_snapshot(")]

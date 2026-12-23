@@ -208,7 +208,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         armed = {mode for mode in ("KOR", "USA") if is_selected(mode)}
         self.assertEqual(armed, {"USA"})
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_startup_direction_notice_never_writes_to_trading_sheet(self):
         sent_messages = []
         now_kst = datetime(2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9)))
@@ -231,7 +231,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("현재 방향: BULLISH", sent_messages[0])
         self.assertNotIn("현재 방향: BEARISH", sent_messages[0])
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_startup_wait_notice_consumes_pending_and_never_replays_as_late_startup(self):
         sent_messages = []
         now_kst = datetime(2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9)))
@@ -938,7 +938,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("send_telegram_message(", publisher)
         self.assertIn("log_to_file(message)", publisher)
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_market_timing_notifier_suppresses_neutral_score_changes(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
         end = REGIME.index("def _market_regime_startup_direction_notice(", start)
@@ -967,7 +967,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매수 체결시각:", TRADES)
         self.assertIn("• 매도 체결시각:", TRADES)
 
-    @unittest.skip('Retired USA direction contract: since 12.15.02, USA_ETF_SCORE_V1 is the only official USA direction. Replacement regression coverage is in test_usa_score_official_direction.py, test_usa_strategy_integration.py, test_market_regime_confirmed_direction_persistence.py and test_usa_market_context_wording.py.')
+    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
     def test_detailed_usa_status_logs_distinct_bars_without_score_telegram(self):
         publish_start = REGIME.index("def _market_regime_publish_status(")
         publish_end = REGIME.index("def _market_regime_try_buy(", publish_start)
