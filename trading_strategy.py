@@ -502,14 +502,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
 
     etf_flat_bypass = bool(
         etf["status"] == "READY"
-        and (
-            etf["change_direction"] == "FLAT"
-            and etf["delta"] is not None
-            and (
-                etf["delta"] is not None
-                and round(float(etf["delta"]), 2) == 0.0
-            )
-        )
+        and etf["delta"] is not None
+        and round(float(etf["delta"]), 2) == 0.0
     )
     etf_alignment = (
         "ALIGNED" if ema_direction in {"BULLISH", "BEARISH"} and etf["direction"] == ema_direction
