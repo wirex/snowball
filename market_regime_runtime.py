@@ -1487,6 +1487,11 @@ def _market_regime_status_message(
         now_kst = _as_kst_datetime(now_kst)
         common = result.get("common_pattern_engine")
         common = common if isinstance(common, dict) else {}
+        strategy_diagnostics = (
+            common.get("diagnostics")
+            if isinstance(common.get("diagnostics"), dict) else {}
+        )
+        rapid_override_active = bool(strategy_diagnostics.get("soxx_rapid_override"))
         patterns = common.get("patterns") if isinstance(common.get("patterns"), list) else []
         selected = str(common.get("selected_pattern") or "NO_TRADE")
         candidate = str(common.get("candidate_direction") or "WAIT").upper()
@@ -1515,11 +1520,6 @@ def _market_regime_status_message(
             f"{item.get('pattern_id')}={item.get('direction', 'WAIT')}"
             for item in patterns if isinstance(item, dict)
         ) or "패턴 검출 대기"
-        strategy_diagnostics = (
-            common.get("diagnostics")
-            if isinstance(common.get("diagnostics"), dict) else {}
-        )
-        rapid_override_active = bool(strategy_diagnostics.get("soxx_rapid_override"))
         def _diag_price(key):
             value = _safe_float(strategy_diagnostics.get(key), None)
             return f"{value:.4f}" if value is not None else "N/A"
