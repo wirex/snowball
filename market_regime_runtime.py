@@ -3870,9 +3870,9 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         if not scores:
             scores = details.get("component_values") if isinstance(details.get("component_values"), dict) else {}
         weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
-        # In plug-in-only mode the official result deliberately has no ETF
-        # score details. Use the separate observer-only reference calculation
-        # populated by _market_regime_usa_tick; never use it for direction.
+        # The official USA result is driven by completed 5m SOXL EMA12/26.
+        # The separately calculated ETF universe data is its secondary confirmation
+        # and remains visible here for transparent score/consensus diagnostics.
         reference = result.get("usa_etf_reference_details")
         reference = reference if isinstance(reference, dict) else {}
         if not rows:
@@ -3882,8 +3882,8 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         if not weights:
             weights = reference.get("factor_weights") if isinstance(reference.get("factor_weights"), dict) else {}
         lines = [
-            f"📊 [USA ETF UNIVERSE] {now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} | 상태={status}",
-            "• 공식 방향 입력: ETF 가중 점수·합의도 (3분 EMA는 보조 진단 전용)",
+            f"📊 [USA ETF UNIVERSE 보조확인] {now_kst:%Y-%m-%d %H:%M:%S} KST | EMA공식방향={direction} | 보조상태={status}",
+            "• 보조 확인 입력: ETF 가중 점수·합의도 (공식 방향은 SOXL 완료 5분봉 EMA12/26)",
         ]
         lines.extend(
             "  - " + _row_text(key, rows.get(key), scores, weights, us_names)
