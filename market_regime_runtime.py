@@ -1588,7 +1588,7 @@ def _market_regime_status_message(
             *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
             *([
                 "• 공식 방향 기준: 완료 5분봉 EMA12/26이 기본 방향을 결정합니다.",
-                "• ETF 확인 조건: ETF 6종 합산점수 방향이 EMA 방향과 일치하고, 최근 5분 점수 변화 3개 중 2개 이상이 같은 방향일 때 확인 통과합니다.",
+                "• ETF 확인 조건: ETF 점수 방향이 EMA 방향과 일치하고, 최신 완료 5분 점수 변화 1개가 같은 방향일 때 통과합니다. QQQ·SOXX 핵심 방향 일치도 필수입니다.",
                 "• ETF 보합 예외: 유효한 ETF 점수의 직전 대비 변화가 0.00점이면 ETF 확인 필터를 생략하고 EMA12/26 방향만 적용합니다.",
                 "• ETF 데이터 예외: ETF 점수가 미완성·누락·지연된 경우에는 ETF 필터를 우회하지 않고 WAIT 합니다."
             ] if mode == "USA" else [
@@ -3669,13 +3669,14 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         round(score_values[index] - score_values[index - 1], 2)
         for index in range(1, len(score_values))
     ][-3:]
-    positive = sum(1 for value in recent_deltas if value > 0.0)
-    negative = sum(1 for value in recent_deltas if value < 0.0)
+    # The newest completed five-minute score change determines direction;
+    # older deltas remain in recent_deltas for diagnostics only.
+    latest_delta = recent_deltas[-1] if recent_deltas else None
     change_direction = "WAIT"
-    if len(recent_deltas) >= 2:
-        if positive >= 2:
+    if latest_delta is not None:
+        if latest_delta > 0.0:
             change_direction = "BULLISH"
-        elif negative >= 2:
+        elif latest_delta < 0.0:
             change_direction = "BEARISH"
 
     score_direction = "WAIT"
@@ -3729,8 +3730,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         )
     elif change_direction == "WAIT":
         reason = (
-            f"ETF 최근 5분 변화 추세 확인 대기({len(recent_deltas)}개 변화 중 "
-            "2개 이상 같은 방향 필요)"
+            f"ETF 최신 5분 변화 방향 확인 대기({len(recent_deltas)}개 변화 저장, 최신 1개 필요)"
         )
     elif score_direction != change_direction:
         reason = (
