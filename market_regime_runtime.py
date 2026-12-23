@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.23.07"
+VERSION = "12.23.08"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -12392,6 +12392,7 @@ def install_market_regime_runtime(namespace):
     )
     namespace.setdefault("observe_soxl_diagnostic", observe_soxl_diagnostic)
     namespace.setdefault("evaluate_common_pattern", evaluate_common_pattern)
+    namespace.setdefault("usa_direction_change_window_kst", usa_direction_change_window_kst)
     namespace.setdefault("strategy_is_registered", strategy_is_registered)
     namespace.setdefault("USA_STR_PROCESS_START_TS", USA_STR_PROCESS_START_TS)
     namespace.setdefault("USA_STR_PROBABILITY_CACHE", USA_STR_PROBABILITY_CACHE)

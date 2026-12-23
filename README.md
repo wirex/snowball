@@ -1,4 +1,6 @@
-# Current production architecture — 12.23.07
+# Current production architecture — 12.23.08
+
+**12.23.08:** Fix the USA Direction Engine runtime binding: export `usa_direction_change_window_kst` into the shared server namespace used by rebound Market Regime functions. Add regression coverage for the helper export and rebound global lookup; no signal, session, broker-order, or risk policy changes.
 
 **12.23.07:** Fix the USA daytime quote worker runtime binding: export the active-session guard and worker loop into the shared server namespace before starting the HDFSASP0 stream thread. Add regression coverage so server startup cannot fail on an unbound worker helper.
 

@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.23.07
+# Version: 12.23.08
+# 12.23.08: Export the USA direction-change KST window helper into the rebound Market Regime runtime namespace.
 # 12.23.07: Export the KIS daytime WebSocket worker and active-session guard into the shared server runtime before starting the 10:00 KST quote thread.
 # 12.23.06: Open KIS USA DAY at 10:00 KST on weekdays in standard time, align the 24-hour direction-change cycle, and fail closed on unverified early-handoff SOXL/SOXS quotes.
 # 12.23.05: Exempt restart notices from USA GAP/trade-only filters; show selected market on SYSTEM sheet row and audit channels independently.
@@ -248,7 +249,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.23.07"
+VERSION = "12.23.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
