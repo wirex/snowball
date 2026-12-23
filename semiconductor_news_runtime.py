@@ -258,8 +258,8 @@ def _semiconductor_news_state_prompt(now_kst=None):
     """Create a short Gemini-only SOXX direction prompt without market-data inputs."""
     now = _semiconductor_news_kst(now_kst)
     return (
-        f"Classify SOXX's direction for today ({now:%Y-%m-%d} KST). "
-        "If current-day information is insufficient, answer NEUTRAL. "
+        f"Classify SOXX's market direction for today ({now:%Y-%m-%d} KST).\n"
+        "If you lack reliable current-day information, return NEUTRAL.\n"
         "Reply with exactly one word: BULLISH, BEARISH, or NEUTRAL."
     )
 
