@@ -172,6 +172,11 @@ def evaluate_strategy_plugin(
         "entry_allowed": bool(event and raw.get("entry_allowed", False)),
         "trade_cycle_event": bool(event and raw.get("trade_cycle_event", False)),
         "selected_pattern": str(raw.get("selected_pattern") or ENGINE_ID)[:80],
+        "symbol": str(raw.get("symbol") or base.get("symbol") or "")[:16],
+        "rapid_move": (
+            deepcopy(raw.get("rapid_move"))
+            if isinstance(raw.get("rapid_move"), dict) else {}
+        ),
         "reason": str(raw.get("reason") or "전략 결과")[:320],
         "source_key": str(raw.get("source_key") or base["source_key"]),
         "score": raw.get("score") if isinstance(raw.get("score"), (int, float)) else None,
