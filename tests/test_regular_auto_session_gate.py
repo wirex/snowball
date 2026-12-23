@@ -107,22 +107,27 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertEqual(usa_session_from_kst(before_end), "REGULAR")
         self.assertTrue(self.gate("USA", "BUY", midnight))
         self.assertTrue(self.gate("USA", "SELL", before_end))
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 5, 50)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 5, 50)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 50)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 59)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 6, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 6, 30)))
-        # NY 19:50-20:00 KST 09:50-10:00 is the AFTER final sell-only window.
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 9, 59)))
+        # The last AFTER minutes are BUY/SELL-eligible; no time-based sell-only window remains.
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 9, 50)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 9, 50)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 9, 59)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 9, 59)))
         # KIS DAY is a supported USA order session beginning at 10:00 KST.
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 10, 59)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 11, 0)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 10, 0)))
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 7, 15, 8, 59)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 8, 50)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 7, 15, 8, 50)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 7, 15, 8, 59)))
         self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 7, 15, 8, 59)))
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 7, 15, 9, 0)))
+        self.assertFalse(self.gate("USA", "SELL", self.kst(2026, 7, 15, 9, 0)))
 
     def test_usa_weekends_and_exchange_holidays_remain_blocked(self):
         # 00:00 KST on Nov 27 is 10:00 NY on Thanksgiving, Nov 26.
@@ -184,10 +189,10 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertEqual(windows["KOR"]["start"].strftime("%H:%M"), "09:15")
         self.assertEqual(windows["KOR"]["end"].strftime("%H:%M"), "15:05")
         self.assertEqual(windows["USA"]["start"].strftime("%H:%M"), "17:00")
-        self.assertEqual(windows["USA"]["end"].strftime("%H:%M"), "05:45")
+        self.assertEqual(windows["USA"]["end"].strftime("%H:%M"), "17:00")
         self.assertTrue(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 9, 15)))
         self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 23, 0)))
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 4, 5, 45)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 4, 5, 45)))
 
     def test_2400_and_decimal_formatted_sheet_values_are_normalized(self):
         self.assertEqual(parse_trade_time_value("2400").strftime("%H:%M"), "00:00")
@@ -211,22 +216,17 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn("return False", block)
         self.assertNotIn("is_manual", block)
 
-    def test_market_close_liquidation_runner_uses_worksheet_close_and_priority(self):
+    def test_market_close_liquidation_is_kor_only_and_usa_carries_positions(self):
         self.assertIn("def _market_close_liquidation_tick(", SERVER_SOURCE)
-        self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", SERVER_SOURCE)
-        self.assertIn('execute_order(\n                ticker, "SELL", order_qty', SERVER_SOURCE)
-        self.assertIn("is_market_close=True", SERVER_SOURCE)
-        self.assertIn("cancel_working_order(", SERVER_SOURCE)
         self.assertIn('_market_close_liquidation_tick("KOR", now_kst)', SERVER_SOURCE)
-        self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
+        self.assertNotIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
         close_start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
-        close_end = SERVER_SOURCE.index("\ndef decision_engine_exit_monitor_thread(", close_start)
+        close_end = SERVER_SOURCE.index("\\ndef decision_engine_exit_monitor_thread(", close_start)
         close_runner = SERVER_SOURCE[close_start:close_end]
-        self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", close_runner)
-        self.assertIn("USA_AFTER_CLOSE_2", SERVER_SOURCE)
-        self.assertIn("AFTER 종료 전 청산 전용2 시작", close_runner)
-        self.assertNotIn("USA holdings may carry overnight", close_runner)
-        self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
+        self.assertIn('if mode == "USA":\\n        return False', close_runner)
+        self.assertNotIn("USA_AFTER_CLOSE_2", close_runner)
+        self.assertNotIn("_USA_AFTER_LIQUIDATION_DONE_DATE", SERVER_SOURCE)
+        self.assertNotIn("전량 매도 주문", close_runner)  # USA exits remain signal/risk-driven, not clock-driven.
 
     def test_market_close_priority_is_restored_from_persisted_state(self):
         start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
