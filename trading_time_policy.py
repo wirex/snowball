@@ -198,8 +198,9 @@ def is_trade_time_allowed(
 ) -> bool:
     """Check KST USA worksheet windows and the fixed worksheet CLOSE interval.
 
-    USA uses the configured winter-time opening (11:00 by default), shifted
-    one hour earlier during DST. The configured CLOSE retains its ten-minute
+    USA defaults to a 10:00 KST opening for the supported KIS DAY route.
+    Later configured openings still shift one hour earlier during DST, but
+    never before 10:00 KST. The configured CLOSE retains its ten-minute
     sell-only interval; AFTER has a second sell-only interval during the ten
     minutes before the NY 20:00 maintenance GAP (09:50~10:00 KST standard time,
     08:50~09:00 during DST). KOR semantics remain unchanged.
