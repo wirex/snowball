@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.11
+# Version: 12.24.12
+# 12.24.12: Distinguish USA QQQ/SOXX core alignment, core-vs-universe conflict, and ETF score/consensus WAIT reasons.
 # 12.24.11: Preserve raw EMA candidate and show 2-bar confirmation progress while official USA direction stays WAIT.
 # 12.24.10: Tighten USA EMA direction changes with stronger spread/slope thresholds and two consecutive completed 3m confirmations.
 # 12.24.09: Add a display-only blue WAIT light when prior direction and ETF agree against EMA.
@@ -272,7 +273,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.24.11"
+VERSION = "12.24.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
