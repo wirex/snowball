@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.24.12"
+VERSION = "12.24.13"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1649,7 +1649,20 @@ def _market_regime_status_message(
             *(["• 여섯 ETF 점수는 KOR 참고 맥락이며 KOR 공식 방향을 변경하지 않습니다."] if mode == "KOR" else []),
             "• 주문은 기존 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
         ]
-        return chr(10).join(lines)
+        message = chr(10).join(lines)
+        # Color complete direction labels for quick visual scanning.
+        # This is display-only; raw direction values used by trading remain unchanged.
+        message = re.sub(
+            r"(?<![A-Z0-9_])BULLISH(?![A-Z0-9_])",
+            "🟢 BULLISH",
+            message,
+        )
+        message = re.sub(
+            r"(?<![A-Z0-9_])BEARISH(?![A-Z0-9_])",
+            "🔴 BEARISH",
+            message,
+        )
+        return message
     if mode == "USA" and str(result.get("direction_source") or "").upper() in {
         "USA_RAPID_FIRST_CONSENSUS_V1"
     }:
