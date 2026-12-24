@@ -221,9 +221,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn('_market_close_liquidation_tick("KOR", now_kst)', SERVER_SOURCE)
         self.assertNotIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
         close_start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
-        close_end = SERVER_SOURCE.index("\\ndef decision_engine_exit_monitor_thread(", close_start)
+        close_end = SERVER_SOURCE.index("\ndef decision_engine_exit_monitor_thread(", close_start)
         close_runner = SERVER_SOURCE[close_start:close_end]
-        self.assertIn('if mode == "USA":\\n        return False', close_runner)
+        self.assertIn('if mode == "USA":\n        return False', close_runner)
         self.assertNotIn("USA_AFTER_CLOSE_2", close_runner)
         self.assertNotIn("_USA_AFTER_LIQUIDATION_DONE_DATE", SERVER_SOURCE)
         self.assertNotIn("전량 매도 주문", close_runner)  # USA exits remain signal/risk-driven, not clock-driven.
