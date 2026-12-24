@@ -98,7 +98,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertEqual(result["status"], "WAIT")
         self.assertIn("• 매매 결정: 🟡WAIT | 상태=🟡WAIT", message)
         self.assertIn("공식방향=🟡WAIT", message)
-        self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
+        self.assertIn("제어=🟡WAIT", message)
         for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
             self.assertGreater(match.start(), 0)
             self.assertIn(message[match.start() - 1], {"🟡", "🔵"})
