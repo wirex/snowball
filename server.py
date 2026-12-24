@@ -535,6 +535,8 @@ MANUAL_POSITION_STATE_LOCK = threading.RLock()
 RANGE_GUARD_STATE_PATH = os.path.join(SYS_DIR, "range_guard_state.json")
 RANGE_GUARD_STATE_LOCK = threading.RLock()
 RANGE_GUARD_PENDING_TICKERS = set()
+AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH = os.path.join(SYS_DIR, "auto_sell_cancel_uncertain.json")
+AUTO_SELL_CANCEL_UNCERTAIN_STATE_LOCK = threading.RLock()
 # Legacy path retained only to migrate a pre-existing verified holding once.
 USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")
 # Historical filename retained so existing Decision Engine positions/pending orders are restored safely.
