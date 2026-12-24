@@ -468,8 +468,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if ema_direction not in {"BULLISH", "BEARISH", "WAIT"}:
         ema_direction = "WAIT"
 
-    # SOXX rapid shock is the only immediate exception: it bypasses both EMA
-    # direction alignment and weighted ETF-universe confirmation.
+    # SOXX rapid movement is a separate risk observation only. It never
+    # creates an official direction or bypasses EMA/ETF confirmation.
     etf_reference = _etf_reference_snapshot(
         context.get("usa_etf_confirmation")
     )
@@ -477,7 +477,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     ema_ready = bool(ema_snapshot.get("ready"))
     direction = "WAIT"
     direction_agreement = False
-    rapid_raw = context.get("usa_soxx_rapid_override")
+    rapid_raw = context.get("usa_soxx_rapid_risk_alert")
     rapid_raw = rapid_raw if isinstance(rapid_raw, dict) else {}
     rapid_direction = str(rapid_raw.get("direction") or "WAIT").upper().strip()
     rapid_timestamp = _number(rapid_raw.get("timestamp"))
@@ -487,7 +487,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         rapid_age = max(0.0, now_ts - (rapid_timestamp + 60.0))
     rapid_symbol = str(rapid_raw.get("symbol") or "").upper().strip()
     rapid_category = str(rapid_raw.get("category") or "").upper().strip()
-    soxx_rapid_override = bool(
+    soxx_rapid_risk_alert = bool(
         rapid_raw.get("ready")
         and rapid_raw.get("confirmed")
         and rapid_symbol == "SOXX"
@@ -501,15 +501,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         and (now_ts <= 0 or rapid_timestamp + 60.0 <= now_ts + 1.0)
     )
     ema_reason = str(ema_snapshot.get("reason") or "완료 3분봉 EMA 데이터 대기")
-    if soxx_rapid_override:
-        direction = rapid_direction
-        status = "READY"
-        reason = (
-            f"🚨 SOXX 급변 우선 신호={direction} | "
-            f"{rapid_raw.get('reason') or rapid_category} | "
-            "EMA 방향 확인 우회=TRUE | ETF 합의 확인 우회=TRUE"
-        )
-    elif not ema_ready:
+    if not ema_ready:
         status = "DATA_WAIT"
         reason = f"EMA 방향 데이터 대기 | {ema_reason}"
     elif ema_direction not in {"BULLISH", "BEARISH"}:
@@ -556,8 +548,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if event:
         state["last_accepted_direction"] = direction
         state["last_signal_timestamp"] = float(
-            rapid_timestamp if soxx_rapid_override and rapid_timestamp is not None
-            else bars_3m[-1]["timestamp"] if bars_3m
+            bars_3m[-1]["timestamp"] if bars_3m
             else one_minute_bars[-1]["timestamp"] if one_minute_bars
             else now_ts
         )
@@ -581,23 +572,17 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     )
 
     latest_1m_ts = (
-        float(rapid_timestamp) if soxx_rapid_override and rapid_timestamp is not None
-        else float(one_minute_bars[-1]["timestamp"]) if one_minute_bars else 0.0
+        float(one_minute_bars[-1]["timestamp"]) if one_minute_bars else 0.0
     )
     latest_3m_ts = float(bars_3m[-1]["timestamp"]) if bars_3m else 0.0
     current_price = (
-        _number(rapid_raw.get("price")) if soxx_rapid_override
-        else float(bars_3m[-1]["close"]) if bars_3m
+        float(bars_3m[-1]["close"]) if bars_3m
         else float(one_minute_bars[-1]["close"]) if one_minute_bars else None
     )
     data_timestamp = latest_3m_ts or latest_1m_ts
-    selected_pattern = (
-        "USA_SOXX_RAPID_SHOCK_V1" if soxx_rapid_override else STRATEGY_ID
-    )
+    selected_pattern = STRATEGY_ID
     source_key = (
-        f"USA:{selected_pattern}:1m:{int(rapid_timestamp)}:{direction}"
-        if soxx_rapid_override and rapid_timestamp is not None
-        else f"USA:{STRATEGY_ID}:3m:{int(data_timestamp)}:{direction}"
+        f"USA:{STRATEGY_ID}:3m:{int(data_timestamp)}:{direction}"
         if data_timestamp > 0 else f"USA:{STRATEGY_ID}:DATA_WAIT"
     )
 
@@ -607,34 +592,28 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "official_direction_basis": selected_pattern,
         "official_direction": direction,
         "direction_engine": selected_pattern,
-        "ema_role": (
-            "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
-            if soxx_rapid_override else "PRIMARY_DIRECTION_ENGINE"
-        ),
+        "ema_role": "PRIMARY_DIRECTION_ENGINE",
         "ema_direction": ema_direction,
-        "ema_is_primary_engine": not soxx_rapid_override,
-        "ema_is_supplementary_only": soxx_rapid_override,
-        "soxx_rapid_override": soxx_rapid_override,
-        "soxx_rapid_direction": rapid_direction if soxx_rapid_override else "WAIT",
-        "soxx_rapid_category": rapid_category if soxx_rapid_override else "NORMAL",
-        "soxx_rapid_reason": str(rapid_raw.get("reason") or "") if soxx_rapid_override else "",
-        "soxx_rapid_timestamp": rapid_timestamp if soxx_rapid_override else None,
-        "soxx_rapid_move_pct": _number(rapid_raw.get("move_pct")) if soxx_rapid_override else None,
-        "soxx_rapid_horizon_minutes": rapid_raw.get("horizon_minutes") if soxx_rapid_override else None,
-        "soxx_rapid_threshold_pct": _number(rapid_raw.get("threshold_pct")) if soxx_rapid_override else None,
-        "soxx_rapid_age_sec": rapid_age if soxx_rapid_override else None,
-        "ema_can_block_official_direction": not soxx_rapid_override,
-        "ema_can_override_official_direction": not soxx_rapid_override,
-        "ema_confirmation_status": "BYPASSED_RAPID_SOXX" if soxx_rapid_override else status,
-        "ema_confirmation_bypassed": soxx_rapid_override,
-        "official_direction_confirmation": (
-            "SOXX_RAPID_OVERRIDE" if soxx_rapid_override
-            else "EMA_AND_ETF_SAME_DIRECTION"
-        ),
+        "ema_is_primary_engine": True,
+        "ema_is_supplementary_only": False,
+        "soxx_rapid_risk_alert": soxx_rapid_risk_alert,
+        "soxx_rapid_direction": rapid_direction if soxx_rapid_risk_alert else "WAIT",
+        "soxx_rapid_category": rapid_category if soxx_rapid_risk_alert else "NORMAL",
+        "soxx_rapid_reason": str(rapid_raw.get("reason") or "") if soxx_rapid_risk_alert else "",
+        "soxx_rapid_timestamp": rapid_timestamp if soxx_rapid_risk_alert else None,
+        "soxx_rapid_move_pct": _number(rapid_raw.get("move_pct")) if soxx_rapid_risk_alert else None,
+        "soxx_rapid_horizon_minutes": rapid_raw.get("horizon_minutes") if soxx_rapid_risk_alert else None,
+        "soxx_rapid_threshold_pct": _number(rapid_raw.get("threshold_pct")) if soxx_rapid_risk_alert else None,
+        "soxx_rapid_age_sec": rapid_age if soxx_rapid_risk_alert else None,
+        "ema_can_block_official_direction": True,
+        "ema_can_override_official_direction": True,
+        "ema_confirmation_status": status,
+        "ema_confirmation_bypassed": False,
+        "official_direction_confirmation": "EMA_AND_ETF_SAME_DIRECTION",
         "ema_candidate_direction": ema_direction,
         "etf_confirmation_direction": etf_direction,
         "ema_etf_direction_agreement": direction_agreement,
-        "etf_confirmation_bypassed": soxx_rapid_override,
+        "etf_confirmation_bypassed": False,
         "etf_reference_only": False,
         "etf_reference_status": etf_reference["status"],
         "etf_reference_direction": etf_reference["direction"],
@@ -645,13 +624,10 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "etf_reference_score_delta": etf_reference["delta"],
         "etf_reference_reason": etf_reference["reason"],
         "etf_is_primary_engine": False,
-        "etf_can_block_official_direction": not soxx_rapid_override,
+        "etf_can_block_official_direction": True,
         "etf_can_override_official_direction": False,
         "etf_confirmation_filter_enabled": True,
-        "etf_role": (
-            "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
-            if soxx_rapid_override else "DIRECTION_CONFIRMATION"
-        ),
+        "etf_role": "DIRECTION_CONFIRMATION",
         "last_confirmed_direction": previous_direction,
         "trend_signal_event": event,
         "box_primary": primary_box,
@@ -670,18 +646,15 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "entry_allowed": event,
         "trade_cycle_event": False,
         "selected_pattern": selected_pattern,
-        "symbol": "SOXX" if soxx_rapid_override else "SOXL",
+        "symbol": "SOXL",
         "reason": reason,
-        "rapid_move": dict(rapid_raw) if soxx_rapid_override else {},
+        "rapid_move": dict(rapid_raw) if soxx_rapid_risk_alert else {},
         "source_key": source_key,
         "state": state,
         # EMA trend has no ETF-style weighted score or consensus percentage.
         "score": None,
         "confidence": 0.0,
-        "confidence_basis": (
-            "SOXX_RAPID_MOVE_THRESHOLD" if soxx_rapid_override
-            else "EMA12_EMA26_ALIGNMENT_NOT_A_WEIGHTED_SCORE"
-        ),
+        "confidence_basis": "EMA12_EMA26_ALIGNMENT_NOT_A_WEIGHTED_SCORE",
         "current_price": current_price,
         "latest_1m_timestamp": latest_1m_ts,
         "latest_3m_timestamp": latest_3m_ts,
