@@ -20,6 +20,7 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn('# Version: 12.24.07', SERVER)
         self.assertIn('VERSION = "12.24.07"', SERVER)
         self.assertIn('"ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC": 5.0', SERVER)
+        self.assertIn('"ORDER_SELL_ENGINE_PENDING_RECONCILE_AFTER_SEC": 15.0', SERVER)
         self.assertIn('"ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75', SERVER)
         self.assertIn('"ORDER_SELL_MAX_ATTEMPTS": 3', SERVER)
 
