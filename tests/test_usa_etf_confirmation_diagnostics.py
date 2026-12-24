@@ -110,7 +110,7 @@ class UsaEtfConfirmationDiagnosticsTests(unittest.TestCase):
         )
         self.assertIn("핵심 QQQ/SOXX 방향 일치(BULLISH", result["reason"])
         self.assertIn("ETF 전체 확정 조건 미충족", result["reason"])
-        self.assertIn("종합점수=6.00", result["reason"])
+        self.assertIn("종합점수=+6.00", result["reason"])
         self.assertIn("합의도=60.0%", result["reason"])
         self.assertNotIn("QQQ/SOXX 방향 불일치", result["reason"])
 
