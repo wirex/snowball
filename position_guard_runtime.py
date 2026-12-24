@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.14.05"
+VERSION = "12.25.01"
 
 from server_runtime_binding import bind_server_function
 
@@ -633,12 +633,16 @@ def manual_position_guard_thread():
                     if actual_qty > before_qty and avg_price > 0:
                         profit_pct = float(position.get("profit_pct", 0) or 0)
                         stop_loss_pct = float(position.get("stop_loss_pct", 0) or 0)
+                        stop_loss_text = f"-{stop_loss_pct:g}%" if stop_loss_pct > 0.0 else "비활성화"
                         position.update({
                             "status": "ACTIVE",
                             "qty": actual_qty,
                             "avg_price": avg_price,
                             "target_price": avg_price * (1.0 + profit_pct / 100.0),
-                            "stop_price": avg_price * (1.0 - stop_loss_pct / 100.0),
+                            "stop_price": (
+                                avg_price * (1.0 - stop_loss_pct / 100.0)
+                                if stop_loss_pct > 0.0 else None
+                            ),
                             "pending_side": "",
                             "pending_order_no": "",
                         })
@@ -647,7 +651,7 @@ def manual_position_guard_thread():
                         send_telegram_message(
                             f"✅ [MANUAL POSITION] {ticker} 지연 체결 확인\n"
                             f"• 보유: {actual_qty:g}주 | 평균단가: {avg_price:.2f}\n"
-                            f"• 손절: -{stop_loss_pct:g}% | 익절: +{profit_pct:g}%",
+                            f"• 손절: {stop_loss_text} | 익절: +{profit_pct:g}%",
                             apply_direction_light=False,
                         )
                     else:
@@ -698,8 +702,12 @@ def manual_position_guard_thread():
                     stop_loss_pct = float(position.get("stop_loss_pct", 0) or 0)
                 except (TypeError, ValueError, OverflowError):
                     continue
-                if not (0.1 <= profit_pct <= 100.0 and 0.1 <= stop_loss_pct <= 50.0):
+                stop_loss_valid = (
+                    stop_loss_pct == 0.0 or 0.1 <= stop_loss_pct <= 50.0
+                ) if mode == "USA" else 0.1 <= stop_loss_pct <= 50.0
+                if not (0.1 <= profit_pct <= 100.0 and stop_loss_valid):
                     continue
+                stop_loss_text = f"-{stop_loss_pct:g}%" if stop_loss_pct > 0.0 else "비활성화"
 
                 if mode == "USA":
                     bid, ask = fetch_usa_bid_ask(ticker)
@@ -721,7 +729,7 @@ def manual_position_guard_thread():
                 current_return = ((current_bid - avg_price) / avg_price) * 100.0
 
                 exit_reason = ""
-                if current_return <= -stop_loss_pct:
+                if stop_loss_pct > 0.0 and current_return <= -stop_loss_pct:
                     exit_reason = "STOP_LOSS"
                 elif current_return >= profit_pct:
                     exit_reason = "TAKE_PROFIT"
@@ -789,7 +797,7 @@ def manual_position_guard_thread():
                     send_telegram_message(
                         f"{'🛑' if exit_reason == 'STOP_LOSS' else '🎯'} [MANUAL {exit_reason}] {ticker}\n"
                         f"• 평균단가: {avg_price:.2f} | 현재 매도호가: {current_bid:.2f}\n"
-                        f"• 손절선: -{stop_loss_pct:g}% | 익절선: +{profit_pct:g}%\n"
+                        f"• 손절선: {stop_loss_text} | 익절선: +{profit_pct:g}%\n"
                         f"{status_line}\n"
                         f"• 전량 매도 요청: {sell_qty}주 | 주문번호: {order_no or '확인 대기'}\n"
                         "• 잔고 0주 확인 전에는 중복 매도하지 않습니다.",
@@ -910,9 +918,15 @@ def stop_loss_thread():
             norm_holdings = {str(k).strip().upper(): v for k, v in holdings.items()}
 
             if bal_mode == "USA":
-                hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00) or 3.00))
+                hard_stop_value = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00)
+                if hard_stop_value is None or str(hard_stop_value).strip() == "":
+                    hard_stop_value = 3.00
+                hard_stop_pct = -abs(float(hard_stop_value))
+                hard_stop_enabled = hard_stop_pct < 0.0
             else:
                 hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.50) or 1.50))
+                hard_stop_enabled = True
+            hard_stop_text = f"{hard_stop_pct:.2f}%" if hard_stop_enabled else "DISABLED"
             # _execute_stop_loss_order의 기존 인자 호환을 위해 유지한다.
             max_daily_loss = 0
             cooldown_sec = float(LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 150.0))
@@ -1057,7 +1071,7 @@ def stop_loss_thread():
                     f"🧮 [STOP_CALC] {bal_mode}/{usa_session or '-'} {ticker} qty={qty:g} "
                     f"| KIS_avg={kis_avg_price:.4f} basis={pprice:.4f}({basis_source}) "
                     f"| current={cprice:.4f}({price_source}) balance_current={balance_cprice:.4f} "
-                    f"| return={current_ret:+.2f}% hard={hard_stop_pct:.2f}% "
+                    f"| return={current_ret:+.2f}% hard={hard_stop_text} "
                     f"| quote_age={_quote_age_text}",
                     interval_sec=60,
                 )
@@ -1118,7 +1132,7 @@ def stop_loss_thread():
                                 )
                                 return False
 
-                        if why == "hard" and _execution_ret > hard_stop_pct:
+                        if why == "hard" and hard_stop_enabled and _execution_ret > hard_stop_pct:
                             log_event_keepalive(
                                 f"STOP_HARD_RECHECK_CANCEL_{ticker}",
                                 f"🛡️ [STOP RECHECK CANCEL] {ticker} 최신 수익률 "
@@ -1195,7 +1209,7 @@ def stop_loss_thread():
                         continue
 
                 # Hard Stop은 EMA 방향/일반적인 가격 흔들림과 무관한 최후의 비상 안전장치다.
-                if current_ret <= hard_stop_pct:
+                if hard_stop_enabled and current_ret <= hard_stop_pct:
                     log_to_all(
                         COL_SUMM,
                         f"🚨 [HARD_STOP] {ticker} 하드스탑 도달 ({current_ret:.2f}% <= {hard_stop_pct}%) → 즉시 긴급 매도!",
