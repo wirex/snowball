@@ -2144,9 +2144,9 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                                     "| 중복 매도 방지를 위해 재주문 중단"
                                 )
                                 send_telegram_message(
-                                    f"🛑 [매도 주문 확인 필요] {ticker}\\n"
-                                    f"• 주문번호: {order_no}\\n"
-                                    "• 기존 주문 취소 또는 체결 상태가 확인되지 않았습니다.\\n"
+                                    f"🛑 [매도 주문 확인 필요] {ticker}\n"
+                                    f"• 주문번호: {order_no}\n"
+                                    "• 기존 주문 취소 또는 체결 상태가 확인되지 않았습니다.\n"
                                     "• 중복 매도 방지를 위해 새 주문은 보내지 않았습니다."
                                 )
                                 return False
@@ -2744,10 +2744,10 @@ def execute_order(
                     f"| {attempts_used + 1}/{max_attempts}차 새 호가로 재주문"
                 )
                 send_telegram_message(
-                    f"🔁 [매도 재주문] {ticker_key}\\n"
-                    f"• 기존 주문 취소 및 체결 확인 완료\\n"
-                    f"• 누적 체결: {total_filled:g}/{requested_qty:g}주\\n"
-                    f"• 재주문 수량: {attempt_qty:g}주\\n"
+                    f"🔁 [매도 재주문] {ticker_key}\n"
+                    f"• 기존 주문 취소 및 체결 확인 완료\n"
+                    f"• 누적 체결: {total_filled:g}/{requested_qty:g}주\n"
+                    f"• 재주문 수량: {attempt_qty:g}주\n"
                     + (
                         "• 새 Bid1을 조회해 지정가를 다시 설정합니다."
                         if mode_key == "USA"
