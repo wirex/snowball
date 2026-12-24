@@ -1428,7 +1428,10 @@ def _auto_sell_cancel_pending_state():
             if not isinstance(state, dict):
                 state = {"version": 1, "orders": {}}
             if not isinstance(state.get("orders"), dict):
+                # A malformed but readable document must not silently erase a
+                # possibly-live broker order from the safety registry.
                 state["orders"] = {}
+                state["state_file_unreadable"] = True
             LIVE_CONFIG["_AUTO_SELL_CANCEL_UNCERTAIN_STATE"] = state
         return state
 
