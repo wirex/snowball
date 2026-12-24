@@ -1408,6 +1408,157 @@ def execute_decision(
     )
     return True
 
+def _auto_sell_cancel_pending_state():
+    """Load the persistent fail-closed registry for uncertain AUTO SELL orders."""
+    with AUTO_SELL_CANCEL_UNCERTAIN_STATE_LOCK:
+        state = LIVE_CONFIG.get("_AUTO_SELL_CANCEL_UNCERTAIN_STATE")
+        if not isinstance(state, dict):
+            try:
+                if os.path.exists(AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH):
+                    state = read_json_state_file(AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH)
+                else:
+                    state = None
+            except Exception as exc:
+                log_to_file(
+                    f"⚠️ [AUTO SELL PENDING] 상태 파일 읽기 실패: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+                # An unreadable state file must fail closed, not authorize a fresh SELL.
+                state = {"version": 1, "orders": {"STATE_FILE_UNREADABLE": {
+                    "status": "PENDING_CANCEL_UNCERTAIN",
+                    "reason": "STATE_FILE_UNREADABLE",
+                }}}
+            if not isinstance(state, dict):
+                state = {"version": 1, "orders": {}}
+            if not isinstance(state.get("orders"), dict):
+                state["orders"] = {}
+            LIVE_CONFIG["_AUTO_SELL_CANCEL_UNCERTAIN_STATE"] = state
+        return state
+
+
+def _auto_sell_cancel_pending_save():
+    """Atomically persist uncertain orders so restarts cannot forget a live SELL."""
+    with AUTO_SELL_CANCEL_UNCERTAIN_STATE_LOCK:
+        state = LIVE_CONFIG.get("_AUTO_SELL_CANCEL_UNCERTAIN_STATE")
+        if not isinstance(state, dict):
+            state = {"version": 1, "orders": {}}
+        state["version"] = 1
+        state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds")
+        write_json_state_file_atomic(
+            AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH,
+            state,
+            ensure_ascii=False,
+            indent=2,
+            fsync=True,
+        )
+        LIVE_CONFIG["_AUTO_SELL_CANCEL_UNCERTAIN_STATE"] = state
+        return True
+
+
+def _auto_sell_cancel_pending_record(mode, ticker, order_no, order_orgno, requested_qty, filled_qty, reason):
+    """Persist one order whose cancellation/final fill state is not confirmed."""
+    state = _auto_sell_cancel_pending_state()
+    key = f"{str(mode or '').upper().strip()}:{str(ticker or '').upper().strip()}"
+    state.setdefault("orders", {})[key] = {
+        "mode": str(mode or "").upper().strip(),
+        "ticker": str(ticker or "").upper().strip(),
+        "order_no": str(order_no or "").strip(),
+        "order_orgno": str(order_orgno or "").strip(),
+        "requested_qty": max(0.0, float(requested_qty or 0)),
+        "known_filled_qty": max(0.0, float(filled_qty or 0)),
+        "reason": str(reason or "SELL_CANCEL_UNCERTAIN")[:160],
+        "status": "PENDING_CANCEL_UNCERTAIN",
+        "updated_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
+    }
+    _auto_sell_cancel_pending_save()
+    return key
+
+
+def _auto_sell_cancel_pending_clear(mode, ticker):
+    state = _auto_sell_cancel_pending_state()
+    key = f"{str(mode or '').upper().strip()}:{str(ticker or '').upper().strip()}"
+    removed = state.setdefault("orders", {}).pop(key, None) is not None
+    if removed:
+        _auto_sell_cancel_pending_save()
+    return removed
+
+
+def _auto_sell_cancel_pending_reconcile(mode, ticker):
+    """Re-cancel and re-query a previously uncertain order before any new AUTO SELL."""
+    state = _auto_sell_cancel_pending_state()
+    key = f"{str(mode or '').upper().strip()}:{str(ticker or '').upper().strip()}"
+    record = (state.get("orders") or {}).get(key)
+    if not isinstance(record, dict):
+        return {"pending": False, "resolved": True}
+
+    order_no = str(record.get("order_no") or "").strip()
+    requested_qty = float(record.get("requested_qty", 0) or 0)
+    if not order_no or requested_qty <= 0:
+        return {"pending": True, "resolved": False, "reason": "INVALID_PENDING_RECORD"}
+
+    try:
+        cancel_ack = bool(
+            cancel_working_order(
+                ticker, mode, order_no, str(record.get("order_orgno") or "")
+            )
+        )
+    except Exception as exc:
+        cancel_ack = False
+        log_to_file(
+            f"⚠️ [AUTO SELL PENDING] {mode} {ticker} 기존 주문 재취소 예외 "
+            f"| ODNO={order_no} | {type(exc).__name__}: {exc}"
+        )
+
+    query = _query_order_fill(ticker, "SELL", mode, order_no, requested_qty)
+    query_source = str((query or {}).get("source") or "")
+    query_status = str((query or {}).get("status") or "UNKNOWN").upper()
+    if query_source.startswith("KIS_CCLD:") and query_status == "FILLED":
+        _auto_sell_cancel_pending_clear(mode, ticker)
+        return {
+            "pending": True,
+            "resolved": True,
+            "status": "FILLED",
+            "filled_qty": float(query.get("filled_qty", 0) or 0),
+            "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
+            "order_no": order_no,
+        }
+    if (
+        cancel_ack
+        and query_source.startswith("KIS_CCLD:")
+        and query_status in ("PARTIAL", "NO_FILL")
+    ):
+        _auto_sell_cancel_pending_clear(mode, ticker)
+        log_to_file(
+            f"✅ [AUTO SELL PENDING] {mode} {ticker} 기존 주문 취소/체결상태 재확인 완료 "
+            f"| ODNO={order_no} | status={query_status} "
+            f"| filled={float(query.get('filled_qty', 0) or 0):g}"
+        )
+        return {
+            "pending": True,
+            "resolved": True,
+            "status": "CANCELLED" if query_status == "NO_FILL" else "PARTIAL",
+            "filled_qty": float(query.get("filled_qty", 0) or 0),
+            "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
+            "order_no": order_no,
+        }
+
+    log_event_keepalive(
+        f"AUTO_SELL_PENDING_BLOCK_{mode}_{ticker}",
+        f"🛑 [AUTO SELL PENDING] {mode} {ticker} 신규 매도 차단 "
+        f"| 기존 ODNO={order_no} | 취소응답={'OK' if cancel_ack else '미확인'} "
+        f"| 체결조회={query_status}/{query_source or 'NO_SOURCE'} "
+        "| 기존 주문 상태가 확정되기 전 중복 매도 금지",
+        interval_sec=60,
+    )
+    return {
+        "pending": True,
+        "resolved": False,
+        "status": "PENDING_CANCEL_UNCERTAIN",
+        "filled_qty": float(query.get("filled_qty", 0) or 0),
+        "order_no": order_no,
+    }
+
+
 def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False, is_range_guard=False, is_daily_strategy=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
@@ -2825,5 +2976,10 @@ def install_order_execution_runtime(namespace):
         "execute_decision",
         "_execute_order_impl",
         "execute_order",
+        "_auto_sell_cancel_pending_state",
+        "_auto_sell_cancel_pending_save",
+        "_auto_sell_cancel_pending_record",
+        "_auto_sell_cancel_pending_clear",
+        "_auto_sell_cancel_pending_reconcile",
     )
     return {name: bind_server_function(globals()[name], namespace) for name in names}
