@@ -10955,12 +10955,12 @@ def _market_regime_usa_direction_priority(
     latest_bar_timestamp,
     state=None,
 ):
-    """Choose one canonical USA direction: confirmed rapid first, ETF consensus second.
+    """Fail closed: the retired rapid/ETF-only USA direction path cannot signal.
 
-    A confirmed rapid impulse remains the fast reversal exception. Ordinary ETF
-    consensus reversals require the same opposite candidate on two consecutive
-    completed SOXL 1-minute bars. Repeated evaluations of one bar never advance
-    confirmation, and all pending confirmation state is persisted by the caller.
+    The live USA strategy requires a completed SOXL 3m EMA proposal and a
+    same-direction weighted ETF-universe confirmation. This legacy helper has
+    no EMA input, so it is deliberately incapable of returning an official
+    direction. A fresh SOXX rapid move is returned only as risk observation.
     """
     state_out = dict(state) if isinstance(state, dict) else {}
     latest_ts = _safe_float(latest_bar_timestamp, 0.0) or 0.0
@@ -10968,10 +10968,6 @@ def _market_regime_usa_direction_priority(
     score_value = _safe_float(score, None)
     bull_weight = max(0.0, _safe_float(bullish_consensus, 0.0) or 0.0)
     bear_weight = max(0.0, _safe_float(bearish_consensus, 0.0) or 0.0)
-    accepted = str(state_out.get("last_accepted_direction") or "").upper().strip()
-    if accepted not in {"BULLISH", "BEARISH"}:
-        accepted = ""
-
     rapid = rapid_move if isinstance(rapid_move, dict) else {}
     rapid_direction = str(rapid.get("direction") or "").upper().strip()
     rapid_ts = _safe_float(rapid.get("timestamp"), 0.0) or 0.0
@@ -10980,6 +10976,7 @@ def _market_regime_usa_direction_priority(
     rapid_fresh = bool(
         rapid.get("ready")
         and rapid.get("confirmed")
+        and str(rapid.get("symbol") or "SOXX").upper().strip() == "SOXX"
         and rapid_direction in {"BULLISH", "BEARISH"}
         and latest_ts > 0.0
         and rapid_ts > 0.0
@@ -10987,174 +10984,35 @@ def _market_regime_usa_direction_priority(
         and rapid_key == str(int(latest_ts))
         and (rapid_age is None or 0.0 <= rapid_age <= 180.0)
     )
-
-    candidate = "WAIT"
-    selected_pattern = "USA_ETF_CONSENSUS_FALLBACK_V1"
-    if rapid_fresh:
-        candidate = rapid_direction
-        selected_pattern = "USA_RAPID_MOVE_V1"
-        reason = (
-            f"RAPID_MOVE 우선 확정: {rapid.get('reason') or rapid_direction} "
-            f"| ETF 점수={score_value:+.2f}/100" if score_value is not None
-            else f"RAPID_MOVE 우선 확정: {rapid.get('reason') or rapid_direction}"
-        )
-    elif score_value is not None and status_in in {"READY", "PARTIAL"}:
-        if score_value >= 10.0 and bull_weight >= 60.0:
-            candidate = "BULLISH"
-            reason = (
-                f"ETF 합의 후보: 점수 {score_value:+.2f}/100, "
-                f"BULLISH 합의도 {bull_weight:.2f}%"
-            )
-        elif score_value <= -10.0 and bear_weight >= 60.0:
-            candidate = "BEARISH"
-            reason = (
-                f"ETF 합의 후보: 점수 {score_value:+.2f}/100, "
-                f"BEARISH 합의도 {bear_weight:.2f}%"
-            )
-        elif score_value >= 10.0:
-            reason = f"ETF BULLISH 합의도 부족 {bull_weight:.2f}%/60%"
-        elif score_value <= -10.0:
-            reason = f"ETF BEARISH 합의도 부족 {bear_weight:.2f}%/60%"
-        else:
-            reason = f"ETF 점수 기준 미달 {score_value:+.2f}/±10"
-    else:
-        reason = f"ETF 데이터 상태={status_in}; 공식 방향 확인 대기"
-
-    previous_direction = accepted or "WAIT"
-    event = False
-    pending_direction = str(
-        state_out.get("usa_official_pending_reversal_direction") or ""
-    ).upper().strip()
-    if pending_direction not in {"BULLISH", "BEARISH"}:
-        pending_direction = ""
-    pending_count = max(0, int(_safe_float(
-        state_out.get("usa_official_pending_reversal_count"), 0
-    ) or 0))
-    pending_ts = _safe_float(
-        state_out.get("usa_official_pending_reversal_bar_timestamp"), 0.0
-    ) or 0.0
-
-    direction = "WAIT"
-    status = "DATA_WAIT" if status_in not in {"READY", "PARTIAL"} else "WAIT"
-    coordinator_status = "USA_DIRECTION_WAIT"
-    if candidate in {"BULLISH", "BEARISH"} and latest_ts > 0.0:
-        if not accepted:
-            # Startup direction is published immediately; the existing entry
-            # risk/confirmation gates still decide whether an order is allowed.
-            event = True
-            direction = candidate
-            status = "READY"
-            coordinator_status = (
-                "RAPID_MOVE_PRIORITY_ACCEPTED" if rapid_fresh
-                else "ETF_CONSENSUS_INITIAL_ACCEPTED"
-            )
-            pending_direction, pending_count, pending_ts = "", 0, 0.0
-        elif candidate == accepted:
-            direction = accepted
-            status = "READY"
-            coordinator_status = (
-                "RAPID_MOVE_PRIORITY_HOLD" if rapid_fresh
-                else "ETF_CONSENSUS_HOLD"
-            )
-            pending_direction, pending_count, pending_ts = "", 0, 0.0
-            reason = f"{reason} | 기존 공식 방향 유지; 중복 진입 이벤트 없음"
-        elif rapid_fresh:
-            # A rapid signal is already based on a completed 1m/2m/3m impulse;
-            # retain its fast-reversal priority over the slower ETF fallback.
-            event = True
-            direction = candidate
-            status = "READY"
-            coordinator_status = "RAPID_MOVE_REVERSAL_ACCEPTED"
-            pending_direction, pending_count, pending_ts = "", 0, 0.0
-        else:
-            # Advance only once per newly completed SOXL minute. A repeated
-            # scorer poll on the same candle cannot satisfy the 2-bar rule.
-            if latest_ts > pending_ts:
-                sample_gap = latest_ts - pending_ts if pending_ts > 0.0 else 0.0
-                if pending_direction == candidate and 0.0 < sample_gap <= 90.0:
-                    pending_count += 1
-                else:
-                    # A missing-minute gap breaks the consecutive confirmation.
-                    pending_direction, pending_count = candidate, 1
-                pending_ts = latest_ts
-            if pending_count >= 2:
-                event = True
-                direction = candidate
-                status = "READY"
-                coordinator_status = "ETF_REVERSAL_CONFIRMED"
-                pending_direction, pending_count, pending_ts = "", 0, 0.0
-                reason = f"{reason} | 반대 방향 완료 1분봉 2회 확인"
-            else:
-                direction = accepted
-                status = "READY"
-                coordinator_status = "ETF_REVERSAL_CONFIRMATION_WAIT"
-                reason = (
-                    f"반대 ETF 합의 확인 대기 {pending_count}/2 완료봉 "
-                    f"| 기존 공식 방향 {accepted} 유지 | {reason}"
-                )
-    elif status_in in {"READY", "PARTIAL"} and accepted:
-        direction = accepted
-        status = "READY"
-        selected_pattern = str(
-            state_out.get("last_official_source_pattern") or "USA_DIRECTION_HOLD"
-        )
-        coordinator_status = "LAST_CONFIRMED_DIRECTION_HOLD"
-        reason = (
-            f"새로운 반대 확정 신호 없음 — 마지막 공식 방향 {accepted} 유지 "
-            f"| {reason}"
-        )
-        pending_direction, pending_count, pending_ts = "", 0, 0.0
-    else:
-        # A data gap invalidates an unfinished two-bar confirmation.
-        direction = "WAIT"
-        status = "DATA_WAIT" if status_in not in {"READY", "PARTIAL"} else "WAIT"
-        coordinator_status = "USA_DIRECTION_WAIT"
-        pending_direction, pending_count, pending_ts = "", 0, 0.0
-
-    if direction in {"BULLISH", "BEARISH"}:
-        if event:
-            event_key = f"USA:{selected_pattern}:{direction}:{int(latest_ts)}"
-            state_out.update({
-                "last_accepted_direction": direction,
-                "last_official_direction": direction,
-                "last_official_event_key": event_key,
-                "last_official_source_pattern": selected_pattern,
-                "last_signal_timestamp": latest_ts,
-                "last_candidate_key": event_key,
-                "last_signal_pattern": selected_pattern,
-            })
-        else:
-            state_out["last_official_direction"] = direction
-    else:
-        state_out["last_official_direction"] = accepted or "WAIT"
-
-    state_out.update({
-        "usa_official_pending_reversal_direction": pending_direction,
-        "usa_official_pending_reversal_count": pending_count,
-        "usa_official_pending_reversal_bar_timestamp": pending_ts,
-        "last_consensus_direction": candidate,
-        "last_official_evaluated_bar_timestamp": latest_ts,
-    })
+    for key in (
+        "usa_official_pending_reversal_direction",
+        "usa_official_pending_reversal_count",
+        "usa_official_pending_reversal_bar_timestamp",
+    ):
+        state_out.pop(key, None)
     return {
-        "candidate_direction": candidate,
-        "direction": direction,
-        "previous_direction": previous_direction,
-        "status": status,
-        "event": event,
-        "coordinator_status": coordinator_status,
-        "reason": reason,
+        "candidate_direction": "WAIT",
+        "direction": "WAIT",
+        "previous_direction": "WAIT",
+        "status": "DATA_WAIT" if status_in not in {"READY", "PARTIAL"} else "WAIT",
+        "event": False,
+        "coordinator_status": "LEGACY_DIRECTION_PATH_DISABLED",
+        "reason": (
+            "레거시 USA 급변/ETF 단독 방향 경로 비활성화 — "
+            "완료 3분봉 EMA와 동일 방향 ETF 확인이 필요합니다."
+        ),
         "score": score_value,
         "bullish_consensus": round(bull_weight, 4),
         "bearish_consensus": round(bear_weight, 4),
         "consensus_threshold": 60.0,
-        "selected_pattern": selected_pattern,
-        "rapid_override": rapid_fresh and direction == rapid_direction,
-        "rapid_move": dict(rapid) if rapid_fresh and direction == rapid_direction else {},
-        "pending_direction": pending_direction,
-        "pending_confirmation_count": pending_count,
+        "selected_pattern": "LEGACY_DIRECTION_PATH_DISABLED",
+        "rapid_override": False,
+        "rapid_move": {},
+        "risk_observation": dict(rapid) if rapid_fresh else {},
+        "pending_direction": "",
+        "pending_confirmation_count": 0,
         "state": state_out,
     }
-
 
 def _market_regime_usa_strategy_display_fields(pattern_result, completed_5m_bars=None):
     """Build truthful USA direction diagnostics from the official strategy result."""
