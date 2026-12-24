@@ -5418,6 +5418,24 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
             )
             return "WAIT"
 
+        # execute_order may already have completed its own cancel/fill checks
+        # across multiple repricing attempts. In that case its aggregate fill
+        # quantity is authoritative; still require a post-terminal balance.
+        pending_status = str(pending.get("status") or "").upper()
+        terminal_confirmed = bool(pending.get("cancel_confirmed")) or (
+            pending_status == "FILLED" and bool(pending.get("fully_filled"))
+        )
+        if not bool(pending.get("broker_order_resolved")) and terminal_confirmed:
+            pending["broker_order_resolved"] = True
+            pending["broker_order_no"] = str(pending.get("order_no") or "")
+            pending["broker_reconcile_status"] = pending_status or "TERMINAL_CONFIRMED"
+            pending["broker_filled_qty"] = max(
+                0.0, float(pending.get("filled_qty", 0) or 0)
+            )
+            pending["broker_reconciled_at"] = time.time()
+            state["pending_orders"][mode] = pending
+            _decision_engine_trade_state_save()
+
         # Older engine latches may not yet exist in the durable AUTO SELL
         # uncertainty registry. Transfer the exact order ID before reconciling.
         if not bool(pending.get("broker_order_resolved")):
