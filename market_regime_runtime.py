@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.24.04"
+VERSION = "12.24.05"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -109,13 +109,13 @@ def _market_regime_usa_etf_quote_age(row, now_ts):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# USA six-factor scoring confirms the EMA proposal except when SOXX rapid shock takes top priority.
+# USA EMA direction is official only after same-direction ETF-universe confirmation.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
 # KOR and USA official directions use COMMON_PATTERN_ENGINE_V1 on completed 1m bars.
 # KOR profile input: KODEX 200 (069500); USA profile input: SOXL plus derived/completed 5m context.
-# The six-ETF score confirms normal USA EMA direction; SOXX rapid shock bypasses confirmation only, never execution safety.
+# SOXX rapid movement is risk-only; the independent USA flash guard handles entry protection.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
@@ -1491,7 +1491,7 @@ def _market_regime_status_message(
             common.get("diagnostics")
             if isinstance(common.get("diagnostics"), dict) else {}
         )
-        rapid_override_active = bool(strategy_diagnostics.get("soxx_rapid_override"))
+        rapid_risk_alert_active = bool(strategy_diagnostics.get("soxx_rapid_risk_alert"))
         patterns = common.get("patterns") if isinstance(common.get("patterns"), list) else []
         selected = str(common.get("selected_pattern") or "NO_TRADE")
         candidate = str(common.get("candidate_direction") or "WAIT").upper()
@@ -1507,10 +1507,7 @@ def _market_regime_status_message(
         else:
             target = "SOXL BUY" if direction == "BULLISH" else "SOXS BUY"
         price = _safe_float(common.get("current_price"), None)
-        price_interval = (
-            "1분봉" if mode == "USA" and rapid_override_active
-            else "3분봉" if mode == "USA" else "1분봉"
-        )
+        price_interval = "3분봉" if mode == "USA" else "1분봉"
         price_line = (
             f"• 기준 종목: {common.get('symbol')} | 최신 완료 {price_interval} 종가={price:,.2f}"
             if price is not None
@@ -1534,8 +1531,7 @@ def _market_regime_status_message(
             strategy_diagnostics.get("trend_direction") or "WAIT"
         )
         trend_diagnostic_line = (
-            ("• EMA 참고 진단(급변 예외로 우회): " if rapid_override_active else "• EMA 방향 제안 진단: ")
-            + "완료 3분봉 EMA12/EMA26 "
+            "• EMA 방향 제안 진단: 완료 3분봉 EMA12/EMA26 "
             + f"| EMA 방향={trend_direction} "
             f"| EMA12={fast_ema_text} | EMA26={slow_ema_text} "
             f"| 간격={ema_spread_text} | EMA26 기울기={slow_slope_text} "
@@ -1553,19 +1549,15 @@ def _market_regime_status_message(
             f"| 최근변화={etf_delta_text} "
             f"| 변화추세={strategy_diagnostics.get('etf_reference_change_direction', 'WAIT')} "
             f"| ETF 방향={strategy_diagnostics.get('etf_reference_direction', 'WAIT')} "
-            + (
-                "| SOXX 급변 우선 신호로 ETF 합의 확인 우회=TRUE"
-                if rapid_override_active
-                else "| 일반 방향은 EMA 후보와 ETF 방향이 일치해야 확정"
-            )
+            + "| 최종 방향은 EMA 후보와 ETF 방향이 일치해야 확정"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
         rapid_line = (
-            f"🚨 [SOXX RAPID OVERRIDE] {rapid.get('direction') or direction} "
-            f"| {rapid.get('reason') or strategy_diagnostics.get('reason') or 'SOXX 급변'} "
-            "| EMA 우회=TRUE | ETF 합의 우회=TRUE"
-            if rapid_override_active else
-            f"• SOXX 급변 감시: {rapid.get('direction') or 'WAIT'} "
+            f"⚠️ [SOXX RAPID RISK] {rapid.get('direction') or 'WAIT'} "
+            f"| {rapid.get('reason') or strategy_diagnostics.get('soxx_rapid_reason') or 'SOXX 급변 기준 미도달'} "
+            "| 위험 관찰 전용 — 공식 방향과 EMA+ETF 매매신호는 변경하지 않음"
+            if rapid_risk_alert_active else
+            f"• SOXX 급변 위험 감시: {rapid.get('direction') or 'WAIT'} "
             f"| {rapid.get('reason') or '±1.00%/1m, ±1.25%/2m, ±1.50%/3m 미도달'}"
         )
         if mode == "KOR" and trade_cycle_event:
@@ -1593,29 +1585,19 @@ def _market_regime_status_message(
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
             (
-                (
-                    f"🚨 공식 우선 엔진: SOXX 급변 감지 | 선택={selected} "
-                    f"| 공식방향={direction} | EMA 우회=TRUE"
-                    if rapid_override_active else
-                    f"• 공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 "
-                    f"| 선택={selected} | EMA 후보={trend_direction} | 공식방향={direction}"
-                )
+                f"• 공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 "
+                f"| 선택={selected} | EMA 후보={trend_direction} | 공식방향={direction}"
                 if mode == "USA"
                 else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
             ),
             f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
             *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
             *([
-                *([
-                    "• 최우선 예외: SOXX 완료 1분봉 급등·급락 기준 초과 시 EMA와 ETF 합의 확인을 즉시 우회합니다.",
-                    "• 급변 기준: 1분 ±1.00%, 2분 ±1.25%, 3분 ±1.50%; SOXX 신호가 SOXL/SOXS 방향을 직접 결정합니다.",
-                    "• 급변 신호도 AUTO·세션·잔고·미체결·주문·손실·위험관리 검사는 우회하지 않습니다."
-                ] if rapid_override_active else [
-                    "• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.",
-                    "• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.",
-                    "• EMA 또는 ETF 확인 데이터가 부족·지연되면 DATA_WAIT이며, 방향이 불일치하면 WAIT입니다.",
-                    "• SOXX의 급변 기준 초과 시에는 EMA·ETF 합의 확인을 기다리지 않는 최우선 예외가 적용됩니다."
-                ])
+                "• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.",
+                "• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.",
+                "• EMA 또는 ETF 확인 데이터가 부족·지연되면 DATA_WAIT이며, 방향이 불일치하면 WAIT입니다.",
+                "• SOXX 급변은 별도 위험 관찰 신호이며 EMA·ETF 두 단계의 공식 방향을 변경하지 않습니다.",
+                "• 신규 매수 위험 차단은 별도 USA FLASH CRASH GUARD가 독립적으로 판단합니다."
             ] if mode == "USA" else [
                 f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
                 + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
@@ -3913,7 +3895,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             common.get("diagnostics")
             if isinstance(common.get("diagnostics"), dict) else {}
         )
-        rapid_active = bool(common_diagnostics.get("soxx_rapid_override"))
+        rapid_active = bool(common_diagnostics.get("soxx_rapid_risk_alert"))
         rapid_direction = str(
             common_diagnostics.get("soxx_rapid_direction") or "WAIT"
         ).upper()
@@ -5184,27 +5166,20 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         and direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
         and result.get("signal_event")
     )
-    soxx_rapid_primary_event = bool(
-        mode == "USA"
-        and direction_algorithm == "USA_SOXX_RAPID_SHOCK_V1"
-        and result.get("signal_event")
-    )
     event_driven_direction = bool(
         str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
         or direction_algorithm in {
             COMMON_PATTERN_ENGINE_ID,
             "USA_EMA12_EMA26_3M_PRIMARY_V1",
-            "USA_SOXX_RAPID_SHOCK_V1",
         }
     )
-    # Both accepted EMA confirmation and the higher-priority SOXX shock override
-    # are immediate events; neither enters the retired Vertex two-sample gate.
+    # Accepted EMA+ETF confirmation is an immediate event; SOXX rapid-risk
+    # observations never participate in the official direction or entry gate.
     structure_immediate = bool(
         event_driven_direction
         and (
             result.get("structure_confirmed")
             or ema_primary_event
-            or soxx_rapid_primary_event
         )
     )
 
@@ -5780,7 +5755,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
 def _market_regime_common_pattern_snapshot(
     mode, bars_1m, bars_5m=None, now_kst=None, regular_session=False,
-    usa_etf_confirmation=None, usa_soxx_rapid_override=None,
+    usa_etf_confirmation=None, usa_soxx_rapid_risk_alert=None,
 ):
     """Evaluate the shared engine on recent completed bars in a rolling 120-minute window."""
     from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
@@ -5973,8 +5948,8 @@ def _market_regime_common_pattern_snapshot(
         kor_entry_start_minutes=_clock_minutes(kor_windows.get("start"), 9 * 60),
         kor_entry_end_minutes=_clock_minutes(kor_windows.get("end"), 15 * 60 + 20),
         usa_etf_confirmation=(usa_etf_confirmation if mode == "USA" else None),
-        usa_soxx_rapid_override=(
-            usa_soxx_rapid_override if mode == "USA" else None
+        usa_soxx_rapid_risk_alert=(
+            usa_soxx_rapid_risk_alert if mode == "USA" else None
         ),
     )
     next_state = evaluated.get("state")
@@ -5982,17 +5957,10 @@ def _market_regime_common_pattern_snapshot(
         market_state["strategy_plugin_state"] = dict(next_state)
     latest_ts = float(evaluated.get("latest_1m_timestamp") or 0.0)
     selected_pattern = str(evaluated.get("selected_pattern") or "")
-    if (
-        mode == "USA"
-        and selected_pattern == "USA_SOXX_RAPID_SHOCK_V1"
-        and str(evaluated.get("source_key") or "").strip()
-    ):
-        source_key = str(evaluated.get("source_key") or "").strip()
-    else:
-        source_key = (
-            f"{mode}:{COMMON_PATTERN_ENGINE_ID}:1m:{int(latest_ts)}"
-            if latest_ts > 0.0 else ""
-        )
+    source_key = str(evaluated.get("source_key") or "").strip() or (
+        f"{mode}:{COMMON_PATTERN_ENGINE_ID}:1m:{int(latest_ts)}"
+        if latest_ts > 0.0 else ""
+    )
     evaluated["source_key"] = source_key
     evaluated["fresh_bar_start_timestamp"] = fresh_bar_start
     evaluated["fresh_1m_bar_count"] = len(fresh_1m)
@@ -11427,13 +11395,13 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 )
 
     try:
-        soxx_rapid_override = evaluate_usa_rapid_move(
+        soxx_rapid_risk_alert = evaluate_usa_rapid_move(
             soxx_rapid_bars_1m,
             now_ts=now_kst.timestamp(),
             symbol="SOXX",
         )
     except Exception as rapid_eval_exc:
-        soxx_rapid_override = {
+        soxx_rapid_risk_alert = {
             "ready": False,
             "confirmed": False,
             "category": "DATA_WAIT",
@@ -11444,18 +11412,18 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 f"({type(rapid_eval_exc).__name__})"
             ),
         }
-    result["usa_soxx_rapid_override"] = dict(soxx_rapid_override)
-    if bool(soxx_rapid_override.get("confirmed")):
+    result["usa_soxx_rapid_risk_alert"] = dict(soxx_rapid_risk_alert)
+    if bool(soxx_rapid_risk_alert.get("confirmed")):
         rapid_logger = globals().get("log_event_keepalive")
         if callable(rapid_logger):
             rapid_logger(
-                f"USA_SOXX_RAPID_SHOCK_{soxx_rapid_override.get('source_key')}",
-                "🚨 [USA SOXX RAPID SHOCK] "
-                f"방향={soxx_rapid_override.get('direction')} "
-                f"| 변화={soxx_rapid_override.get('move_pct')}% "
-                f"| 구간={soxx_rapid_override.get('horizon_minutes')}분 "
-                f"| 기준=±{soxx_rapid_override.get('threshold_pct')}% "
-                "| EMA 우회=TRUE | ETF 합의 확인 우회=TRUE",
+                f"USA_SOXX_RAPID_RISK_{soxx_rapid_risk_alert.get('source_key')}",
+                "⚠️ [USA SOXX RAPID RISK] "
+                f"관찰방향={soxx_rapid_risk_alert.get('direction')} "
+                f"| 변화={soxx_rapid_risk_alert.get('move_pct')}% "
+                f"| 구간={soxx_rapid_risk_alert.get('horizon_minutes')}분 "
+                f"| 기준=±{soxx_rapid_risk_alert.get('threshold_pct')}% "
+                "| 위험 관찰 전용=TRUE | 공식 방향·매매신호 변경=FALSE",
                 interval_sec=60,
             )
 
@@ -11466,7 +11434,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         now_kst=now_kst,
         regular_session=(session == "REGULAR"),
         usa_etf_confirmation=usa_etf_confirmation,
-        usa_soxx_rapid_override=soxx_rapid_override,
+        usa_soxx_rapid_risk_alert=soxx_rapid_risk_alert,
     )
     # The shared 10m structure snapshot is retained for diagnostics. The
     # single registered strategy plug-in below owns the official USA direction.
@@ -11564,40 +11532,33 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         pattern_result.get("diagnostics")
         if isinstance(pattern_result.get("diagnostics"), dict) else {}
     )
-    soxx_rapid_override_active = bool(
-        soxx_rapid_diagnostics.get("soxx_rapid_override")
-        and selected_source_pattern == "USA_SOXX_RAPID_SHOCK_V1"
+    soxx_rapid_risk_alert_active = bool(
+        soxx_rapid_diagnostics.get("soxx_rapid_risk_alert")
     )
-    official_direction_algorithm = (
-        "USA_SOXX_RAPID_SHOCK_V1"
-        if soxx_rapid_override_active
-        else "USA_EMA12_EMA26_3M_PRIMARY_V1"
-    )
+    official_direction_algorithm = "USA_EMA12_EMA26_3M_PRIMARY_V1"
     common_fields["direction_source"] = official_engine_id
     common_fields["direction_algorithm"] = official_direction_algorithm
     common_fields["data_key"] = pattern_source_key
     common_fields["bar_key"] = pattern_source_key
     common_fields["score_model"]["etf_score_reference_only"] = False
     common_fields["score_model"]["etf_confirmation_filter_enabled"] = True
-    common_fields["score_model"]["etf_can_block_official_direction"] = not soxx_rapid_override_active
+    common_fields["score_model"]["etf_can_block_official_direction"] = True
     common_fields["score_model"]["ema_confirmation_filter_enabled"] = False
-    common_fields["score_model"]["ema_is_primary_engine"] = not soxx_rapid_override_active
-    common_fields["score_model"]["ema_can_block_official_direction"] = not soxx_rapid_override_active
-    common_fields["score_model"]["ema_confirmation_bypassed"] = soxx_rapid_override_active
-    common_fields["score_model"]["etf_confirmation_bypassed"] = soxx_rapid_override_active
+    common_fields["score_model"]["ema_is_primary_engine"] = True
+    common_fields["score_model"]["ema_can_block_official_direction"] = True
+    common_fields["score_model"]["ema_confirmation_bypassed"] = False
+    common_fields["score_model"]["etf_confirmation_bypassed"] = False
     common_fields["score_model"]["etf_can_override_official_direction"] = False
     common_fields["score_model"]["direction_engine"] = official_direction_algorithm
     common_fields["score_model"]["official_direction_basis"] = official_direction_algorithm
     common_fields["score_model"]["etf_consensus_role"] = (
-        "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
-        if soxx_rapid_override_active else "DIRECTION_CONFIRMATION"
+        "DIRECTION_CONFIRMATION"
     )
     common_fields["score_model"]["ema_role"] = (
-        "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
-        if soxx_rapid_override_active else "PRIMARY_DIRECTION_ENGINE"
+        "PRIMARY_DIRECTION_ENGINE"
     )
-    common_fields["score_model"]["rapid_move_priority"] = soxx_rapid_override_active
-    common_fields["score_model"]["rapid_override"] = soxx_rapid_override_active
+    common_fields["score_model"]["rapid_move_priority"] = False
+    common_fields["score_model"]["rapid_override"] = False
     common_fields["score_model"]["official_source_pattern"] = selected_source_pattern
     result.update({
         "usa_etf_score_reference_direction": usa_etf_confirmation.get("direction", "WAIT"),
@@ -11610,10 +11571,10 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "usa_etf_confirmation_confidence": usa_etf_confirmation.get("confidence", 0.0),
         "usa_etf_confirmation_score": usa_etf_confirmation.get("score"),
         "usa_etf_confirmation_reason": usa_etf_confirmation.get("reason", "ETF 확인 자료 대기"),
-        "usa_soxx_rapid_direction": soxx_rapid_override.get("direction", "WAIT"),
-        "usa_soxx_rapid_category": soxx_rapid_override.get("category", "DATA_WAIT"),
-        "usa_soxx_rapid_reason": soxx_rapid_override.get("reason", "SOXX 급변 자료 대기"),
-        "usa_soxx_rapid_override_active": soxx_rapid_override_active,
+        "usa_soxx_rapid_direction": soxx_rapid_risk_alert.get("direction", "WAIT"),
+        "usa_soxx_rapid_category": soxx_rapid_risk_alert.get("category", "DATA_WAIT"),
+        "usa_soxx_rapid_reason": soxx_rapid_risk_alert.get("reason", "SOXX 급변 자료 대기"),
+        "usa_soxx_rapid_risk_alert_active": soxx_rapid_risk_alert_active,
         "score_engine_direction": "WAIT",
         **common_fields,
     })
@@ -11658,24 +11619,22 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         ],
         "etf_score_reference_only": False,
         "etf_confirmation_filter_enabled": True,
-        "etf_can_block_official_direction": not soxx_rapid_override_active,
+        "etf_can_block_official_direction": True,
         "ema_confirmation_filter_enabled": False,
-        "ema_is_primary_engine": not soxx_rapid_override_active,
-        "ema_can_block_official_direction": not soxx_rapid_override_active,
-        "ema_confirmation_bypassed": soxx_rapid_override_active,
-        "etf_confirmation_bypassed": soxx_rapid_override_active,
+        "ema_is_primary_engine": True,
+        "ema_can_block_official_direction": True,
+        "ema_confirmation_bypassed": soxx_rapid_risk_alert_active,
+        "etf_confirmation_bypassed": soxx_rapid_risk_alert_active,
         "etf_can_override_official_direction": False,
         "official_direction_basis": official_direction_algorithm,
         "etf_consensus_role": (
-            "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
-            if soxx_rapid_override_active else "DIRECTION_CONFIRMATION"
+            "DIRECTION_CONFIRMATION"
         ),
         "ema_role": (
-            "BYPASSED_BY_SOXX_RAPID_OVERRIDE"
-            if soxx_rapid_override_active else "PRIMARY_DIRECTION_ENGINE"
+            "PRIMARY_DIRECTION_ENGINE"
         ),
-        "rapid_move_priority": soxx_rapid_override_active,
-        "rapid_override": soxx_rapid_override_active,
+        "rapid_move_priority": soxx_rapid_risk_alert_active,
+        "rapid_override": soxx_rapid_risk_alert_active,
         "official_source_pattern": selected_source_pattern,
         "bullish_consensus": 0.0,
         "bearish_consensus": 0.0,
