@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.24.04"
+VERSION = "12.24.05"
 
 from server_runtime_binding import bind_server_function
 
@@ -339,7 +339,6 @@ def _is_telegram_official_direction_status(message):
                 "[PATTERN_DETECT_V1]",
                 "[STRATEGY_PLUGIN_V1]",
                 "[USA_EMA12_EMA26_3M_PRIMARY_V1]",
-                "[USA_SOXX_RAPID_SHOCK_V1]",
             )
         )
     )
@@ -352,7 +351,7 @@ def _is_official_direction_sheet_row(message):
         re.search(
             r"(?m)^\s*(?:(?:🟢|🔴|🟡|⚪|🧭|🚨)\s+)?"
             r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
-            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_RAPID_FIRST_CONSENSUS_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1|USA_EMA12_EMA26_3M_PRIMARY_V1|USA_SOXX_RAPID_SHOCK_V1)\](?:\s|$)",
+            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|USA_RAPID_FIRST_CONSENSUS_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1|USA_EMA12_EMA26_3M_PRIMARY_V1)\](?:\s|$)",
             text,
             flags=re.IGNORECASE,
         )
