@@ -93,8 +93,8 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn('"INQR_DVSN_1": "0"', verifier)
         self.assertIn('"INQR_DVSN_2": "1" if side == "SELL" else "2"', verifier)
         self.assertIn('"OVRS_EXCG_CD": _usa_exchange_for_ticker(ticker)', verifier)
-        self.assertIn('"inquire-psbl-rvsecncl"', verifier)
-        self.assertIn('"inquire-nccs"', verifier)
+        self.assertIn("inquire-psbl-rvsecncl", verifier)
+        self.assertIn("inquire-nccs", verifier)
 
     def test_cancel_helper_routes_to_supported_kis_cancel_apis(self):
         cancel = self._function(RISK, "cancel_working_order")
