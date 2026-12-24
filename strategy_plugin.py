@@ -14,7 +14,7 @@ import importlib
 import math
 from copy import deepcopy
 
-VERSION = "12.24.07"
+VERSION = "12.24.08"
 ENGINE_ID = "STRATEGY_PLUGIN_V1"
 STRATEGY_MODULE = "trading_strategy"
 _ALLOWED_DIRECTIONS = {"BULLISH", "BEARISH", "WAIT"}

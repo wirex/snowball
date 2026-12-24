@@ -167,24 +167,24 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
         expected = {
-            "server.py": "12.24.07",
-            "market_regime_runtime.py": "12.24.07",
-            "telegram_notification_runtime.py": "12.24.07",
-            "market_regime_sheet_runtime.py": "12.24.07",
-            "decision_engine.py": "12.24.07",
-            "forecast_engine.py": "12.24.07",
-            "common_pattern_engine.py": "12.24.07",
-            "soxl_diagnostic_runtime.py": "12.24.07",
-            "strategy_plugin.py": "12.24.07",
-            "trading_strategy.py": "12.24.07",
-            "semiconductor_news_runtime.py": "12.24.07",
-            "multi_timeframe_trend_observer.py": "12.24.07",
+            "server.py": "12.24.08",
+            "market_regime_runtime.py": "12.24.08",
+            "telegram_notification_runtime.py": "12.24.08",
+            "market_regime_sheet_runtime.py": "12.24.08",
+            "decision_engine.py": "12.24.08",
+            "forecast_engine.py": "12.24.08",
+            "common_pattern_engine.py": "12.24.08",
+            "soxl_diagnostic_runtime.py": "12.24.08",
+            "strategy_plugin.py": "12.24.08",
+            "trading_strategy.py": "12.24.08",
+            "semiconductor_news_runtime.py": "12.24.08",
+            "multi_timeframe_trend_observer.py": "12.24.08",
         }
         for path, version in expected.items():
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn(f'VERSION = "{version}"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.24.07", server)
+        self.assertIn("# Version: 12.24.08", server)
 
 
 if __name__ == "__main__":
