@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.03
+# Version: 12.24.04
+# 12.24.04: Cancel and verify unfilled AUTO SELL orders before repricing and retrying remaining shares.
 # 12.24.03: Allow USA BUY/SELL across all supported KIS sessions and carry holdings across market dates.
 # 12.24.02: Start USA automatic order eligibility at KST 10:00 using the supported KIS DAY session.
 # 12.24.01: Set the manual /ai prompt to the exact three-line SOXX market-direction request.
@@ -749,6 +750,9 @@ LIVE_CONFIG = {
     # 전환 매도는 KIS 주문 접수 직후 체결 반영 지연을 감안해 더 오래 확인한다.
     # 동일 주문번호의 체결 상태만 재확인하고 중복 주문은 전송하지 않는다.
     "ORDER_SELL_VERIFY_TIMEOUT_SEC": 6.0,
+    "ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC": 5.0,
+    "ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75,
+    "ORDER_SELL_MAX_ATTEMPTS": 3,
     "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
     # 전환 매도 주문이 접수됐으나 체결조회가 늦게 반영될 경우,
     # 동일 주문번호를 최대 30초 추가 확인한다. 기존 주문은 재전송하지 않는다.
