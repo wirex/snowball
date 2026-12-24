@@ -62,10 +62,19 @@ class TestManualPositionGuard(unittest.TestCase):
 
     def test_manual_positions_have_both_stop_and_profit_exit_rules(self):
         self.assertIn("def manual_position_guard_thread():", SOURCE)
-        self.assertIn('if current_return <= -stop_loss_pct:', SOURCE)
+        self.assertIn('if stop_loss_pct > 0.0 and current_return <= -stop_loss_pct:', SOURCE)
         self.assertIn('elif current_return >= profit_pct:', SOURCE)
+        self.assertIn('stop_loss_pct == 0.0 or 0.1 <= stop_loss_pct <= 50.0', SOURCE)
         self.assertIn('is_manual=True,', SOURCE)
         self.assertIn('pending_side": "SELL_SUBMITTING"', SOURCE)
+
+    def test_zero_usa_hard_stop_disables_only_the_emergency_percentage_guard(self):
+        self.assertIn('hard_stop_enabled = hard_stop_pct < 0.0', SOURCE)
+        self.assertIn('if hard_stop_enabled and current_ret <= hard_stop_pct:', SOURCE)
+        self.assertIn('hard={hard_stop_text}', SOURCE)
+        self.assertIn('stop_loss_value = LIVE_CONFIG.get(stop_key, stop_default)', SOURCE)
+        self.assertIn('stop_loss_pct > 0.0 and current_return <= -stop_loss_pct', SOURCE)
+        self.assertIn('"stop_price": (', SOURCE)
 
     def test_guard_runs_independently_and_global_stop_skips_manual_tickers(self):
         self.assertIn('if mode == "USA" and bool(LIVE_CONFIG.get("AUTO_ENABLED", False)):', SOURCE)
@@ -97,7 +106,7 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertNotIn("close_all_positions_at_market_close(", SOURCE)
         # Independent manual stop-loss and take-profit monitoring remains active.
         self.assertIn("def manual_position_guard_thread():", SOURCE)
-        self.assertIn("if current_return <= -stop_loss_pct:", SOURCE)
+        self.assertIn("if stop_loss_pct > 0.0 and current_return <= -stop_loss_pct:", SOURCE)
         self.assertIn("elif current_return >= profit_pct:", SOURCE)
 
 
