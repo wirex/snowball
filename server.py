@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.07
+# Version: 12.24.08
+# 12.24.08: Unify scheduled SOXX checks with the exact Gemini-only /ai analyzer; allow failed schedule slots to retry.
 # 12.24.07: Reconcile stale Decision Engine SELL latches through KIS cancel/fill lookup and require a post-cancel balance before retry.
 # 12.24.06: Register the retired-Vertex exit-latch helper in the shared runtime so USA AUTO SELL can proceed.
 # 12.24.05: Enforce EMA and same-direction ETF confirmation; SOXX rapid moves are risk-only.
@@ -268,7 +269,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.24.07"
+VERSION = "12.24.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6130,7 +6131,7 @@ if __name__ == "__main__":
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
     t_semiconductor_news = threading.Thread(
         target=semiconductor_news_gemini_thread,
-        name="SemiconductorNewsGemini",
+        name="SoxxAiScheduled",
         daemon=True,
     )
     # Legacy pattern-observer thread intentionally not started in plug-in-only mode.
