@@ -24,6 +24,10 @@ class DecisionEnginePendingSellRecoveryTests(unittest.TestCase):
         broker_result=None,
         registry_record=None,
         age_sec=120,
+        status="PENDING",
+        cancel_confirmed=False,
+        fully_filled=False,
+        filled_qty=0.0,
     ):
         now = time.time()
         position = {
@@ -40,7 +44,10 @@ class DecisionEnginePendingSellRecoveryTests(unittest.TestCase):
             "requested_qty": 11,
             "order_no": order_no,
             "order_orgno": "ORG-1",
-            "status": "PENDING",
+            "status": status,
+            "cancel_confirmed": cancel_confirmed,
+            "fully_filled": fully_filled,
+            "filled_qty": filled_qty,
             "created_at": now - age_sec,
         }
         state = {
@@ -110,6 +117,7 @@ class DecisionEnginePendingSellRecoveryTests(unittest.TestCase):
         self.assertIn("_auto_sell_cancel_pending_record(", reconcile)
         self.assertIn("_auto_sell_cancel_pending_reconcile(mode, ticker)", reconcile)
         self.assertIn('"broker_order_resolved"', reconcile)
+        self.assertIn('terminal_confirmed', reconcile)
         self.assertIn('balance_timestamp < reconciled_at', reconcile)
         self.assertIn('return "RETRY"', reconcile)
 
@@ -124,6 +132,18 @@ class DecisionEnginePendingSellRecoveryTests(unittest.TestCase):
             "remaining = _decision_engine_holding_qty(mode, after_holdings, ticker)"
         )
         self.assertLess(broker_status_at, remaining_qty_at)
+
+    def test_engine_confirmed_partial_order_uses_aggregate_fills_without_recancelling(self):
+        result, state, calls, _cache, _registry = self._run_pending_reconcile(
+            current_qty=7,
+            status="PARTIAL",
+            cancel_confirmed=True,
+            filled_qty=4.0,
+        )
+        self.assertEqual(result, "RETRY")
+        self.assertIsNone(state["pending_orders"]["USA"])
+        self.assertEqual(state["positions"]["USA"]["qty"], 7)
+        self.assertFalse(any(call[0] == "broker_reconcile" for call in calls))
 
     def test_cancelled_order_reconciles_then_allows_remaining_quantity_retry(self):
         result, state, calls, cache, _registry = self._run_pending_reconcile(
