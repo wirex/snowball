@@ -33,6 +33,11 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn('not is_market_close', execute)
         self.assertIn('not is_range_guard', execute)
         self.assertIn('order_no, qty', execute[verify_at:verify_at + 300])
+        self.assertIn('query_working_order_presence(', execute)
+        self.assertIn('open_order_status', execute)
+        self.assertIn('== "CLOSED"', execute)
+        self.assertIn('uapi/domestic-stock/v1/trading/inquire-psbl-rvsecncl', RISK)
+        self.assertIn('uapi/overseas-stock/v1/trading/inquire-nccs', RISK)
 
     def test_uncertain_cancel_never_allows_another_automatic_sell(self):
         execute = self._function(ORDER, "execute_order")
@@ -80,6 +85,14 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn('LIVE_CONFIG["AUTO_ENABLED"] = False', execute)
         self.assertIn("global OBSERVATION_MODE", execute)
         self.assertIn("OBSERVATION_MODE = True", execute)
+
+    def test_open_order_verifier_is_exported_by_trade_risk_runtime(self):
+        install = self._function(RISK, "install_trade_risk_runtime")
+        self.assertIn('"query_working_order_presence"', install)
+        verifier = self._function(RISK, "query_working_order_presence")
+        self.assertIn('"CCLD_DVSN": "02"', verifier)
+        self.assertIn('"INQR_DVSN_1": "0"', verifier)
+        self.assertIn('"OVRS_EXCG_CD": _usa_exchange_for_ticker(ticker)', verifier)
 
     def test_cancel_helper_routes_to_supported_kis_cancel_apis(self):
         cancel = self._function(RISK, "cancel_working_order")
