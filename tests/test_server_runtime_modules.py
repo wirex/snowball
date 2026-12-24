@@ -136,6 +136,22 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertTrue(namespace[guard_name]("USA", position))
         self.assertFalse(position["exit_requested"])
 
+    def test_position_exit_runtime_installs_retired_vertex_guard_in_shared_namespace(self):
+        namespace = {}
+        installed = install_position_exit_runtime(namespace)
+        guard_name = "_decision_engine_clear_retired_usa_vertex_exit"
+        self.assertIn(guard_name, installed)
+        self.assertIs(installed[guard_name].__globals__, namespace)
+        namespace.update(installed)
+        position = {
+            "ticker": "SOXL",
+            "qty": 1,
+            "exit_requested": True,
+            "exit_reason": "USA_VERTEX_DETECTION:STALE",
+        }
+        self.assertTrue(namespace[guard_name]("USA", position))
+        self.assertFalse(position["exit_requested"])
+
     def test_market_regime_runtime_installs_both_market_workers(self):
         namespace = {}
         installed = install_market_regime_runtime(namespace)
