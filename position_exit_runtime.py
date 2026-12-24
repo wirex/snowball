@@ -353,7 +353,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     status = str(order.get("status") or "").upper()
     order_no = str(order.get("order_no") or "").strip()
     if (
-        status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN")
+        status in ("PENDING", "PARTIAL", "FILLED", "CANCELLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN")
         or bool(order_no)
     ):
         pending_record = (state.get("pending_orders") or {}).get(mode)
