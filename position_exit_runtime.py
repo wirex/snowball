@@ -341,11 +341,33 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         return False
 
     if after_holdings is None:
-        state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
         _decision_engine_trade_state_save()
         send_telegram_message(
             f"🟡 [추세 반전 매도 주문 확인 대기] [{mode}] {ticker}\n"
             "• 주문 응답 후 잔고 확인 실패 — 중복 매도 금지"
+        )
+        return False
+
+    status = str(order.get("status") or "").upper()
+    order_no = str(order.get("order_no") or "").strip()
+    if (
+        status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN")
+        or bool(order_no)
+    ):
+        pending_record = (state.get("pending_orders") or {}).get(mode)
+        if isinstance(pending_record, dict):
+            pending_record.update({
+                "order_no": order_no or str(pending_record.get("order_no") or ""),
+                "order_orgno": str(order.get("order_orgno") or order.get("ord_gno_brno") or pending_record.get("order_orgno") or ""),
+                "status": status or "UNKNOWN",
+                "filled_qty": max(0.0, float(order.get("filled_qty", 0) or 0)),
+            })
+            state["pending_orders"][mode] = pending_record
+            _decision_engine_trade_state_save()
+        send_telegram_message(
+            f"🟡 [추세 매도 체결 대기] [{mode}] {ticker}\n"
+            f"• 주문상태: {status or 'UNKNOWN'} | 주문번호: {order_no or '확인 대기'}\n"
+            "• 동일 주문의 KIS 취소·체결 및 주문 이후 잔고 확인 전에는 새 매도를 보내지 않습니다."
         )
         return False
 
@@ -368,19 +390,6 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         send_telegram_message(
             f"🟠 [추세 반전 부분 매도 확인] [{mode}] {ticker}\n"
             f"• 잔여 수량: {remaining:,}주 — 잔여분 청산 재확인"
-        )
-        return False
-
-    status = str(order.get("status") or "").upper()
-    if (
-        status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN")
-        or str(order.get("order_no") or "").strip()
-    ):
-        state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
-        _decision_engine_trade_state_save()
-        send_telegram_message(
-            f"🟡 [추세 매도 체결 대기] [{mode}] {ticker}\n"
-            f"• 주문상태: {status or 'UNKNOWN'} | 잔고 확인 전 재주문 금지"
         )
         return False
 
