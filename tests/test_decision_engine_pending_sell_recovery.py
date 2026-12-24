@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+POSITION_EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
 def _function(source, name):
@@ -102,6 +103,27 @@ class DecisionEnginePendingSellRecoveryTests(unittest.TestCase):
             "USA", state, {"SOXL": {"qty": 11}}
         )
         return result, state, calls, cache, registry
+
+    def test_engine_reconciler_uses_existing_kis_cancel_and_fill_protection(self):
+        reconcile = _function(SERVER, "_decision_engine_reconcile_pending")
+        self.assertIn("_auto_sell_cancel_pending_state()", reconcile)
+        self.assertIn("_auto_sell_cancel_pending_record(", reconcile)
+        self.assertIn("_auto_sell_cancel_pending_reconcile(mode, ticker)", reconcile)
+        self.assertIn('"broker_order_resolved"', reconcile)
+        self.assertIn('balance_timestamp < reconciled_at', reconcile)
+        self.assertIn('return "RETRY"', reconcile)
+
+    def test_process_exit_persists_order_ids_and_waits_before_balance_partial_reconcile(self):
+        process_exit = _function(POSITION_EXIT, "_decision_engine_process_exit")
+        self.assertIn('"requested_qty": qty', process_exit)
+        self.assertIn('"order_no": ""', process_exit)
+        self.assertIn('"order_orgno": ""', process_exit)
+        self.assertIn('"order_orgno": str(order.get("order_orgno")', process_exit)
+        broker_status_at = process_exit.index('status in ("PENDING", "PARTIAL", "FILLED"')
+        remaining_qty_at = process_exit.index(
+            "remaining = _decision_engine_holding_qty(mode, after_holdings, ticker)"
+        )
+        self.assertLess(broker_status_at, remaining_qty_at)
 
     def test_cancelled_order_reconciles_then_allows_remaining_quantity_retry(self):
         result, state, calls, cache, _registry = self._run_pending_reconcile(
