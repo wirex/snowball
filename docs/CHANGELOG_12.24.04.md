@@ -4,7 +4,7 @@
 
 - After an AUTO SELL is accepted, verify the same KIS order for the configured sell-fill window.
 - If the order remains pending or partially filled, request cancellation of its unfilled remainder.
-- Re-query that exact order number and use its cumulative KIS-confirmed fill quantity before deciding what remains.
+- Verify that the exact order number has disappeared from KIS's dedicated cancellable/unfilled-order list, and re-query its cumulative KIS-confirmed fills before deciding what remains.
 - Only after the cancellation request is acknowledged and the same order's cumulative fill state is confirmed may the engine submit another SELL.
 - A retry sells only the still-unfilled remainder. USA retries fetch a fresh quote and use the current Bid1 limit; KOR retains the existing market-order behavior.
 - Limit the flow to three total submissions by default (the original order plus at most two retries).
