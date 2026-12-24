@@ -3067,6 +3067,11 @@ def execute_order(
                     LIVE_CONFIG["LAST_ORDER_RESULT"]["reason"] = (
                         "SELL_CANCEL_UNCERTAIN_STATE_SAVE_FAILED"
                     )
+                    # A failed durable write means a restart could forget the
+                    # possibly-live order. Disable AUTO immediately as a final
+                    # process-wide fail-safe until the state file is repaired.
+                    LIVE_CONFIG["AUTO_ENABLED"] = False
+                    OBSERVATION_MODE = True
                     log_to_all(
                         COL_SUMM,
                         f"🛑 [AUTO SELL STATE] {mode_key} {ticker_key} "
