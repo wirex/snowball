@@ -11,7 +11,8 @@
 
 ## Fail-closed conditions and exclusions
 
-- If cancel acknowledgement or the order's post-cancel fill state cannot be confirmed, do not submit another SELL. Log and send a Telegram warning so a potentially live order cannot be duplicated.
+- If cancel acknowledgement or the order's post-cancel fill state cannot be confirmed, persist the order number and do not submit another SELL. On the next sell cycle (including after restart), retry cancellation and query the same order before allowing a new SELL.
+- If the pending-state file cannot be read, block AUTO SELL. If writing an uncertain order fails, turn AUTO off as a process-wide fail-safe.
 - Manual SELL, market-close SELL, and range-guard SELL paths are not wrapped in this automatic retry policy.
 - BUY behavior is unchanged.
 - Strategy-level sell-to-flat balance verification remains in place; no opposite ETF BUY may proceed until the prior position is confirmed flat.
