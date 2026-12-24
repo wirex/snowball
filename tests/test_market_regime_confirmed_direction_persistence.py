@@ -90,8 +90,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
     def test_status_message_displays_the_same_score_direction_and_target(self):
         builder = self.installed["_market_regime_status_message"]
         for direction, status, expected in (
-            ("BULLISH", "READY", "공식 방향: BULLISH"),
-            ("BEARISH", "READY", "공식 방향: BEARISH"),
+            ("BULLISH", "READY", "공식 방향: 🟢 BULLISH"),
+            ("BEARISH", "READY", "공식 방향: 🔴 BEARISH"),
             ("WAIT", "WAIT", "공식 방향: WAIT"),
         ):
             with self.subTest(direction=direction):
@@ -227,7 +227,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 "coordinator_status": "WAIT_FOR_CONFIRMATION",
                 "patterns": [],
                 "diagnostics": {
-                    "trend_direction": "WAIT",
+                    "trend_direction": "BEARISH",
+                    "trend_candidate_direction": "BULLISH",
                     "trend_fast_ema": 42.70,
                     "trend_slow_ema": 42.80,
                     "trend_ema_spread_pct": -0.23,
@@ -237,7 +238,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                     "etf_reference_score": 12.50,
                     "etf_reference_score_delta": 0.0,
                     "etf_reference_score_direction": "BULLISH",
-                    "etf_reference_change_direction": "FLAT",
+                    "etf_reference_change_direction": "BEARISH",
                     "etf_reference_direction": "BULLISH",
                     "etf_reference_reason": "ETF 유니버스 참고 방향=BULLISH",
                 },
@@ -245,14 +246,15 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("최신 완료 3분봉 종가=42.74", message)
-        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | EMA 후보=WAIT | EMA 확인=WAIT | 공식방향=WAIT", message)
-        self.assertIn("원시후보=WAIT | EMA 확인상태=WAIT", message)
+        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | EMA 후보=🟢 BULLISH | EMA 확인=🔴 BEARISH | 공식방향=WAIT", message)
+        self.assertIn("원시후보=🟢 BULLISH | EMA 확인상태=🔴 BEARISH", message)
         self.assertIn("연속확인=0/1봉", message)
         self.assertIn("EMA12=42.7000", message)
         self.assertIn("EMA26=42.8000", message)
         self.assertIn("EMA26 기울기=-0.08%", message)
-        self.assertIn("변화추세=FLAT", message)
-        self.assertIn("ETF 방향=BULLISH", message)
+        self.assertIn("참고 점수방향=🟢 BULLISH", message)
+        self.assertIn("변화추세=🔴 BEARISH", message)
+        self.assertIn("ETF 방향=🟢 BULLISH", message)
         self.assertIn("• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.", message)
         self.assertIn("• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.", message)
         self.assertIn("• SOXX 급변은 별도 위험 관찰 신호이며 EMA·ETF 두 단계의 공식 방향을 변경하지 않습니다.", message)
