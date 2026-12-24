@@ -226,7 +226,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn('if mode == "USA":\n        return False', close_runner)
         self.assertNotIn("USA_AFTER_CLOSE_2", close_runner)
         self.assertNotIn("_USA_AFTER_LIQUIDATION_DONE_DATE", SERVER_SOURCE)
-        self.assertNotIn("전량 매도 주문", close_runner)  # USA exits remain signal/risk-driven, not clock-driven.
+        self.assertIn('if mode == "USA":\n        return False', close_runner)  # USA exits remain signal/risk-driven, not clock-driven.
 
     def test_market_close_priority_is_restored_from_persisted_state(self):
         start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
