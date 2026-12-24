@@ -1601,8 +1601,13 @@ def _market_regime_status_message(
                 f"• 신규 방향 이벤트: 없음 | 후보={candidate} "
                 f"| 제어={common.get('coordinator_status') or 'WAIT'}"
             )
+        direction_label = (
+            "🔵WAIT"
+            if mode == "USA" and direction == "WAIT" and direction_light == "🔵"
+            else direction
+        )
         lines = [
-            f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction}",
+            f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction_label}",
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
             (
