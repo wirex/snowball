@@ -55,6 +55,24 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn('not is_market_close', gate)
         self.assertIn('not is_range_guard', gate)
 
+    def test_uncertain_sell_is_persisted_and_reconciled_before_next_sell(self):
+        execute = self._function(ORDER, "execute_order")
+        state = self._function(ORDER, "_auto_sell_cancel_pending_state")
+        self.assertIn("AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH", SERVER)
+        self.assertIn("AUTO_SELL_CANCEL_UNCERTAIN_STATE_LOCK", SERVER)
+        self.assertIn("write_json_state_file_atomic(", ORDER)
+        self.assertIn("_auto_sell_cancel_pending_record(", execute)
+        self.assertIn("_auto_sell_cancel_pending_reconcile(mode_key, ticker_key)", execute)
+        self.assertIn("PREVIOUS_AUTO_SELL_STILL_UNCERTAIN", execute)
+        self.assertIn("state_file_unreadable", state)
+        self.assertIn("AUTO_SELL_CANCEL_STATE_UNREADABLE", ORDER)
+
+    def test_failure_to_persist_uncertain_order_turns_auto_off(self):
+        execute = self._function(ORDER, "execute_order")
+        self.assertIn('LIVE_CONFIG["AUTO_ENABLED"] = False', execute)
+        self.assertIn("global OBSERVATION_MODE", execute)
+        self.assertIn("OBSERVATION_MODE = True", execute)
+
     def test_cancel_helper_routes_to_supported_kis_cancel_apis(self):
         cancel = self._function(RISK, "cancel_working_order")
         self.assertIn("_cancel_passive_entry_order(ticker, mode, order_no, order_orgno)", cancel)
