@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.24.09"
+VERSION = "12.24.10"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
 # Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
@@ -11,17 +11,14 @@ TREND_TIMEFRAME_MINUTES = 3
 TREND_FAST_EMA_PERIOD = 12
 TREND_SLOW_EMA_PERIOD = 26
 TREND_SLOPE_LOOKBACK_BARS = 3
-TREND_CONFIRMATION_BARS = 1
-TREND_MIN_EMA_SPREAD_PCT = 0.03
-TREND_MIN_SLOW_EMA_SLOPE_PCT = 0.02
+TREND_CONFIRMATION_BARS = 2
+TREND_MIN_EMA_SPREAD_PCT = 0.10
+TREND_MIN_SLOW_EMA_SLOPE_PCT = 0.05
 ETF_SCORE_DIRECTION_THRESHOLD = 10.0
 ETF_CHANGE_CONFIRMATION_WINDOW = 3
 ETF_MIN_DIRECTIONAL_CHANGES = 1
 TREND_MAX_BAR_AGE_SECONDS = 360.0
-TREND_MIN_SIGNAL_BARS = max(
-    TREND_SLOPE_LOOKBACK_BARS + 1,
-    TREND_CONFIRMATION_BARS,
-)
+TREND_MIN_SIGNAL_BARS = TREND_SLOPE_LOOKBACK_BARS + TREND_CONFIRMATION_BARS
 
 
 def _number(value):
@@ -163,14 +160,50 @@ def _trend_snapshot(bars, now_ts):
         }
 
     closes = [row["close"] for row in bars]
-    fast = _ema_series(closes, TREND_FAST_EMA_PERIOD)
-    slow = _ema_series(closes, TREND_SLOW_EMA_PERIOD)
+
+    def _ema_state(end_index):
+        sample = closes[:end_index + 1]
+        fast_values = _ema_series(sample, TREND_FAST_EMA_PERIOD)
+        slow_values = _ema_series(sample, TREND_SLOW_EMA_PERIOD)
+        slope_index = end_index - TREND_SLOPE_LOOKBACK_BARS
+        ema_fast_value = fast_values[end_index]
+        ema_slow_value = slow_values[end_index]
+        prior_slow_value = slow_values[slope_index]
+        if any(
+            value is None or value <= 0
+            for value in (ema_fast_value, ema_slow_value, prior_slow_value)
+        ):
+            return None
+        spread_value = (ema_fast_value / ema_slow_value - 1.0) * 100.0
+        slope_value = (ema_slow_value / prior_slow_value - 1.0) * 100.0
+        close_value = float(sample[-1])
+        candidate = "WAIT"
+        if (
+            close_value > ema_fast_value
+            and ema_fast_value > ema_slow_value
+            and spread_value >= TREND_MIN_EMA_SPREAD_PCT
+            and slope_value >= TREND_MIN_SLOW_EMA_SLOPE_PCT
+        ):
+            candidate = "BULLISH"
+        elif (
+            close_value < ema_fast_value
+            and ema_fast_value < ema_slow_value
+            and spread_value <= -TREND_MIN_EMA_SPREAD_PCT
+            and slope_value <= -TREND_MIN_SLOW_EMA_SLOPE_PCT
+        ):
+            candidate = "BEARISH"
+        return {
+            "direction": candidate,
+            "fast": ema_fast_value,
+            "slow": ema_slow_value,
+            "spread": spread_value,
+            "slope": slope_value,
+            "close": close_value,
+        }
+
     last_index = len(closes) - 1
-    slope_index = last_index - TREND_SLOPE_LOOKBACK_BARS
-    ema_fast = fast[last_index]
-    ema_slow = slow[last_index]
-    prior_slow = slow[slope_index]
-    if any(value is None or value <= 0 for value in (ema_fast, ema_slow, prior_slow)):
+    latest_state = _ema_state(last_index)
+    if latest_state is None:
         return {
             "ready": False,
             "direction": "WAIT",
@@ -182,29 +215,38 @@ def _trend_snapshot(bars, now_ts):
             },
         }
 
-    spread_pct = (ema_fast / ema_slow - 1.0) * 100.0
-    slow_slope_pct = (ema_slow / prior_slow - 1.0) * 100.0
-    latest_close = float(closes[-1])
-    direction = "WAIT"
-    if (
-        latest_close > ema_fast
-        and ema_fast > ema_slow
-        and spread_pct >= TREND_MIN_EMA_SPREAD_PCT
-        and slow_slope_pct >= TREND_MIN_SLOW_EMA_SLOPE_PCT
-    ):
-        direction = "BULLISH"
-    elif (
-        latest_close < ema_fast
-        and ema_fast < ema_slow
-        and spread_pct <= -TREND_MIN_EMA_SPREAD_PCT
-        and slow_slope_pct <= -TREND_MIN_SLOW_EMA_SLOPE_PCT
-    ):
-        direction = "BEARISH"
+    candidate_direction = latest_state["direction"]
+    confirmation_start = last_index - TREND_CONFIRMATION_BARS + 1
+    confirmation_states = [
+        _ema_state(index)
+        for index in range(confirmation_start, last_index + 1)
+    ]
+    confirmation_passed = sum(
+        1 for item in confirmation_states
+        if item is not None
+        and candidate_direction in {"BULLISH", "BEARISH"}
+        and item["direction"] == candidate_direction
+    )
+    confirmation_complete = (
+        candidate_direction in {"BULLISH", "BEARISH"}
+        and len(confirmation_states) == TREND_CONFIRMATION_BARS
+        and confirmation_passed == TREND_CONFIRMATION_BARS
+    )
+    direction = candidate_direction if confirmation_complete else "WAIT"
+
+    ema_fast = latest_state["fast"]
+    ema_slow = latest_state["slow"]
+    spread_pct = latest_state["spread"]
+    slow_slope_pct = latest_state["slope"]
+    latest_close = latest_state["close"]
 
     warmup_status = "MATURE" if count >= TREND_SLOW_EMA_PERIOD else "PARTIAL"
     reason = (
         f"3분봉 EMA12/EMA26 방향={direction} "
-        f"| EMA 간격={spread_pct:+.3f}% | EMA26 기울기={slow_slope_pct:+.3f}%"
+        f"| 원시후보={candidate_direction} "
+        f"| EMA 간격={spread_pct:+.3f}% (기준 ±{TREND_MIN_EMA_SPREAD_PCT:.2f}%) "
+        f"| EMA26 기울기={slow_slope_pct:+.3f}% (기준 ±{TREND_MIN_SLOW_EMA_SLOPE_PCT:.2f}%) "
+        f"| 연속 확인={confirmation_passed}/{TREND_CONFIRMATION_BARS}봉"
     )
     if warmup_status == "PARTIAL":
         reason += f" | EMA26 부분 워밍업({count}/{TREND_SLOW_EMA_PERIOD})"
@@ -212,6 +254,7 @@ def _trend_snapshot(bars, now_ts):
     diagnostics = {
         "trend_timeframe": "3m",
         "trend_direction": direction,
+        "trend_candidate_direction": candidate_direction,
         "completed_3m_bars": count,
         "trend_fast_ema_period": TREND_FAST_EMA_PERIOD,
         "trend_slow_ema_period": TREND_SLOW_EMA_PERIOD,
@@ -219,7 +262,11 @@ def _trend_snapshot(bars, now_ts):
         "trend_slow_ema": ema_slow,
         "trend_ema_spread_pct": spread_pct,
         "trend_slow_ema_slope_pct": slow_slope_pct,
-        "trend_confirmation_bars": 1,
+        "trend_confirmation_bars": TREND_CONFIRMATION_BARS,
+        "trend_confirmation_passed_bars": confirmation_passed,
+        "trend_confirmation_required_bars": TREND_CONFIRMATION_BARS,
+        "trend_min_ema_spread_pct": TREND_MIN_EMA_SPREAD_PCT,
+        "trend_min_slow_ema_slope_pct": TREND_MIN_SLOW_EMA_SLOPE_PCT,
         "trend_latest_close": latest_close,
         "trend_bar_age_sec": age_sec,
         "trend_ema_warmup_status": warmup_status,
