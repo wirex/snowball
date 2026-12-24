@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORDER = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 RISK = (ROOT / "trade_risk_runtime.py").read_text(encoding="utf-8")
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+POSITION_EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
 class AutomaticSellRepriceTests(unittest.TestCase):
@@ -46,6 +47,13 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn("current_order_price = order_price if attempts_used == 1 else None", execute)
         self.assertIn("attempts_used >= max_attempts", execute)
         self.assertIn("min(3, max(1, configured_attempts))", execute)
+
+    def test_usa_automatic_strategy_exit_uses_shared_sell_retry_policy(self):
+        start = POSITION_EXIT.index('        if mode == "USA":')
+        end = POSITION_EXIT.index('        else:\n            execute_order(', start)
+        usa_exit = POSITION_EXIT[start:end]
+        self.assertIn('is_manual=False', usa_exit)
+        self.assertNotIn('single_attempt=True', usa_exit)
 
     def test_retry_excludes_manual_market_close_and_range_guard_orders(self):
         execute = self._function(ORDER, "execute_order")
