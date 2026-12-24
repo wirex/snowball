@@ -5486,7 +5486,7 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
                 )
                 return "WAIT"
 
-            if not registry_record:
+            if not registry_order_no:
                 requested_qty = max(
                     0.0,
                     float(pending.get("requested_qty", before_qty) or before_qty),
