@@ -297,9 +297,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         for source in (plugin_source, trading_strategy_source, telegram_source):
             self.assertIn(f'VERSION = "{version}"', source)
 
-        # Normal direction is the single strategy plug-in; SOXX rapid shock
-        # is the explicitly permitted highest-priority bypass of EMA/ETF confirmation.
+        # Normal direction is the single strategy plug-in; SOXX rapid movement
+        # is risk-only and cannot bypass the mandatory EMA/ETF confirmation.
         self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", runtime_source)
+        self.assertIn("usa_soxx_rapid_risk_alert", runtime_source)
+        self.assertNotIn("USA_SOXX_RAPID_SHOCK_V1", runtime_source)
         self.assertIn("evaluated = evaluate_common_pattern(", runtime_source)
         self.assertNotIn("DECISION_ENGINE.evaluate_minute(", runtime_source)
         self.assertIn('common_bar_reader(\n                "069500"', runtime_source)
