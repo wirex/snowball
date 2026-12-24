@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.24.08"
+VERSION = "12.24.09"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
 # Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
