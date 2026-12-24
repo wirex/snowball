@@ -170,6 +170,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "server.py": "12.24.09",
             "market_regime_runtime.py": "12.24.09",
             "telegram_notification_runtime.py": "12.24.09",
+            "telegram_direction_light.py": "12.24.09",
             "market_regime_sheet_runtime.py": "12.24.09",
             "decision_engine.py": "12.24.09",
             "forecast_engine.py": "12.24.09",
