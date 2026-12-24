@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-VERSION = "12.14.19"
+VERSION = "12.24.09"
 
 
 _DIRECTION_LIGHTS = {
@@ -25,7 +25,7 @@ def normalize_telegram_direction(value: Any) -> str:
 
 _DIRECTION_LABEL_PATTERN = re.compile(
     r"(?<![\w])(?P<spacing>[ \t]*)"
-    r"(?:(?P<existing_light>🟢|🔴|🟩|🟠|🟡|⚪)[ \t]*)?"
+    r"(?:(?P<existing_light>🟢|🔴|🟩|🟠|🟡|🔵|⚪)[ \t]*)?"
     r"(?P<direction>BULLISH|BEARISH|NEUTRAL|WAIT)\b",
     re.IGNORECASE,
 )
@@ -42,7 +42,14 @@ def format_direction_labels(message: Any) -> str:
 
     def _replace(match):
         direction = match.group("direction")
-        icon = _DIRECTION_LIGHTS[direction.upper()]
+        # Preserve an explicit blue WAIT marker authored by the USA EMA/ETF
+        # disagreement classifier; ordinary WAIT labels remain yellow.
+        existing_light = match.group("existing_light")
+        icon = (
+            "🔵"
+            if direction.upper() == "WAIT" and existing_light == "🔵"
+            else _DIRECTION_LIGHTS[direction.upper()]
+        )
         separator = "" if direction.upper() == "WAIT" else " "
         return f"{match.group('spacing')}{icon}{separator}{direction}"
 
