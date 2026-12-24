@@ -1,4 +1,5 @@
 """Official strategy plug-in direction persistence and restart WAIT."""
+import re
 import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -92,7 +93,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         for direction, status, expected in (
             ("BULLISH", "READY", "공식 방향: 🟢 BULLISH"),
             ("BEARISH", "READY", "공식 방향: 🔴 BEARISH"),
-            ("WAIT", "WAIT", "공식 방향: WAIT"),
+            ("WAIT", "WAIT", "공식 방향: 🟡WAIT"),
         ):
             with self.subTest(direction=direction):
                 result = {
@@ -246,7 +247,13 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("최신 완료 3분봉 종가=42.74", message)
-        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | EMA 후보=🟢 BULLISH | EMA 확인=🔴 BEARISH | 공식방향=WAIT", message)
+        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | EMA 후보=🟢 BULLISH | EMA 확인=🔴 BEARISH | 공식방향=🟡WAIT", message)
+        self.assertIn("• 매매 결정: 🟡WAIT | 상태=🟡WAIT", message)
+        self.assertIn("후보=🟡WAIT", message)
+        # Every standalone WAIT has a light; WAIT_FOR_CONFIRMATION remains an identifier.
+        for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
+            self.assertGreater(match.start(), 0)
+            self.assertIn(message[match.start() - 1], {"🟡", "🔵"})
         self.assertIn("원시후보=🟢 BULLISH | EMA 확인상태=🔴 BEARISH", message)
         self.assertIn("연속확인=0/1봉", message)
         self.assertIn("EMA12=42.7000", message)
