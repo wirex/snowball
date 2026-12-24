@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.25.01
+# Version: 12.25.02
+# 12.25.02: Color every standalone WAIT status label yellow in shared Telegram and worksheet messages.
 # 12.25.01: Treat HARD_STOP_PERCENT_USA=0 as disabled without changing other risk exits.
 # 12.24.13: Telegram SOXX .FAIL alerts and green/red direction labels in official direction status messages.
 # 12.24.12: Distinguish USA QQQ/SOXX core alignment, core-vs-universe conflict, and ETF score/consensus WAIT reasons.
@@ -275,7 +276,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.25.01"
+VERSION = "12.25.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
