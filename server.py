@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.06
+# Version: 12.24.07
+# 12.24.07: Reconcile stale Decision Engine SELL latches through KIS cancel/fill lookup and require a post-cancel balance before retry.
 # 12.24.06: Register the retired-Vertex exit-latch helper in the shared runtime so USA AUTO SELL can proceed.
 # 12.24.05: Enforce EMA and same-direction ETF confirmation; SOXX rapid moves are risk-only.
 # 12.24.04: Cancel and verify unfilled AUTO SELL orders before repricing and retrying remaining shares.
@@ -267,7 +268,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.24.06"
+VERSION = "12.24.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5368,8 +5369,14 @@ def _decision_engine_trade_state_save():
             return False
 
 def _decision_engine_reconcile_pending(mode, state, holdings=None):
+    """Reconcile broker orders before allowing another strategy order.
+
+    An unchanged or partially changed balance does not prove that an old SELL
+    order is closed. Reconcile the exact KIS order before retrying the remainder.
+    """
     mode = str(mode or "").upper().strip()
-    pending = (state.get("pending_orders") or {}).get(mode)
+    pending_orders = state.setdefault("pending_orders", {})
+    pending = pending_orders.get(mode)
     if not isinstance(pending, dict):
         return "NONE"
     if not isinstance(holdings, dict):
@@ -5381,18 +5388,203 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
             interval_sec=60,
         )
         return "WAIT"
+
     ticker = str(pending.get("ticker") or "").upper()
-    before_qty = int(pending.get("before_qty", 0) or 0)
+    before_qty = max(0, _safe_int(pending.get("before_qty", 0) or 0))
     after_qty = _decision_engine_holding_qty(mode, holdings, ticker)
     side = str(pending.get("side") or "").upper()
-    changed = (
-        (side == "BUY" and after_qty > before_qty)
-        or (side == "SELL" and after_qty < before_qty)
+    age = max(
+        0.0,
+        time.time() - float(pending.get("created_at", time.time()) or time.time()),
     )
+
+    if side == "SELL":
+        # Wait briefly for the original order's normal fill verification. On
+        # the next cycle, reconcile its exact KIS order before any retry.
+        try:
+            reconcile_after_sec = max(
+                5.0,
+                float(LIVE_CONFIG.get("ORDER_SELL_ENGINE_PENDING_RECONCILE_AFTER_SEC", 15.0) or 15.0),
+            )
+        except (TypeError, ValueError, OverflowError):
+            reconcile_after_sec = 15.0
+        if age < reconcile_after_sec and not bool(pending.get("broker_order_resolved")):
+            log_event_keepalive(
+                f"DECISION_ENGINE_PENDING_ORDER_WAIT_{mode}_{side}",
+                f"⏳ [DECISION ENGINE] {mode} {ticker} SELL 체결 확인 중 "
+                f"| 경과={age:.0f}s | 기존 주문 유지, 중복 매도 금지",
+                interval_sec=30,
+            )
+            return "WAIT"
+
+        # Older engine latches may not yet exist in the durable AUTO SELL
+        # uncertainty registry. Transfer the exact order ID before reconciling.
+        if not bool(pending.get("broker_order_resolved")):
+            try:
+                cancel_state = _auto_sell_cancel_pending_state()
+            except Exception as exc:
+                log_event_keepalive(
+                    f"DECISION_ENGINE_SELL_STATE_READ_ERROR_{mode}_{ticker}",
+                    f"🛑 [DECISION ENGINE] {mode} {ticker} 매도 주문상태 읽기 실패 "
+                    f"| {type(exc).__name__}: {exc} | 중복 매도 금지",
+                    interval_sec=60,
+                )
+                return "WAIT"
+            if bool(cancel_state.get("state_file_unreadable", False)):
+                log_event_keepalive(
+                    f"DECISION_ENGINE_SELL_STATE_UNREADABLE_{mode}_{ticker}",
+                    f"🛑 [DECISION ENGINE] {mode} {ticker} 미확인 매도 주문 파일 읽기 실패 "
+                    "| 주문번호·체결상태 복구 전 신규 매도 금지",
+                    interval_sec=60,
+                )
+                return "WAIT"
+
+            cancel_key = f"{mode}:{ticker}"
+            registry_record = (cancel_state.get("orders") or {}).get(cancel_key)
+            registry_record = registry_record if isinstance(registry_record, dict) else {}
+            pending_order_no = str(pending.get("order_no") or "").strip()
+            registry_order_no = str(registry_record.get("order_no") or "").strip()
+            if pending_order_no and registry_order_no and pending_order_no != registry_order_no:
+                log_event_keepalive(
+                    f"DECISION_ENGINE_SELL_ORDER_ID_CONFLICT_{mode}_{ticker}",
+                    f"🛑 [DECISION ENGINE] {mode} {ticker} 매도 주문번호 불일치 "
+                    f"| 엔진={pending_order_no} | 보호상태={registry_order_no} "
+                    "| 임의 해제·재주문 없이 대조 대기",
+                    interval_sec=60,
+                )
+                return "WAIT"
+
+            order_no = registry_order_no or pending_order_no
+            if not order_no:
+                log_event_keepalive(
+                    f"DECISION_ENGINE_SELL_ORDER_ID_MISSING_{mode}_{ticker}",
+                    f"🛑 [DECISION ENGINE] {mode} {ticker} 장기 미확인 SELL 주문번호 누락 "
+                    "| KIS 주문내역 수동 대조 필요 — 상태 자동삭제·재주문 안 함",
+                    interval_sec=60,
+                )
+                return "WAIT"
+
+            if not registry_record:
+                requested_qty = max(
+                    0.0,
+                    float(pending.get("requested_qty", before_qty) or before_qty),
+                )
+                try:
+                    _auto_sell_cancel_pending_record(
+                        mode,
+                        ticker,
+                        order_no,
+                        str(pending.get("order_orgno") or ""),
+                        requested_qty,
+                        max(0.0, float(pending.get("filled_qty", 0) or 0)),
+                        "DECISION_ENGINE_STALE_PENDING_SELL",
+                    )
+                except Exception as exc:
+                    log_event_keepalive(
+                        f"DECISION_ENGINE_SELL_STATE_SAVE_ERROR_{mode}_{ticker}",
+                        f"🛑 [DECISION ENGINE] {mode} {ticker} 미확인 SELL 상태 저장 실패 "
+                        f"| {type(exc).__name__}: {exc} | 신규 매도 차단",
+                        interval_sec=60,
+                    )
+                    return "WAIT"
+
+            broker_result = _auto_sell_cancel_pending_reconcile(mode, ticker)
+            if not bool((broker_result or {}).get("resolved", False)):
+                log_event_keepalive(
+                    f"DECISION_ENGINE_SELL_BROKER_WAIT_{mode}_{ticker}",
+                    f"🛡️ [DECISION ENGINE] {mode} {ticker} 기존 SELL 취소·체결 확인 미완료 "
+                    f"| ODNO={order_no} | status={(broker_result or {}).get('status', 'UNKNOWN')} "
+                    "| 확인 전 새 매도 주문 금지",
+                    interval_sec=60,
+                )
+                return "WAIT"
+
+            pending["broker_order_resolved"] = True
+            pending["broker_order_no"] = order_no
+            pending["broker_reconcile_status"] = str(
+                (broker_result or {}).get("status") or "UNKNOWN"
+            ).upper()
+            pending["broker_filled_qty"] = max(
+                0.0, float((broker_result or {}).get("filled_qty", 0) or 0)
+            )
+            pending["broker_reconciled_at"] = time.time()
+            state["pending_orders"][mode] = pending
+            _decision_engine_trade_state_save()
+
+        # A terminal order status must be followed by a new balance snapshot.
+        # If the account ledger is stale or rate-limited, keep the exit latched.
+        reconciled_at = float(pending.get("broker_reconciled_at", 0) or 0)
+        try:
+            fresh_holdings = _decision_engine_market_holdings(mode)
+        except Exception as exc:
+            fresh_holdings = None
+            log_to_file(
+                f"⚠️ [DECISION ENGINE] {mode} {ticker} 주문 종료 후 잔고 재조회 예외: "
+                f"{type(exc).__name__}: {exc}"
+            )
+        balance_cache = (BALANCE_CACHE or {}).get(mode) or {}
+        try:
+            balance_timestamp = float(balance_cache.get("timestamp", 0) or 0)
+        except (TypeError, ValueError, OverflowError):
+            balance_timestamp = 0.0
+        if fresh_holdings is None or reconciled_at <= 0 or balance_timestamp < reconciled_at:
+            log_event_keepalive(
+                f"DECISION_ENGINE_SELL_POST_CANCEL_BALANCE_WAIT_{mode}_{ticker}",
+                f"⏳ [DECISION ENGINE] {mode} {ticker} KIS 주문 종료 확인 완료 "
+                "| 주문 이후 최신 잔고 응답 대기 — 새 매도는 아직 보류",
+                interval_sec=30,
+            )
+            return "WAIT"
+
+        after_qty = _decision_engine_holding_qty(mode, fresh_holdings, ticker)
+        expected_after_qty = max(
+            0.0,
+            float(before_qty) - float(pending.get("broker_filled_qty", 0) or 0),
+        )
+        # A broker fill can precede the account-ledger update. Do not resubmit
+        # while the ledger still shows more shares than the confirmed fill allows.
+        if float(after_qty) > expected_after_qty + 1e-6:
+            log_event_keepalive(
+                f"DECISION_ENGINE_SELL_BALANCE_FILL_MISMATCH_{mode}_{ticker}",
+                f"⏳ [DECISION ENGINE] {mode} {ticker} 주문체결·잔고 수량 불일치 "
+                f"| KIS 예상잔여≤{expected_after_qty:g}주 | 계좌잔고={after_qty:g}주 "
+                "| 최신 잔고 재확인 전 재매도 금지",
+                interval_sec=30,
+            )
+            return "WAIT"
+
+        state["pending_orders"][mode] = None
+        position = (state.get("positions") or {}).get(mode)
+        if after_qty <= 0:
+            state.setdefault("positions", {})[mode] = None
+            _decision_engine_trade_state_save()
+            log_to_all(
+                COL_SUMM,
+                f"✅ [DECISION ENGINE SELL RECONCILED] [{mode}] {ticker} "
+                "| 기존 KIS 주문 종료 및 잔고 0주 확인",
+            )
+            return "RECONCILED"
+
+        if isinstance(position, dict):
+            position["qty"] = after_qty
+            position["exit_requested"] = True
+            position["last_order_attempt_ts"] = 0.0
+            state.setdefault("positions", {})[mode] = position
+        else:
+            state.setdefault("positions", {})[mode] = None
+        _decision_engine_trade_state_save()
+        log_to_all(
+            COL_SUMM,
+            f"🔁 [DECISION ENGINE SELL RETRY READY] [{mode}] {ticker} "
+            f"| 기존 주문 종료 확인 | 최신 잔여={after_qty:g}주 "
+            "| 새 호가·잔여수량으로 재매도 가능",
+        )
+        return "RETRY"
+
+    changed = (side == "BUY" and after_qty > before_qty)
     if not changed:
-        age = max(0.0, time.time() - float(pending.get("created_at", time.time()) or time.time()))
         stale_note = (
-            " | 장기 미확인 — KIS 주문내역 수동 대조 필요; 상태 자동삭제·재주문 안 함"
+            " | 장기 미확인 — 주문번호/체결내역 대조 필요; 상태 자동삭제 안 함"
             if age >= 300.0 else
             " | 잔고 확인 전 재주문 금지"
         )
@@ -5416,22 +5608,8 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
             f"✅ [DECISION ENGINE 실제 매수 체결 확인] [{mode}] {ticker} "
             f"| 확인수량={position.get('qty', 0):,}주",
         )
-    elif side == "SELL":
-        if after_qty <= 0:
-            state["positions"][mode] = None
-        elif isinstance(position, dict):
-            position["qty"] = after_qty
-            position["exit_requested"] = True
-            state["positions"][mode] = position
-            log_event_keepalive(
-                f"DECISION_ENGINE_PARTIAL_EXIT_{mode}_{ticker}",
-                f"🟠 [추세 청산 부분체결] [{mode}] {ticker} 잔여 {after_qty:,}주 — "
-                "다음 Decision Engine 주기에서 잔여수량 재확인",
-                interval_sec=20,
-            )
     _decision_engine_trade_state_save()
     return "RECONCILED"
-
 
 def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, now_kst, regime_entry=False):
     """Submit the only authorized automatic BUY for a market/date."""
