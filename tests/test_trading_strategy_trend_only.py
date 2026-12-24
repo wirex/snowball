@@ -62,14 +62,14 @@ def evaluate(closes, *, state=None, one_minute_bars=None, etf=None, rapid=None, 
             "now_ts": now_ts,
             "state": state or {},
             "usa_etf_confirmation": etf if etf is not None else etf_reference(),
-            "usa_soxx_rapid_override": rapid if rapid is not None else {},
+            "usa_soxx_rapid_risk_alert": rapid if rapid is not None else {},
         },
     )
 
 
 class TrendOnlyStrategyTests(unittest.TestCase):
     def test_release_version_and_primary_engine_identity(self):
-        self.assertEqual(VERSION, "12.24.04")
+        self.assertEqual(VERSION, "12.24.05")
         self.assertEqual(STRATEGY_ID, "USA_EMA12_EMA26_3M_PRIMARY_V1")
         self.assertEqual(TREND_TIMEFRAME_MINUTES, 3)
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)
@@ -152,7 +152,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertFalse(result["entry_allowed"])
 
 
-    def test_soxx_rapid_bullish_bypasses_bearish_ema_and_bearish_etf(self):
+    def test_soxx_rapid_bullish_does_not_override_bearish_ema_and_etf(self):
         closes = [130.0 - index * 0.18 for index in range(60)]
         rows = make_1m_bars(closes)
         stamp = rows[-1]["timestamp"]
@@ -171,19 +171,18 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         diagnostics = result["diagnostics"]
         self.assertEqual(diagnostics["ema_direction"], "BEARISH")
         self.assertEqual(diagnostics["etf_reference_direction"], "BEARISH")
-        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BEARISH")
         self.assertEqual(result["status"], "READY")
         self.assertTrue(result["signal_event"])
         self.assertTrue(result["entry_allowed"])
-        self.assertEqual(result["selected_pattern"], "USA_SOXX_RAPID_SHOCK_V1")
-        self.assertTrue(diagnostics["soxx_rapid_override"])
-        self.assertTrue(diagnostics["ema_confirmation_bypassed"])
-        self.assertTrue(diagnostics["etf_confirmation_bypassed"])
-        self.assertEqual(result["symbol"], "SOXX")
-        self.assertEqual(result["current_price"], 251.25)
-        self.assertIn(f":{stamp}:BULLISH", result["source_key"])
+        self.assertEqual(result["selected_pattern"], STRATEGY_ID)
+        self.assertTrue(diagnostics["soxx_rapid_risk_alert"])
+        self.assertFalse(diagnostics["ema_confirmation_bypassed"])
+        self.assertFalse(diagnostics["etf_confirmation_bypassed"])
+        self.assertEqual(result["symbol"], "SOXL")
+        self.assertNotEqual(result["current_price"], 251.25)
 
-    def test_soxx_rapid_bearish_bypasses_bullish_ema_and_bullish_etf(self):
+    def test_soxx_rapid_bearish_does_not_override_bullish_ema_and_etf(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
         rows = make_1m_bars(closes)
         stamp = rows[-1]["timestamp"]
@@ -199,14 +198,39 @@ class TrendOnlyStrategyTests(unittest.TestCase):
             etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
             rapid=rapid,
         )
-        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["direction"], "BULLISH")
         self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["selected_pattern"], "USA_SOXX_RAPID_SHOCK_V1")
+        self.assertEqual(result["selected_pattern"], STRATEGY_ID)
         self.assertTrue(result["signal_event"])
-        self.assertTrue(result["diagnostics"]["ema_confirmation_bypassed"])
-        self.assertTrue(result["diagnostics"]["etf_confirmation_bypassed"])
+        self.assertTrue(result["diagnostics"]["soxx_rapid_risk_alert"])
+        self.assertFalse(result["diagnostics"]["ema_confirmation_bypassed"])
+        self.assertFalse(result["diagnostics"]["etf_confirmation_bypassed"])
 
-    def test_stale_or_non_soxx_rapid_data_cannot_bypass_normal_confirmation(self):
+    def test_soxx_rapid_cannot_bypass_ema_etf_direction_disagreement(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        rows = make_1m_bars(closes)
+        stamp = rows[-1]["timestamp"]
+        rapid = {
+            "ready": True, "confirmed": True, "symbol": "SOXX",
+            "category": "RAPID_UP", "direction": "BULLISH",
+            "timestamp": stamp, "source_key": str(stamp), "age_sec": 1.0,
+            "price": 251.25, "move_pct": 1.0, "horizon_minutes": 1,
+            "threshold_pct": 1.0,
+        }
+        result = evaluate(
+            closes,
+            etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
+            rapid=rapid,
+        )
+        self.assertEqual(result["status"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["signal_event"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertTrue(result["diagnostics"]["soxx_rapid_risk_alert"])
+        self.assertFalse(result["diagnostics"]["ema_confirmation_bypassed"])
+        self.assertFalse(result["diagnostics"]["etf_confirmation_bypassed"])
+
+    def test_stale_or_non_soxx_rapid_data_is_ignored_as_risk_alert(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
         rows = make_1m_bars(closes)
         stamp = rows[-1]["timestamp"]
@@ -221,24 +245,24 @@ class TrendOnlyStrategyTests(unittest.TestCase):
             rapid=stale,
         )
         self.assertEqual(result["direction"], "WAIT")
-        self.assertFalse(result["diagnostics"]["soxx_rapid_override"])
+        self.assertFalse(result["diagnostics"]["soxx_rapid_risk_alert"])
         wrong_symbol = dict(stale, symbol="SOXL", age_sec=1.0)
         rejected = evaluate(
             closes, etf=etf_reference("WAIT", score=0.0, confidence=0.0),
             rapid=wrong_symbol,
         )
         self.assertEqual(rejected["direction"], "WAIT")
-        self.assertFalse(rejected["diagnostics"]["soxx_rapid_override"])
+        self.assertFalse(rejected["diagnostics"]["soxx_rapid_risk_alert"])
 
-    def test_same_direction_soxx_rapid_does_not_create_duplicate_entry(self):
+    def test_soxx_rapid_does_not_duplicate_a_same_direction_entry(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
         rows = make_1m_bars(closes)
         stamp = rows[-1]["timestamp"]
         rapid = {
             "ready": True, "confirmed": True, "symbol": "SOXX",
-            "category": "RAPID_UP", "direction": "BULLISH",
+            "category": "RAPID_DOWN", "direction": "BEARISH",
             "timestamp": stamp, "source_key": str(stamp), "age_sec": 1.0,
-            "price": 250.0, "move_pct": 1.0, "horizon_minutes": 1,
+            "price": 250.0, "move_pct": -1.0, "horizon_minutes": 1,
             "threshold_pct": 1.0,
         }
         result = evaluate(
@@ -247,11 +271,12 @@ class TrendOnlyStrategyTests(unittest.TestCase):
                 "last_accepted_direction": "BULLISH",
                 "last_signal_pattern": STRATEGY_ID,
             },
-            etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
+            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
             rapid=rapid,
         )
         self.assertEqual(result["direction"], "BULLISH")
-        self.assertEqual(result["selected_pattern"], "USA_SOXX_RAPID_SHOCK_V1")
+        self.assertEqual(result["selected_pattern"], STRATEGY_ID)
+        self.assertTrue(result["diagnostics"]["soxx_rapid_risk_alert"])
         self.assertFalse(result["signal_event"])
         self.assertFalse(result["entry_allowed"])
 
