@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.24.11"
+VERSION = "12.24.12"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -3616,6 +3616,19 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
                 reference_direction = "BEARISH"
 
     score_direction = "WAIT"
+    core_etf_directions = reference.get("core_etf_directions")
+    core_etf_directions = (
+        core_etf_directions if isinstance(core_etf_directions, dict) else {}
+    )
+    core_qqq_direction = str(
+        core_etf_directions.get("QQQ") or "N/A"
+    ).upper().strip()
+    core_soxx_direction = str(
+        core_etf_directions.get("SOXX") or "N/A"
+    ).upper().strip()
+    core_direction_detail = (
+        f"QQQ={core_qqq_direction}, SOXX={core_soxx_direction}"
+    )
     core_contract_ok = (
         (core_ready is None or bool(core_ready))
         and (core_aligned is None or bool(core_aligned))
@@ -3749,17 +3762,46 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
 
     if reference_status != "READY":
         reason = f"ETF 확인 핵심 입력 미완성({reference_status})"
-    elif not core_contract_ok:
+    elif core_ready is False:
         reason = (
-            "ETF 확인용 QQQ/SOXX 방향 불일치 또는 상태 미확인 "
-            f"(QQQ/SOXX direction={core_direction or reference_direction})"
+            f"ETF 확인 핵심 QQQ/SOXX 데이터 미준비 ({core_direction_detail})"
+        )
+    elif core_aligned is False:
+        reason = (
+            f"ETF 확인 핵심 QQQ/SOXX 방향 불일치 ({core_direction_detail})"
+        )
+    elif (
+        core_direction in {"BULLISH", "BEARISH"}
+        and reference_direction in {"BULLISH", "BEARISH"}
+        and core_direction != reference_direction
+    ):
+        reason = (
+            "핵심 QQQ/SOXX 방향과 ETF 전체 유니버스 방향 불일치 "
+            f"(핵심={core_direction}, 전체 ETF={reference_direction}; "
+            f"{core_direction_detail})"
         )
     elif score_direction == "WAIT":
-        reason = (
-            f"ETF 확인 점수·합의 조건 미충족 "
-            f"(score={current_score if current_score is not None else 'N/A'}, "
-            f"합의도={reference_confidence:.1f}%, 기준=±10/60%)"
-        )
+        if (
+            core_direction in {"BULLISH", "BEARISH"}
+            and reference_direction == "WAIT"
+        ):
+            threshold_text = (
+                "BULLISH 기준=+10점/합의도 60%"
+                if core_direction == "BULLISH"
+                else "BEARISH 기준=-10점/합의도 60%"
+            )
+            reason = (
+                f"핵심 QQQ/SOXX 방향 일치({core_direction}; "
+                f"{core_direction_detail}) | ETF 전체 확정 조건 미충족 "
+                f"(종합점수={current_score if current_score is not None else 'N/A'}, "
+                f"합의도={reference_confidence:.1f}%, {threshold_text})"
+            )
+        else:
+            reason = (
+                "ETF 전체 점수·합의 조건 미충족 "
+                f"(종합점수={current_score if current_score is not None else 'N/A'}, "
+                f"합의도={reference_confidence:.1f}%, 기준=±10점/60%)"
+            )
     else:
         delta_text = (
             f" | 최근 3분 점수 변화={delta:+.2f}점({change_direction})"
@@ -3790,6 +3832,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         "core_etf_ready": core_ready,
         "core_etf_aligned": core_aligned,
         "core_etf_direction": core_direction or reference_direction,
+        "core_etf_directions": dict(core_etf_directions),
         "bucket": str(bucket),
         "source_key": str(result.get("data_key") or result.get("bar_key") or ""),
         "reason": reason,
