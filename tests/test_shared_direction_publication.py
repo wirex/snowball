@@ -113,10 +113,10 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             sheet_allow("🟡 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: WAIT")
         )
         rapid_message = (
-            "🚨 [USA] [DIRECTION] [USA_SOXX_RAPID_SHOCK_V1] 공식 방향: BEARISH"
+            "⚠️ [USA SOXX RAPID RISK] 관찰방향=BEARISH — 공식 방향 아님"
         )
-        self.assertTrue(telegram_allow(rapid_message))
-        self.assertTrue(sheet_allow(rapid_message))
+        self.assertFalse(telegram_allow(rapid_message))
+        self.assertFalse(sheet_allow(rapid_message))
         self.assertFalse(
             telegram_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
         )
@@ -162,15 +162,15 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
         expected = {
-            "server.py": "12.24.04",
-            "market_regime_runtime.py": "12.24.04",
-            "telegram_notification_runtime.py": "12.24.04",
-            "market_regime_sheet_runtime.py": "12.24.04",
-            "decision_engine.py": "12.24.04",
-            "forecast_engine.py": "12.24.04",
-            "common_pattern_engine.py": "12.24.04",
-            "soxl_diagnostic_runtime.py": "12.24.04",
-            "strategy_plugin.py": "12.24.04",
+            "server.py": "12.24.05",
+            "market_regime_runtime.py": "12.24.05",
+            "telegram_notification_runtime.py": "12.24.05",
+            "market_regime_sheet_runtime.py": "12.24.05",
+            "decision_engine.py": "12.24.05",
+            "forecast_engine.py": "12.24.05",
+            "common_pattern_engine.py": "12.24.05",
+            "soxl_diagnostic_runtime.py": "12.24.05",
+            "strategy_plugin.py": "12.24.05",
         }
         for path, version in expected.items():
             source = (ROOT / path).read_text(encoding="utf-8")
