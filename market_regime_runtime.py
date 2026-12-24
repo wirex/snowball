@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.25.01"
+VERSION = "12.25.02"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1661,6 +1661,14 @@ def _market_regime_status_message(
         message = re.sub(
             r"(?<![A-Z0-9_])BEARISH(?![A-Z0-9_])",
             "🔴 BEARISH",
+            message,
+        )
+        # Color every complete WAIT label in the shared Telegram/worksheet message.
+        # Keep an explicitly classified blue WAIT; otherwise use the yellow WAIT light.
+        # Underscore-delimited machine identifiers such as WAIT_FOR_CONFIRMATION are excluded.
+        message = re.sub(
+            r"(?<![A-Z0-9_])(?P<existing_light>🔵|🟡)?[ \\t]*(?P<direction>WAIT)(?![A-Z0-9_])",
+            lambda match: f"{match.group('existing_light') or '🟡'}{match.group('direction')}",
             message,
         )
         return message
