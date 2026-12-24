@@ -2803,6 +2803,27 @@ def execute_order(
             and not is_market_close
             and not is_range_guard
         )
+        try:
+            configured_attempts = int(
+                LIVE_CONFIG.get("ORDER_SELL_MAX_ATTEMPTS", 3) or 3
+            )
+        except (TypeError, ValueError, OverflowError):
+            configured_attempts = 3
+        max_attempts = (
+            min(3, max(1, configured_attempts))
+            if sell_retry_enabled and not single_attempt
+            else 1
+        )
+
+        attempt_qty = requested_qty
+        total_filled = 0.0
+        total_fill_value = 0.0
+        order_numbers = []
+        last_result = {}
+        result_ok = False
+        attempts_used = 0
+
+        try:
         if sell_retry_enabled:
             _pending_state = _auto_sell_cancel_pending_state()
             if bool(_pending_state.get("state_file_unreadable", False)):
@@ -2888,27 +2909,6 @@ def execute_order(
                 )
                 return False
 
-        try:
-            configured_attempts = int(
-                LIVE_CONFIG.get("ORDER_SELL_MAX_ATTEMPTS", 3) or 3
-            )
-        except (TypeError, ValueError, OverflowError):
-            configured_attempts = 3
-        max_attempts = (
-            min(3, max(1, configured_attempts))
-            if sell_retry_enabled and not single_attempt
-            else 1
-        )
-
-        attempt_qty = requested_qty
-        total_filled = 0.0
-        total_fill_value = 0.0
-        order_numbers = []
-        last_result = {}
-        result_ok = False
-        attempts_used = 0
-
-        try:
             while attempts_used < max_attempts and attempt_qty > 0:
                 attempts_used += 1
                 # Every re-submit is a new order using a freshly read quote:
