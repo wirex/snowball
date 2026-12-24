@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.24.10"
+VERSION = "12.24.11"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
 # Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
@@ -657,7 +657,16 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "ema_confirmation_status": status,
         "ema_confirmation_bypassed": False,
         "official_direction_confirmation": "EMA_AND_ETF_SAME_DIRECTION",
-        "ema_candidate_direction": ema_direction,
+        "ema_candidate_direction": str(
+            ema_diagnostics.get("trend_candidate_direction") or ema_direction
+        ),
+        "ema_confirmed_direction": ema_direction,
+        "ema_candidate_confirmation_passed_bars": ema_diagnostics.get(
+            "trend_confirmation_passed_bars", 0
+        ),
+        "ema_candidate_confirmation_required_bars": ema_diagnostics.get(
+            "trend_confirmation_required_bars", TREND_CONFIRMATION_BARS
+        ),
         "etf_confirmation_direction": etf_direction,
         "ema_etf_direction_agreement": direction_agreement,
         "etf_confirmation_bypassed": False,
