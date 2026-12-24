@@ -1,5 +1,6 @@
 """Visual-only USA EMA/ETF disagreement traffic-light regression tests."""
 from datetime import datetime, timedelta, timezone
+import re
 import unittest
 
 from market_regime_runtime import install_market_regime_runtime
@@ -95,6 +96,12 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertEqual(result["direction"], "WAIT")
         self.assertEqual(result["final_trade_signal"], "WAIT")
         self.assertEqual(result["status"], "WAIT")
+        self.assertIn("• 매매 결정: 🟡WAIT | 상태=🟡WAIT", message)
+        self.assertIn("공식방향=🟡WAIT", message)
+        self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
+        for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
+            self.assertGreater(match.start(), 0)
+            self.assertIn(message[match.start() - 1], {"🟡", "🔵"})
 
     def test_yellow_when_previous_and_ema_agree_against_etf(self):
         result, message = self._message("BULLISH", "BULLISH", "BEARISH")
