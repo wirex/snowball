@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from math import isfinite
 
-VERSION = "12.25.01"
+VERSION = "12.25.02"
 ENGINE_ID = "30M_15M_TREND_CONTEXT_V1"
 TIMEFRAMES = (15, 30)
 FAST_EMA_PERIOD = 5
