@@ -429,6 +429,9 @@ def install_position_exit_runtime(namespace):
         "_kor_flash_crash_aggressive_limit_price": _kor_flash_crash_aggressive_limit_price,
         "_usa_flash_crash_aggressive_limit_price": _usa_flash_crash_aggressive_limit_price,
         "_decision_engine_exit_reason_for_request": _decision_engine_exit_reason_for_request,
+        "_decision_engine_clear_retired_usa_vertex_exit": bind_server_function(
+            _decision_engine_clear_retired_usa_vertex_exit, namespace
+        ),
         "_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace),
         "_decision_engine_clear_stale_sell_pending": _decision_engine_clear_stale_sell_pending,
     }

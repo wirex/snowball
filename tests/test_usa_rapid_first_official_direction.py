@@ -67,7 +67,7 @@ class UsaRapidFirstOfficialDirectionTests(unittest.TestCase):
         start = source.index("def _market_regime_usa_tick(")
         end = source.index("\ndef usa_market_regime_thread(", start)
         tick = source[start:end]
-        self.assertIn("evaluate_common_pattern(", tick)
+        self.assertIn("_market_regime_common_pattern_snapshot(", tick)
         self.assertIn("usa_soxx_rapid_risk_alert=soxx_rapid_risk_alert", tick)
         self.assertNotIn("_market_regime_usa_direction_priority(", tick)
         self.assertNotIn("USA_SOXX_RAPID_SHOCK_V1", tick)
