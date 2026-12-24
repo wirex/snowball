@@ -90,8 +90,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
     def test_status_message_displays_the_same_score_direction_and_target(self):
         builder = self.installed["_market_regime_status_message"]
         for direction, status, expected in (
-            ("BULLISH", "READY", "공식 방향: BULLISH"),
-            ("BEARISH", "READY", "공식 방향: BEARISH"),
+            ("BULLISH", "READY", "공식 방향: 🟢 BULLISH"),
+            ("BEARISH", "READY", "공식 방향: 🔴 BEARISH"),
             ("WAIT", "WAIT", "공식 방향: WAIT"),
         ):
             with self.subTest(direction=direction):
