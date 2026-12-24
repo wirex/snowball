@@ -3760,6 +3760,10 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
     )
     delta = latest_delta
 
+    current_score_text = (
+        f"{current_score:+.2f}" if current_score is not None else "N/A"
+    )
+
     if reference_status != "READY":
         reason = f"ETF 확인 핵심 입력 미완성({reference_status})"
     elif core_ready is False:
@@ -3793,13 +3797,13 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
             reason = (
                 f"핵심 QQQ/SOXX 방향 일치({core_direction}; "
                 f"{core_direction_detail}) | ETF 전체 확정 조건 미충족 "
-                f"(종합점수={current_score if current_score is not None else 'N/A'}, "
+                f"(종합점수={current_score_text}, "
                 f"합의도={reference_confidence:.1f}%, {threshold_text})"
             )
         else:
             reason = (
                 "ETF 전체 점수·합의 조건 미충족 "
-                f"(종합점수={current_score if current_score is not None else 'N/A'}, "
+                f"(종합점수={current_score_text}, "
                 f"합의도={reference_confidence:.1f}%, 기준=±10점/60%)"
             )
     else:
