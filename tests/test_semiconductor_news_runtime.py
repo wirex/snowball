@@ -1,6 +1,8 @@
-"""Tests for scheduled SOXX news search and manual Gemini-only direction."""
+"""Tests for the same Gemini-only SOXX direction path in /ai and scheduled runs."""
 import io
 import json
+import os
+import tempfile
 import urllib.error
 import unittest
 from datetime import datetime
@@ -153,14 +155,6 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         self.assertEqual(calls, ["called"])
         self.assertTrue(any("명령 수신: /ai" in item for item in logs))
 
-    def test_gemini_prompt_asks_for_direct_current_google_search_and_one_label(self):
-        now = datetime(2026, 12, 23, 10, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        prompt = runtime._semiconductor_news_prompt(now)
-        self.assertIn("Use Google Search", prompt)
-        self.assertIn("2026-12-23 10:00", prompt)
-        self.assertIn("exactly one uppercase word", prompt)
-        self.assertIn("BULLISH, BEARISH, or NEUTRAL", prompt)
-
     def test_label_parser_accepts_only_three_labels(self):
         for label in ("BULLISH", "BEARISH", "NEUTRAL"):
             self.assertEqual(runtime._semiconductor_news_parse_label(label), label)
@@ -171,62 +165,40 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
     def test_extract_text_reads_interactions_model_output_only(self):
         payload = {
             "steps": [
-                {"type": "google_search_call", "arguments": {"queries": ["SOXX news"]}},
-                {"type": "google_search_result", "result": [{"title": "Article"}]},
                 {"type": "model_output", "content": [{"type": "text", "text": "BULLISH"}]},
             ]
         }
         self.assertEqual(runtime._semiconductor_news_extract_model_text(payload), "BULLISH")
 
-    def test_call_uses_interactions_google_search_and_requires_search_call(self):
-        now = datetime(2026, 12, 23, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        payload = {
-            "status": "completed",
-            "steps": [
-                {"type": "google_search_call", "arguments": {"queries": ["SOXX semiconductor news"]}},
-                {"type": "google_search_result", "result": [{"title": "Semiconductor news"}]},
-                {"type": "model_output", "content": [{"type": "text", "text": "BEARISH"}]},
-            ],
-        }
-        with patch.object(runtime.urllib.request, "urlopen", return_value=FakeResponse(payload)) as urlopen:
-            result = runtime._semiconductor_news_call_gemini("test-key", "gemini-test", now)
-        self.assertEqual(result, "BEARISH")
-        request = urlopen.call_args.args[0]
-        self.assertTrue(request.full_url.endswith("/v1beta/interactions"))
-        self.assertEqual(request.get_header("X-goog-api-key"), "test-key")
-        body = json.loads(request.data.decode("utf-8"))
-        self.assertEqual(body["tools"], [{"type": "google_search"}])
-        self.assertEqual(body["model"], "gemini-test")
-
-    def test_call_rejects_response_without_actual_google_search_call(self):
-        payload = {
-            "status": "completed",
-            "steps": [{"type": "model_output", "content": [{"type": "text", "text": "NEUTRAL"}]}],
-        }
-        with patch.object(runtime.urllib.request, "urlopen", return_value=FakeResponse(payload)):
-            with self.assertRaisesRegex(ValueError, "did not confirm a Google Search"):
-                runtime._semiconductor_news_call_gemini("test-key", "gemini-test")
-
-    def test_telegram_receives_only_the_one_word_sentiment_label(self):
+    def test_scheduled_run_uses_exact_same_ai_analyzer_and_sends_one_word(self):
         scheduled = datetime(2026, 12, 23, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
         sent_messages = []
         saved = []
+        metadata = {"source": "GEMINI_ONLY", "data_status": "NOT_USED"}
+
         def sender(message, **kwargs):
             sent_messages.append((message, kwargs))
             return True
 
         with (
             patch.object(runtime, "_semiconductor_news_claim_slot", return_value=(True, "slot")),
-            patch.object(runtime, "_semiconductor_news_analyze", return_value=("BULLISH", "gemini-test")),
+            patch.object(
+                runtime, "_semiconductor_news_analyze_soxx_state",
+                return_value=("BULLISH", "gemini-test", metadata),
+            ) as shared_analyzer,
+            patch.object(runtime, "_semiconductor_news_analyze", create=True) as retired_news_analyzer,
             patch.object(runtime, "_semiconductor_news_save_run", side_effect=lambda *a, **k: saved.append((a, k))),
             patch.object(runtime, "_semiconductor_news_log"),
             patch.dict(runtime.__dict__, {"send_telegram_message": sender}),
         ):
             self.assertTrue(runtime._semiconductor_news_run_slot(scheduled))
 
+        shared_analyzer.assert_called_once_with(scheduled)
+        retired_news_analyzer.assert_not_called()
         self.assertEqual(sent_messages, [("BULLISH", {"apply_direction_light": False})])
         self.assertEqual(saved[0][1]["result"], "BULLISH")
         self.assertEqual(saved[0][1]["status"], "SENT")
+        self.assertEqual(saved[0][1]["model"], "gemini-test")
 
     def test_gemini_quota_error_does_not_send_a_fake_neutral_result(self):
         scheduled = datetime(2026, 12, 23, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
@@ -238,7 +210,7 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
 
         with (
             patch.object(runtime, "_semiconductor_news_claim_slot", return_value=(True, "slot")),
-            patch.object(runtime, "_semiconductor_news_analyze", side_effect=RuntimeError("Gemini HTTP 429")),
+            patch.object(runtime, "_semiconductor_news_analyze_soxx_state", side_effect=RuntimeError("Gemini HTTP 429")),
             patch.object(runtime, "_semiconductor_news_save_run", side_effect=lambda *a, **k: saved.append((a, k))),
             patch.object(runtime, "_semiconductor_news_log"),
             patch.dict(runtime.__dict__, {"send_telegram_message": sender}),
@@ -248,6 +220,49 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         self.assertEqual(sent_messages, [])
         self.assertEqual(saved[0][1]["result"], "")
         self.assertEqual(saved[0][1]["status"], "ERROR")
+
+    def test_scheduled_slot_retries_after_error_and_stops_after_sent(self):
+        scheduled = datetime(2026, 12, 24, 11, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database = os.path.join(temp_dir, "scheduled.sqlite3")
+            with patch.object(runtime, "_semiconductor_news_database_path", return_value=database):
+                first_claim, slot_key = runtime._semiconductor_news_claim_slot(scheduled)
+                self.assertTrue(first_claim)
+                self.assertTrue(slot_key.endswith(":SOXX_AI"))
+                runtime._semiconductor_news_save_run(
+                    slot_key, result="", status="ERROR", model="gemini-test", error="temporary failure"
+                )
+                retry_claim, retry_key = runtime._semiconductor_news_claim_slot(scheduled)
+                self.assertTrue(retry_claim)
+                self.assertEqual(retry_key, slot_key)
+                runtime._semiconductor_news_save_run(
+                    slot_key, result="BEARISH", status="SENT", model="gemini-test"
+                )
+                final_claim, final_key = runtime._semiconductor_news_claim_slot(scheduled)
+                self.assertFalse(final_claim)
+                self.assertEqual(final_key, slot_key)
+
+    def test_new_ai_schedule_slot_does_not_reuse_legacy_news_search_slot(self):
+        scheduled = datetime(2026, 12, 24, 11, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database = os.path.join(temp_dir, "scheduled.sqlite3")
+            with patch.object(runtime, "_semiconductor_news_database_path", return_value=database):
+                connection = runtime._semiconductor_news_connect()
+                try:
+                    legacy_key = scheduled.strftime("%Y-%m-%dT%H:00+09:00")
+                    connection.execute(
+                        "INSERT INTO semiconductor_news_runs "
+                        "(slot_key, scheduled_at_kst, completed_at, result, status) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (legacy_key, scheduled.isoformat(), 1.0, "BULLISH", "SENT"),
+                    )
+                    connection.commit()
+                finally:
+                    connection.close()
+                claimed, new_key = runtime._semiconductor_news_claim_slot(scheduled)
+                self.assertTrue(claimed)
+                self.assertNotEqual(new_key, legacy_key)
+                self.assertTrue(new_key.endswith(":SOXX_AI"))
 
     def test_no_news_feed_scraper_is_installed(self):
         self.assertFalse(hasattr(runtime, "SEMICONDUCTOR_NEWS_FEEDS"))
