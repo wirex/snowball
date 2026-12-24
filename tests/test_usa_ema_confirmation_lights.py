@@ -17,6 +17,14 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
     def setUp(self):
         namespace = {
             "_safe_float": _safe_float,
+            "_market_regime_direction_action": (
+                lambda direction: "BUY" if direction == "BULLISH"
+                else "SELL" if direction == "BEARISH" else "WAIT"
+            ),
+            "_market_regime_direction_ticker": (
+                lambda mode, direction: "SOXL" if direction == "BULLISH"
+                else "SOXS" if direction == "BEARISH" else "WAIT"
+            ),
             "_as_kst_datetime": lambda value=None: value,
             "get_usa_session": lambda _value: "PREMARKET",
             "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY"),
