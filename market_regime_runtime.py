@@ -1634,7 +1634,7 @@ def _market_regime_status_message(
         common = common if isinstance(common, dict) else {}
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
         rapid_line = (
-            f"• 최우선 급등락: {rapid.get('direction') or 'WAIT'} | "
+            f"• 급변 위험관찰(공식 방향 영향 없음): {rapid.get('direction') or 'WAIT'} | "
             f"{rapid.get('reason') or '완료 SOXL 1분봉 급변 미확정'}"
         )
         source_pattern = str(
@@ -1649,17 +1649,17 @@ def _market_regime_status_message(
             f"• 방향 전환 확인: {pending_direction} {pending_count}/2 완료 1분봉 "
             f"| 현재 공식 방향 {direction} 유지"
             if pending_direction in {"BULLISH", "BEARISH"} and pending_count > 0
-            else "• 방향 안정화: 일반 ETF 반대 합의는 90초 이내 연속 완료 1분봉 2회 확인; 확정 RAPID_MOVE는 신속 전환 예외"
+            else "• 방향 안정화: EMA 후보와 ETF 유니버스 방향이 일치할 때만 공식 방향을 확정합니다."
         )
         lines = [
             f"{light} [USA] [DIRECTION] [PATTERN_DETECT_V1] 공식 방향: {direction}",
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
-            f"• 공식 선택: {source_pattern} | 급등락 우선={bool(score_model.get('rapid_move_priority'))} | 급등락 적용={bool(score_model.get('rapid_override'))}",
+            f"• 공식 선택: {source_pattern} | SOXX 급변 위험관찰={bool(score_model.get('soxx_rapid_risk_alert'))}",
             rapid_line,
             consensus_line,
             f"• 판정 근거: {reason}",
             reversal_line,
-            "• 공식 우선순위: 확정 RAPID_MOVE(완료 SOXL 1/2/3분봉) → ETF 6종 점수·방향 합의도",
+            "• 공식 방향: EMA 1차 제안 → ETF 유니버스 2차 동일 방향 확인; 급변 관찰은 공식 방향에 영향 없음.",
             "• ETF 대체 기준: 점수 +10 이상 및 BULLISH 합의도 60% 이상 / 점수 -10 이하 및 BEARISH 합의도 60% 이상",
             "• 확정 방향이 없을 때는 마지막으로 확정된 공식 방향을 유지하고, 데이터가 유효하지 않으면 WAIT 합니다.",
             "• 주문은 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
