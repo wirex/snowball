@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.13
+# Version: 12.25.01
+# 12.25.01: Treat HARD_STOP_PERCENT_USA=0 as disabled without changing other risk exits.
 # 12.24.13: Telegram SOXX .FAIL alerts and green/red direction labels in official direction status messages.
 # 12.24.12: Distinguish USA QQQ/SOXX core alignment, core-vs-universe conflict, and ETF score/consensus WAIT reasons.
 # 12.24.11: Preserve raw EMA candidate and show 2-bar confirmation progress while official USA direction stays WAIT.
