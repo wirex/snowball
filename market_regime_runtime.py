@@ -11623,8 +11623,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "ema_confirmation_filter_enabled": False,
         "ema_is_primary_engine": True,
         "ema_can_block_official_direction": True,
-        "ema_confirmation_bypassed": soxx_rapid_risk_alert_active,
-        "etf_confirmation_bypassed": soxx_rapid_risk_alert_active,
+        "ema_confirmation_bypassed": False,
+        "etf_confirmation_bypassed": False,
         "etf_can_override_official_direction": False,
         "official_direction_basis": official_direction_algorithm,
         "etf_consensus_role": (
@@ -11633,8 +11633,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "ema_role": (
             "PRIMARY_DIRECTION_ENGINE"
         ),
-        "rapid_move_priority": soxx_rapid_risk_alert_active,
-        "rapid_override": soxx_rapid_risk_alert_active,
+        "rapid_move_priority": False,
+        "soxx_rapid_risk_alert": soxx_rapid_risk_alert_active,
         "official_source_pattern": selected_source_pattern,
         "bullish_consensus": 0.0,
         "bearish_consensus": 0.0,
