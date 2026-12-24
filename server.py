@@ -5422,7 +5422,10 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
         # across multiple repricing attempts. In that case its aggregate fill
         # quantity is authoritative; still require a post-terminal balance.
         pending_status = str(pending.get("status") or "").upper()
-        terminal_confirmed = bool(pending.get("cancel_confirmed")) or (
+        terminal_confirmed = (
+            pending_status in ("CANCELLED", "PARTIAL", "FILLED")
+            and bool(pending.get("cancel_confirmed"))
+        ) or (
             pending_status == "FILLED" and bool(pending.get("fully_filled"))
         )
         if not bool(pending.get("broker_order_resolved")) and terminal_confirmed:
