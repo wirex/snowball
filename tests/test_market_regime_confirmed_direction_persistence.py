@@ -245,7 +245,9 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("최신 완료 3분봉 종가=42.74", message)
-        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | EMA 후보=WAIT | 공식방향=WAIT", message)
+        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | EMA 후보=WAIT | EMA 확인=WAIT | 공식방향=WAIT", message)
+        self.assertIn("원시후보=WAIT | EMA 확인상태=WAIT", message)
+        self.assertIn("연속확인=0/1봉", message)
         self.assertIn("EMA12=42.7000", message)
         self.assertIn("EMA26=42.8000", message)
         self.assertIn("EMA26 기울기=-0.08%", message)
