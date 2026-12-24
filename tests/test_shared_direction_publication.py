@@ -117,6 +117,11 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         )
         self.assertFalse(telegram_allow(rapid_message))
         self.assertFalse(sheet_allow(rapid_message))
+        retired_rapid_message = (
+            "🚨 [USA] [DIRECTION] [USA_RAPID_FIRST_CONSENSUS_V1] 공식 방향: BULLISH"
+        )
+        self.assertFalse(telegram_allow(retired_rapid_message))
+        self.assertFalse(sheet_allow(retired_rapid_message))
         self.assertFalse(
             telegram_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
         )
@@ -171,12 +176,15 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             "common_pattern_engine.py": "12.24.05",
             "soxl_diagnostic_runtime.py": "12.24.05",
             "strategy_plugin.py": "12.24.05",
+            "trading_strategy.py": "12.24.05",
+            "semiconductor_news_runtime.py": "12.24.05",
+            "multi_timeframe_trend_observer.py": "12.24.05",
         }
         for path, version in expected.items():
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn(f'VERSION = "{version}"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.24.04", server)
+        self.assertIn("# Version: 12.24.05", server)
 
 
 if __name__ == "__main__":
