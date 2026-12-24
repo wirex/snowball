@@ -5,7 +5,8 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.24.04
+# Version: 12.24.05
+# 12.24.05: Enforce EMA and same-direction ETF confirmation; SOXX rapid moves are risk-only.
 # 12.24.04: Cancel and verify unfilled AUTO SELL orders before repricing and retrying remaining shares.
 # 12.24.03: Allow USA BUY/SELL across all supported KIS sessions and carry holdings across market dates.
 # 12.24.02: Start USA automatic order eligibility at KST 10:00 using the supported KIS DAY session.
@@ -265,7 +266,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.24.04"
+VERSION = "12.24.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
