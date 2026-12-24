@@ -57,7 +57,8 @@ class AutoOnNoticeTests(unittest.TestCase):
         # AUTO OFF blocks broker risk polling; AUTO ON evaluates the emergency stop immediately.
         self.assertIn("if is_observation_mode():", stop_thread)
         self.assertIn("_execute_stop_loss_order(", stop_thread)
-        self.assertIn('LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)', stop_thread)
+        self.assertIn('(LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(bal_mode)', stop_thread)
+        self.assertIn('bool(_market_close_state.get("active"))', stop_thread)
 
     def test_auto_robot_icon_uses_current_direction_only_while_auto_is_on(self):
         start = TELEGRAM_SOURCE.index("        def _auto_on_direction_light():")
