@@ -12551,6 +12551,7 @@ def install_market_regime_runtime(namespace):
     # the server's shared numeric helper.
     calibration_bindings = install_market_regime_calibration_runtime(namespace)
     namespace.setdefault("_safe_float", _safe_float)
+    namespace.setdefault("re", re)
     namespace.setdefault(
         "_market_regime_usa_etf_quote_age",
         _market_regime_usa_etf_quote_age,
