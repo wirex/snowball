@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.24.08"
+VERSION = "12.24.09"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1500,6 +1500,27 @@ def _market_regime_status_message(
         trade_cycle_kind = str(common.get("trade_cycle_kind") or "").upper()
         trade_cycle_slot = common.get("trade_cycle_slot")
         direction_light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
+        # A blue WAIT marks the opposite disagreement pattern: the last confirmed
+        # direction and ETF confirmation still agree, while the EMA candidate
+        # has moved against them. This is display-only; the official result stays WAIT.
+        if mode == "USA" and direction == "WAIT":
+            previous_direction = str(
+                strategy_diagnostics.get("last_confirmed_direction") or "WAIT"
+            ).upper().strip()
+            ema_candidate_direction = str(
+                strategy_diagnostics.get("ema_candidate_direction") or "WAIT"
+            ).upper().strip()
+            etf_confirmation_direction = str(
+                strategy_diagnostics.get("etf_confirmation_direction") or "WAIT"
+            ).upper().strip()
+            if (
+                previous_direction in {"BULLISH", "BEARISH"}
+                and ema_candidate_direction in {"BULLISH", "BEARISH"}
+                and etf_confirmation_direction in {"BULLISH", "BEARISH"}
+                and previous_direction != ema_candidate_direction
+                and etf_confirmation_direction == previous_direction
+            ):
+                direction_light = "🔵"
         if direction == "WAIT":
             target = "WAIT"
         elif mode == "KOR":
@@ -1580,8 +1601,13 @@ def _market_regime_status_message(
                 f"• 신규 방향 이벤트: 없음 | 후보={candidate} "
                 f"| 제어={common.get('coordinator_status') or 'WAIT'}"
             )
+        direction_label = (
+            "🔵WAIT"
+            if mode == "USA" and direction == "WAIT" and direction_light == "🔵"
+            else direction
+        )
         lines = [
-            f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction}",
+            f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction_label}",
             f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
             price_line,
             (
