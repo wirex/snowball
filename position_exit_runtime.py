@@ -286,7 +286,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
                 )
             execute_order(
                 ticker, "SELL", qty, order_price=float(usa_sell_price),
-                mode="USA", is_manual=False, single_attempt=True,
+                mode="USA", is_manual=False,
                 is_market_close=str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")),
             )
         else:
