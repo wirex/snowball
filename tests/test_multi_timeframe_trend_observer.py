@@ -130,7 +130,7 @@ class MultiTimeframeTrendObserverTests(unittest.TestCase):
         self.assertIn("last_log_bucket", namespace["USA_MULTI_TIMEFRAME_TREND_OBSERVER_STATE"])
 
     def test_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.24.03")
+        self.assertEqual(VERSION, "12.24.04")
 
 
 if __name__ == "__main__":
