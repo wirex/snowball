@@ -1048,18 +1048,27 @@ def handle_telegram_command(text, chat_id):
             manual_enabled = bool(LIVE_CONFIG.get("MANUAL_TRADING_ENABLED", False))
             manual_state = _manual_position_get_state()
             tracked = manual_state.get("positions") or {}
+            usa_stop_value = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.0)
+            if usa_stop_value is None or str(usa_stop_value).strip() == "":
+                usa_stop_value = 3.0
+            usa_stop_pct = abs(float(usa_stop_value))
+            usa_stop_label = f"-{usa_stop_pct:g}%" if usa_stop_pct > 0.0 else "비활성화"
             lines = [
                 f"🧭 [MANUAL LEGACY SETTING] {'ON' if manual_enabled else 'OFF'} | 직접 주문 허가와 무관",
                 "• /b, /bu, /buy 직접 매수: 별도 ON/OFF 없이 명령 입력 시 처리",
                 f"• 기존 포지션 손절/익절 감시: {'감시 중' if tracked else '감시 포지션 없음'}",
                 f"• PROFIT_PCT: {float(LIVE_CONFIG.get('PROFIT_PCT', 0.0) or 0.0):g}%",
-                f"• 미국 손절 기본값: -{abs(float(LIVE_CONFIG.get('HARD_STOP_PERCENT_USA', 3.0) or 3.0)):g}%",
+                f"• 미국 손절 기본값: {usa_stop_label}",
             ]
             for tracked_ticker, tracked_position in tracked.items():
                 if isinstance(tracked_position, dict):
+                    tracked_stop_pct = abs(float(tracked_position.get("stop_loss_pct", 0) or 0))
+                    tracked_stop_label = (
+                        f"-{tracked_stop_pct:g}%" if tracked_stop_pct > 0.0 else "비활성화"
+                    )
                     lines.append(
                         f"• {tracked_ticker}: {float(tracked_position.get('qty', 0) or 0):g}주 "
-                        f"| 손절 -{tracked_position.get('stop_loss_pct', 0)}% "
+                        f"| 손절 {tracked_stop_label} "
                         f"| 익절 +{tracked_position.get('profit_pct', 0)}%"
                     )
             lines.append("• /manual on/off는 구버전 호환 설정이며 직접 주문 권한을 바꾸지 않습니다.")
@@ -1129,7 +1138,13 @@ def handle_telegram_command(text, chat_id):
         profit_pct = float(LIVE_CONFIG.get("PROFIT_PCT", 0.0) or 0.0)
         stop_key = "HARD_STOP_PERCENT_USA" if mode == "USA" else "HARD_STOP_PERCENT"
         stop_default = 3.0 if mode == "USA" else 1.50
-        stop_loss_pct = abs(float(LIVE_CONFIG.get(stop_key, stop_default) or stop_default))
+        stop_loss_value = LIVE_CONFIG.get(stop_key, stop_default)
+        if stop_loss_value is None or str(stop_loss_value).strip() == "":
+            stop_loss_value = stop_default
+        if mode != "USA" and float(stop_loss_value) == 0.0:
+            stop_loss_value = stop_default
+        stop_loss_pct = abs(float(stop_loss_value))
+        stop_loss_label = f"-{stop_loss_pct:g}%" if stop_loss_pct > 0.0 else "비활성화"
         if not (math.isfinite(profit_pct) and 0.1 <= profit_pct <= 100.0):
             send_telegram_message(
                 "🛑 [MANUAL BUY] Google Sheets SETTING에 PROFIT_PCT를 설정하세요.\n"
@@ -1137,9 +1152,13 @@ def handle_telegram_command(text, chat_id):
                 "• 값이 없으면 자동 익절 기준이 없어 매수하지 않습니다."
             )
             return
-        if not (math.isfinite(stop_loss_pct) and 0.1 <= stop_loss_pct <= 50.0):
+        stop_loss_valid = (
+            stop_loss_pct == 0.0 or 0.1 <= stop_loss_pct <= 50.0
+        ) if mode == "USA" else 0.1 <= stop_loss_pct <= 50.0
+        if not (math.isfinite(stop_loss_pct) and stop_loss_valid):
+            stop_range = "0(비활성화) 또는 0.1~50" if mode == "USA" else "0.1~50"
             send_telegram_message(
-                f"🛑 [MANUAL BUY] {stop_key} 손절 값이 유효하지 않습니다. (0.1~50 필요)"
+                f"🛑 [MANUAL BUY] {stop_key} 손절 값이 유효하지 않습니다. ({stop_range} 필요)"
             )
             return
 
@@ -1214,7 +1233,7 @@ def handle_telegram_command(text, chat_id):
             f"• 선택 근거: {selection_reason}\n"
             f"• 세션: {session} | 직접 주문: 사용자 명령 승인\n"
             "• 주문가능금액: 예약금 0, 가능한 최대 수량\n"
-            f"• 손절: -{stop_loss_pct:g}% ({stop_key})\n"
+            f"• 손절: {stop_loss_label} ({stop_key})\n"
             f"• 익절: +{profit_pct:g}% (SETTING PROFIT_PCT)"
         )
 
@@ -1258,7 +1277,14 @@ def handle_telegram_command(text, chat_id):
 
         if post_qty > pre_qty and post_avg > 0:
             target_price = post_avg * (1.0 + profit_pct / 100.0)
-            stop_price = post_avg * (1.0 - stop_loss_pct / 100.0)
+            stop_price = (
+                post_avg * (1.0 - stop_loss_pct / 100.0)
+                if stop_loss_pct > 0.0 else None
+            )
+            stop_price_text = (
+                f"{stop_price:.2f} ({stop_loss_label})"
+                if stop_price is not None else "비활성화"
+            )
             positions[ticker] = {
                 "ticker": ticker,
                 "mode": mode,
@@ -1279,14 +1305,14 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(
                 f"✅ [MANUAL BUY] {ticker} 매수·자동보호 등록 완료\n"
                 f"• KIS 보유: {post_qty:g}주 | 평균단가: {post_avg:.2f}\n"
-                f"• 손절 목표: {stop_price:.2f} (-{stop_loss_pct:g}%)\n"
+                f"• 손절 목표: {stop_price_text}\n"
                 f"• 익절 목표: {target_price:.2f} (+{profit_pct:g}%)\n"
                 "• AUTO OFF에서는 KIS 잔고/손절/익절 감시를 중단하고, AUTO ON 이후 다시 시작합니다.",
                 apply_direction_light=False,
             )
             log_to_file(
                 f"✅ [MANUAL BUY] {ticker} tracked | qty={post_qty:g} "
-                f"avg={post_avg:.4f} stop={stop_price:.4f} target={target_price:.4f} "
+                f"avg={post_avg:.4f} stop={stop_price_text} target={target_price:.4f} "
                 f"| execute_buy={bool(buy_ok)}"
             )
         elif order_no and order_status not in (
