@@ -2770,6 +2770,7 @@ def execute_order(
     is_daily_strategy=False,
 ):
     """Serialize broker execution; AUTO SELL re-prices only after cancel/fill reconciliation."""
+    global OBSERVATION_MODE
     with ORDER_TRANSACTION_LOCK:
         ORDER_RESULT_LOCAL.last_result = None
         ORDER_RESULT_LOCAL.transaction_active = True
