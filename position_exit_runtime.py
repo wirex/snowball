@@ -235,8 +235,16 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         )
 
     state["pending_orders"][mode] = {
-        "side": "SELL", "ticker": ticker, "before_qty": qty,
-        "action": exit_reason, "created_at": time.time(),
+        "side": "SELL",
+        "ticker": ticker,
+        "before_qty": qty,
+        "requested_qty": qty,
+        "order_no": "",
+        "order_orgno": "",
+        "status": "SUBMITTING",
+        "filled_qty": 0.0,
+        "action": exit_reason,
+        "created_at": time.time(),
     }
     position["last_order_attempt_ts"] = time.time()
     state["positions"][mode] = position
@@ -299,6 +307,19 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         order = get_current_order_result() or {}
     except Exception as exc:
         order = {"status": "SUBMISSION_UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"}
+
+    # Persist the broker identifiers immediately so a later Decision Engine
+    # cycle can reconcile this exact SELL instead of waiting forever on a latch.
+    pending_record = (state.get("pending_orders") or {}).get(mode)
+    if isinstance(pending_record, dict):
+        pending_record.update({
+            "order_no": str(order.get("order_no") or "").strip(),
+            "order_orgno": str(order.get("order_orgno") or order.get("ord_gno_brno") or "").strip(),
+            "status": str(order.get("status") or "UNKNOWN").upper(),
+            "filled_qty": max(0.0, float(order.get("filled_qty", 0) or 0)),
+        })
+        state["pending_orders"][mode] = pending_record
+        _decision_engine_trade_state_save()
 
     after_holdings = _decision_engine_market_holdings(mode)
     if (
