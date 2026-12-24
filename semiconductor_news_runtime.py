@@ -1,4 +1,4 @@
-"""Scheduled Google-Search-grounded Gemini sentiment label for SOXX."""
+"""Scheduled SOXX direction checks using the same Gemini-only path as /ai."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.24.07"
+VERSION = "12.24.08"
 SEMICONDUCTOR_NEWS_KST_HOURS = (5, 8, 11, 14, 17, 20, 23, 2)
 SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
 SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
@@ -63,20 +63,50 @@ def _semiconductor_news_connect():
 
 def _semiconductor_news_claim_slot(scheduled_at):
     scheduled = _semiconductor_news_kst(scheduled_at).replace(minute=0, second=0, microsecond=0)
-    slot_key = scheduled.strftime("%Y-%m-%dT%H:00+09:00")
+    # Keep prior news-search slot history separate from the unified /ai schedule.
+    slot_key = scheduled.strftime("%Y-%m-%dT%H:00+09:00") + ":SOXX_AI"
     connection = _semiconductor_news_connect()
     try:
         connection.execute("BEGIN IMMEDIATE")
-        cursor = connection.execute(
-            """
-            INSERT OR IGNORE INTO semiconductor_news_runs
-                (slot_key, scheduled_at_kst, status)
-            VALUES (?, ?, 'RUNNING')
-            """,
-            (slot_key, scheduled.isoformat(timespec="seconds")),
-        )
+        row = connection.execute(
+            "SELECT status, completed_at FROM semiconductor_news_runs WHERE slot_key=?",
+            (slot_key,),
+        ).fetchone()
+        now_ts = time.time()
+        claimed = False
+        if row is None:
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO semiconductor_news_runs
+                    (slot_key, scheduled_at_kst, completed_at, status)
+                VALUES (?, ?, ?, 'RUNNING')
+                """,
+                (slot_key, scheduled.isoformat(timespec="seconds"), now_ts),
+            )
+            claimed = cursor.rowcount == 1
+        else:
+            previous_status = str(row[0] or "").upper()
+            last_update = float(row[1] or 0.0)
+            retryable = (
+                previous_status in {"ERROR", "TELEGRAM_NOT_SENT"}
+                or (
+                    previous_status == "RUNNING"
+                    and (last_update <= 0.0 or now_ts - last_update >= 180.0)
+                )
+            )
+            if retryable:
+                cursor = connection.execute(
+                    """
+                    UPDATE semiconductor_news_runs
+                       SET completed_at=?, result='', status='RUNNING',
+                           model='', error=''
+                     WHERE slot_key=? AND status=?
+                    """,
+                    (now_ts, slot_key, previous_status),
+                )
+                claimed = cursor.rowcount == 1
         connection.commit()
-        return cursor.rowcount == 1, slot_key
+        return claimed, slot_key
     finally:
         connection.close()
 
@@ -131,25 +161,6 @@ def _semiconductor_news_model():
             pass
     return "gemini-3.7-flash"
 
-def _semiconductor_news_prompt(now_kst=None):
-    now = _semiconductor_news_kst(now_kst)
-    return (
-        "Use Google Search to independently search for the latest semiconductor-industry "
-        "news available right now. Do not rely only on your internal knowledge. "
-        "Assess the net near-term impact of those current news reports on the SOXX "
-        "(iShares Semiconductor ETF) and its major semiconductor holdings. "
-        f"Analysis time: {now:%Y-%m-%d %H:%M} Korea Standard Time. "
-        "Consider demand, AI accelerators, GPU/CPU, memory/HBM/DRAM/NAND, foundry, "
-        "semiconductor equipment, supply chains, export controls, regulations, and "
-        "material company-specific developments. Weigh both positive and negative "
-        "developments; ignore unrelated market news. "
-        "Return exactly one uppercase word and nothing else: BULLISH, BEARISH, or NEUTRAL. "
-        "BULLISH means the latest verified news is net positive for SOXX; BEARISH means "
-        "net negative; NEUTRAL means mixed, immaterial, or insufficient evidence. "
-        "Do not provide explanations, confidence scores, citations, markdown, or trading advice."
-    )
-
-
 def _semiconductor_news_extract_model_text(payload):
     if not isinstance(payload, dict):
         return ""
@@ -187,71 +198,6 @@ def _semiconductor_news_parse_label(output):
     if re.fullmatch(r"(?i)(BULLISH|BEARISH|NEUTRAL)[.!]?", cleaned):
         return re.sub(r"[.!]$", "", cleaned).upper()
     raise ValueError("Gemini output must be exactly BULLISH, BEARISH, or NEUTRAL")
-
-
-def _semiconductor_news_call_gemini(api_key, model, now_kst=None):
-    body = {
-        "model": str(model),
-        "input": _semiconductor_news_prompt(now_kst),
-        "tools": [{"type": "google_search"}],
-    }
-    request = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
-        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": str(api_key),
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=SEMICONDUCTOR_NEWS_TIMEOUT_SEC) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        status = int(exc.code)
-        exc.close()
-        raise RuntimeError(f"Gemini HTTP {status}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError(f"Gemini connection {type(exc).__name__}") from None
-
-    steps = payload.get("steps") if isinstance(payload, dict) else []
-    used_google_search = any(
-        isinstance(step, dict) and step.get("type") == "google_search_call"
-        for step in (steps or [])
-    )
-    if not used_google_search:
-        raise ValueError("Gemini response did not confirm a Google Search call")
-    return _semiconductor_news_parse_label(
-        _semiconductor_news_extract_model_text(payload)
-    )
-
-
-def _semiconductor_news_analyze(now_kst=None):
-    keys = _semiconductor_news_api_keys()
-    if not keys:
-        raise ValueError("Gemini API key is not configured")
-    model = _semiconductor_news_model()
-    now = _semiconductor_news_kst(now_kst)
-    slot_index = (
-        SEMICONDUCTOR_NEWS_KST_HOURS.index(now.hour)
-        if now.hour in SEMICONDUCTOR_NEWS_KST_HOURS else 0
-    )
-    offset = (now.date().toordinal() + slot_index) % len(keys)
-    ordered_keys = keys[offset:] + keys[:offset]
-    last_error = None
-    for key in ordered_keys:
-        try:
-            return _semiconductor_news_call_gemini(key, model, now), model
-        except RuntimeError as exc:
-            message = str(exc)
-            if any(f"Gemini HTTP {code}" in message for code in (401, 403, 429)):
-                last_error = exc
-                continue
-            raise
-    raise RuntimeError(
-        f"All {len(ordered_keys)} Gemini keys returned authentication/quota errors"
-        + (f": {last_error}" if last_error else "")
-    ) from None
 
 
 def _semiconductor_news_state_prompt(now_kst=None):
@@ -438,19 +384,20 @@ def _semiconductor_news_run_slot(scheduled_at):
 
         model = _semiconductor_news_model()
         try:
-            label, model = _semiconductor_news_analyze(scheduled)
+            # Deliberately call the exact analyzer used by Telegram /ai.
+            label, model, _metadata = _semiconductor_news_analyze_soxx_state(scheduled)
         except Exception as exc:
             error = f"{type(exc).__name__}: {str(exc)[:220]}"
             _semiconductor_news_save_run(
                 slot_key, result="", status="ERROR", model=model, error=error
             )
             _semiconductor_news_log(
-                f"⚠️ [SOXX NEWS GEMINI] KST={scheduled:%Y-%m-%d %H:%M} "
-                f"검색/판정 실패 | {error}"
+                f"⚠️ [SOXX AI SCHEDULED] KST={scheduled:%Y-%m-%d %H:%M} "
+                f"/ai 분석 실패 — {error} | search=NONE"
             )
             return False
 
-        # The Telegram payload intentionally contains only one word.
+        # Manual /ai and scheduled runs publish the same one-word payload.
         sender = globals().get("send_telegram_message")
         sent = False
         if callable(sender):
@@ -461,18 +408,18 @@ def _semiconductor_news_run_slot(scheduled_at):
                     sent = bool(sender(label))
                 except Exception as exc:
                     _semiconductor_news_log(
-                        f"⚠️ [SOXX NEWS GEMINI] Telegram 전송 오류 | {type(exc).__name__}"
+                        f"⚠️ [SOXX AI SCHEDULED] Telegram 전송 오류 | {type(exc).__name__}"
                     )
             except Exception as exc:
                 _semiconductor_news_log(
-                    f"⚠️ [SOXX NEWS GEMINI] Telegram 전송 오류 | {type(exc).__name__}"
+                    f"⚠️ [SOXX AI SCHEDULED] Telegram 전송 오류 | {type(exc).__name__}"
                 )
         status = "SENT" if sent else "TELEGRAM_NOT_SENT"
-        self_log = (
-            f"🧠 [SOXX NEWS GEMINI] KST={scheduled:%Y-%m-%d %H:%M} "
-            f"RESULT={label} model={model} status={status} search=GOOGLE_SEARCH"
+        _semiconductor_news_log(
+            f"🧠 [SOXX AI SCHEDULED] KST={scheduled:%Y-%m-%d %H:%M} "
+            f"RESULT={label} model={model} source=GEMINI_ONLY "
+            f"status={status} search=NONE"
         )
-        _semiconductor_news_log(self_log)
         _semiconductor_news_save_run(
             slot_key, result=label, status=status, model=model
         )
@@ -482,7 +429,7 @@ def _semiconductor_news_run_slot(scheduled_at):
 
 
 def _semiconductor_news_run_manual():
-    """Run /ai immediately: classify today's SOXX KIS snapshot and send one word."""
+    """Run /ai immediately using the shared Gemini-only SOXX direction analyzer."""
     if not _SEMICONDUCTOR_NEWS_MANUAL_LOCK.acquire(blocking=False):
         _semiconductor_news_log("⏳ [SOXX AI MANUAL] 이미 분석 중인 /ai 요청이 있어 중복 실행을 생략했습니다.")
         return False
@@ -516,11 +463,11 @@ def _semiconductor_news_run_manual():
 
 
 def semiconductor_news_gemini_thread():
-    """Ask Gemini to search semiconductor news every three hours from 05:00 KST daily."""
+    """Run the same /ai SOXX direction check every three hours from 05:00 KST daily."""
     schedule = ", ".join(f"{hour:02d}:00" for hour in SEMICONDUCTOR_NEWS_KST_HOURS)
     _semiconductor_news_log(
-        f"🧠 [SOXX NEWS GEMINI] 스케줄 시작 | 매일 KST {schedule} "
-        "| Gemini Google Search 직접 검색 | Telegram 결과는 라벨 1단어만"
+        f"🧠 [SOXX AI SCHEDULED] 스케줄 시작 | 매일 KST {schedule} "
+        "| /ai 동일 분석기·동일 프롬프트 | Google Search 없음 | Telegram 한 단어"
     )
     while True:
         try:
@@ -534,13 +481,13 @@ def semiconductor_news_gemini_thread():
             time.sleep(15.0)
         except Exception as exc:
             _semiconductor_news_log(
-                f"⚠️ [SOXX NEWS GEMINI] 스케줄러 예외 | {type(exc).__name__}: {str(exc)[:160]}"
+                f"⚠️ [SOXX AI SCHEDULED] 스케줄러 예외 | {type(exc).__name__}: {str(exc)[:160]}"
             )
             time.sleep(30.0)
 
 
 def install_semiconductor_news_runtime(namespace):
-    """Install news-only Gemini functions into the shared server namespace."""
+    """Install the shared /ai analyzer and its scheduled runner into server globals."""
     dependencies = {
         "json": json, "os": os, "re": re, "sqlite3": sqlite3,
         "threading": threading, "time": time, "urllib": urllib,
@@ -561,9 +508,8 @@ def install_semiconductor_news_runtime(namespace):
         "_semiconductor_news_kst", "_semiconductor_news_database_path",
         "_semiconductor_news_connect", "_semiconductor_news_claim_slot",
         "_semiconductor_news_save_run", "_semiconductor_news_api_keys",
-        "_semiconductor_news_model", "_semiconductor_news_prompt",
+        "_semiconductor_news_model",
         "_semiconductor_news_extract_model_text", "_semiconductor_news_parse_label",
-        "_semiconductor_news_call_gemini", "_semiconductor_news_analyze",
         "_semiconductor_news_state_prompt",
         "_semiconductor_news_retry_after_seconds", "_semiconductor_news_http_error_detail",
         "_semiconductor_news_retry_delay",
