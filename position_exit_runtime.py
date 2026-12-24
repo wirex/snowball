@@ -317,6 +317,8 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
             "order_orgno": str(order.get("order_orgno") or order.get("ord_gno_brno") or "").strip(),
             "status": str(order.get("status") or "UNKNOWN").upper(),
             "filled_qty": max(0.0, float(order.get("filled_qty", 0) or 0)),
+            "cancel_confirmed": bool(order.get("cancel_confirmed", False)),
+            "fully_filled": bool(order.get("fully_filled", False)),
         })
         state["pending_orders"][mode] = pending_record
         _decision_engine_trade_state_save()
