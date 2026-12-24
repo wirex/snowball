@@ -127,6 +127,7 @@ class DecisionEnginePendingSellRecoveryTests(unittest.TestCase):
         self.assertIn('"order_no": ""', process_exit)
         self.assertIn('"order_orgno": ""', process_exit)
         self.assertIn('"order_orgno": str(order.get("order_orgno")', process_exit)
+        self.assertIn('"CANCELLED"', process_exit)
         broker_status_at = process_exit.index('status in ("PENDING", "PARTIAL", "FILLED"')
         remaining_qty_at = process_exit.index(
             "remaining = _decision_engine_holding_qty(mode, after_holdings, ticker)"
@@ -185,6 +186,19 @@ class DecisionEnginePendingSellRecoveryTests(unittest.TestCase):
         self.assertEqual(result, "WAIT")
         self.assertIsInstance(state["pending_orders"]["USA"], dict)
         self.assertTrue(state["pending_orders"]["USA"]["broker_order_resolved"])
+
+    def test_incomplete_registry_record_is_repaired_from_engine_order_id(self):
+        result, _state, calls, _cache, registry = self._run_pending_reconcile(
+            registry_record={"order_no": ""},
+            current_qty=11,
+            broker_result={
+                "pending": True, "resolved": True, "status": "CANCELLED",
+                "filled_qty": 0.0, "order_no": "ORDER-1",
+            },
+        )
+        self.assertEqual(result, "RETRY")
+        self.assertEqual(registry["orders"]["USA:SOXL"]["order_no"], "ORDER-1")
+        self.assertTrue(any(call[0] == "record" for call in calls))
 
     def test_missing_order_id_remains_fail_closed(self):
         result, state, calls, _cache, registry = self._run_pending_reconcile(
