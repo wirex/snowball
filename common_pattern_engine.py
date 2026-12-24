@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-VERSION = "12.24.08"
+VERSION = "12.24.09"
 ENGINE_ID = "COMMON_PATTERN_ENGINE_V1"
 
 PROFILES = {
