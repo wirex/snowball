@@ -1500,9 +1500,9 @@ def _market_regime_status_message(
         trade_cycle_kind = str(common.get("trade_cycle_kind") or "").upper()
         trade_cycle_slot = common.get("trade_cycle_slot")
         direction_light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
-        # A blue WAIT marks the opposite disagreement pattern: the last confirmed
-        # direction and ETF confirmation still agree, while the EMA candidate
-        # has moved against them. This is display-only; the official result stays WAIT.
+        # A blue WAIT marks the raw EMA candidate moving against the last confirmed
+        # direction while the ETF still agrees with that prior direction. It can
+        # appear during the two-bar EMA confirmation window; it is display-only.
         if mode == "USA" and direction == "WAIT":
             previous_direction = str(
                 strategy_diagnostics.get("last_confirmed_direction") or "WAIT"
