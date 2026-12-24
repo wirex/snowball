@@ -972,7 +972,7 @@ def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapsh
     return {"status":"PENDING","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":last.get("source","UNVERIFIED")}
 
 def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
-    """USA 자동 신규매수의 미체결/잔량 지정가를 취소한다."""
+    """Cancel the unfilled remainder of a KIS U.S. limit order (BUY or SELL)."""
     ticker = str(ticker or "").upper().strip()
     mode = str(mode or "").upper().strip()
     order_no = str(order_no or "").strip()
@@ -1026,7 +1026,7 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 def cancel_working_order(ticker, mode, order_no, order_orgno=""):
-    """Cancel only the unfilled remainder of a forced market-close SELL order."""
+    """Cancel the confirmed unfilled remainder of an automatic or market-close order."""
     ticker = str(ticker or "").upper().strip()
     mode = str(mode or "").upper().strip()
     order_no = str(order_no or "").strip()
