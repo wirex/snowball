@@ -1426,7 +1426,13 @@ def _auto_sell_cancel_pending_state():
                 # An unreadable state file must fail closed, not authorize a fresh SELL.
                 state = {"version": 1, "orders": {}, "state_file_unreadable": True}
             if not isinstance(state, dict):
-                state = {"version": 1, "orders": {}}
+                state = {
+                    "version": 1,
+                    "orders": {},
+                    "state_file_unreadable": os.path.exists(
+                        AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH
+                    ),
+                }
             if not isinstance(state.get("orders"), dict):
                 # A malformed but readable document must not silently erase a
                 # possibly-live broker order from the safety registry.
@@ -1446,13 +1452,18 @@ def _auto_sell_cancel_pending_save():
             raise RuntimeError("AUTO_SELL_CANCEL_STATE_UNREADABLE")
         state["version"] = 1
         state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds")
-        write_json_state_file_atomic(
-            AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH,
-            state,
-            ensure_ascii=False,
-            indent=2,
-            fsync=True,
-        )
+        try:
+            write_json_state_file_atomic(
+                AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH,
+                state,
+                ensure_ascii=False,
+                indent=2,
+                fsync=True,
+            )
+        except Exception:
+            state["state_file_unreadable"] = True
+            LIVE_CONFIG["_AUTO_SELL_CANCEL_UNCERTAIN_STATE"] = state
+            raise
         LIVE_CONFIG["_AUTO_SELL_CANCEL_UNCERTAIN_STATE"] = state
         return True
 
