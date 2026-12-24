@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.24.10"
+VERSION = "12.24.11"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1500,9 +1500,9 @@ def _market_regime_status_message(
         trade_cycle_kind = str(common.get("trade_cycle_kind") or "").upper()
         trade_cycle_slot = common.get("trade_cycle_slot")
         direction_light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
-        # A blue WAIT marks the opposite disagreement pattern: the last confirmed
-        # direction and ETF confirmation still agree, while the EMA candidate
-        # has moved against them. This is display-only; the official result stays WAIT.
+        # A blue WAIT marks the raw EMA candidate moving against the last confirmed
+        # direction while the ETF still agrees with that prior direction. It can
+        # appear during the two-bar EMA confirmation window; it is display-only.
         if mode == "USA" and direction == "WAIT":
             previous_direction = str(
                 strategy_diagnostics.get("last_confirmed_direction") or "WAIT"
@@ -1551,12 +1551,24 @@ def _market_regime_status_message(
         trend_direction = str(
             strategy_diagnostics.get("trend_direction") or "WAIT"
         )
+        trend_candidate_direction = str(
+            strategy_diagnostics.get("trend_candidate_direction")
+            or strategy_diagnostics.get("ema_candidate_direction")
+            or trend_direction
+        )
+        confirmation_passed = strategy_diagnostics.get(
+            "trend_confirmation_passed_bars", 0
+        )
+        confirmation_required = strategy_diagnostics.get(
+            "trend_confirmation_required_bars",
+            strategy_diagnostics.get("trend_confirmation_bars", 0),
+        )
         trend_diagnostic_line = (
             "• EMA 방향 제안 진단: 완료 3분봉 EMA12/EMA26 "
-            + f"| EMA 방향={trend_direction} "
+            + f"| 원시후보={trend_candidate_direction} | EMA 확인상태={trend_direction} "
             f"| EMA12={fast_ema_text} | EMA26={slow_ema_text} "
             f"| 간격={ema_spread_text} | EMA26 기울기={slow_slope_text} "
-            f"| 확인={strategy_diagnostics.get('trend_confirmation_bars', 0)}봉 "
+            f"| 연속확인={confirmation_passed}/{confirmation_required}봉 "
             f"| 완료 데이터={strategy_diagnostics.get('completed_3m_bars', 0)}봉"
         )
         etf_score = _safe_float(strategy_diagnostics.get("etf_reference_score"), None)
@@ -1612,7 +1624,8 @@ def _market_regime_status_message(
             price_line,
             (
                 f"• 공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 "
-                f"| 선택={selected} | EMA 후보={trend_direction} | 공식방향={direction}"
+                f"| 선택={selected} | EMA 후보={trend_candidate_direction} "
+                f"| EMA 확인={trend_direction} | 공식방향={direction}"
                 if mode == "USA"
                 else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
             ),

@@ -72,7 +72,7 @@ def evaluate(closes, *, state=None, one_minute_bars=None, etf=None, rapid=None, 
 
 class TrendOnlyStrategyTests(unittest.TestCase):
     def test_release_version_and_primary_engine_identity(self):
-        self.assertEqual(VERSION, "12.24.10")
+        self.assertEqual(VERSION, "12.24.11")
         self.assertEqual(STRATEGY_ID, "USA_EMA12_EMA26_3M_PRIMARY_V1")
         self.assertEqual(TREND_TIMEFRAME_MINUTES, 3)
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)
@@ -108,13 +108,20 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         closes = [100.0] * 59 + [102.0]
         result = evaluate(
             closes,
-            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
+            state={
+                "last_accepted_direction": "BEARISH",
+                "last_signal_pattern": STRATEGY_ID,
+            },
+            etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
         )
         diagnostics = result["diagnostics"]
         self.assertEqual(result["status"], "WAIT")
         self.assertEqual(result["direction"], "WAIT")
         self.assertFalse(result["entry_allowed"])
         self.assertEqual(diagnostics["trend_candidate_direction"], "BULLISH")
+        self.assertEqual(diagnostics["ema_candidate_direction"], "BULLISH")
+        self.assertEqual(diagnostics["ema_confirmed_direction"], "WAIT")
+        self.assertEqual(diagnostics["last_confirmed_direction"], "BEARISH")
         self.assertEqual(diagnostics["trend_confirmation_passed_bars"], 1)
         self.assertEqual(diagnostics["trend_confirmation_required_bars"], 2)
 
