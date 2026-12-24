@@ -63,7 +63,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
             "direction": "WAIT",
             "final_trade_signal": "WAIT",
             "status": "WAIT",
-            "direction_source": "COMMON_PATTERN_ENGINE_V1",
+            "direction_source": "STRATEGY_PLUGIN_V1",
             "direction_algorithm": "USA_EMA12_EMA26_3M_PRIMARY_V1",
             "reason": "EMA와 ETF 방향 불일치",
             "common_pattern_engine": {
