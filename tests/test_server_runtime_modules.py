@@ -372,7 +372,17 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         installed = install_order_execution_runtime({})
         self.assertEqual(
             set(installed),
-            {"execute_buy", "execute_decision", "_execute_order_impl", "execute_order"},
+            {
+                "execute_buy",
+                "execute_decision",
+                "_execute_order_impl",
+                "execute_order",
+                "_auto_sell_cancel_pending_state",
+                "_auto_sell_cancel_pending_save",
+                "_auto_sell_cancel_pending_record",
+                "_auto_sell_cancel_pending_clear",
+                "_auto_sell_cancel_pending_reconcile",
+            },
         )
 
 
