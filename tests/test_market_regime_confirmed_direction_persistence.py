@@ -253,7 +253,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("ETF 방향=BULLISH", message)
         self.assertIn("• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.", message)
         self.assertIn("• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.", message)
-        self.assertIn("• SOXX의 급변 기준 초과 시에는 EMA·ETF 합의 확인을 기다리지 않는 최우선 예외가 적용됩니다.", message)
+        self.assertIn("• SOXX 급변은 별도 위험 관찰 신호이며 EMA·ETF 두 단계의 공식 방향을 변경하지 않습니다.", message)
         self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
         self.assertNotIn("완료 5분봉 가격 대기", message)
         self.assertNotIn("NO_STRATEGY_REGISTERED", message)
