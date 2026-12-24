@@ -972,7 +972,7 @@ def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapsh
     return {"status":"PENDING","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":last.get("source","UNVERIFIED")}
 
 def query_working_order_presence(ticker, side, mode, order_no):
-    """Check whether this exact broker order still appears in KIS unfilled orders."""
+    """Check whether this exact order remains cancellable in KIS open-order listings."""
     ticker = str(ticker or "").upper().strip()
     side = str(side or "").upper().strip()
     mode = str(mode or "").upper().strip()
@@ -980,52 +980,36 @@ def query_working_order_presence(ticker, side, mode, order_no):
     if not ticker or side not in ("BUY", "SELL") or mode not in ("KOR", "USA") or not order_no:
         return {"status": "UNKNOWN", "source": "INVALID_ARGUMENT"}
 
+    is_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
     if mode == "KOR":
-        url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-daily-ccld"
-        is_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
-        tr_id = "VTTC0081R" if is_mock else "TTTC0081R"
-        today = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y%m%d")
+        url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-psbl-rvsecncl"
+        tr_id = "VTTC0084R" if is_mock else "TTTC0084R"
         params = {
             "CANO": CONFIG.get("CANO"),
             "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
-            "INQR_STRT_DT": today,
-            "INQR_END_DT": today,
-            "SLL_BUY_DVSN_CD": "01" if side == "SELL" else "02",
-            "INQR_DVSN": "00",
-            "PDNO": ticker,
-            "CCLD_DVSN": "02",
-            "ORD_GNO_BRNO": "",
-            "ODNO": order_no,
-            "INQR_DVSN_3": "00",
-            "INQR_DVSN_1": "",
-            "INQR_DVSN_2": "",
+            "INQR_DVSN_1": "0",
+            "INQR_DVSN_2": "1" if side == "SELL" else "2",
             "CTX_AREA_FK100": "",
             "CTX_AREA_NK100": "",
         }
-        source = f"KIS_OPEN_ORDERS:{tr_id}"
+        order_fields = ("odno", "ODNO", "ord_no", "order_no")
+        ticker_fields = ("pdno", "PDNO", "mksc_shrn_iscd")
+        next_fields = ("ctx_area_nk100", "ctx_area_fk100")
     else:
-        url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/inquire-ccnl"
-        is_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
-        tr_id = "VTTS3035R" if is_mock else "TTTS3035R"
-        today = _as_kst_datetime().astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+        url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/inquire-nccs"
+        # KIS documents TTTS3018R for the unfilled-overseas-order inquiry.
+        tr_id = "TTTS3018R"
         params = {
             "CANO": CONFIG.get("CANO"),
             "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
-            "PDNO": ticker,
-            "ORD_STRT_DT": today,
-            "ORD_END_DT": today,
-            "SLL_BUY_DVSN": "01" if side == "SELL" else "02",
-            "CCLD_NCCS_DVSN": "02",
             "OVRS_EXCG_CD": _usa_exchange_for_ticker(ticker),
             "SORT_SQN": "DS",
-            "ORD_DT": "",
-            "ORD_GNO_BRNO": "",
-            # KIS documents ODNO as a blank-only field for overseas inquire-ccnl.
-            "ODNO": "",
-            "CTX_AREA_NK200": "",
             "CTX_AREA_FK200": "",
+            "CTX_AREA_NK200": "",
         }
-        source = f"KIS_OPEN_ORDERS:{tr_id}"
+        order_fields = ("odno", "ODNO", "order_no")
+        ticker_fields = ("pdno", "PDNO", "ovrs_pdno")
+        next_fields = ("ctx_area_nk200", "ctx_area_fk200")
 
     try:
         response = kis_request(
@@ -1035,36 +1019,52 @@ def query_working_order_presence(ticker, side, mode, order_no):
         if str(payload.get("rt_cd")) != "0":
             return {
                 "status": "UNKNOWN",
-                "source": source,
+                "source": f"KIS_OPEN_ORDERS:{tr_id}",
                 "reason": str(payload.get("msg1") or payload.get("msg_cd") or "KIS_QUERY_FAILED"),
             }
 
-        output = payload.get("output1") if payload.get("output1") is not None else payload.get("output")
+        output = payload.get("output1") if mode == "KOR" else payload.get("output")
         rows = output if isinstance(output, list) else ([output] if isinstance(output, dict) else [])
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            row_order_no = str(row.get("odno") or row.get("ODNO") or row.get("order_no") or "").strip()
-            row_ticker = str(row.get("pdno") or row.get("PDNO") or row.get("ovrs_pdno") or ticker).strip().upper()
+            row_order_no = next(
+                (str(row.get(key) or "").strip() for key in order_fields if row.get(key) not in (None, "")),
+                "",
+            )
+            row_ticker = next(
+                (str(row.get(key) or "").strip().upper() for key in ticker_fields if row.get(key) not in (None, "")),
+                ticker,
+            )
             if row_order_no == order_no and row_ticker == ticker:
-                return {"status": "OPEN", "source": source, "order_no": order_no}
+                return {
+                    "status": "OPEN",
+                    "source": f"KIS_OPEN_ORDERS:{tr_id}",
+                    "order_no": order_no,
+                }
 
-        # If KIS says there are additional pages, an absent order on this page is
-        # not proof that it is closed; keep the order blocked rather than guess.
-        next_key = str(
-            payload.get("ctx_area_nk100" if mode == "KOR" else "ctx_area_nk200")
-            or payload.get("ctx_area_fk100" if mode == "KOR" else "ctx_area_fk200")
-            or ""
-        ).strip()
-        if next_key:
-            return {"status": "UNKNOWN", "source": source, "reason": "OPEN_ORDER_LIST_HAS_MORE_PAGES"}
-        return {"status": "CLOSED", "source": source, "order_no": order_no}
+        if any(str(payload.get(key) or "").strip() for key in next_fields):
+            return {
+                "status": "UNKNOWN",
+                "source": f"KIS_OPEN_ORDERS:{tr_id}",
+                "reason": "OPEN_ORDER_LIST_HAS_MORE_PAGES",
+            }
+        return {
+            "status": "CLOSED",
+            "source": f"KIS_OPEN_ORDERS:{tr_id}",
+            "order_no": order_no,
+        }
     except Exception as exc:
         log_to_file(
             f"⚠️ [ORDER OPEN VERIFY] {mode} {ticker} 미체결 주문 조회 실패 "
             f"| ODNO={order_no} | {type(exc).__name__}: {exc}"
         )
-        return {"status": "UNKNOWN", "source": source, "reason": f"{type(exc).__name__}: {exc}"}
+        return {
+            "status": "UNKNOWN",
+            "source": f"KIS_OPEN_ORDERS:{tr_id}",
+            "reason": f"{type(exc).__name__}: {exc}",
+        }
+
 
 
 def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
