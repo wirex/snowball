@@ -1667,7 +1667,7 @@ def _market_regime_status_message(
         # Keep an explicitly classified blue WAIT; otherwise use the yellow WAIT light.
         # Underscore-delimited machine identifiers such as WAIT_FOR_CONFIRMATION are excluded.
         message = re.sub(
-            r"(?<![A-Z0-9_])(?P<existing_light>🔵|🟡)?[ \\t]*(?P<direction>WAIT)(?![A-Z0-9_])",
+            r"(?<![A-Z0-9_])(?P<existing_light>🔵|🟡)?[ ]*(?P<direction>WAIT)(?![A-Z0-9_])",
             lambda match: f"{match.group('existing_light') or '🟡'}{match.group('direction')}",
             message,
         )
