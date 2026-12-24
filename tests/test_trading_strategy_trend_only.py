@@ -4,8 +4,11 @@ from pathlib import Path
 from trading_strategy import (
     STRATEGY_ID,
     TREND_FAST_EMA_PERIOD,
+    TREND_MIN_EMA_SPREAD_PCT,
+    TREND_MIN_SLOW_EMA_SLOPE_PCT,
     TREND_SLOW_EMA_PERIOD,
     TREND_TIMEFRAME_MINUTES,
+    TREND_CONFIRMATION_BARS,
     VERSION,
     _completed_3m_bars,
     evaluate_strategy,
@@ -69,11 +72,14 @@ def evaluate(closes, *, state=None, one_minute_bars=None, etf=None, rapid=None, 
 
 class TrendOnlyStrategyTests(unittest.TestCase):
     def test_release_version_and_primary_engine_identity(self):
-        self.assertEqual(VERSION, "12.24.09")
+        self.assertEqual(VERSION, "12.24.10")
         self.assertEqual(STRATEGY_ID, "USA_EMA12_EMA26_3M_PRIMARY_V1")
         self.assertEqual(TREND_TIMEFRAME_MINUTES, 3)
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)
         self.assertEqual(TREND_SLOW_EMA_PERIOD, 26)
+        self.assertEqual(TREND_CONFIRMATION_BARS, 2)
+        self.assertEqual(TREND_MIN_EMA_SPREAD_PCT, 0.10)
+        self.assertEqual(TREND_MIN_SLOW_EMA_SLOPE_PCT, 0.05)
 
     def test_rising_ema_is_confirmed_by_bullish_etf_direction(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
@@ -97,6 +103,20 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(diagnostics["ema_etf_direction_agreement"])
         self.assertGreater(diagnostics["trend_ema_spread_pct"], 0.03)
         self.assertGreater(diagnostics["trend_slow_ema_slope_pct"], 0.02)
+
+    def test_single_completed_three_minute_surge_does_not_confirm_bullish(self):
+        closes = [100.0] * 59 + [102.0]
+        result = evaluate(
+            closes,
+            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
+        )
+        diagnostics = result["diagnostics"]
+        self.assertEqual(result["status"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(diagnostics["trend_candidate_direction"], "BULLISH")
+        self.assertEqual(diagnostics["trend_confirmation_passed_bars"], 1)
+        self.assertEqual(diagnostics["trend_confirmation_required_bars"], 2)
 
     def test_falling_ema_is_confirmed_by_bearish_etf_direction(self):
         closes = [130.0 - index * 0.18 for index in range(60)]
