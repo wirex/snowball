@@ -1,0 +1,66 @@
+"""Regression coverage for safe AUTO SELL cancel-and-reprice retries."""
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ORDER = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
+RISK = (ROOT / "trade_risk_runtime.py").read_text(encoding="utf-8")
+SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+
+
+class AutomaticSellRepriceTests(unittest.TestCase):
+    def _function(self, source, name):
+        start = source.index(f"def {name}(")
+        next_def = source.find("\ndef ", start + 5)
+        return source[start:] if next_def < 0 else source[start:next_def]
+
+    def test_release_version_and_retry_configuration(self):
+        self.assertIn('# Version: 12.24.04', SERVER)
+        self.assertIn('VERSION = "12.24.04"', SERVER)
+        self.assertIn('"ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC": 5.0', SERVER)
+        self.assertIn('"ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75', SERVER)
+        self.assertIn('"ORDER_SELL_MAX_ATTEMPTS": 3', SERVER)
+
+    def test_auto_sell_cancels_then_queries_the_same_order_before_repricing(self):
+        execute = self._function(ORDER, "_execute_order_impl")
+        cancel_at = execute.index("cancel_working_order(")
+        verify_at = execute.index("_query_order_fill(", cancel_at)
+        self.assertLess(cancel_at, verify_at)
+        self.assertIn('side == "SELL"', execute)
+        self.assertIn('not is_manual', execute)
+        self.assertIn('not is_market_close', execute)
+        self.assertIn('not is_range_guard', execute)
+        self.assertIn('order_no, qty', execute[verify_at:verify_at + 300])
+
+    def test_uncertain_cancel_never_allows_another_automatic_sell(self):
+        execute = self._function(ORDER, "execute_order")
+        self.assertIn('status == "PENDING_CANCEL_UNCERTAIN"', execute)
+        self.assertIn('pending_cancel_uncertain', execute)
+        self.assertIn('not bool(last_result.get("cancel_confirmed", False))', execute)
+        self.assertIn('"PENDING_CANCEL_UNCERTAIN"', execute)
+
+    def test_retry_uses_only_remaining_quantity_and_a_fresh_usa_quote(self):
+        execute = self._function(ORDER, "execute_order")
+        self.assertIn("attempt_qty = max(0.0, requested_qty - total_filled)", execute)
+        self.assertIn("current_order_price = order_price if attempts_used == 1 else None", execute)
+        self.assertIn("attempts_used >= max_attempts", execute)
+        self.assertIn("min(3, max(1, configured_attempts))", execute)
+
+    def test_retry_excludes_manual_market_close_and_range_guard_orders(self):
+        execute = self._function(ORDER, "execute_order")
+        gate = execute[execute.index("sell_retry_enabled = bool("):execute.index("try:", execute.index("sell_retry_enabled = bool("))]
+        self.assertIn('side_key == "SELL"', gate)
+        self.assertIn('not is_manual', gate)
+        self.assertIn('not is_market_close', gate)
+        self.assertIn('not is_range_guard', gate)
+
+    def test_cancel_helper_routes_to_supported_kis_cancel_apis(self):
+        cancel = self._function(RISK, "cancel_working_order")
+        self.assertIn("_cancel_passive_entry_order(ticker, mode, order_no, order_orgno)", cancel)
+        self.assertIn("uapi/domestic-stock/v1/trading/order-rvsecncl", cancel)
+        self.assertIn('"RVSE_CNCL_DVSN_CD": "02"', cancel)
+
+
+if __name__ == "__main__":
+    unittest.main()
