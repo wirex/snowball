@@ -733,9 +733,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("USA_AFTER_CLOSE_2", SERVER)
         self.assertNotIn("_USA_AFTER_LIQUIDATION_DONE_DATE", SERVER)
         close_start = SERVER.index("def _market_close_liquidation_tick(")
-        close_end = SERVER.index("\\ndef decision_engine_exit_monitor_thread(", close_start)
+        close_end = SERVER.index("\ndef decision_engine_exit_monitor_thread(", close_start)
         close_runner = SERVER[close_start:close_end]
-        self.assertIn('if mode == "USA":\\n        return False', close_runner)
+        self.assertIn('if mode == "USA":\n        return False', close_runner)
         self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", close_runner)
         self.assertNotIn('_market_close_liquidation_tick("USA", now_kst)', SERVER)
 
@@ -849,8 +849,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn('("SHEET",)', notice)
         self.assertIn("channels=FILE", notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
-        self.assertIn("KOR 분석=거래일 08:00~15:30", SERVER)
-        self.assertIn("USA 분석=KIS DAY/PRE/REG/AFTER 세션만", SERVER)
+        self.assertIn("USA DAY/PRE/REG/AFTER 지원 세션에서 BUY/SELL 허용; 시간 기반 매도전용·강제청산 없음", SERVER)
+        self.assertIn("ST는 KST 10:00~익일 10:00 연속 세션; DST는 09:00~10:00 KIS/NYSE GAP 제외", SERVER)
         self.assertIn("서버·Telegram·보유포지션 보호/청산 감시는 계속 유지", SERVER)
 
     def test_telegram_allows_confirmed_market_timing_regardless_of_session(self):
