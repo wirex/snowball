@@ -398,7 +398,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
 
     def test_explicit_blue_wait_light_is_preserved(self):
         message = (
-            "🔵 [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: WAIT"
+            "🔵 [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: 🔵WAIT"
         )
         self.assertEqual(
             format_direction_labels(message),
