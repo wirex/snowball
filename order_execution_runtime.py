@@ -1522,47 +1522,61 @@ def _auto_sell_cancel_pending_reconcile(mode, ticker):
             f"| ODNO={order_no} | {type(exc).__name__}: {exc}"
         )
 
-    query = _query_order_fill(ticker, "SELL", mode, order_no, requested_qty)
-    query_source = str((query or {}).get("source") or "")
-    query_status = str((query or {}).get("status") or "UNKNOWN").upper()
-    if query_source.startswith("KIS_CCLD:") and query_status == "FILLED":
-        _auto_sell_cancel_pending_clear(mode, ticker)
-        return {
-            "pending": True,
-            "resolved": True,
-            "status": "FILLED",
-            "filled_qty": float(query.get("filled_qty", 0) or 0),
-            "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
-            "order_no": order_no,
-            "requested_qty": requested_qty,
-        }
-    if (
-        cancel_ack
-        and query_source.startswith("KIS_CCLD:")
-        and query_status in ("PARTIAL", "NO_FILL")
-    ):
-        _auto_sell_cancel_pending_clear(mode, ticker)
-        log_to_file(
-            f"✅ [AUTO SELL PENDING] {mode} {ticker} 기존 주문 취소/체결상태 재확인 완료 "
-            f"| ODNO={order_no} | status={query_status} "
-            f"| filled={float(query.get('filled_qty', 0) or 0):g}"
+    _reconcile_deadline = time.time() + max(
+        2.0,
+        float(LIVE_CONFIG.get("ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC", 5.0) or 5.0),
+    )
+    query = {"status": "UNKNOWN", "filled_qty": 0.0, "avg_fill_price": 0.0, "source": ""}
+    presence = {"status": "UNKNOWN", "source": ""}
+    query_source = ""
+    query_status = "UNKNOWN"
+    while time.time() < _reconcile_deadline:
+        presence = query_working_order_presence(ticker, "SELL", mode, order_no)
+        query = _query_order_fill(ticker, "SELL", mode, order_no, requested_qty)
+        query_source = str((query or {}).get("source") or "")
+        query_status = str((query or {}).get("status") or "UNKNOWN").upper()
+        if query_source.startswith("KIS_CCLD:") and query_status == "FILLED":
+            _auto_sell_cancel_pending_clear(mode, ticker)
+            return {
+                "pending": True,
+                "resolved": True,
+                "status": "FILLED",
+                "filled_qty": float(query.get("filled_qty", 0) or 0),
+                "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
+                "order_no": order_no,
+                "requested_qty": requested_qty,
+            }
+        if (
+            str((presence or {}).get("status") or "UNKNOWN").upper() == "CLOSED"
+            and query_source.startswith("KIS_CCLD:")
+            and query_status in ("PARTIAL", "NO_FILL")
+        ):
+            _auto_sell_cancel_pending_clear(mode, ticker)
+            log_to_file(
+                f"✅ [AUTO SELL PENDING] {mode} {ticker} KIS 미체결 목록에서 기존 주문 제거 확인 "
+                f"| ODNO={order_no} | status={query_status} "
+                f"| filled={float(query.get('filled_qty', 0) or 0):g}"
+            )
+            return {
+                "pending": True,
+                "resolved": True,
+                "status": "CANCELLED" if query_status == "NO_FILL" else "PARTIAL",
+                "filled_qty": float(query.get("filled_qty", 0) or 0),
+                "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
+                "order_no": order_no,
+                "requested_qty": requested_qty,
+            }
+        time.sleep(
+            max(0.3, float(LIVE_CONFIG.get("ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC", 0.75) or 0.75))
         )
-        return {
-            "pending": True,
-            "resolved": True,
-            "status": "CANCELLED" if query_status == "NO_FILL" else "PARTIAL",
-            "filled_qty": float(query.get("filled_qty", 0) or 0),
-            "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
-            "order_no": order_no,
-            "requested_qty": requested_qty,
-        }
 
     log_event_keepalive(
         f"AUTO_SELL_PENDING_BLOCK_{mode}_{ticker}",
         f"🛑 [AUTO SELL PENDING] {mode} {ticker} 신규 매도 차단 "
-        f"| 기존 ODNO={order_no} | 취소응답={'OK' if cancel_ack else '미확인'} "
+        f"| 기존 ODNO={order_no} | 재취소응답={'OK' if cancel_ack else '미확인'} "
+        f"| 미체결목록={str((presence or {}).get('status') or 'UNKNOWN')} "
         f"| 체결조회={query_status}/{query_source or 'NO_SOURCE'} "
-        "| 기존 주문 상태가 확정되기 전 중복 매도 금지",
+        "| 취소 및 미체결 잔량 0 확인 전 중복 매도 금지",
         interval_sec=60,
     )
     return {
@@ -2206,11 +2220,27 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                             _cancel_query_status = str(
                                 (_cancel_query or {}).get("status") or "UNKNOWN"
                             ).upper()
+                            _open_order_status = str(
+                                (
+                                    query_working_order_presence(
+                                        ticker, "SELL", mode, order_no
+                                    ) or {}
+                                ).get("status") or "UNKNOWN"
+                            ).upper()
                             if (
                                 _cancel_query_source.startswith("KIS_CCLD:")
-                                and _cancel_query_status in ("FILLED", "PARTIAL", "NO_FILL")
+                                and _cancel_query_status == "FILLED"
                             ):
                                 _cancel_verified_order = dict(_cancel_query)
+                                _cancel_verified_order["open_order_status"] = "CLOSED"
+                                break
+                            if (
+                                _open_order_status == "CLOSED"
+                                and _cancel_query_source.startswith("KIS_CCLD:")
+                                and _cancel_query_status in ("PARTIAL", "NO_FILL")
+                            ):
+                                _cancel_verified_order = dict(_cancel_query)
+                                _cancel_verified_order["open_order_status"] = "CLOSED"
                                 break
                             time.sleep(
                                 max(
@@ -2243,7 +2273,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                             if _after_cancel_status == "FILLED":
                                 verify = _cancel_verified_order
                                 verify["cancel_confirmed"] = True
-                            elif _sell_cancel_ack:
+                            elif str(_cancel_verified_order.get("open_order_status") or "") == "CLOSED":
                                 if _after_cancel_status == "NO_FILL":
                                     verify = {
                                         "status": "CANCELLED",
@@ -2258,8 +2288,8 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                                     verify["status"] = "PARTIAL"
                                     verify["cancel_confirmed"] = True
                             elif _after_cancel_status == "PARTIAL":
-                                # Some shares are confirmed sold, but the remainder may
-                                # still be live: record the confirmed fill and block retry.
+                                # A partial fill is retryable only after KIS open-order
+                                # inquiry confirms this exact original order is no longer live.
                                 verify = _cancel_verified_order
                                 verify["status"] = "PARTIAL"
                                 verify["cancel_confirmed"] = False
