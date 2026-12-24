@@ -72,6 +72,7 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
             "_semiconductor_news_retry_after_seconds",
             "_semiconductor_news_http_error_detail",
             "_semiconductor_news_retry_delay",
+            "_semiconductor_news_send_fail_notice",
         ):
             self.assertTrue(callable(namespace[name]))
         payload = {"status": "completed", "steps": [
@@ -135,16 +136,19 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
             self.assertTrue(runtime._semiconductor_news_run_manual())
         self.assertEqual(sent, [("BEARISH", {"apply_direction_light": False})])
 
-    def test_manual_ai_quota_error_does_not_send_fake_neutral(self):
+    def test_manual_ai_quota_error_sends_fail_marker_not_fake_neutral(self):
         sent = []
+        def sender(message, **kwargs):
+            sent.append((message, kwargs))
+            return True
         with (
             patch.object(runtime, "_semiconductor_news_analyze_soxx_state",
                           side_effect=RuntimeError("Gemini HTTP 429")),
             patch.object(runtime, "_semiconductor_news_log"),
-            patch.dict(runtime.__dict__, {"send_telegram_message": lambda message, **kwargs: sent.append(message)}),
+            patch.dict(runtime.__dict__, {"send_telegram_message": sender}),
         ):
             self.assertFalse(runtime._semiconductor_news_run_manual())
-        self.assertEqual(sent, [])
+        self.assertEqual(sent, [("SOXX .FAIL", {"apply_direction_light": False})])
 
     def test_telegram_ai_command_calls_manual_analyzer_directly(self):
         calls = []
@@ -200,26 +204,41 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
         self.assertEqual(saved[0][1]["status"], "SENT")
         self.assertEqual(saved[0][1]["model"], "gemini-test")
 
-    def test_gemini_quota_error_does_not_send_a_fake_neutral_result(self):
+    def test_gemini_quota_error_sends_fail_marker_not_fake_neutral_result(self):
         scheduled = datetime(2026, 12, 23, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-        sent_messages = []
         saved = []
-        def sender(message, **kwargs):
-            sent_messages.append(message)
-            return True
-
         with (
             patch.object(runtime, "_semiconductor_news_claim_slot", return_value=(True, "slot")),
             patch.object(runtime, "_semiconductor_news_analyze_soxx_state", side_effect=RuntimeError("Gemini HTTP 429")),
             patch.object(runtime, "_semiconductor_news_save_run", side_effect=lambda *a, **k: saved.append((a, k))),
+            patch.object(runtime, "_semiconductor_news_send_fail_notice", return_value=True) as fail_notice,
             patch.object(runtime, "_semiconductor_news_log"),
-            patch.dict(runtime.__dict__, {"send_telegram_message": sender}),
         ):
             self.assertFalse(runtime._semiconductor_news_run_slot(scheduled))
 
-        self.assertEqual(sent_messages, [])
+        fail_notice.assert_called_once()
+        self.assertEqual(fail_notice.call_args.args[0], "slot")
         self.assertEqual(saved[0][1]["result"], "")
         self.assertEqual(saved[0][1]["status"], "ERROR")
+
+    def test_scheduled_failure_notice_is_sent_once_across_retries(self):
+        scheduled = datetime(2026, 12, 24, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        sent = []
+        def sender(message, **kwargs):
+            sent.append((message, kwargs))
+            return True
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database = os.path.join(temp_dir, "scheduled.sqlite3")
+            with (
+                patch.object(runtime, "_semiconductor_news_database_path", return_value=database),
+                patch.object(runtime, "_semiconductor_news_analyze_soxx_state",
+                             side_effect=RuntimeError("Gemini HTTP 429")),
+                patch.object(runtime, "_semiconductor_news_log"),
+                patch.dict(runtime.__dict__, {"send_telegram_message": sender}),
+            ):
+                self.assertFalse(runtime._semiconductor_news_run_slot(scheduled))
+                self.assertFalse(runtime._semiconductor_news_run_slot(scheduled))
+        self.assertEqual(sent, [("SOXX .FAIL", {"apply_direction_light": False})])
 
     def test_scheduled_slot_retries_after_error_and_stops_after_sent(self):
         scheduled = datetime(2026, 12, 24, 11, 0, tzinfo=ZoneInfo("Asia/Seoul"))
@@ -232,6 +251,9 @@ class SemiconductorNewsRuntimeTests(unittest.TestCase):
                 runtime._semiconductor_news_save_run(
                     slot_key, result="", status="ERROR", model="gemini-test", error="temporary failure"
                 )
+                self.assertFalse(runtime._semiconductor_news_failure_notice_sent(slot_key))
+                runtime._semiconductor_news_mark_failure_notice_sent(slot_key)
+                self.assertTrue(runtime._semiconductor_news_failure_notice_sent(slot_key))
                 retry_claim, retry_key = runtime._semiconductor_news_claim_slot(scheduled)
                 self.assertTrue(retry_claim)
                 self.assertEqual(retry_key, slot_key)
