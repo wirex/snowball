@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.24.12"
+VERSION = "12.24.13"
 SEMICONDUCTOR_NEWS_KST_HOURS = (5, 8, 11, 14, 17, 20, 23, 2)
 SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
 SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
@@ -53,10 +53,19 @@ def _semiconductor_news_connect():
             result TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL DEFAULT 'RUNNING',
             model TEXT NOT NULL DEFAULT '',
-            error TEXT NOT NULL DEFAULT ''
+            error TEXT NOT NULL DEFAULT '',
+            failure_notified INTEGER NOT NULL DEFAULT 0
         )
         """
     )
+    columns = {
+        str(row[1]) for row in connection.execute("PRAGMA table_info(semiconductor_news_runs)")
+    }
+    if "failure_notified" not in columns:
+        connection.execute(
+            "ALTER TABLE semiconductor_news_runs "
+            "ADD COLUMN failure_notified INTEGER NOT NULL DEFAULT 0"
+        )
     connection.commit()
     return connection
 
@@ -122,6 +131,31 @@ def _semiconductor_news_save_run(slot_key, *, result="", status="ERROR", model="
             """,
             (time.time(), str(result or ""), str(status), str(model or "")[:100],
              str(error or "")[:300], str(slot_key)),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _semiconductor_news_failure_notice_sent(slot_key):
+    """Return whether a scheduled slot has already sent its failure marker."""
+    connection = _semiconductor_news_connect()
+    try:
+        row = connection.execute(
+            "SELECT failure_notified FROM semiconductor_news_runs WHERE slot_key=?",
+            (str(slot_key),),
+        ).fetchone()
+        return bool(row and row[0])
+    finally:
+        connection.close()
+
+
+def _semiconductor_news_mark_failure_notice_sent(slot_key):
+    connection = _semiconductor_news_connect()
+    try:
+        connection.execute(
+            "UPDATE semiconductor_news_runs SET failure_notified=1 WHERE slot_key=?",
+            (str(slot_key),),
         )
         connection.commit()
     finally:
@@ -371,6 +405,48 @@ def _semiconductor_news_log(message):
             pass
 
 
+def _semiconductor_news_send_fail_notice(slot_key=None, *, context=""):
+    """Send SOXX .FAIL to Telegram; persist one notice per scheduled slot."""
+    if slot_key and _semiconductor_news_failure_notice_sent(slot_key):
+        _semiconductor_news_log(
+            f"ℹ️ [SOXX AI FAIL NOTICE] 이미 전송된 예약 실패 알림 생략 | slot={slot_key}"
+        )
+        return True
+    sender = globals().get("send_telegram_message")
+    if not callable(sender):
+        _semiconductor_news_log(
+            f"⚠️ [SOXX AI FAIL NOTICE] Telegram 전송기 없음 | context={context or 'unknown'}"
+        )
+        return False
+    sent = False
+    try:
+        sent = bool(sender("SOXX .FAIL", apply_direction_light=False))
+    except TypeError:
+        try:
+            sent = bool(sender("SOXX .FAIL"))
+        except Exception as exc:
+            _semiconductor_news_log(
+                f"⚠️ [SOXX AI FAIL NOTICE] Telegram 전송 오류 | {type(exc).__name__}"
+            )
+    except Exception as exc:
+        _semiconductor_news_log(
+            f"⚠️ [SOXX AI FAIL NOTICE] Telegram 전송 오류 | {type(exc).__name__}"
+        )
+    if sent and slot_key:
+        try:
+            _semiconductor_news_mark_failure_notice_sent(slot_key)
+        except Exception as exc:
+            _semiconductor_news_log(
+                f"⚠️ [SOXX AI FAIL NOTICE] 중복방지 상태 저장 실패 | {type(exc).__name__}"
+            )
+    _semiconductor_news_log(
+        f"{'✅' if sent else '⚠️'} [SOXX AI FAIL NOTICE] "
+        f"message=SOXX .FAIL status={'SENT' if sent else 'TELEGRAM_NOT_SENT'} "
+        f"context={context or 'unknown'}"
+    )
+    return sent
+
+
 def _semiconductor_news_run_slot(scheduled_at):
     if not _SEMICONDUCTOR_NEWS_RUN_LOCK.acquire(blocking=False):
         return False
@@ -395,6 +471,9 @@ def _semiconductor_news_run_slot(scheduled_at):
                 f"⚠️ [SOXX AI SCHEDULED] KST={scheduled:%Y-%m-%d %H:%M} "
                 f"/ai 분석 실패 — {error} | search=NONE"
             )
+            _semiconductor_news_send_fail_notice(
+                slot_key, context=f"scheduled analysis {scheduled:%Y-%m-%d %H:%M}"
+            )
             return False
 
         # Manual /ai and scheduled runs publish the same one-word payload.
@@ -415,6 +494,10 @@ def _semiconductor_news_run_slot(scheduled_at):
                     f"⚠️ [SOXX AI SCHEDULED] Telegram 전송 오류 | {type(exc).__name__}"
                 )
         status = "SENT" if sent else "TELEGRAM_NOT_SENT"
+        if not sent:
+            _semiconductor_news_send_fail_notice(
+                slot_key, context=f"scheduled delivery {scheduled:%Y-%m-%d %H:%M}"
+            )
         _semiconductor_news_log(
             f"🧠 [SOXX AI SCHEDULED] KST={scheduled:%Y-%m-%d %H:%M} "
             f"RESULT={label} model={model} source=GEMINI_ONLY "
@@ -440,6 +523,9 @@ def _semiconductor_news_run_manual():
         except Exception as exc:
             error = f"{type(exc).__name__}: {str(exc)[:220]}"
             _semiconductor_news_log(f"⚠️ [SOXX AI MANUAL] KST={now:%Y-%m-%d %H:%M:%S} 분석 실패 | {error} search=NONE")
+            _semiconductor_news_send_fail_notice(
+                context=f"manual analysis {now:%Y-%m-%d %H:%M:%S}"
+            )
             return False
         sender = globals().get("send_telegram_message")
         sent = False
@@ -453,6 +539,10 @@ def _semiconductor_news_run_manual():
                     _semiconductor_news_log(f"⚠️ [SOXX AI MANUAL] Telegram 전송 오류 | {type(exc).__name__}")
             except Exception as exc:
                 _semiconductor_news_log(f"⚠️ [SOXX AI MANUAL] Telegram 전송 오류 | {type(exc).__name__}")
+        if not sent:
+            _semiconductor_news_send_fail_notice(
+                context=f"manual delivery {now:%Y-%m-%d %H:%M:%S}"
+            )
         _semiconductor_news_log(
             f"🧠 [SOXX AI MANUAL] KST={now:%Y-%m-%d %H:%M:%S} RESULT={label} "
             f"model={model} source=GEMINI_ONLY status={'SENT' if sent else 'TELEGRAM_NOT_SENT'} search=NONE"
@@ -514,7 +604,8 @@ def install_semiconductor_news_runtime(namespace):
         "_semiconductor_news_retry_after_seconds", "_semiconductor_news_http_error_detail",
         "_semiconductor_news_retry_delay",
         "_semiconductor_news_call_gemini_soxx_state", "_semiconductor_news_analyze_soxx_state",
-        "_semiconductor_news_run_manual",
+        "_semiconductor_news_failure_notice_sent", "_semiconductor_news_mark_failure_notice_sent",
+        "_semiconductor_news_send_fail_notice", "_semiconductor_news_run_manual",
         "_semiconductor_news_log", "_semiconductor_news_run_slot",
         "semiconductor_news_gemini_thread",
     )
