@@ -1424,10 +1424,7 @@ def _auto_sell_cancel_pending_state():
                     f"{type(exc).__name__}: {exc}"
                 )
                 # An unreadable state file must fail closed, not authorize a fresh SELL.
-                state = {"version": 1, "orders": {"STATE_FILE_UNREADABLE": {
-                    "status": "PENDING_CANCEL_UNCERTAIN",
-                    "reason": "STATE_FILE_UNREADABLE",
-                }}}
+                state = {"version": 1, "orders": {}, "state_file_unreadable": True}
             if not isinstance(state, dict):
                 state = {"version": 1, "orders": {}}
             if not isinstance(state.get("orders"), dict):
@@ -1442,6 +1439,8 @@ def _auto_sell_cancel_pending_save():
         state = LIVE_CONFIG.get("_AUTO_SELL_CANCEL_UNCERTAIN_STATE")
         if not isinstance(state, dict):
             state = {"version": 1, "orders": {}}
+        if bool(state.get("state_file_unreadable", False)):
+            raise RuntimeError("AUTO_SELL_CANCEL_STATE_UNREADABLE")
         state["version"] = 1
         state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds")
         write_json_state_file_atomic(
@@ -1521,6 +1520,7 @@ def _auto_sell_cancel_pending_reconcile(mode, ticker):
             "filled_qty": float(query.get("filled_qty", 0) or 0),
             "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
             "order_no": order_no,
+            "requested_qty": requested_qty,
         }
     if (
         cancel_ack
@@ -1540,6 +1540,7 @@ def _auto_sell_cancel_pending_reconcile(mode, ticker):
             "filled_qty": float(query.get("filled_qty", 0) or 0),
             "avg_fill_price": float(query.get("avg_fill_price", 0) or 0),
             "order_no": order_no,
+            "requested_qty": requested_qty,
         }
 
     log_event_keepalive(
@@ -2802,6 +2803,91 @@ def execute_order(
             and not is_market_close
             and not is_range_guard
         )
+        if sell_retry_enabled:
+            _pending_state = _auto_sell_cancel_pending_state()
+            if bool(_pending_state.get("state_file_unreadable", False)):
+                LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                    "ticker": ticker_key,
+                    "side": side_key,
+                    "requested_qty": requested_qty,
+                    "filled_qty": 0.0,
+                    "avg_fill_price": 0.0,
+                    "order_no": "",
+                    "status": "PENDING_CANCEL_UNCERTAIN",
+                    "fully_filled": False,
+                    "reason": "AUTO_SELL_CANCEL_STATE_UNREADABLE",
+                }
+                log_to_all(
+                    COL_SUMM,
+                    f"🛑 [AUTO SELL STATE] {mode_key} {ticker_key} "
+                    "| 미확인 매도주문 상태 파일을 읽을 수 없어 신규 매도 차단"
+                )
+                return False
+
+            _prior_sell = _auto_sell_cancel_pending_reconcile(mode_key, ticker_key)
+            if bool(_prior_sell.get("pending", False)):
+                _prior_status = str(_prior_sell.get("status") or "PENDING_CANCEL_UNCERTAIN").upper()
+                if not bool(_prior_sell.get("resolved", False)):
+                    LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                        "ticker": ticker_key,
+                        "side": side_key,
+                        "requested_qty": requested_qty,
+                        "filled_qty": float(_prior_sell.get("filled_qty", 0) or 0),
+                        "avg_fill_price": float(_prior_sell.get("avg_fill_price", 0) or 0),
+                        "order_no": str(_prior_sell.get("order_no") or ""),
+                        "status": "PENDING_CANCEL_UNCERTAIN",
+                        "fully_filled": False,
+                        "pending_cancel_uncertain": True,
+                        "reason": "PREVIOUS_AUTO_SELL_STILL_UNCERTAIN",
+                    }
+                    log_to_all(
+                        COL_SUMM,
+                        f"🛑 [AUTO SELL BLOCK] {mode_key} {ticker_key} "
+                        f"| 기존 주문={_prior_sell.get('order_no') or '-'} "
+                        "| 취소·체결 재확인 불가 — 새 주문 차단"
+                    )
+                    return False
+
+                if _prior_status == "FILLED":
+                    _prior_filled = float(_prior_sell.get("filled_qty", 0) or 0)
+                    _prior_requested = float(_prior_sell.get("requested_qty", 0) or 0)
+                    LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                        "ticker": ticker_key,
+                        "side": side_key,
+                        "requested_qty": _prior_requested,
+                        "filled_qty": max(_prior_filled, _prior_requested),
+                        "avg_fill_price": float(_prior_sell.get("avg_fill_price", 0) or 0),
+                        "order_no": str(_prior_sell.get("order_no") or ""),
+                        "status": "FILLED",
+                        "fully_filled": True,
+                        "cancel_confirmed": True,
+                        "verify_source": "PERSISTED_ORDER_RECONCILIATION",
+                    }
+                    return True
+
+                # The prior order is now confirmed terminal/cancelled. Do not use
+                # the stale qty passed by this caller; wait for the next fresh
+                # holdings snapshot before submitting the remaining shares.
+                LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                    "ticker": ticker_key,
+                    "side": side_key,
+                    "requested_qty": requested_qty,
+                    "filled_qty": float(_prior_sell.get("filled_qty", 0) or 0),
+                    "avg_fill_price": float(_prior_sell.get("avg_fill_price", 0) or 0),
+                    "order_no": str(_prior_sell.get("order_no") or ""),
+                    "status": "PENDING_RECONCILED",
+                    "fully_filled": False,
+                    "cancel_confirmed": True,
+                    "reason": "WAIT_FOR_FRESH_BALANCE_BEFORE_RESELL",
+                }
+                log_to_all(
+                    COL_SUMM,
+                    f"✅ [AUTO SELL RECONCILED] {mode_key} {ticker_key} "
+                    f"| 기존 주문={_prior_sell.get('order_no') or '-'} "
+                    "| 주문 종료 확인 — 최신 잔고 재조회 후 다음 매도 시도"
+                )
+                return False
+
         try:
             configured_attempts = int(
                 LIVE_CONFIG.get("ORDER_SELL_MAX_ATTEMPTS", 3) or 3
@@ -2961,6 +3047,33 @@ def execute_order(
                 )
 
             LIVE_CONFIG["LAST_ORDER_RESULT"] = final_result
+            if (
+                sell_retry_enabled
+                and bool(final_result.get("pending_cancel_uncertain", False))
+                and str(final_result.get("order_no") or "").strip()
+            ):
+                try:
+                    _auto_sell_cancel_pending_record(
+                        mode_key,
+                        ticker_key,
+                        final_result.get("order_no"),
+                        final_result.get("order_orgno", ""),
+                        requested_qty,
+                        total_filled,
+                        final_result.get("reason") or "SELL_CANCEL_UNCERTAIN",
+                    )
+                except Exception as _persist_pending_error:
+                    LIVE_CONFIG["LAST_ORDER_RESULT"]["pending_cancel_uncertain"] = True
+                    LIVE_CONFIG["LAST_ORDER_RESULT"]["reason"] = (
+                        "SELL_CANCEL_UNCERTAIN_STATE_SAVE_FAILED"
+                    )
+                    log_to_all(
+                        COL_SUMM,
+                        f"🛑 [AUTO SELL STATE] {mode_key} {ticker_key} "
+                        f"| 미확인 주문 저장 실패: {_persist_pending_error} "
+                        "| 추가 매도는 중단합니다."
+                    )
+                    result_ok = False
             result_ok = bool(result_ok or total_filled > 0)
             return result_ok
         finally:
