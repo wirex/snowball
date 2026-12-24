@@ -1023,7 +1023,16 @@ def query_working_order_presence(ticker, side, mode, order_no):
                 "reason": str(payload.get("msg1") or payload.get("msg_cd") or "KIS_QUERY_FAILED"),
             }
 
-        output = payload.get("output1") if mode == "KOR" else payload.get("output")
+        if "output" in payload:
+            output = payload.get("output")
+        elif "output1" in payload:
+            output = payload.get("output1")
+        else:
+            return {
+                "status": "UNKNOWN",
+                "source": f"KIS_OPEN_ORDERS:{tr_id}",
+                "reason": "OPEN_ORDER_RESPONSE_MISSING_OUTPUT",
+            }
         rows = output if isinstance(output, list) else ([output] if isinstance(output, dict) else [])
         for row in rows:
             if not isinstance(row, dict):
