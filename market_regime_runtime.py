@@ -1578,11 +1578,9 @@ def _market_regime_status_message(
         etf_delta_text = f"{etf_delta:+.2f}점" if etf_delta is not None else "N/A"
         def _etf_direction_display_label(value):
             normalized = str(value or "WAIT").upper().strip()
-            return {
-                "BULLISH": "🟢 BULLISH",
-                "BEARISH": "🔴 BEARISH",
-                "WAIT": "🟡WAIT",
-            }.get(normalized, normalized or "🟡WAIT")
+            # BULLISH/BEARISH receive their standard lights in the shared
+            # formatter below; add WAIT's marker here because this is a diagnostic field.
+            return "🟡WAIT" if normalized == "WAIT" else normalized or "🟡WAIT"
 
         etf_score_direction_label = _etf_direction_display_label(
             strategy_diagnostics.get("etf_reference_score_direction", "WAIT")
