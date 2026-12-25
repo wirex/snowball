@@ -82,7 +82,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_usa_ema_startup_row_keeps_engine_identity_and_soxl_quote_on_wait(self):
         message = (
-            "[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료\n"
+            "✅ [USA] [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료\n"
             "• 최종 매매신호: WAIT\n"
             "• 공식 엔진 출처: USA_EMA12_EMA26_3M_PRIMARY_V1 | 저장 상태: RESTORED"
         )
