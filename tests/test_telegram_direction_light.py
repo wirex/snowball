@@ -15,6 +15,13 @@ from telegram_direction_light import (
 
 
 class TelegramDirectionLightTests(unittest.TestCase):
+    def test_startup_restart_checkmark_stays_before_market_tag(self):
+        message = "✅ [USA] [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료"
+        normalized = normalize_telegram_market_title(message)
+        moved = move_telegram_title_lights_to_front(normalized)
+        self.assertIn("✅ [USA] [SYSTEM RESTART] [STARTUP DIRECTION]", moved)
+        self.assertNotIn("[USA] ✅ [SYSTEM RESTART]", moved)
+
     def test_current_bearish_light_precedes_bullish_candidate_message(self):
         message = (
             "🟢 [USA EMA5/EMA20 골든크로스 감지 — 상승 검증 중]\n"
