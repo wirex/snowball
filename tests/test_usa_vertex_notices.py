@@ -87,6 +87,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertIn("BULLISH=SOXL BUY", startup)
         self.assertIn("BEARISH=SOXS BUY", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
+        self.assertIn('f"✅ [{mode}] [SYSTEM RESTART] [STARTUP DIRECTION]', startup)
         self.assertIn("pending.discard(mode)", startup)
 
         timing_start = source.index("def _market_regime_notify_direction_change(")
