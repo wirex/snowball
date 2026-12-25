@@ -816,7 +816,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         notice = installed["_market_regime_startup_direction_notice"]
 
         self.assertTrue(notice("USA", None, now_kst=fixed_now))
-        self.assertIn("[USA] ✅ [SYSTEM RESTART] [STARTUP DIRECTION]", messages[0])
+        self.assertIn("✅ [USA] [SYSTEM RESTART] [STARTUP DIRECTION]", messages[0])
         self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", messages[0])
         self.assertNotIn("NEUTRAL", messages[0])
