@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-VERSION = "12.25.02"
+VERSION = "12.26.01"
 
 
 _DIRECTION_LIGHTS = {
@@ -135,6 +135,21 @@ def normalize_telegram_market_title(message: Any) -> str:
 
     first_line = lines[title_index]
     first_plain = re.sub(r"</?b>", "", first_line, flags=re.IGNORECASE).strip()
+
+    # Startup restart notices deliberately place the fixed checkmark before the market tag.
+    # Keep this layout through the Telegram title-normalization pass.
+    startup_restart_header = re.match(
+        r"^✅[ \\t]+\\[(?P<market>USA|KOR)\\][ \\t]+"
+        r"\\[SYSTEM RESTART\\][ \\t]+\\[STARTUP DIRECTION\\](?P<tail>.*)$",
+        first_plain,
+        flags=re.IGNORECASE,
+    )
+    if startup_restart_header:
+        lines[title_index] = (
+            f"<b>✅ [{startup_restart_header.group('market').upper()}] "
+            f"[SYSTEM RESTART] [STARTUP DIRECTION]{startup_restart_header.group('tail')}</b>"
+        )
+        return "\\n".join(lines)
 
     # Legacy Decision Engine title:
     # signal light -> market -> message category -> engine label.
