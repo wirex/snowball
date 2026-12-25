@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from server_runtime_binding import bind_server_function
 
-VERSION = "12.25.02"
+VERSION = "12.26.01"
 SEMICONDUCTOR_NEWS_KST_HOURS = (5, 8, 11, 14, 17, 20, 23, 2)
 SEMICONDUCTOR_NEWS_RETRY_WINDOW_MINUTES = 5
 SEMICONDUCTOR_NEWS_TIMEOUT_SEC = 50.0
