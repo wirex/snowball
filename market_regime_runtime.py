@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.25.02"
+VERSION = "12.26.01"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1576,13 +1576,27 @@ def _market_regime_status_message(
         etf_delta = _safe_float(strategy_diagnostics.get("etf_reference_score_delta"), None)
         etf_score_text = f"{etf_score:+.2f}점" if etf_score is not None else "N/A"
         etf_delta_text = f"{etf_delta:+.2f}점" if etf_delta is not None else "N/A"
+        def _etf_direction_display_label(value):
+            normalized = str(value or "WAIT").upper().strip()
+            return {
+                "BULLISH": "🟢 BULLISH",
+                "BEARISH": "🔴 BEARISH",
+                "WAIT": "🟡WAIT",
+            }.get(normalized, normalized or "🟡WAIT")
+
+        etf_score_direction_label = _etf_direction_display_label(
+            strategy_diagnostics.get("etf_reference_score_direction", "WAIT")
+        )
+        etf_direction_label = _etf_direction_display_label(
+            strategy_diagnostics.get("etf_reference_direction", "WAIT")
+        )
         etf_diagnostic_line = (
             "• ETF 유니버스 방향 확인: "
             f"점수={etf_score_text} "
-            f"| 참고 점수방향={strategy_diagnostics.get('etf_reference_score_direction', 'WAIT')} "
+            f"| 참고 점수방향={etf_score_direction_label} "
             f"| 최근변화={etf_delta_text} "
             f"| 변화추세={strategy_diagnostics.get('etf_reference_change_direction', 'WAIT')} "
-            f"| ETF 방향={strategy_diagnostics.get('etf_reference_direction', 'WAIT')} "
+            f"| ETF 방향={etf_direction_label} "
             + "| 최종 방향은 EMA 후보와 ETF 방향이 일치해야 확정"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
@@ -3398,7 +3412,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         detail_lines.append(f"• {saved_confidence_label}: {saved_confidence:.1f}%")
     if saved_source_key: detail_lines.append(f"• 저장 데이터 키: {saved_source_key}")
     message = (
-        f"[{mode}] ✅ [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료 · 분석 엔진 실행 중 | 이전: {title}\n"
+        f"✅ [{mode}] [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료 · 분석 엔진 실행 중 | 이전: {title}\n"
         f"• 직전 상태: {light}{direction}\n"
         f"• 최종 매매신호: 🟡WAIT (재시작 후 새 데이터로 확인 전)\n"
         f"{direction_line}\n"
