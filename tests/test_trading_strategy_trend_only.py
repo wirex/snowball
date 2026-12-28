@@ -101,6 +101,9 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(diagnostics["etf_can_block_official_direction"])
         self.assertTrue(diagnostics["etf_confirmation_filter_enabled"])
         self.assertTrue(diagnostics["ema_etf_direction_agreement"])
+        self.assertTrue(diagnostics["bos_confirmation_enabled"])
+        self.assertEqual(diagnostics["bos_confirmation_direction"], "BULLISH")
+        self.assertTrue(diagnostics["ema_etf_bos_direction_agreement"])
         self.assertGreater(diagnostics["trend_ema_spread_pct"], 0.03)
         self.assertGreater(diagnostics["trend_slow_ema_slope_pct"], 0.02)
 
@@ -388,6 +391,28 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertIn("ema_primary_event", apply_direction)
         self.assertIn("or ema_primary_event", apply_direction)
         self.assertIn("structure_immediate", apply_direction)
+
+
+
+    def test_ema_and_etf_alignment_without_a_structure_break_stays_wait(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        rows = make_1m_bars(closes)
+        # Broad overlapping ranges prevent any completed 3m close from
+        # breaking the previous 10-bar high/low, while EMA remains bullish.
+        for row in rows:
+            row["high"] = row["close"] + 5.0
+            row["low"] = row["close"] - 5.0
+        result = evaluate(
+            [], one_minute_bars=rows,
+            etf=etf_reference("BULLISH", score=30.0, confidence=95.0),
+        )
+        self.assertEqual(result["status"], "WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["entry_allowed"])
+        self.assertEqual(result["diagnostics"]["ema_direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["bos_confirmation_direction"], "WAIT")
+        self.assertEqual(result["diagnostics"]["bos_confirmation_state"], "NO_BREAK")
 
 
 
