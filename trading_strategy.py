@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.26.01"
+VERSION = "12.28.01"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
 # Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
@@ -340,6 +340,77 @@ def _etf_reference_snapshot(snapshot):
     }
 
 
+# BOS is a mandatory third confirmation: a completed 3m close must break
+# the prior 10-bar structure. The latest confirmed BOS remains valid for at
+# most 10 completed 3m bars, and is replaced only by an opposite BOS.
+BOS_LOOKBACK_BARS = 10
+BOS_MAX_AGE_BARS = 10
+
+
+def _bos_snapshot(bars, *, lookback_bars=BOS_LOOKBACK_BARS, max_age_bars=BOS_MAX_AGE_BARS):
+    """Return the latest confirmed close-based 3m break of prior structure."""
+    rows = list(bars) if isinstance(bars, list) else []
+    lookback = max(2, int(lookback_bars))
+    if len(rows) <= lookback:
+        return {
+            "ready": False, "direction": "WAIT", "state": "DATA_WAIT",
+            "level": None, "age_bars": None,
+            "reason": f"3분봉 BOS 구조 데이터 부족({len(rows)}/{lookback + 1})",
+        }
+
+    last_event = None
+    for index in range(lookback, len(rows)):
+        prior = rows[index - lookback:index]
+        candle = rows[index]
+        prior_high = max(float(item["high"]) for item in prior)
+        prior_low = min(float(item["low"]) for item in prior)
+        close = float(candle["close"])
+        if close > prior_high:
+            last_event = {
+                "index": index, "direction": "BULLISH",
+                "level": prior_high, "close": close,
+                "timestamp": float(candle["timestamp"]),
+                "state": "BOS_UP",
+            }
+        elif close < prior_low:
+            last_event = {
+                "index": index, "direction": "BEARISH",
+                "level": prior_low, "close": close,
+                "timestamp": float(candle["timestamp"]),
+                "state": "BOS_DOWN",
+            }
+
+    if last_event is None:
+        return {
+            "ready": True, "direction": "WAIT", "state": "NO_BREAK",
+            "level": None, "age_bars": None,
+            "reason": f"3분봉 BOS 미발생 — 최근 {lookback}개 구조 상·하단 종가 이탈 없음",
+        }
+
+    age_bars = len(rows) - 1 - int(last_event["index"])
+    if age_bars > max(0, int(max_age_bars)):
+        return {
+            "ready": True, "direction": "WAIT", "state": "STALE",
+            "level": last_event["level"], "age_bars": age_bars,
+            "reason": f"3분봉 BOS 확인 신호 만료({age_bars}/{max_age_bars}봉)",
+        }
+
+    return {
+        "ready": True,
+        "direction": last_event["direction"],
+        "state": last_event["state"],
+        "level": last_event["level"],
+        "close": last_event["close"],
+        "timestamp": last_event["timestamp"],
+        "age_bars": age_bars,
+        "reason": (
+            f"3분봉 {last_event['state']} 확인 "
+            f"(종가={last_event['close']:.4f}, 구조레벨={last_event['level']:.4f}, "
+            f"경과={age_bars}/{max_age_bars}봉)"
+        ),
+    }
+
+
 # Legacy range boxes remain diagnostics only; final direction uses EMA plus ETF-universe agreement.
 BOX_PRIMARY_TIMEFRAME_MINUTES = 3
 BOX_PRIMARY_LOOKBACK_BARS = 10
@@ -488,7 +559,7 @@ def _box_breakout_snapshot(
 
 
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Use completed 3m EMA12/EMA26 as proposal, confirmed by aligned ETF-universe direction."""
+    """Require completed 3m EMA, aligned ETF-universe direction, and a same-way BOS."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
     state = dict(context.get("state") or {})
@@ -521,6 +592,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         context.get("usa_etf_confirmation")
     )
     etf_direction = str(etf_reference.get("direction") or "WAIT").upper().strip()
+    bos_reference = _bos_snapshot(bars_3m)
+    bos_direction = str(bos_reference.get("direction") or "WAIT").upper().strip()
     ema_ready = bool(ema_snapshot.get("ready"))
     direction = "WAIT"
     direction_agreement = False
@@ -566,13 +639,19 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             f"방향 일치 대기 | EMA 후보={ema_direction} | ETF 확인={etf_direction} "
             f"| {etf_reference.get('reason')}"
         )
+    elif bos_direction != ema_direction:
+        status = "WAIT"
+        reason = (
+            f"BOS 구조 이탈 대기 | EMA={ema_direction} | ETF={etf_direction} "
+            f"| BOS={bos_direction} | {bos_reference.get('reason')}"
+        )
     else:
         direction = ema_direction
         status = "READY"
         direction_agreement = True
         reason = (
-            f"최종 방향 확정={direction} | EMA 3분봉 EMA12/EMA26과 ETF 유니버스 방향 일치 "
-            f"| {ema_reason} | {etf_reference.get('reason')}"
+            f"최종 방향 확정={direction} | EMA + ETF 유니버스 + BOS 3개 조건 일치 "
+            f"| {ema_reason} | {etf_reference.get('reason')} | {bos_reference.get('reason')}"
         )
 
     # Preserve the last accepted direction across ordinary EMA and SOXX rapid
@@ -656,7 +735,19 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "ema_can_override_official_direction": True,
         "ema_confirmation_status": status,
         "ema_confirmation_bypassed": False,
-        "official_direction_confirmation": "EMA_AND_ETF_SAME_DIRECTION",
+        "official_direction_confirmation": "EMA_AND_ETF_AND_BOS_SAME_DIRECTION",
+        "bos_confirmation_enabled": True,
+        "bos_confirmation_direction": bos_direction,
+        "bos_confirmation_state": bos_reference.get("state"),
+        "bos_confirmation_level": bos_reference.get("level"),
+        "bos_confirmation_age_bars": bos_reference.get("age_bars"),
+        "bos_confirmation_reason": bos_reference.get("reason"),
+        "bos_lookback_bars": BOS_LOOKBACK_BARS,
+        "bos_max_age_bars": BOS_MAX_AGE_BARS,
+        "ema_etf_bos_direction_agreement": bool(
+            direction in {"BULLISH", "BEARISH"}
+            and ema_direction == etf_direction == bos_direction == direction
+        ),
         "ema_candidate_direction": str(
             ema_diagnostics.get("trend_candidate_direction") or ema_direction
         ),
