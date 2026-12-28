@@ -247,11 +247,11 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             },
         }
         message = builder("USA", result, now_kst=self.now)
-        self.assertIn("공식 방향: 🟡 WAIT", message)
+        self.assertIn("공식 방향: 🟡WAIT", message)
         self.assertIn("EMA = 🔴 BEARISH", message)
         self.assertIn("ETF = 🟢 BULLISH (+12.50)", message)
         self.assertIn("BOS = 🟢 BULLISH", message)
-        self.assertIn("매매 = WAIT | SOXL 42.74", message)
+        self.assertIn("매매 = 🟡WAIT | SOXL 42.74", message)
         self.assertIn("사유 = ETF 방향 확인 대기", message)
         self.assertNotIn("EMA 방향 제안 진단", message)
         self.assertNotIn("ETF 유니버스 방향 확인:", message)
@@ -267,8 +267,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         waiting_common["diagnostics"] = waiting_diagnostics
         waiting_result["common_pattern_engine"] = waiting_common
         waiting_message = builder("USA", waiting_result, now_kst=self.now)
-        self.assertIn("ETF = 🟡 WAIT (+12.50)", waiting_message)
-        self.assertIn("BOS = 🟡 WAIT", waiting_message)
+        self.assertIn("ETF = 🟡WAIT (+12.50)", waiting_message)
+        self.assertIn("BOS = 🟡WAIT", waiting_message)
         self.assertIn("사유 = ETF 방향 확인 대기", waiting_message)
 
     def test_plugin_confirmed_direction_persists_with_one_confirmed_sample(self):
