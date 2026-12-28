@@ -34,9 +34,9 @@ def _install_market_regime_runtime(namespace):
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
         server_version_line = next(
-            line for line in SERVER.splitlines() if line.startswith('VERSION = "')
+            line for line in SERVER.splitlines() if line.startswith("# Version:")
         )
-        version = server_version_line.split('"')[1]
+        version = server_version_line.split(":", 1)[1].strip()
         version_parts = version.split(".")
         self.assertEqual(len(version_parts), 3)
         self.assertTrue(all(part.isdigit() for part in version_parts))

@@ -10,13 +10,11 @@ or account code should be added to that module.
 """
 from __future__ import annotations
 
-VERSION = "12.29.02"
-
 import importlib
 import math
 from copy import deepcopy
 
-VERSION = "12.26.01"
+VERSION = "12.29.02"
 ENGINE_ID = "STRATEGY_PLUGIN_V1"
 STRATEGY_MODULE = "trading_strategy"
 _ALLOWED_DIRECTIONS = {"BULLISH", "BEARISH", "WAIT"}
