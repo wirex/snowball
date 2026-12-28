@@ -6,6 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.28.02
+# 12.28.02: Add read-only geopolitical risk alerts; never changes EMA/ETF/BOS trade direction.
 # 12.28.01: Require same-direction completed 3m BOS in addition to EMA and ETF-universe confirmation.
 # 12.26.01: Add yellow WAIT markers to USA ETF diagnostics and preserve startup checkmark-before-market layout.
 # 12.25.02: Color every standalone WAIT status label yellow in shared Telegram and worksheet messages.
