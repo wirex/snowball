@@ -10,6 +10,8 @@ or account code should be added to that module.
 """
 from __future__ import annotations
 
+VERSION = "12.29.02"
+
 import importlib
 import math
 from copy import deepcopy

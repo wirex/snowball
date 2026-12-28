@@ -14,9 +14,9 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         cls.order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 
     def test_version_and_single_strategy_authority(self):
-        version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
-        version = version_line.split('"')[1]
-        self.assertEqual(version, "12.26.01")
+        version_line = next(line for line in self.server.splitlines() if line.startswith("# Version:"))
+        version = version_line.split(":", 1)[1].strip()
+        self.assertEqual(version, "12.29.02")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
         self.assertIn(f'VERSION = "{version}"', self.regime)

@@ -179,6 +179,8 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         expected = {
             "market_regime_runtime.py": "12.29.02",
             "telegram_notification_runtime.py": "12.29.02",
+            "strategy_plugin.py": "12.29.02",
+            "trading_strategy.py": "12.29.02",
         }
         for path, version in expected.items():
             source = (ROOT / path).read_text(encoding="utf-8")
