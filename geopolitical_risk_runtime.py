@@ -69,7 +69,7 @@ def _geopolitical_risk_extract_text(payload):
 def _geopolitical_risk_parse(output):
     raw = str(output or "").strip()
     if raw.startswith("```"):
-        raw = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", raw, flags=re.I).strip()
+        raw = re.sub(r"^\`\`\`(?:json)?\s*|\s*\`\`\`$", "", raw, flags=re.I).strip()
     start = raw.find("{")
     if start < 0:
         raise ValueError("Geopolitical risk response has no JSON object")
@@ -288,7 +288,7 @@ def install_geopolitical_risk_runtime(namespace):
         "_geopolitical_risk_claim_alert", "_geopolitical_risk_log",
         "_geopolitical_risk_run_once", "geopolitical_risk_monitor_thread",
     )
-    from runtime_binding import bind_server_function
+    from server_runtime_binding import bind_server_function
     return {
         **dependencies, **constants,
         **{name: bind_server_function(globals()[name], namespace) for name in names},
