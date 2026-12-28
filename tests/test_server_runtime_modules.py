@@ -330,7 +330,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             self.assertIn(f'VERSION = "{version}"', source)
 
         # Normal direction is the single strategy plug-in; SOXX rapid movement
-        # is risk-only and cannot bypass the mandatory EMA/ETF confirmation.
+        # is risk-only and cannot bypass the mandatory EMA/ETF/BOS confirmation.
         self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", runtime_source)
         self.assertIn("usa_soxx_rapid_risk_alert", runtime_source)
         self.assertNotIn("USA_SOXX_RAPID_SHOCK_V1", runtime_source)
@@ -351,7 +351,13 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("TREND_SLOW_EMA_PERIOD = 26", trading_strategy_source)
         self.assertNotIn("PIVOT_BREAKOUT_V2", trading_strategy_source)
         self.assertNotIn("MICRO_STRUCTURE", trading_strategy_source)
-        self.assertNotIn("BOS_UP", trading_strategy_source)
+        # The active strategy requires same-direction completed 3m BOS
+        # as a third confirmation after EMA and ETF-universe agreement.
+        self.assertIn("BOS_LOOKBACK_BARS = 10", trading_strategy_source)
+        self.assertIn("BOS_MAX_AGE_BARS = 10", trading_strategy_source)
+        self.assertIn("elif bos_direction != ema_direction:", trading_strategy_source)
+        self.assertIn('"official_direction_confirmation": "EMA_AND_ETF_AND_BOS_SAME_DIRECTION"', trading_strategy_source)
+        self.assertIn('"bos_confirmation_enabled": True', trading_strategy_source)
         self.assertNotIn("evaluate_usa_rapid_move", trading_strategy_source)
 
         # KIS market-data adapters remain available to the shared runtime.
