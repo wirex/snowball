@@ -96,9 +96,9 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertEqual(result["direction"], "WAIT")
         self.assertEqual(result["final_trade_signal"], "WAIT")
         self.assertEqual(result["status"], "WAIT")
-        self.assertIn("• 매매 결정: 🟡WAIT | 상태=🟡WAIT", message)
-        self.assertIn("공식방향=🟡WAIT", message)
-        self.assertIn("제어=🟡WAIT", message)
+        self.assertIn("매매 = 🟡WAIT", message)
+        self.assertIn("BOS = 🟡WAIT", message)
+        self.assertIn("사유 = ETF 방향 확인 대기", message)
         for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
             self.assertGreater(match.start(), 0)
             self.assertIn(message[match.start() - 1], {"🟡", "🔵"})
