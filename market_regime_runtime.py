@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.26.01"
+VERSION = "12.28.03"
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1631,37 +1631,67 @@ def _market_regime_status_message(
             if mode == "USA" and direction == "WAIT" and direction_light == "🔵"
             else direction
         )
-        lines = [
-            f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction_label}",
-            f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
-            price_line,
-            (
-                f"• 공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 "
-                f"| 선택={selected} | EMA 후보={trend_candidate_direction} "
-                f"| EMA 확인={trend_direction} | 공식방향={direction}"
-                if mode == "USA"
-                else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
-            ),
-            f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
-            *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
-            *([
-                "• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.",
-                "• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.",
-                "• EMA 또는 ETF 확인 데이터가 부족·지연되면 DATA_WAIT이며, 방향이 불일치하면 WAIT입니다.",
-                "• SOXX 급변은 별도 위험 관찰 신호이며 EMA·ETF 두 단계의 공식 방향을 변경하지 않습니다.",
-                "• 신규 매수 위험 차단은 별도 USA FLASH CRASH GUARD가 독립적으로 판단합니다."
-            ] if mode == "USA" else [
-                f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
-                + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능")
-            ]),
-            event_line,
-            *([f"• 세부 검출: {pattern_line}", rapid_line] if mode == "KOR" else [rapid_line]),
-            *([] if mode == "USA" else [
-                "• 15분 단기 추세는 참고 전용이며 공식 방향을 단독 변경하지 않습니다."
-            ]),
-            *(["• 여섯 ETF 점수는 KOR 참고 맥락이며 KOR 공식 방향을 변경하지 않습니다."] if mode == "KOR" else []),
-            "• 주문은 기존 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
-        ]
+        if mode == "USA":
+            def _compact_direction(value):
+                normalized = str(value or "WAIT").upper().strip()
+                if normalized == "BULLISH":
+                    return "🟢 BULLISH"
+                if normalized == "BEARISH":
+                    return "🔴 BEARISH"
+                return "🟡 WAIT"
+
+            ema_status = _compact_direction(trend_direction)
+            etf_status = _compact_direction(
+                strategy_diagnostics.get("etf_reference_direction", "WAIT")
+            )
+            bos_status = _compact_direction(
+                strategy_diagnostics.get("bos_confirmation_direction", "WAIT")
+            )
+            etf_score_suffix = (
+                f" ({etf_score:+.2f})" if etf_score is not None else ""
+            )
+            if status == "DATA_WAIT":
+                short_reason = "데이터 확인 대기"
+            elif trend_direction not in {"BULLISH", "BEARISH"}:
+                short_reason = "EMA 신호 확인 대기"
+            elif str(strategy_diagnostics.get("etf_reference_direction") or "WAIT").upper() != trend_direction:
+                short_reason = "ETF 방향 확인 대기"
+            elif str(strategy_diagnostics.get("bos_confirmation_direction") or "WAIT").upper() != trend_direction:
+                short_reason = "BOS 구조 돌파 확인 대기"
+            else:
+                short_reason = "EMA·ETF·BOS 방향 일치"
+            lines = [
+                f"{direction_light} [USA] [DIRECTION] 공식 방향: {_compact_direction(direction)}",
+                f"EMA = {ema_status}",
+                f"ETF = {etf_status}{etf_score_suffix}",
+                f"BOS = {bos_status}",
+                (
+                    f"매매 = {_compact_direction(target)} | SOXL {price:,.2f} | "
+                    f"{now_kst:%H:%M} KST"
+                    if price is not None
+                    else f"매매 = {_compact_direction(target)} | 가격 대기 | {now_kst:%H:%M} KST"
+                ),
+                f"사유 = {short_reason}",
+            ]
+            if rapid_risk_alert_active:
+                lines.append(
+                    f"⚠️ SOXX 급변 위험 = {rapid.get('direction') or 'WAIT'}"
+                )
+        else:
+            lines = [
+                f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction_label}",
+                f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
+                price_line,
+                f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}",
+                f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
+                f"• 세부 검출: {pattern_line}",
+                rapid_line,
+                f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회)"
+                + (" + 급등락 추가 1회 사용" if common.get("exception_flip_used") else " | 급등락 추가 1회 가능"),
+                "• 15분 단기 추세는 참고 전용이며 공식 방향을 단독 변경하지 않습니다.",
+                "• 여섯 ETF 점수는 KOR 참고 맥락이며 KOR 공식 방향을 변경하지 않습니다.",
+                "• 주문은 기존 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
+            ]
         message = chr(10).join(lines)
         # Color complete direction labels for quick visual scanning.
         # This is display-only; raw direction values used by trading remain unchanged.
