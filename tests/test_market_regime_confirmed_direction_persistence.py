@@ -210,7 +210,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(missing["coordinator_status"], "NO_STRATEGY_REGISTERED")
         self.assertEqual(failed["coordinator_status"], "STRATEGY_ERROR")
 
-    def test_usa_wait_status_message_shows_real_5m_price_trend_and_confirmation_state(self):
+    def test_usa_wait_status_message_is_compact_and_shows_ema_etf_bos_lights(self):
         builder = self.installed["_market_regime_status_message"]
         result = {
             "direction": "WAIT",
@@ -241,45 +241,35 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                     "etf_reference_score_direction": "BULLISH",
                     "etf_reference_change_direction": "BEARISH",
                     "etf_reference_direction": "BULLISH",
+                    "bos_confirmation_direction": "BULLISH",
                     "etf_reference_reason": "ETF 유니버스 참고 방향=BULLISH",
                 },
             },
         }
         message = builder("USA", result, now_kst=self.now)
-        self.assertIn("최신 완료 3분봉 종가=42.74", message)
-        self.assertIn("공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 | 선택=USA_EMA12_EMA26_3M_PRIMARY_V1 | EMA 후보=🟢 BULLISH | EMA 확인=🔴 BEARISH | 공식방향=🟡WAIT", message)
-        self.assertIn("• 매매 결정: 🟡WAIT | 상태=🟡WAIT", message)
-        self.assertIn("후보=🟡WAIT", message)
-        # Every standalone WAIT has a light; WAIT_FOR_CONFIRMATION remains an identifier.
-        for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
-            self.assertGreater(match.start(), 0)
-            self.assertIn(message[match.start() - 1], {"🟡", "🔵"})
-        self.assertIn("원시후보=🟢 BULLISH | EMA 확인상태=🔴 BEARISH", message)
-        self.assertIn("연속확인=0/1봉", message)
-        self.assertIn("EMA12=42.7000", message)
-        self.assertIn("EMA26=42.8000", message)
-        self.assertIn("EMA26 기울기=-0.08%", message)
-        self.assertIn("참고 점수방향=🟢 BULLISH", message)
-        self.assertIn("변화추세=🔴 BEARISH", message)
-        self.assertIn("ETF 방향=🟢 BULLISH", message)
+        self.assertIn("공식 방향: 🟡 WAIT", message)
+        self.assertIn("EMA = 🔴 BEARISH", message)
+        self.assertIn("ETF = 🟢 BULLISH (+12.50)", message)
+        self.assertIn("BOS = 🟢 BULLISH", message)
+        self.assertIn("매매 = WAIT | SOXL 42.74", message)
+        self.assertIn("사유 = ETF 방향 확인 대기", message)
+        self.assertNotIn("EMA 방향 제안 진단", message)
+        self.assertNotIn("ETF 유니버스 방향 확인:", message)
+        self.assertNotIn("일반 방향 기준:", message)
+        self.assertNotIn("EMA 방향 조건:", message)
+        self.assertNotIn("WAIT_FOR_CONFIRMATION", message)
 
-        # Non-directional ETF confirmation must be clearly marked yellow.
         waiting_result = dict(result)
         waiting_common = dict(result["common_pattern_engine"])
         waiting_diagnostics = dict(waiting_common["diagnostics"])
-        waiting_diagnostics["etf_reference_score_direction"] = "WAIT"
         waiting_diagnostics["etf_reference_direction"] = "WAIT"
+        waiting_diagnostics["bos_confirmation_direction"] = "WAIT"
         waiting_common["diagnostics"] = waiting_diagnostics
         waiting_result["common_pattern_engine"] = waiting_common
         waiting_message = builder("USA", waiting_result, now_kst=self.now)
-        self.assertIn("참고 점수방향=🟡WAIT", waiting_message)
-        self.assertIn("ETF 방향=🟡WAIT", waiting_message)
-        self.assertIn("• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.", message)
-        self.assertIn("• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.", message)
-        self.assertIn("• SOXX 급변은 별도 위험 관찰 신호이며 EMA·ETF 두 단계의 공식 방향을 변경하지 않습니다.", message)
-        self.assertIn("제어=WAIT_FOR_CONFIRMATION", message)
-        self.assertNotIn("완료 5분봉 가격 대기", message)
-        self.assertNotIn("NO_STRATEGY_REGISTERED", message)
+        self.assertIn("ETF = 🟡 WAIT (+12.50)", waiting_message)
+        self.assertIn("BOS = 🟡 WAIT", waiting_message)
+        self.assertIn("사유 = ETF 방향 확인 대기", waiting_message)
 
     def test_plugin_confirmed_direction_persists_with_one_confirmed_sample(self):
         result = self.usa_result("BEARISH")
