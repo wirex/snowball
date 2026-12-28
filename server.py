@@ -6,6 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.29.02
+VERSION = "12.29.02"
 # 12.29.02: Restore USA official-direction delivery by including the strategy ID in the shared status heading.
 # 12.28.01: Require same-direction completed 3m BOS in addition to EMA and ETF-universe confirmation.
 # 12.26.01: Add yellow WAIT markers to USA ETF diagnostics and preserve startup checkmark-before-market layout.
