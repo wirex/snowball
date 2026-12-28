@@ -5,7 +5,7 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.28.01
+# Version: 12.28.02
 # 12.28.01: Require same-direction completed 3m BOS in addition to EMA and ETF-universe confirmation.
 # 12.26.01: Add yellow WAIT markers to USA ETF diagnostics and preserve startup checkmark-before-market layout.
 # 12.25.02: Color every standalone WAIT status label yellow in shared Telegram and worksheet messages.
@@ -278,7 +278,7 @@ are installed from focused runtime modules.
 # 12.12.04: Split USA BULLISH and BEARISH engines; a separate coordinator enforces alternation.
 # 12.12.05: Correct USA Vertex trade-event labels to identify SOXL as the pivot reference instrument.
 # 12.12.07: Correct the BEARISH Vertex explanation to identify standard-pivot-low decline.
-VERSION = "12.28.01"
+VERSION = "12.28.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5919,6 +5919,8 @@ from adaptive_weight_runtime import install_adaptive_weight_runtime as _install_
 globals().update(_install_adaptive_weight_runtime(globals()))
 from semiconductor_news_runtime import install_semiconductor_news_runtime as _install_semiconductor_news_runtime
 globals().update(_install_semiconductor_news_runtime(globals()))
+from geopolitical_risk_runtime import install_geopolitical_risk_runtime as _install_geopolitical_risk_runtime
+globals().update(_install_geopolitical_risk_runtime(globals()))
 from position_exit_runtime import install_position_exit_runtime as _install_position_exit_runtime
 globals().update(_install_position_exit_runtime(globals()))
 
@@ -6143,6 +6145,11 @@ if __name__ == "__main__":
         name="SoxxAiScheduled",
         daemon=True,
     )
+    t_geopolitical_risk = threading.Thread(
+        target=geopolitical_risk_monitor_thread,
+        name="GeopoliticalRiskMonitor",
+        daemon=True,
+    )
     # Legacy pattern-observer thread intentionally not started in plug-in-only mode.
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
@@ -6153,6 +6160,7 @@ if __name__ == "__main__":
     t_usa_regime.start()
     if SEMICONDUCTOR_NEWS_GEMINI_ENABLED:
         t_semiconductor_news.start()
+    t_geopolitical_risk.start()
     start_usa_daytime_quote_stream()
     log_to_file(
         "⏸️ [USA ADAPTIVE WEIGHTS] plug-in-only 모드 — 기존 가중치/점수 알고리즘 실행 중단"
