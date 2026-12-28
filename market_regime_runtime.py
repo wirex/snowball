@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.28.03"
+VERSION = "12.29.02"
+# 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
 # 12.22.14: Include 3m micro-structure direction/trigger/breakout in official USA direction diagnostics.
@@ -1657,7 +1658,7 @@ def _market_regime_status_message(
             else:
                 short_reason = "EMA·ETF·BOS 방향 일치"
             lines = [
-                f"{('🟢' if direction == 'BULLISH' else '🔴' if direction == 'BEARISH' else '🟡')} [USA] [DIRECTION] 공식 방향: {_compact_direction(direction)}",
+                f"{('🟢' if direction == 'BULLISH' else '🔴' if direction == 'BEARISH' else '🟡')} [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: {_compact_direction(direction)}",
                 f"EMA = {ema_status}",
                 f"ETF = {etf_status}{etf_score_suffix}",
                 f"BOS = {bos_status}",

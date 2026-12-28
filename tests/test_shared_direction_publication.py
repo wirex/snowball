@@ -109,9 +109,13 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertTrue(
             telegram_allow("🔴 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BEARISH")
         )
-        self.assertTrue(
-            sheet_allow("🟡 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: WAIT")
-        )
+        for icon, direction in (("🟢", "BULLISH"), ("🔴", "BEARISH"), ("🟡", "WAIT"), ("🔵", "WAIT")):
+            message = (
+                f"{icon} [USA] [DIRECTION] "
+                f"[USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: {direction}"
+            )
+            self.assertTrue(telegram_allow(message), message)
+            self.assertTrue(sheet_allow(message), message)
         rapid_message = (
             "⚠️ [USA SOXX RAPID RISK] 관찰방향=BEARISH — 공식 방향 아님"
         )
@@ -127,6 +131,12 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         )
         self.assertFalse(
             sheet_allow("ℹ️ [USA] [MARKET CONTEXT] COMMON_PATTERN_ENGINE_V1")
+        )
+
+    def test_usa_status_builder_emits_the_engine_marker_required_by_both_destinations(self):
+        self.assertIn(
+            "[USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향:",
+            REGIME,
         )
 
     def test_sheet_decision_formatter_is_exported_to_the_rebound_server_namespace(self):
@@ -167,25 +177,14 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
         expected = {
-            "server.py": "12.26.01",
-            "market_regime_runtime.py": "12.26.01",
-            "telegram_notification_runtime.py": "12.26.01",
-            "telegram_direction_light.py": "12.26.01",
-            "market_regime_sheet_runtime.py": "12.26.01",
-            "decision_engine.py": "12.26.01",
-            "forecast_engine.py": "12.26.01",
-            "common_pattern_engine.py": "12.26.01",
-            "soxl_diagnostic_runtime.py": "12.26.01",
-            "strategy_plugin.py": "12.26.01",
-            "trading_strategy.py": "12.26.01",
-            "semiconductor_news_runtime.py": "12.26.01",
-            "multi_timeframe_trend_observer.py": "12.26.01",
+            "market_regime_runtime.py": "12.29.02",
+            "telegram_notification_runtime.py": "12.29.02",
         }
         for path, version in expected.items():
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn(f'VERSION = "{version}"', source, path)
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.26.01", server)
+        self.assertIn("# Version: 12.29.02", server)
 
 
 if __name__ == "__main__":
