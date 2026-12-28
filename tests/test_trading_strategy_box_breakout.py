@@ -155,7 +155,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BULLISH")
 
     def test_one_minute_box_is_observation_only_and_does_not_issue_direction(self):
-        rows = rising_1m(24)
+        rows = rising_1m(36)
         rows[-1]["high"] = rows[-1]["close"] + 0.2
         rows[-1]["low"] = rows[-1]["close"] - 0.2
         now_ts = rows[-1]["timestamp"] + 61
@@ -170,6 +170,8 @@ class USABOXBreakoutTests(unittest.TestCase):
             },
         )
         self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["diagnostics"]["bos_confirmation_direction"], "BULLISH")
+        self.assertTrue(result["diagnostics"]["ema_etf_bos_direction_agreement"])
         self.assertTrue(result["diagnostics"]["box_shadow_is_observation_only"])
         self.assertTrue(result["entry_allowed"])
 
@@ -221,7 +223,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["etf_reference_status"], "DATA_WAIT")
 
     def test_release_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.28.02")
+        self.assertEqual(VERSION, "12.29.02")
 
 
 if __name__ == "__main__":
