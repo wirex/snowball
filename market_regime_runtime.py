@@ -1662,10 +1662,10 @@ def _market_regime_status_message(
                 f"ETF = {etf_status}{etf_score_suffix}",
                 f"BOS = {bos_status}",
                 (
-                    f"매매 = {_compact_direction(target)} | SOXL {price:,.2f} | "
+                    f"매매 = {target} | SOXL {price:,.2f} | "
                     f"{now_kst:%H:%M} KST"
                     if price is not None
-                    else f"매매 = {_compact_direction(target)} | 가격 대기 | {now_kst:%H:%M} KST"
+                    else f"매매 = {target} | 가격 대기 | {now_kst:%H:%M} KST"
                 ),
                 f"사유 = {short_reason}",
             ]
