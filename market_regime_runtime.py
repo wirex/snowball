@@ -1657,7 +1657,7 @@ def _market_regime_status_message(
             else:
                 short_reason = "EMA·ETF·BOS 방향 일치"
             lines = [
-                f"{direction_light} [USA] [DIRECTION] 공식 방향: {_compact_direction(direction)}",
+                f"{('🟢' if direction == 'BULLISH' else '🔴' if direction == 'BEARISH' else '🟡')} [USA] [DIRECTION] 공식 방향: {_compact_direction(direction)}",
                 f"EMA = {ema_status}",
                 f"ETF = {etf_status}{etf_score_suffix}",
                 f"BOS = {bos_status}",
