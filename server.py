@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.29.06
-VERSION = "12.29.06"
+# Version: 12.29.07
+VERSION = "12.29.07"
+# 12.29.07: Wait for post-fill KIS balance snapshots before SWITCH/manual BUY; safely reconcile confirmed residual shares.
 # 12.29.06: Keep Telegram ETF Universe component rows compact through the score only; preserve full file diagnostics.
 # 12.29.05: Include detailed six-ETF universe inputs in the official USA DIRECTION Telegram message.
 # 12.29.04: Use KIS response-receipt time for USA EMA freshness and auto-resolve daytime-feed clock zones.
@@ -777,7 +778,7 @@ LIVE_CONFIG = {
     "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
     # 전환 매도 주문이 접수됐으나 체결조회가 늦게 반영될 경우,
     # 동일 주문번호를 최대 30초 추가 확인한다. 기존 주문은 재전송하지 않는다.
-    "ORDER_SWITCH_SELL_WAIT_SEC": 30.0,
+    "ORDER_SWITCH_SELL_WAIT_SEC": 90.0,
     "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
     "LAST_ORDER_RESULT": None,
     "CURRENT_POSITION": "NEUTRAL",
@@ -2879,31 +2880,35 @@ def _wait_switch_sell_fully_closed(
     mode,
     requested_qty,
     order_result=None,
-    timeout=30.0,
-    interval=1.0,
+    timeout=90.0,
+    interval=0.5,
+    pre_position_qty=None,
 ):
-    """기존 SELL 주문번호와 실제 잔고를 함께 확인해 전량 청산을 검증한다.
+    """Require a terminal KIS SELL result and post-fill fresh account snapshots.
 
-    주문이 PENDING이어도 새 SELL 주문을 재전송하지 않는다.
-    KIS 체결조회가 FILLED여도 잔고가 남아 있으면 신규 BUY로 진행하지 않는다.
+    A balance response returned from the 10-second rate-limit cache is not a
+    verification sample. A positive remainder is accepted only after two
+    independent post-fill account responses and cannot exceed the quantity
+    expected from the pre-sell position minus confirmed fills.
     """
     ticker = str(ticker or "").upper().strip()
     mode = str(mode or "").upper().strip()
     requested_qty = max(0.0, float(requested_qty or 0))
     order_result = dict(order_result or {})
     order_no = str(order_result.get("order_no") or "").strip()
-    deadline = time.time() + max(1.0, float(timeout or 1.0))
-    interval = max(0.4, float(interval or 1.0))
+    cancel_confirmed = bool(order_result.get("cancel_confirmed"))
+    deadline = time.monotonic() + max(1.0, float(timeout or 1.0))
+    interval = max(0.4, float(interval or 0.5))
     next_fill_query = 0.0
+    initial_status = str(order_result.get("status") or "UNKNOWN").upper()
     last_fill = {
-        "status": str(order_result.get("status") or "UNKNOWN").upper(),
-        "filled_qty": float(order_result.get("filled_qty", 0) or 0),
-        "avg_fill_price": float(order_result.get("avg_fill_price", 0) or 0),
-        "source": "",
+        "status": initial_status,
+        "filled_qty": max(0.0, float(order_result.get("filled_qty", 0) or 0)),
+        "avg_fill_price": max(0.0, float(order_result.get("avg_fill_price", 0) or 0)),
+        "source": str(order_result.get("verify_source") or ""),
     }
-    last_remaining = None
 
-    while True:
+    while time.monotonic() < deadline:
         now = time.time()
         if order_no and now >= next_fill_query:
             try:
@@ -2912,33 +2917,20 @@ def _wait_switch_sell_fully_closed(
                 ) or {}
                 fill_status = str(fill.get("status") or "UNKNOWN").upper()
                 if fill_status in ("FILLED", "PARTIAL", "NO_FILL", "UNKNOWN"):
-                    last_fill = {
-                        "status": fill_status,
-                        "filled_qty": float(fill.get("filled_qty", 0) or 0),
-                        "avg_fill_price": float(fill.get("avg_fill_price", 0) or 0),
-                        "source": str(fill.get("source") or ""),
-                    }
-                    _verified_order_fields = {
-                        "status": fill_status,
-                        "filled_qty": last_fill["filled_qty"],
-                        "avg_fill_price": last_fill["avg_fill_price"],
-                        "verify_source": last_fill["source"],
-                        "fully_filled": fill_status == "FILLED",
-                    }
-                    current_order = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
-                    if (
-                        isinstance(current_order, dict)
-                        and str(current_order.get("order_no") or "").strip() == order_no
-                    ):
-                        current_order.update(_verified_order_fields)
-                    # Keep the calling thread's snapshot current even if another
-                    # market has since replaced the shared LAST_ORDER_RESULT.
-                    local_order = getattr(ORDER_RESULT_LOCAL, "last_result", None)
-                    if (
-                        isinstance(local_order, dict)
-                        and str(local_order.get("order_no") or "").strip() == order_no
-                    ):
-                        local_order.update(_verified_order_fields)
+                    fill_qty = max(
+                        0.0, float(fill.get("filled_qty", 0) or 0)
+                    )
+                    # A later stale/unknown order lookup must not downgrade an
+                    # already-confirmed terminal fill or reduce cumulative qty.
+                    if fill_status == "FILLED" or last_fill["status"] != "FILLED":
+                        last_fill["status"] = fill_status
+                    last_fill["filled_qty"] = max(last_fill["filled_qty"], fill_qty)
+                    fill_price = max(
+                        0.0, float(fill.get("avg_fill_price", 0) or 0)
+                    )
+                    if fill_price > 0:
+                        last_fill["avg_fill_price"] = fill_price
+                    last_fill["source"] = str(fill.get("source") or last_fill["source"])
                 log_to_file(
                     f"🔎 [SWITCH SELL VERIFY] {ticker} ODNO={order_no} "
                     f"| KIS={last_fill['status']} "
@@ -2949,59 +2941,117 @@ def _wait_switch_sell_fully_closed(
                     f"⚠️ [SWITCH SELL VERIFY] {ticker} ODNO={order_no} "
                     f"체결조회 예외: {type(fill_error).__name__}: {fill_error}"
                 )
-            # KIS 조회 API를 과도하게 두드리지 않도록 동일 주문을 2.5초 간격으로 확인한다.
             next_fill_query = time.time() + 2.5
 
-        try:
-            _, _, holdings = account_balance(mode=mode, force=True)
-            holdings = holdings or {}
-            info = holdings.get(ticker) or {}
-            if not info:
-                info = next(
-                    (
-                        value for key, value in holdings.items()
-                        if str(key).upper().strip() == ticker
-                    ),
-                    {},
+        terminal_fill = (
+            last_fill["status"] == "FILLED"
+            or (
+                last_fill["status"] == "PARTIAL"
+                and cancel_confirmed
+            )
+        )
+        if terminal_fill:
+            confirmed_at = time.time()
+            last_sell_times = LIVE_CONFIG.get("_LAST_SELL_FILL_TS") or {}
+            if isinstance(last_sell_times, dict):
+                try:
+                    confirmed_at = max(
+                        confirmed_at,
+                        float(last_sell_times.get(mode, 0.0) or 0.0),
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    pass
+
+            expected_remaining = None
+            if pre_position_qty is not None:
+                expected_remaining = max(
+                    0.0,
+                    float(pre_position_qty or 0)
+                    - float(last_fill["filled_qty"] or 0),
                 )
-            remaining = max(0.0, float((info or {}).get("qty", 0) or 0))
-            if last_remaining is None or abs(remaining - last_remaining) > 1e-9:
+
+            remaining_timeout = max(
+                22.0, deadline - time.monotonic()
+            )
+            try:
+                balance_result = wait_until_sold(
+                    ticker,
+                    mode,
+                    timeout=remaining_timeout,
+                    interval=interval,
+                    after_ts=confirmed_at,
+                    expected_remaining_qty=expected_remaining,
+                ) or {}
+            except Exception as balance_error:
                 log_to_file(
-                    f"📊 [SWITCH SELL VERIFY] {ticker} 잔여수량={remaining:g}주 "
-                    f"| ODNO={order_no or '-'}"
+                    f"⚠️ [SWITCH SELL VERIFY] {ticker} 신규 잔고 확인 예외: "
+                    f"{type(balance_error).__name__}: {balance_error}"
                 )
-                last_remaining = remaining
-            if remaining <= 0:
+                balance_result = {}
+
+            balance_status = str(
+                balance_result.get("status") or "UNVERIFIED"
+            ).upper()
+            remaining = balance_result.get("remaining_qty")
+            if balance_status == "SOLD":
                 log_to_file(
                     f"✅ [SWITCH SELL VERIFY] {ticker} 전량 청산 확인 "
                     f"| KIS={last_fill['status']} filled={last_fill['filled_qty']:g} "
-                    f"| balance=0 | ODNO={order_no or '-'}"
+                    f"| balance=0 | post_fill_samples={balance_result.get('samples', 0)} "
+                    f"| ODNO={order_no or '-'}"
                 )
                 return {
                     "ok": True,
+                    "status": "SOLD",
                     "remaining_qty": 0.0,
                     "filled_qty": last_fill["filled_qty"],
                     "fill_status": last_fill["status"],
                     "order_no": order_no,
-                    "source": "BALANCE_ZERO",
+                    "source": "FRESH_POST_FILL_BALANCE",
+                    "samples": int(balance_result.get("samples", 0) or 0),
                 }
-        except Exception as balance_error:
-            log_to_file(
-                f"⚠️ [SWITCH SELL VERIFY] {ticker} 잔고 재확인 실패: "
-                f"{type(balance_error).__name__}: {balance_error}"
-            )
+            if balance_status == "PARTIAL":
+                log_to_file(
+                    f"🟡 [SWITCH SELL VERIFY] {ticker} 잔여수량 확정 "
+                    f"| remaining={float(remaining or 0):g} "
+                    f"| post_fill_samples={balance_result.get('samples', 0)} "
+                    f"| expected_max={expected_remaining if expected_remaining is not None else 'N/A'}"
+                )
+                return {
+                    "ok": False,
+                    "status": "PARTIAL",
+                    "partial_confirmed": True,
+                    "remaining_qty": remaining,
+                    "filled_qty": last_fill["filled_qty"],
+                    "fill_status": last_fill["status"],
+                    "order_no": order_no,
+                    "source": "FRESH_POST_FILL_BALANCE",
+                    "samples": int(balance_result.get("samples", 0) or 0),
+                }
+            return {
+                "ok": False,
+                "status": "UNVERIFIED",
+                "remaining_qty": remaining,
+                "filled_qty": last_fill["filled_qty"],
+                "fill_status": last_fill["status"],
+                "order_no": order_no,
+                "source": "POST_FILL_BALANCE_NOT_CONFIRMED",
+                "samples": int(balance_result.get("samples", 0) or 0),
+            }
 
-        if time.time() >= deadline:
+        if time.monotonic() >= deadline:
             break
-        time.sleep(interval)
+        time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
 
     return {
         "ok": False,
-        "remaining_qty": last_remaining,
+        "status": "UNVERIFIED",
+        "remaining_qty": None,
         "filled_qty": last_fill["filled_qty"],
         "fill_status": last_fill["status"],
         "order_no": order_no,
-        "source": last_fill.get("source") or "UNVERIFIED",
+        "source": last_fill.get("source") or "ORDER_NOT_TERMINAL",
+        "samples": 0,
     }
 
 
@@ -3064,103 +3114,201 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         if sell_qty <= 0:
             continue
 
-        # 중요: USA 수동 SWITCH에서 Last 가격을 명시적으로 전달하지 않는다.
-        # 기존 execute_order의 공통 정책(Bid1 우선, 유효 호가 없으면 Last fallback)을
-        # 그대로 사용해 Last가 Bid1보다 높아 SELL 지정가가 미체결로 남는 문제를 피한다.
-        # fetch_usa_bid_ask() 및 기존 Bid1/Ask1 조회 구현 자체는 변경하지 않는다.
-        res = execute_order(
-            ticker,
-            "SELL",
-            sell_qty,
-            is_manual=True,
-            mode=mode,
-        )
-        order_result = dict(get_current_order_result())
-        order_status = str(order_result.get("status") or "").upper()
-        order_no = str(order_result.get("order_no") or "").strip()
-        pending_manual_sell = (
-            not res
-            and order_status == "PENDING"
-            and str(order_result.get("side") or "SELL").upper() == "SELL"
-            and bool(order_no)
-        )
-
-        log_to_file(
-            f"💰 [{source}][{ticker}] 매도 {sell_qty:g}주 "
-            f"{'OK' if res else ('PENDING' if pending_manual_sell else 'FAIL')} "
-            f"| status={order_status or '-'} | ODNO={order_no or '-'}"
-        )
-
-        if not res and not pending_manual_sell:
-            error_text = str(
-                order_result.get("error")
-                or order_result.get("reason")
-                or order_status
-                or "ORDER_NOT_ACCEPTED"
+        # Use the larger of the broker snapshot and the trade-journal position
+        # as a conservative upper bound. This handles a broker balance that
+        # understated the position before the first SELL (e.g. 10 broker / 11 journal).
+        pre_position_qty = max(0.0, float(raw_qty))
+        try:
+            journal = _trade_journal_load()
+            journal_positions = (
+                journal.get("open_positions")
+                if isinstance(journal, dict) else {}
             )
-            _switch_wait_status(f"{ticker} 매도 주문 실패: {error_text}", ticker)
-            send_telegram_message(
-                f"❌ [{source}] {ticker} 매도 주문 실패\n"
-                f"• 주문상태: {order_status or 'NOT_SENT'}\n"
-                f"• 사유: {error_text}\n"
-                f"• 반대 종목 매수는 진행하지 않았습니다."
+            journal_position = (
+                journal_positions.get(f"{mode}:{ticker}")
+                if isinstance(journal_positions, dict) else {}
             )
-            return False
-
-        # 접수 응답 또는 부분체결 응답만으로 다음 BUY 단계로 넘어가지 않는다.
-        # 기존 주문번호의 체결정보와 실제 계좌 잔고 0을 최대 30초간 함께 검증한다.
-        wait_timeout = (
-            max(
-                5.0,
-                float(LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 30.0) or 30.0),
-            )
-            if pending_manual_sell
-            else 8.0
-        )
-        if pending_manual_sell:
+            if isinstance(journal_position, dict):
+                pre_position_qty = max(
+                    pre_position_qty,
+                    float(journal_position.get("open_qty", 0) or 0),
+                )
+        except Exception as journal_error:
             log_to_file(
-                f"⏳ [{source}] {ticker} SELL 기존 주문 체결 대기 "
-                f"| ODNO={order_no} | 최대 {wait_timeout:.0f}초"
-            )
-            send_telegram_message(
-                f"⏳ [{source}] {ticker} 매도 주문 접수됨\n"
-                f"• 주문번호: {order_no}\n"
-                f"• KIS 주문번호 체결조회와 실제 잔고 0을 최대 {wait_timeout:.0f}초 확인\n"
-                f"• 확인 전에는 {buy_ticker} 매수를 하지 않습니다."
+                f"⚠️ [{source}] {ticker} 저널 잔여수량 참고 실패: "
+                f"{type(journal_error).__name__}: {journal_error}"
             )
 
-        verify = _wait_switch_sell_fully_closed(
-            ticker=ticker,
-            mode=mode,
-            requested_qty=sell_qty,
-            order_result=order_result,
-            timeout=wait_timeout,
-            interval=1.0,
-        )
-        if not verify.get("ok"):
+        ticker_sold = False
+        qty_to_sell = sell_qty
+
+        # One initial liquidation plus up to two separately-confirmed residual
+        # sells. Never retry an order whose terminal state is uncertain.
+        for sell_round in range(3):
+            if qty_to_sell <= 0:
+                ticker_sold = True
+                break
+
+            if sell_round > 0:
+                log_to_file(
+                    f"🔄 [{source}] {ticker} 신규 잔고에서 잔여수량 확인 "
+                    f"| round={sell_round + 1}/3 | qty={qty_to_sell:g}"
+                )
+                send_telegram_message(
+                    f"🔄 [{source}] {ticker} 매도 후 잔여 {qty_to_sell:g}주 확인
+"
+                    "• 새 KIS 잔고 2회 확인 완료
+"
+                    "• 확인된 잔여 수량만 별도 매도합니다."
+                )
+
+            res = execute_order(
+                ticker,
+                "SELL",
+                qty_to_sell,
+                is_manual=True,
+                mode=mode,
+            )
+            order_result = dict(get_current_order_result())
+            order_status = str(order_result.get("status") or "").upper()
+            order_no = str(order_result.get("order_no") or "").strip()
+            pending_manual_sell = (
+                not res
+                and order_status == "PENDING"
+                and str(order_result.get("side") or "SELL").upper() == "SELL"
+                and bool(order_no)
+            )
+
+            log_to_file(
+                f"💰 [{source}][{ticker}] 매도 {qty_to_sell:g}주 "
+                f"{'OK' if res else ('PENDING' if pending_manual_sell else 'FAIL')} "
+                f"| status={order_status or '-'} | ODNO={order_no or '-'} "
+                f"| round={sell_round + 1}/3"
+            )
+
+            if not res and not pending_manual_sell:
+                error_text = str(
+                    order_result.get("error")
+                    or order_result.get("reason")
+                    or order_status
+                    or "ORDER_NOT_ACCEPTED"
+                )
+                _switch_wait_status(
+                    f"{ticker} 매도 주문 실패: {error_text}", ticker
+                )
+                send_telegram_message(
+                    f"❌ [{source}] {ticker} 매도 주문 실패
+"
+                    f"• 주문상태: {order_status or 'NOT_SENT'}
+"
+                    f"• 사유: {error_text}
+"
+                    "• 반대 종목 매수는 진행하지 않았습니다."
+                )
+                return False
+
+            wait_timeout = max(
+                60.0,
+                float(
+                    LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 90.0) or 90.0
+                ),
+            )
+            if pending_manual_sell:
+                log_to_file(
+                    f"⏳ [{source}] {ticker} SELL 기존 주문 체결 대기 "
+                    f"| ODNO={order_no} | 최대 {wait_timeout:.0f}초"
+                )
+                send_telegram_message(
+                    f"⏳ [{source}] {ticker} 매도 주문 접수됨
+"
+                    f"• 주문번호: {order_no}
+"
+                    f"• KIS 체결조회와 매도 이후 신규 잔고를 최대 {wait_timeout:.0f}초 확인
+"
+                    f"• 확인 전에는 {buy_ticker} 매수를 진행하지 않습니다."
+                )
+
+            verify = _wait_switch_sell_fully_closed(
+                ticker=ticker,
+                mode=mode,
+                requested_qty=qty_to_sell,
+                order_result=order_result,
+                timeout=wait_timeout,
+                interval=0.5,
+                pre_position_qty=pre_position_qty,
+            )
+
+            if verify.get("ok"):
+                ticker_sold = True
+                log_to_file(
+                    f"✅ [{source}] {ticker} 전량 매도 확인 "
+                    f"| ODNO={order_no or '-'} "
+                    f"| post_fill_samples={verify.get('samples', 0)}"
+                )
+                break
+
             remaining = verify.get("remaining_qty")
             remaining_text = (
-                f"{float(remaining):g}주" if remaining is not None else "조회 불가"
+                f"{float(remaining):g}주" if remaining is not None else "확인 불가"
             )
+            terminal_order = (
+                verify.get("fill_status") == "FILLED"
+                or (
+                    verify.get("fill_status") == "PARTIAL"
+                    and bool(order_result.get("cancel_confirmed"))
+                )
+            )
+
+            if (
+                verify.get("partial_confirmed")
+                and terminal_order
+                and remaining is not None
+                and float(remaining) > 0
+                and sell_round < 2
+            ):
+                qty_to_sell = float(remaining)
+                pre_position_qty = float(remaining)
+                continue
+
             _switch_wait_status(
-                f"{ticker} 매도 체결 미확인; remaining={remaining_text}",
+                f"{ticker} 매도 후 최신 잔고 미확인/잔여={remaining_text}",
                 ticker,
             )
-            send_telegram_message(
-                f"🛑 [{source}] {ticker} 매도 체결 확인 실패\n"
-                f"• 주문번호: {order_no or '-'}\n"
-                f"• KIS 체결조회: {verify.get('fill_status', 'UNKNOWN')}\n"
-                f"• 잔여 보유: {remaining_text}\n"
-                f"• 기존 주문은 중복 전송하지 않았습니다.\n"
-                f"• 전량 청산 확인 전 {buy_ticker} 매수는 보류합니다."
+            if verify.get("partial_confirmed"):
+                send_telegram_message(
+                    f"🛑 [{source}] {ticker} 잔여 매도 확인
+"
+                    f"• 기존 주문: {verify.get('fill_status', 'UNKNOWN')}
+"
+                    f"• 실제 잔여: {remaining_text}
+"
+                    "• 추가 정리 시도 한도 또는 주문 종료 확인 조건에 도달했습니다.
+"
+                    f"• {buy_ticker} 매수는 보류합니다."
+                )
+            else:
+                send_telegram_message(
+                    f"🛑 [{source}] {ticker} 매도 체결/잔고 확인 대기
+"
+                    f"• 주문번호: {order_no or '-'}
+"
+                    f"• KIS 체결조회: {verify.get('fill_status', 'UNKNOWN')}
+"
+                    f"• 잔여 보유: {remaining_text}
+"
+                    "• 신규 잔고 확인 전 기존 주문을 중복 전송하지 않습니다.
+"
+                    f"• {buy_ticker} 매수는 보류합니다."
+                )
+            return False
+
+        if not ticker_sold:
+            _switch_wait_status(
+                f"{ticker} 잔여 수량 정리 시도 종료", ticker
             )
             return False
 
         sold_any = True
-        log_to_file(
-            f"✅ [{source}] {ticker} 전량 매도 확인 "
-            f"| ODNO={order_no or '-'} | source={verify.get('source', '-')}"
-        )
 
     if sold_any:
         time.sleep(0.35)
