@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.29.03"
+VERSION = "12.29.04"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
 # Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
@@ -54,6 +54,11 @@ def _completed_3m_bars(rows, now_ts):
             continue
         ordered = [members[index] for index in (0, 1, 2)]
         continuity_fields = ("_source_exchange", "_source_session", "_cycle_key")
+        received_times = [
+            _number(row.get("_fetched_at"))
+            for row in ordered
+            if _number(row.get("_fetched_at")) is not None
+        ]
         if any(
             len({str(row.get(field) or "") for row in ordered}) > 1
             for field in continuity_fields
@@ -69,6 +74,7 @@ def _completed_3m_bars(rows, now_ts):
             "_source_exchange": str(ordered[0].get("_source_exchange") or ""),
             "_source_session": str(ordered[0].get("_source_session") or ""),
             "_cycle_key": str(ordered[0].get("_cycle_key") or ""),
+            "_fetched_at": max(received_times) if received_times else None,
         })
     return completed[-240:]
 
@@ -119,20 +125,42 @@ def _trend_snapshot(bars, now_ts):
         }
 
     latest = bars[-1]
-    age_sec = (
+    source_bar_age_sec = (
         max(0.0, now_ts - (latest["timestamp"] + 180.0))
         if now_ts > 0 else 0.0
     )
+    received_at = _number(latest.get("_fetched_at"))
+    if received_at is not None and now_ts > 0:
+        # The KIS response can contain a valid current price while its
+        # exchange-local candle clock is offset or mislabeled. Freshness is
+        # therefore measured from the successful response receipt, not that
+        # source clock. Source timestamps still define candle order/buckets.
+        age_sec = max(0.0, now_ts - received_at)
+        freshness_basis = "KIS_RESPONSE_RECEIVED_AT"
+    else:
+        # Compatibility for historical/test rows without a receipt timestamp.
+        age_sec = source_bar_age_sec
+        freshness_basis = "SOURCE_BAR_TIMESTAMP_LEGACY"
     if age_sec > TREND_MAX_BAR_AGE_SECONDS:
+        delay_label = (
+            "KIS 수신 데이터 지연"
+            if freshness_basis == "KIS_RESPONSE_RECEIVED_AT"
+            else "완료 3분봉 EMA 데이터 지연"
+        )
         return {
             "ready": False,
             "direction": "WAIT",
-            "reason": f"완료 3분봉 EMA 데이터 지연({age_sec:.0f}초)",
+            "reason": f"{delay_label}({age_sec:.0f}초)",
             "diagnostics": {
                 "completed_3m_bars": count,
                 "trend_direction": "WAIT",
                 "trend_timeframe": "3m",
                 "trend_bar_age_sec": age_sec,
+                "trend_data_received_age_sec": (
+                    age_sec if freshness_basis == "KIS_RESPONSE_RECEIVED_AT" else None
+                ),
+                "trend_source_timestamp_age_sec": source_bar_age_sec,
+                "trend_freshness_basis": freshness_basis,
                 "trend_ema_warmup_status": (
                     "MATURE" if count >= TREND_SLOW_EMA_PERIOD else "PARTIAL"
                 ),
@@ -153,6 +181,11 @@ def _trend_snapshot(bars, now_ts):
                 "trend_direction": "WAIT",
                 "trend_timeframe": "3m",
                 "trend_bar_age_sec": age_sec,
+                "trend_data_received_age_sec": (
+                    age_sec if freshness_basis == "KIS_RESPONSE_RECEIVED_AT" else None
+                ),
+                "trend_source_timestamp_age_sec": source_bar_age_sec,
+                "trend_freshness_basis": freshness_basis,
                 "trend_ema_warmup_status": (
                     "MATURE" if count >= TREND_SLOW_EMA_PERIOD else "PARTIAL"
                 ),
@@ -269,6 +302,11 @@ def _trend_snapshot(bars, now_ts):
         "trend_min_slow_ema_slope_pct": TREND_MIN_SLOW_EMA_SLOPE_PCT,
         "trend_latest_close": latest_close,
         "trend_bar_age_sec": age_sec,
+        "trend_data_received_age_sec": (
+            age_sec if freshness_basis == "KIS_RESPONSE_RECEIVED_AT" else None
+        ),
+        "trend_source_timestamp_age_sec": source_bar_age_sec,
+        "trend_freshness_basis": freshness_basis,
         "trend_ema_warmup_status": warmup_status,
         "trend_ema_warmup_bars": count,
         "trend_ema_is_supplementary_only": False,
@@ -447,6 +485,7 @@ def _completed_1m_bars(rows, now_ts):
             "_source_exchange": str(row.get("_source_exchange") or ""),
             "_source_session": str(row.get("_source_session") or ""),
             "_cycle_key": str(row.get("_cycle_key") or ""),
+            "_fetched_at": _number(row.get("_fetched_at")),
         }
     return [by_timestamp[key] for key in sorted(by_timestamp)][-240:]
 

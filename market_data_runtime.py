@@ -1,7 +1,7 @@
 """KIS market-data adapters and USA completed-candle collection runtime."""
 from __future__ import annotations
 
-VERSION = "12.29.03"
+VERSION = "12.29.04"
 
 from server_runtime_binding import bind_server_function
 import threading
@@ -1421,7 +1421,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             session=session,
                             source_timezone=(
                                 "AUTO"
-                                if session == "AFTER" and exchange in {"BAQ", "BAY", "BAA"}
+                                if session in {"DAY", "AFTER"} and exchange in {"BAQ", "BAY", "BAA"}
                                 else "America/New_York"
                             ),
                         )
