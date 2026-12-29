@@ -1,6 +1,8 @@
 """KIS market-data adapters and USA completed-candle collection runtime."""
 from __future__ import annotations
 
+VERSION = "12.29.03"
+
 from server_runtime_binding import bind_server_function
 import threading
 import time
@@ -1240,10 +1242,10 @@ def _usa_kis_exchange_routes_for_symbol(symbol, session, now_ts=None):
                 standard_routes = tuple(profile.get("STANDARD") or ())
                 return tuple(dict.fromkeys(standard_routes + day_routes))
             return day_routes
-        if normalized == "AFTER" and ticker in {"SOXL", "SOXS"}:
-            # KIS's standard AMEX route can stop advancing before the end of
-            # the extended session. Query the daytime route as a second
-            # independent feed; SQLite merges/de-duplicates timestamps.
+        if normalized == "AFTER":
+            # Standard-session routes may stop advancing before the end of
+            # the extended session. Query each ETF's KIS daytime route too;
+            # SQLite merges completed candles and de-duplicates timestamps.
             standard_routes = tuple(profile.get("STANDARD") or ())
             return tuple(dict.fromkeys(standard_routes + day_routes))
         return tuple(profile.get("STANDARD") or ())
@@ -3233,6 +3235,67 @@ def _refresh_usa_symbol_market_db(now_ts=None):
             file_logger(soxl_diag)
 
     database_rows = _symbol_market_db_get_snapshots(symbols, now_ts=current_ts)
+
+    # Keep route-level evidence beside the ETF-universe freshness decision.
+    # This makes an old snapshot distinguishable from a successful KIS poll
+    # that returned no parsable completed candles.
+    keepalive = globals().get("log_event_keepalive")
+    if callable(keepalive):
+        for ticker in symbols:
+            snapshot = database_rows.get(ticker)
+            snapshot = snapshot if isinstance(snapshot, dict) else {}
+            symbol_db = snapshot.get("symbol_db")
+            symbol_db = symbol_db if isinstance(symbol_db, dict) else {}
+            route_diagnostics = snapshot.get("exchange_diagnostics")
+            route_diagnostics = route_diagnostics if isinstance(route_diagnostics, list) else []
+            route_parts = []
+            for route in route_diagnostics:
+                if not isinstance(route, dict):
+                    continue
+                exchange = str(route.get("exchange") or "?")
+                for interval, field in ((1, "one_minute_fetch"), (5, "five_minute_fetch")):
+                    fetch = route.get(field)
+                    if not isinstance(fetch, dict) or not fetch:
+                        continue
+                    success = bool(fetch.get("success"))
+                    route_parts.append(
+                        f"{exchange}/{interval}m={'OK' if success else 'FAIL'}"
+                        f"(raw={int(fetch.get('raw_rows') or 0)},"
+                        f"parsed={int(fetch.get('parsed_rows') or 0)},"
+                        f"code={str(fetch.get('message_code') or '-')})"
+                    )
+            latest_bar = _symbol_market_db_number(snapshot.get("timestamp"), None)
+            bar_age = (
+                max(0.0, current_ts - (latest_bar + 60.0))
+                if latest_bar is not None else None
+            )
+            response_age = _symbol_market_db_number(snapshot.get("age_sec"), None)
+            error_text = str(
+                symbol_db.get("last_error")
+                or "; ".join(str(item) for item in (snapshot.get("exchange_errors") or []) if item)
+                or ""
+            ).replace("\n", " ")[:180]
+            route_text = ",".join(route_parts) if route_parts else "NO_ROUTE_DIAGNOSTICS"
+            detail = (
+                f"📡 [USA ETF KIS ROUTE] {ticker} | session={snapshot.get('session') or '-'}"
+                f" | routes={route_text}"
+                f" | latest_1m_age={bar_age:.0f}s"
+                if bar_age is not None else
+                f"📡 [USA ETF KIS ROUTE] {ticker} | session={snapshot.get('session') or '-'}"
+                f" | routes={route_text} | latest_1m_age=N/A"
+            )
+            detail += (
+                f" | response_age={response_age:.0f}s"
+                if response_age is not None else " | response_age=N/A"
+            )
+            if error_text:
+                detail += f" | error={error_text}"
+            keepalive(
+                f"USA_ETF_KIS_ROUTE_{ticker}",
+                detail,
+                interval_sec=60,
+            )
+
     database_rows["source"] = "KIS OpenAPI per-symbol database"
     database_rows["errors"] = {
         str(key).upper(): str(value)[:500]

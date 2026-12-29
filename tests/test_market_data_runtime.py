@@ -1045,12 +1045,27 @@ class MarketDataRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(len(calls), 4)
 
+    def test_market_data_runtime_release_version(self):
+        source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+        self.assertIn('VERSION = "12.29.03"', source)
+
     def test_kis_etf_exchange_routes_are_session_specific(self):
         routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
         self.assertEqual(routes("QQQ", "DAY"), ("BAQ",))
         self.assertEqual(routes("SOXX", "DAY"), ("BAQ",))
         self.assertEqual(routes("QQQ", "PREMARKET"), ("NAS",))
-        self.assertEqual(routes("SOXX", "AFTER"), ("NAS",))
+        expected_after_routes = {
+            "QQQ": ("NAS", "BAQ"),
+            "SOXX": ("NAS", "BAQ"),
+            "IEF": ("NAS", "BAQ"),
+            "VIXY": ("AMS", "NAS", "BAA"),
+            "USO": ("AMS", "BAA"),
+            "UUP": ("AMS", "BAA"),
+            "SOXL": ("AMS", "BAA"),
+            "SOXS": ("AMS", "BAA"),
+        }
+        for ticker, expected in expected_after_routes.items():
+            self.assertEqual(routes(ticker, "AFTER"), expected, ticker)
         self.assertEqual(routes("IEF", "DAY"), ("BAQ",))
         self.assertEqual(routes("IEF", "PREMARKET"), ("NAS",))
         self.assertEqual(routes("VIXY", "DAY"), ("BAA",))
