@@ -116,8 +116,6 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
 
     def test_official_direction_includes_detailed_etf_universe(self):
         result, _message = self._message("BEARISH", "BEARISH", "BULLISH")
-        # Production assigns COMMON_PATTERN_ENGINE_V1 as the source for this official message.
-        result["direction_source"] = "COMMON_PATTERN_ENGINE_V1"
         result["usa_etf_reference_details"] = {
             "status": "READY",
             "direction": "BULLISH",
