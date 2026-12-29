@@ -107,10 +107,9 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn("_wait_for_fresh_account_balance(", block)
         self.assertIn("MANUAL_BUY_BALANCE_WAIT_SEC", block)
         self.assertIn("잔고 조회 제한에 걸린 이전 캐시로는 매수하지 않습니다.", block)
-        self.assertNotIn(
-            "if pre_ts <= 0 or time.time() - pre_ts > 15.0:",
-            block,
-        )
+        wait_position = block.index("_wait_for_fresh_account_balance(")
+        cache_guard_position = block.index("if pre_ts <= 0 or time.time() - pre_ts > 15.0:")
+        self.assertLess(wait_position, cache_guard_position)
 
     def test_sell_fill_marks_balance_snapshot_as_invalid_until_refreshed(self):
         self.assertIn('LIVE_CONFIG.setdefault("_LAST_SELL_FILL_TS", {})', SOURCE)
