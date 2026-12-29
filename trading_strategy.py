@@ -1,12 +1,12 @@
-"""USA EMA12/EMA26 direction with same-direction ETF-universe confirmation."""
+"""USA EMA12/EMA26 direction with BOS confirmation; ETF Universe is reference-only."""
 from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.29.07"
+VERSION = "12.29.08"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
-# Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
+# Completed SOXL 3m EMA12/EMA26 direction is confirmed by same-way BOS; ETF Universe is diagnostic only.
 TREND_TIMEFRAME_MINUTES = 3
 TREND_FAST_EMA_PERIOD = 12
 TREND_SLOW_EMA_PERIOD = 26
@@ -598,7 +598,7 @@ def _box_breakout_snapshot(
 
 
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Require completed 3m EMA, aligned ETF-universe direction, and a same-way BOS."""
+    """Require completed 3m EMA and a same-way BOS; ETF Universe is diagnostic only."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
     state = dict(context.get("state") or {})
@@ -625,8 +625,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if ema_direction not in {"BULLISH", "BEARISH", "WAIT"}:
         ema_direction = "WAIT"
 
-    # SOXX rapid movement is a separate risk observation only. It never
-    # creates an official direction or bypasses EMA/ETF confirmation.
+    # SOXX rapid movement is risk-only. ETF Universe is read for diagnostics but
+    # does not gate or override the EMA + BOS official direction.
     etf_reference = _etf_reference_snapshot(
         context.get("usa_etf_confirmation")
     )
@@ -635,7 +635,9 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     bos_direction = str(bos_reference.get("direction") or "WAIT").upper().strip()
     ema_ready = bool(ema_snapshot.get("ready"))
     direction = "WAIT"
-    direction_agreement = False
+    direction_agreement = bool(
+        ema_direction in {"BULLISH", "BEARISH"} and etf_direction == ema_direction
+    )
     rapid_raw = context.get("usa_soxx_rapid_risk_alert")
     rapid_raw = rapid_raw if isinstance(rapid_raw, dict) else {}
     rapid_direction = str(rapid_raw.get("direction") or "WAIT").upper().strip()
@@ -665,32 +667,20 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         reason = f"EMA 방향 데이터 대기 | {ema_reason}"
     elif ema_direction not in {"BULLISH", "BEARISH"}:
         status = "WAIT"
-        reason = f"EMA 방향 미확정 | EMA={ema_direction} | ETF 확인={etf_direction}"
-    elif str(etf_reference.get("status") or "DATA_WAIT").upper() != "READY":
-        status = "DATA_WAIT"
-        reason = (
-            f"EMA 후보={ema_direction} | ETF 유니버스 확인 데이터 대기 "
-            f"({etf_reference.get('status')}) | {etf_reference.get('reason')}"
-        )
-    elif etf_direction != ema_direction:
-        status = "WAIT"
-        reason = (
-            f"방향 일치 대기 | EMA 후보={ema_direction} | ETF 확인={etf_direction} "
-            f"| {etf_reference.get('reason')}"
-        )
+        reason = f"EMA 방향 미확정 | EMA={ema_direction}"
     elif bos_direction != ema_direction:
         status = "WAIT"
         reason = (
-            f"BOS 구조 이탈 대기 | EMA={ema_direction} | ETF={etf_direction} "
+            f"BOS 구조 이탈 대기 | EMA={ema_direction} "
             f"| BOS={bos_direction} | {bos_reference.get('reason')}"
         )
     else:
         direction = ema_direction
         status = "READY"
-        direction_agreement = True
         reason = (
-            f"최종 방향 확정={direction} | EMA + ETF 유니버스 + BOS 3개 조건 일치 "
-            f"| {ema_reason} | {etf_reference.get('reason')} | {bos_reference.get('reason')}"
+            f"최종 방향 확정={direction} | EMA + BOS 2개 조건 일치 "
+            f"| {ema_reason} | {bos_reference.get('reason')} "
+            f"| ETF 참고(판정 미반영)={etf_direction} ({etf_reference.get('reason')})"
         )
 
     # Preserve the last accepted direction across ordinary EMA and SOXX rapid
@@ -774,7 +764,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "ema_can_override_official_direction": True,
         "ema_confirmation_status": status,
         "ema_confirmation_bypassed": False,
-        "official_direction_confirmation": "EMA_AND_ETF_AND_BOS_SAME_DIRECTION",
+        "official_direction_confirmation": "EMA_AND_BOS_SAME_DIRECTION",
         "bos_confirmation_enabled": True,
         "bos_confirmation_direction": bos_direction,
         "bos_confirmation_state": bos_reference.get("state"),
@@ -783,9 +773,13 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "bos_confirmation_reason": bos_reference.get("reason"),
         "bos_lookback_bars": BOS_LOOKBACK_BARS,
         "bos_max_age_bars": BOS_MAX_AGE_BARS,
-        "ema_etf_bos_direction_agreement": bool(
+        "ema_bos_direction_agreement": bool(
             direction in {"BULLISH", "BEARISH"}
-            and ema_direction == etf_direction == bos_direction == direction
+            and ema_direction == bos_direction == direction
+        ),
+        "ema_etf_bos_reference_alignment": bool(
+            ema_direction == etf_direction == bos_direction
+            and ema_direction in {"BULLISH", "BEARISH"}
         ),
         "ema_candidate_direction": str(
             ema_diagnostics.get("trend_candidate_direction") or ema_direction
@@ -799,8 +793,10 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         ),
         "etf_confirmation_direction": etf_direction,
         "ema_etf_direction_agreement": direction_agreement,
-        "etf_confirmation_bypassed": False,
-        "etf_reference_only": False,
+        "etf_confirmation_bypassed": True,
+        "etf_reference_only": True,
+        "etf_reference_used_for_direction": False,
+        "etf_direction_agreement_is_diagnostic_only": True,
         "etf_reference_status": etf_reference["status"],
         "etf_reference_direction": etf_reference["direction"],
         "etf_reference_score_direction": etf_reference["score_direction"],
@@ -810,10 +806,10 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "etf_reference_score_delta": etf_reference["delta"],
         "etf_reference_reason": etf_reference["reason"],
         "etf_is_primary_engine": False,
-        "etf_can_block_official_direction": True,
+        "etf_can_block_official_direction": False,
         "etf_can_override_official_direction": False,
-        "etf_confirmation_filter_enabled": True,
-        "etf_role": "DIRECTION_CONFIRMATION",
+        "etf_confirmation_filter_enabled": False,
+        "etf_role": "REFERENCE_ONLY",
         "last_confirmed_direction": previous_direction,
         "trend_signal_event": event,
         "box_primary": primary_box,
