@@ -436,6 +436,143 @@ def account_balance(mode=None, force=False):
         return _account_balance_impl(mode=mode, force=force)
 
 
+def _wait_for_fresh_account_balance(
+    mode,
+    *,
+    after_ts=None,
+    timeout_sec=90.0,
+    max_age_sec=15.0,
+    poll_interval_sec=0.5,
+):
+    """Wait for a successful KIS balance response requested after the last SELL.
+
+    force=True does not bypass the shared per-market 10-second ledger throttle.
+    Keep waiting until both the request and its returned snapshot are newer than
+    the last confirmed SELL fill; never treat a throttled cached response as fresh.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return {"ok": False, "reason": "INVALID_MARKET", "timestamp": 0.0}
+
+    try:
+        required_after = max(0.0, float(after_ts or 0.0))
+    except (TypeError, ValueError, OverflowError):
+        required_after = 0.0
+    last_sell_times = LIVE_CONFIG.get("_LAST_SELL_FILL_TS") or {}
+    if isinstance(last_sell_times, dict):
+        try:
+            required_after = max(
+                required_after,
+                float(last_sell_times.get(mode, 0.0) or 0.0),
+            )
+        except (TypeError, ValueError, OverflowError):
+            pass
+
+    try:
+        timeout_sec = max(0.1, float(timeout_sec or 90.0))
+    except (TypeError, ValueError, OverflowError):
+        timeout_sec = 90.0
+    try:
+        poll_interval_sec = max(0.1, float(poll_interval_sec or 0.5))
+    except (TypeError, ValueError, OverflowError):
+        poll_interval_sec = 0.5
+    try:
+        max_age_sec = max(1.0, float(max_age_sec or 15.0))
+    except (TypeError, ValueError, OverflowError):
+        max_age_sec = 15.0
+
+    deadline = time.monotonic() + timeout_sec
+    next_wait_log = time.monotonic() + 10.0
+    last_error = ""
+
+    while True:
+        try:
+            account_balance(mode=mode, force=True)
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            log_to_file(
+                f"⚠️ [{mode}] 매수 전 신규 잔고조회 예외: {last_error}"
+            )
+
+        cache = (BALANCE_CACHE or {}).get(mode) or {}
+        try:
+            cache_ts = float(cache.get("timestamp", 0.0) or 0.0)
+            request_ts = float(
+                (BALANCE_LAST_REQUEST_TS or {}).get(mode, 0.0) or 0.0
+            )
+        except (TypeError, ValueError, OverflowError):
+            cache_ts = 0.0
+            request_ts = 0.0
+        now = time.time()
+        age_sec = now - cache_ts if cache_ts > 0 else float("inf")
+
+        is_fresh = (
+            cache_ts > required_after
+            and request_ts > required_after
+            and cache_ts + 1e-6 >= request_ts
+            and -5.0 <= age_sec <= max_age_sec
+        )
+        if is_fresh:
+            return {
+                "ok": True,
+                "timestamp": cache_ts,
+                "request_ts": request_ts,
+                "age_sec": max(0.0, age_sec),
+                "holdings": cache.get("holdings") or {},
+                "cash": float(cache.get("cash", 0.0) or 0.0),
+            }
+
+        remaining_sec = deadline - time.monotonic()
+        if remaining_sec <= 0:
+            break
+
+        try:
+            min_interval = max(
+                0.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 0.0)
+            )
+        except (TypeError, ValueError, OverflowError):
+            min_interval = 10.0
+        backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+        try:
+            empty_backoff = float(backoffs.get(mode, 0.0) or 0.0)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            empty_backoff = 0.0
+        try:
+            global_backoff = float(
+                LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0.0) or 0.0
+            )
+        except (TypeError, ValueError, OverflowError):
+            global_backoff = 0.0
+
+        next_allowed = max(
+            request_ts + min_interval if request_ts > 0 else 0.0,
+            empty_backoff,
+            global_backoff,
+        )
+        wait_for_slot = max(0.0, next_allowed - time.time())
+        sleep_for = max(poll_interval_sec, wait_for_slot)
+        time.sleep(min(sleep_for, remaining_sec))
+
+        if time.monotonic() >= next_wait_log:
+            log_to_file(
+                f"⏳ [{mode}] 매수 전 최신 잔고 대기 "
+                f"| snapshot_age={age_sec:.1f}s "
+                f"| required_after={required_after:.3f} "
+                f"| request_ts={request_ts:.3f} "
+                f"| timeout={timeout_sec:.0f}s"
+            )
+            next_wait_log = time.monotonic() + 10.0
+
+    return {
+        "ok": False,
+        "reason": last_error or "FRESH_POST_SELL_BALANCE_TIMEOUT",
+        "timestamp": cache_ts,
+        "request_ts": request_ts,
+        "age_sec": age_sec,
+        "holdings": (BALANCE_CACHE.get(mode) or {}).get("holdings") or {},
+    }
+
+
 def _get_position_snapshot(mode, ticker):
     """주문 전 캐시된 KIS 잔고에서 보유수량/평단/예수금을 읽는다."""
     mode = str(mode or "").upper().strip()
@@ -735,6 +872,7 @@ def install_account_runtime(namespace):
         "_account_usa_empty_snapshot_is_suspicious",
         "_account_balance_impl",
         "account_balance",
+        "_wait_for_fresh_account_balance",
         "reset_account_balance_cache",
         "_get_position_snapshot",
         "_decision_engine_market_holdings",
