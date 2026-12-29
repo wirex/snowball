@@ -635,7 +635,9 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     bos_direction = str(bos_reference.get("direction") or "WAIT").upper().strip()
     ema_ready = bool(ema_snapshot.get("ready"))
     direction = "WAIT"
-    direction_agreement = False
+    direction_agreement = bool(
+        ema_direction in {"BULLISH", "BEARISH"} and etf_direction == ema_direction
+    )
     rapid_raw = context.get("usa_soxx_rapid_risk_alert")
     rapid_raw = rapid_raw if isinstance(rapid_raw, dict) else {}
     rapid_direction = str(rapid_raw.get("direction") or "WAIT").upper().strip()
@@ -675,7 +677,6 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     else:
         direction = ema_direction
         status = "READY"
-        direction_agreement = bool(etf_direction == ema_direction)
         reason = (
             f"최종 방향 확정={direction} | EMA + BOS 2개 조건 일치 "
             f"| {ema_reason} | {bos_reference.get('reason')} "
