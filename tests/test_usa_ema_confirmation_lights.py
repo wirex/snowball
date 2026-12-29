@@ -36,6 +36,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
             ),
         }
         installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
         self.builder = installed["_market_regime_status_message"]
         self.now = datetime(
             2026, 12, 24, 21, 0,
@@ -112,6 +113,70 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertEqual(result["direction"], "WAIT")
         self.assertEqual(result["final_trade_signal"], "WAIT")
         self.assertEqual(result["status"], "WAIT")
+
+    def test_official_direction_includes_detailed_etf_universe(self):
+        result, _message = self._message("BEARISH", "BEARISH", "BULLISH")
+        result["usa_etf_reference_details"] = {
+            "status": "READY",
+            "direction": "BULLISH",
+            "factor_rows": {
+                "SOXX": {
+                    "last_value": 143.22, "previous_regular_close": 142.76,
+                    "age_sec": 61.0, "freshness_ok": True,
+                },
+                "VIXY": {
+                    "last_value": 16.91, "previous_regular_close": 16.92,
+                    "age_sec": 1261.0, "freshness_ok": False,
+                    "reason": "오래된 분봉(1261s, 허용 600s)",
+                },
+                "QQQ": {
+                    "last_value": 679.90, "previous_regular_close": 678.68,
+                    "age_sec": 61.0, "freshness_ok": True,
+                },
+                "USO": {
+                    "last_value": 136.08, "previous_regular_close": 135.51,
+                    "age_sec": 61.0, "freshness_ok": True,
+                },
+                "IEF": {
+                    "last_value": 90.64, "previous_regular_close": 90.71,
+                    "age_sec": 1621.0, "freshness_ok": False,
+                    "reason": "오래된 분봉(4561s, 허용 900s)",
+                },
+                "UUP": {
+                    "last_value": 29.78, "previous_regular_close": 29.80,
+                    "age_sec": 1141.0, "freshness_ok": False,
+                    "reason": "오래된 분봉(27361s, 허용 900s)",
+                },
+            },
+            "component_scores": {
+                "SOXX": 4.7, "VIXY": None, "QQQ": 9.3,
+                "USO": 33.5, "IEF": None, "UUP": None,
+            },
+            "factor_weights": {
+                "SOXX": 62.0, "VIXY": 0.0, "QQQ": 31.0,
+                "USO": 7.0, "IEF": 0.0, "UUP": 0.0,
+            },
+        }
+        message = format_direction_labels(
+            self.builder("USA", result, self.now, include_quality_diagnostics=False)
+        )
+        self.assertIn("📊 [ETF UNIVERSE 상세]", message)
+        self.assertIn(
+            "SOXX 급변 예외가 없으면 EMA 방향과 ETF 유니버스 방향이 일치할 때만 "
+            "최종 방향을 확정합니다. 불일치·데이터 대기는 🟡WAIT입니다.",
+            message,
+        )
+        self.assertIn("반도체(SOXX)=USD 143.22", message)
+        self.assertIn("점수=+4.7점", message)
+        self.assertIn("가중치=62%", message)
+        self.assertIn("신선도=FRESH | 경과=61s", message)
+        self.assertIn("변동성(VIXY)=USD 16.91", message)
+        self.assertIn("신선도=STALE | 경과=1261s", message)
+        self.assertIn("반영=제외 | 사유=오래된 분봉(1261s, 허용 600s)", message)
+        self.assertIn("나스닥(QQQ)=USD 679.90", message)
+        self.assertIn("원유(USO)=USD 136.08", message)
+        self.assertIn("미국채(IEF)=USD 90.64", message)
+        self.assertIn("달러(UUP)=USD 29.78", message)
 
     def test_yellow_when_previous_direction_is_missing_or_etf_is_not_directional(self):
         for previous, ema, etf in (
