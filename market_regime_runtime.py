@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.29.04"
+VERSION = "12.29.05"
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
@@ -1670,6 +1670,18 @@ def _market_regime_status_message(
                 ),
                 f"사유 = {short_reason}",
             ]
+            # Add the detailed ETF-universe inventory to the official USA DIRECTION payload.
+            # The DIRECTION header already contains the target mapping, so omit the
+            # diagnostic helper's duplicate header and final mapping footer.
+            etf_universe_message = _market_regime_etf_universe_log_message(
+                "USA", result, now_kst=now_kst,
+            )
+            etf_universe_lines = etf_universe_message.splitlines()
+            etf_universe_detail = etf_universe_lines[1:-1]
+            if etf_universe_detail:
+                lines.extend(["", "📊 [ETF UNIVERSE 상세]"])
+                lines.extend(etf_universe_detail)
+
             if rapid_risk_alert_active:
                 lines.append(
                     f"⚠️ SOXX 급변 위험 = {rapid.get('direction') or 'WAIT'}"
