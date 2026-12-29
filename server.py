@@ -779,6 +779,7 @@ LIVE_CONFIG = {
     # 전환 매도 주문이 접수됐으나 체결조회가 늦게 반영될 경우,
     # 동일 주문번호를 최대 30초 추가 확인한다. 기존 주문은 재전송하지 않는다.
     "ORDER_SWITCH_SELL_WAIT_SEC": 90.0,
+    "MANUAL_BUY_BALANCE_WAIT_SEC": 90.0,
     "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
     "LAST_ORDER_RESULT": None,
     "CURRENT_POSITION": "NEUTRAL",
