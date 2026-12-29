@@ -9,6 +9,7 @@ from trading_strategy import (
     TREND_SLOW_EMA_PERIOD,
     TREND_TIMEFRAME_MINUTES,
     TREND_CONFIRMATION_BARS,
+    TREND_MAX_BAR_AGE_SECONDS,
     VERSION,
     _completed_3m_bars,
     _trend_snapshot,
