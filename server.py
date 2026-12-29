@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.29.03
-VERSION = "12.29.03"
+# Version: 12.29.04
+VERSION = "12.29.04"
+# 12.29.04: Use KIS response-receipt time for USA EMA freshness and auto-resolve daytime-feed clock zones.
 # 12.29.03: Query standard and KIS daytime routes for every USA ETF during AFTER and record per-route fetch diagnostics.
 # 12.29.02: Restore USA official-direction delivery by including the strategy ID in the shared status heading.
 # 12.28.01: Require same-direction completed 3m BOS in addition to EMA and ETF-universe confirmation.
