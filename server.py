@@ -2923,8 +2923,12 @@ def _wait_switch_sell_fully_closed(
                     )
                     # A later stale/unknown order lookup must not downgrade an
                     # already-confirmed terminal fill or reduce cumulative qty.
-                    if fill_status == "FILLED" or last_fill["status"] != "FILLED":
-                        last_fill["status"] = fill_status
+                    if (
+                        fill_status != "UNKNOWN"
+                        or last_fill["status"] in ("UNKNOWN", "PENDING")
+                    ):
+                        if last_fill["status"] != "FILLED" or fill_status == "FILLED":
+                            last_fill["status"] = fill_status
                     last_fill["filled_qty"] = max(last_fill["filled_qty"], fill_qty)
                     fill_price = max(
                         0.0, float(fill.get("avg_fill_price", 0) or 0)
