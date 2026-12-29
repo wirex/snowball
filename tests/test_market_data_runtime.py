@@ -798,6 +798,44 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(rows[0]["_raw_kst_date"], "20261202")
         self.assertEqual(rows[0]["_raw_kst_time"], "124000")
 
+    def test_daytime_exchange_clock_auto_resolves_one_hour_offset_without_kst_fields(self):
+        self.namespace.update({
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+        })
+        parse = self.installed["_kis_market_regime_parse_bars"]
+        now_kst = datetime(
+            2026, 12, 2, 12, 45, 1, tzinfo=ZoneInfo("Asia/Seoul")
+        )
+        payload = {
+            "rt_cd": "0",
+            "output2": [{
+                # The daytime route clock is Chicago-local (one hour behind NY).
+                # No KST clock is supplied, so AUTO must infer from receipt time.
+                "xymd": "20261201",
+                "xhms": "214400",
+                "open": "142.50",
+                "high": "142.70",
+                "low": "142.40",
+                "last": "142.65",
+                "evol": "200",
+            }],
+        }
+        rows = parse(
+            payload,
+            now_ts=now_kst.timestamp(),
+            session="DAY",
+            source_timezone="AUTO",
+        )
+        expected = datetime(
+            2026, 12, 1, 21, 44, tzinfo=ZoneInfo("America/Chicago")
+        ).timestamp()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["timestamp"], expected)
+        self.assertEqual(rows[0]["_source_timezone"], "America/Chicago")
+        self.assertEqual(rows[0]["close"], 142.65)
+
     def test_usa_kis_pinc_uses_current_day_only_for_live_sessions(self):
         pinc = self.installed["_usa_kis_pinc_for_session"]
         for session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
@@ -1047,7 +1085,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
     def test_market_data_runtime_release_version(self):
         source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.29.03"', source)
+        self.assertIn('VERSION = "12.29.04"', source)
 
     def test_kis_etf_exchange_routes_are_session_specific(self):
         routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
