@@ -22,6 +22,7 @@ def observe_sell_balance_snapshot(
     filled_at: float,
     remaining_qty: float,
     min_interval: float,
+    expected_remaining_qty: float | None = None,
 ) -> tuple[str, dict]:
     """Accept only successful balance snapshots requested after the sell fill.
 
@@ -36,9 +37,22 @@ def observe_sell_balance_snapshot(
     qty = max(0.0, _finite_number(remaining_qty))
     interval = max(0.0, _finite_number(min_interval))
     last_request = _finite_number(current.get("last_request_ts"))
+    expected = (
+        None if expected_remaining_qty is None
+        else max(0.0, _finite_number(expected_remaining_qty))
+    )
 
     # Ignore old requests, rate-limited cache returns, and failed refreshes.
     if request <= fill or request <= last_request or cached < request:
+        return "PENDING", current
+
+    # A fresh ledger response can still lag the just-confirmed broker fill.
+    # Do not treat a quantity above the expected post-fill remainder as real
+    # residual inventory, and never submit a second SELL from that stale value.
+    if expected is not None and qty > expected + 1e-8:
+        current["lagging_remaining_qty"] = qty
+        current["expected_remaining_qty"] = expected
+        current["last_lagging_request_ts"] = request
         return "PENDING", current
 
     current["last_request_ts"] = request
