@@ -346,7 +346,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"ema_can_block_official_direction": True', trading_strategy_source)
         self.assertIn('"etf_can_block_official_direction": False', trading_strategy_source)
         self.assertIn('"ema_confirmation_bypassed": False', trading_strategy_source)
-        self.assertIn('"etf_confirmation_bypassed": False', trading_strategy_source)
+        self.assertIn('"etf_confirmation_bypassed": True', trading_strategy_source)
         self.assertIn("TREND_FAST_EMA_PERIOD = 12", trading_strategy_source)
         self.assertIn("TREND_SLOW_EMA_PERIOD = 26", trading_strategy_source)
         self.assertNotIn("PIVOT_BREAKOUT_V2", trading_strategy_source)
