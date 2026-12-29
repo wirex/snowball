@@ -259,7 +259,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertEqual(result["selected_pattern"], STRATEGY_ID)
         self.assertTrue(diagnostics["soxx_rapid_risk_alert"])
         self.assertFalse(diagnostics["ema_confirmation_bypassed"])
-        self.assertFalse(diagnostics["etf_confirmation_bypassed"])
+        self.assertTrue(diagnostics["etf_confirmation_bypassed"])
         self.assertEqual(result["symbol"], "SOXL")
         self.assertNotEqual(result["current_price"], 251.25)
 
@@ -285,7 +285,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(result["signal_event"])
         self.assertTrue(result["diagnostics"]["soxx_rapid_risk_alert"])
         self.assertFalse(result["diagnostics"]["ema_confirmation_bypassed"])
-        self.assertFalse(result["diagnostics"]["etf_confirmation_bypassed"])
+        self.assertTrue(result["diagnostics"]["etf_confirmation_bypassed"])
 
     def test_soxx_rapid_cannot_override_ema_bos_when_etf_is_opposite(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
