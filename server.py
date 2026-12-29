@@ -2949,22 +2949,30 @@ def _wait_switch_sell_fully_closed(
             next_fill_query = time.time() + 2.5
 
         terminal_fill = (
-            last_fill["status"] == "FILLED"
+            (
+                last_fill["status"] == "FILLED"
+                and last_fill["filled_qty"] > 0
+            )
             or (
                 last_fill["status"] == "PARTIAL"
                 and cancel_confirmed
+                and last_fill["filled_qty"] > 0
             )
         )
         if terminal_fill:
             confirmed_at = time.time()
-            last_sell_times = LIVE_CONFIG.get("_LAST_SELL_FILL_TS") or {}
+            last_sell_times = LIVE_CONFIG.setdefault("_LAST_SELL_FILL_TS", {})
             if isinstance(last_sell_times, dict):
                 try:
                     confirmed_at = max(
                         confirmed_at,
                         float(last_sell_times.get(mode, 0.0) or 0.0),
                     )
-                except (TypeError, ValueError, OverflowError):
+                    last_sell_times[mode] = confirmed_at
+                    # A delayed PENDING order may fill after execute_order returned;
+                    # invalidate the old ledger again when that terminal fill is seen.
+                    BALANCE_CACHE[mode]["timestamp"] = 0
+                except (TypeError, ValueError, OverflowError, KeyError):
                     pass
 
             expected_remaining = None
