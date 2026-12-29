@@ -116,6 +116,22 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn('LIVE_CONFIG.setdefault("_LAST_SELL_FILL_TS", {})', SOURCE)
         self.assertIn('BALANCE_CACHE[_sell_mode]["timestamp"] = 0', SOURCE)
 
+    def test_manual_buy_waits_for_a_fresh_post_sell_balance(self):
+        start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
+        end = SOURCE.index('elif cmd in ["/range", "/rg"]:', start)
+        block = SOURCE[start:end]
+        self.assertIn("_wait_for_fresh_account_balance(", block)
+        self.assertIn("MANUAL_BUY_BALANCE_WAIT_SEC", block)
+        self.assertIn("잔고 조회 제한에 걸린 이전 캐시로는 매수하지 않습니다.", block)
+        self.assertNotIn(
+            "if pre_ts <= 0 or time.time() - pre_ts > 15.0:",
+            block,
+        )
+
+    def test_sell_fill_marks_balance_snapshot_as_invalid_until_refreshed(self):
+        self.assertIn('LIVE_CONFIG.setdefault("_LAST_SELL_FILL_TS", {})', SOURCE)
+        self.assertIn('BALANCE_CACHE[_sell_mode]["timestamp"] = 0', SOURCE)
+
     def test_manual_positions_are_not_scheduled_for_market_close_liquidation(self):
         self.assertNotIn("def _close_manual_positions_at_market_close(", SOURCE)
         self.assertNotIn("_close_manual_positions_at_market_close(", SOURCE)
