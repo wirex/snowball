@@ -2677,8 +2677,22 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                     log_to_all(COL_DECI,fill_msg)
                     send_telegram_message(fill_msg, execution_fill=True)
                     if side=="SELL":
-                        try: BALANCE_CACHE["USA" if is_usa else "KOR"]["timestamp"]=0
-                        except Exception: pass
+                        try:
+                            _sell_mode = "USA" if is_usa else "KOR"
+                            _last_sell_times = LIVE_CONFIG.setdefault(
+                                "_LAST_SELL_FILL_TS", {}
+                            )
+                            _last_sell_times[_sell_mode] = time.time()
+                            # Invalidate the pre-fill ledger while retaining its
+                            # values for diagnostics; only a later KIS response
+                            # may authorize another manual BUY or SWITCH BUY.
+                            BALANCE_CACHE[_sell_mode]["timestamp"] = 0
+                        except Exception as _sell_balance_invalidate_error:
+                            log_to_file(
+                                f"⚠️ [SELL BALANCE INVALIDATE] {mode} {ticker}: "
+                                f"{type(_sell_balance_invalidate_error).__name__}: "
+                                f"{_sell_balance_invalidate_error}"
+                            )
                     return True
                 else:
                     msg = res.get("msg1", "")
