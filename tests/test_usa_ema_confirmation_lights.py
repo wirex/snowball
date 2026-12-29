@@ -38,6 +38,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
         self.builder = installed["_market_regime_status_message"]
+        self.etf_log_builder = installed["_market_regime_etf_universe_log_message"]
         self.now = datetime(
             2026, 12, 24, 21, 0,
             tzinfo=timezone(timedelta(hours=9)),
@@ -166,17 +167,24 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
             "최종 방향을 확정합니다. 불일치·데이터 대기는 🟡WAIT입니다.",
             message,
         )
-        self.assertIn("반도체(SOXX)=USD 143.22", message)
-        self.assertIn("점수=+4.7점", message)
-        self.assertIn("가중치=62%", message)
-        self.assertIn("신선도=FRESH | 경과=61s", message)
+        self.assertIn(
+            "반도체(SOXX)=USD 143.22 | 🟢 전일대비=+0.32% | 🟢 점수=+4.7점",
+            message,
+        )
         self.assertIn("변동성(VIXY)=USD 16.91", message)
-        self.assertIn("신선도=STALE | 경과=1261s", message)
-        self.assertIn("반영=제외 | 사유=오래된 분봉(1261s, 허용 600s)", message)
+        self.assertIn("점수=N/A", message)
         self.assertIn("나스닥(QQQ)=USD 679.90", message)
         self.assertIn("원유(USO)=USD 136.08", message)
         self.assertIn("미국채(IEF)=USD 90.64", message)
         self.assertIn("달러(UUP)=USD 29.78", message)
+        for verbose_field in ("가중치=", "신선도=", "경과=", "반영=제외", "사유=오래된 분봉"):
+            self.assertNotIn(verbose_field, message)
+
+        # The shared diagnostic formatter remains verbose for file logs.
+        log_message = self.etf_log_builder("USA", result, now_kst=self.now)
+        self.assertIn("가중치=62%", log_message)
+        self.assertIn("신선도=FRESH | 경과=61s", log_message)
+        self.assertIn("반영=제외 | 사유=오래된 분봉(1261s, 허용 600s)", log_message)
 
     def test_yellow_when_previous_direction_is_missing_or_etf_is_not_directional(self):
         for previous, ema, etf in (

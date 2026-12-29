@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, core/support ETF confirmation, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.29.05"
+VERSION = "12.29.06"
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
@@ -1677,7 +1677,13 @@ def _market_regime_status_message(
                 "USA", result, now_kst=now_kst,
             )
             etf_universe_lines = etf_universe_message.splitlines()
-            etf_universe_detail = etf_universe_lines[1:-1]
+            # Compact only the Telegram copy: keep each ETF row through its score.
+            # The shared formatter and its file-log diagnostics retain weight/freshness/age/reason.
+            etf_universe_detail = [
+                line.split(" | 가중치=", 1)[0]
+                if line.lstrip().startswith("- ") else line
+                for line in etf_universe_lines[1:-1]
+            ]
             if etf_universe_detail:
                 lines.extend(["", "📊 [ETF UNIVERSE 상세]"])
                 lines.extend(etf_universe_detail)

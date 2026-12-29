@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.29.05
-VERSION = "12.29.05"
+# Version: 12.29.06
+VERSION = "12.29.06"
+# 12.29.06: Keep Telegram ETF Universe component rows compact through the score only; preserve full file diagnostics.
 # 12.29.05: Include detailed six-ETF universe inputs in the official USA DIRECTION Telegram message.
 # 12.29.04: Use KIS response-receipt time for USA EMA freshness and auto-resolve daytime-feed clock zones.
 # 12.29.03: Query standard and KIS daytime routes for every USA ETF during AFTER and record per-route fetch diagnostics.
