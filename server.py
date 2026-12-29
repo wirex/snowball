@@ -3100,7 +3100,19 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         )
         return False
 
-    # /sw 전환은 현재 시장에서 운용하는 LEV/INV 쌍만 청산한다.
+    # /sw 전환 수량은 반드시 현재 매도 시각 이후의 신규 KIS 잔고에서 결정한다.
+    balance_check = _wait_for_fresh_account_balance(
+        mode, timeout_sec=90.0, max_age_sec=15.0, poll_interval_sec=0.5
+    )
+    if not balance_check.get("ok"):
+        reason = balance_check.get("reason") or "FRESH_BALANCE_TIMEOUT"
+        _switch_wait_status(f"매도 전 최신 잔고 확인 실패: {reason}")
+        send_telegram_message(
+            f"🛑 [{source}] 최신 잔고를 확인하지 못해 SWITCH를 시작하지 않았습니다.\n"
+            f"• 사유: {reason}\n"
+            "• 잔고 확인 전에는 매도·반대 매수 주문을 보내지 않았습니다."
+        )
+        return False
     _, _, holdings = account_balance(mode=mode, force=True)
     holdings = holdings or {}
     STOP_LOSS_COOLDOWN_UNTIL = time.time() + 60
@@ -3114,9 +3126,8 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         if sell_qty <= 0:
             continue
 
-        # Use the larger of the broker snapshot and the trade-journal position
-        # as a conservative upper bound. This handles a broker balance that
-        # understated the position before the first SELL (e.g. 10 broker / 11 journal).
+        # Use the larger broker/journal position as a conservative upper bound.
+        # This handles a broker snapshot that understated the pre-sell position.
         pre_position_qty = max(0.0, float(raw_qty))
         try:
             journal = _trade_journal_load()
@@ -3155,10 +3166,8 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
                     f"| round={sell_round + 1}/3 | qty={qty_to_sell:g}"
                 )
                 send_telegram_message(
-                    f"🔄 [{source}] {ticker} 매도 후 잔여 {qty_to_sell:g}주 확인
-"
-                    "• 새 KIS 잔고 2회 확인 완료
-"
+                    f"🔄 [{source}] {ticker} 매도 후 잔여 {qty_to_sell:g}주 확인\n"
+                    "• 새 KIS 잔고 2회 확인 완료\n"
                     "• 확인된 잔여 수량만 별도 매도합니다."
                 )
 
@@ -3197,12 +3206,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
                     f"{ticker} 매도 주문 실패: {error_text}", ticker
                 )
                 send_telegram_message(
-                    f"❌ [{source}] {ticker} 매도 주문 실패
-"
-                    f"• 주문상태: {order_status or 'NOT_SENT'}
-"
-                    f"• 사유: {error_text}
-"
+                    f"❌ [{source}] {ticker} 매도 주문 실패\n"
+                    f"• 주문상태: {order_status or 'NOT_SENT'}\n"
+                    f"• 사유: {error_text}\n"
                     "• 반대 종목 매수는 진행하지 않았습니다."
                 )
                 return False
@@ -3219,12 +3225,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
                     f"| ODNO={order_no} | 최대 {wait_timeout:.0f}초"
                 )
                 send_telegram_message(
-                    f"⏳ [{source}] {ticker} 매도 주문 접수됨
-"
-                    f"• 주문번호: {order_no}
-"
-                    f"• KIS 체결조회와 매도 이후 신규 잔고를 최대 {wait_timeout:.0f}초 확인
-"
+                    f"⏳ [{source}] {ticker} 매도 주문 접수됨\n"
+                    f"• 주문번호: {order_no}\n"
+                    f"• KIS 체결조회와 매도 이후 신규 잔고를 최대 {wait_timeout:.0f}초 확인\n"
                     f"• 확인 전에는 {buy_ticker} 매수를 진행하지 않습니다."
                 )
 
@@ -3276,28 +3279,19 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
             )
             if verify.get("partial_confirmed"):
                 send_telegram_message(
-                    f"🛑 [{source}] {ticker} 잔여 매도 확인
-"
-                    f"• 기존 주문: {verify.get('fill_status', 'UNKNOWN')}
-"
-                    f"• 실제 잔여: {remaining_text}
-"
-                    "• 추가 정리 시도 한도 또는 주문 종료 확인 조건에 도달했습니다.
-"
+                    f"🛑 [{source}] {ticker} 잔여 매도 확인\n"
+                    f"• 기존 주문: {verify.get('fill_status', 'UNKNOWN')}\n"
+                    f"• 실제 잔여: {remaining_text}\n"
+                    "• 추가 정리 시도 한도 또는 주문 종료 확인 조건에 도달했습니다.\n"
                     f"• {buy_ticker} 매수는 보류합니다."
                 )
             else:
                 send_telegram_message(
-                    f"🛑 [{source}] {ticker} 매도 체결/잔고 확인 대기
-"
-                    f"• 주문번호: {order_no or '-'}
-"
-                    f"• KIS 체결조회: {verify.get('fill_status', 'UNKNOWN')}
-"
-                    f"• 잔여 보유: {remaining_text}
-"
-                    "• 신규 잔고 확인 전 기존 주문을 중복 전송하지 않습니다.
-"
+                    f"🛑 [{source}] {ticker} 매도 체결/잔고 확인 대기\n"
+                    f"• 주문번호: {order_no or '-'}\n"
+                    f"• KIS 체결조회: {verify.get('fill_status', 'UNKNOWN')}\n"
+                    f"• 잔여 보유: {remaining_text}\n"
+                    "• 신규 잔고 확인 전 기존 주문을 중복 전송하지 않습니다.\n"
                     f"• {buy_ticker} 매수는 보류합니다."
                 )
             return False
