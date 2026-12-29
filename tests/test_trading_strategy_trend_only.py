@@ -11,6 +11,7 @@ from trading_strategy import (
     TREND_CONFIRMATION_BARS,
     VERSION,
     _completed_3m_bars,
+    _trend_snapshot,
     evaluate_strategy,
 )
 
@@ -72,7 +73,7 @@ def evaluate(closes, *, state=None, one_minute_bars=None, etf=None, rapid=None, 
 
 class TrendOnlyStrategyTests(unittest.TestCase):
     def test_release_version_and_primary_engine_identity(self):
-        self.assertEqual(VERSION, "12.29.03")
+        self.assertEqual(VERSION, "12.29.04")
         self.assertEqual(STRATEGY_ID, "USA_EMA12_EMA26_3M_PRIMARY_V1")
         self.assertEqual(TREND_TIMEFRAME_MINUTES, 3)
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)
@@ -80,6 +81,46 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertEqual(TREND_CONFIRMATION_BARS, 2)
         self.assertEqual(TREND_MIN_EMA_SPREAD_PCT, 0.10)
         self.assertEqual(TREND_MIN_SLOW_EMA_SLOPE_PCT, 0.05)
+
+    def test_ema_freshness_uses_kis_receipt_time_when_source_clock_is_offset(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        rows = make_1m_bars(closes)
+        now_ts = rows[-1]["timestamp"] + 3600.0 + 61.0
+        for row in rows:
+            row["_fetched_at"] = now_ts - 12.0
+
+        bars_3m = _completed_3m_bars(rows, now_ts)
+        snapshot = _trend_snapshot(bars_3m, now_ts)
+
+        self.assertTrue(snapshot["ready"], snapshot["reason"])
+        diagnostics = snapshot["diagnostics"]
+        self.assertEqual(
+            diagnostics["trend_freshness_basis"],
+            "KIS_RESPONSE_RECEIVED_AT",
+        )
+        self.assertGreater(
+            diagnostics["trend_source_timestamp_age_sec"], 3500.0
+        )
+        self.assertLessEqual(
+            diagnostics["trend_data_received_age_sec"], 12.0
+        )
+
+    def test_ema_freshness_still_waits_for_old_kis_receipt(self):
+        closes = [100.0 + index * 0.18 for index in range(60)]
+        rows = make_1m_bars(closes)
+        now_ts = rows[-1]["timestamp"] + 61.0
+        for row in rows:
+            row["_fetched_at"] = now_ts - TREND_MAX_BAR_AGE_SECONDS - 1.0
+
+        bars_3m = _completed_3m_bars(rows, now_ts)
+        snapshot = _trend_snapshot(bars_3m, now_ts)
+
+        self.assertFalse(snapshot["ready"])
+        self.assertIn("KIS 수신 데이터 지연", snapshot["reason"])
+        self.assertEqual(
+            snapshot["diagnostics"]["trend_freshness_basis"],
+            "KIS_RESPONSE_RECEIVED_AT",
+        )
 
     def test_rising_ema_is_confirmed_by_bullish_etf_direction(self):
         closes = [100.0 + index * 0.18 for index in range(60)]
