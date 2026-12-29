@@ -4099,7 +4099,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             )
             confirmation_reason = (
                 "• SOXX 급변 예외가 없으면 EMA 방향과 ETF 유니버스 방향이 일치할 때만 "
-                "최종 방향을 확정합니다. 불일치·데이터 대기는 WAIT입니다."
+                "최종 방향을 확정합니다. 불일치·데이터 대기는 🟡WAIT입니다."
             )
         lines = [confirmation_header, confirmation_reason]
         lines.extend(
