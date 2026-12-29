@@ -1189,15 +1189,53 @@ def handle_telegram_command(text, chat_id):
             )
             return
 
+        pre_cache_before = BALANCE_CACHE.get(mode, {}) or {}
+        pre_ts_before = float(pre_cache_before.get("timestamp", 0) or 0)
+        last_sell_times = LIVE_CONFIG.get("_LAST_SELL_FILL_TS") or {}
         try:
-            account_balance(mode=mode, force=True)
+            last_sell_ts = float(last_sell_times.get(mode, 0.0) or 0.0)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            last_sell_ts = 0.0
+        if (
+            pre_ts_before <= last_sell_ts
+            or pre_ts_before <= 0
+            or time.time() - pre_ts_before > 15.0
+        ):
+            send_telegram_message(
+                f"⏳ [{ticker}] 매수 전 최신 KIS 잔고 확인 중\n"
+                "• 직전 매도 체결 이후 신규 잔고 응답을 기다립니다.\n"
+                "• 잔고 조회 제한에 걸린 이전 캐시로는 매수하지 않습니다."
+            )
+
+        try:
+            balance_check = _wait_for_fresh_account_balance(
+                mode,
+                timeout_sec=float(
+                    LIVE_CONFIG.get("MANUAL_BUY_BALANCE_WAIT_SEC", 90.0) or 90.0
+                ),
+                max_age_sec=15.0,
+                poll_interval_sec=0.5,
+            )
         except Exception as balance_error:
-            send_telegram_message(f"❌ [{ticker}] 매수 전 계좌 확인 실패: {balance_error}")
+            balance_check = {
+                "ok": False,
+                "reason": f"{type(balance_error).__name__}: {balance_error}",
+            }
+
+        if not balance_check.get("ok"):
+            send_telegram_message(
+                f"🛑 [{ticker}] 최신 잔고 확인 실패 — 매수 주문을 보내지 않았습니다.\n"
+                f"• 사유: {balance_check.get('reason') or 'KIS 신규 잔고 응답 시간 초과'}\n"
+                "• 계좌 잔고가 확인된 뒤 다시 시도해 주세요."
+            )
             return
+
         pre_cache = BALANCE_CACHE.get(mode, {}) or {}
         pre_ts = float(pre_cache.get("timestamp", 0) or 0)
         if pre_ts <= 0 or time.time() - pre_ts > 15.0:
-            send_telegram_message(f"🛑 [{ticker}] 최신 잔고를 확인할 수 없어 매수하지 않았습니다.")
+            send_telegram_message(
+                f"🛑 [{ticker}] 최신 잔고가 다시 오래되어 매수하지 않았습니다."
+            )
             return
         pre_holdings = {
             str(key).upper().strip(): value
@@ -1793,6 +1831,16 @@ def handle_telegram_command(text, chat_id):
     # 🔄 스위칭: 전량 매도 후 lev/inv 매수 (/sw, /switch, /swich)
     # --------------------------------------------------------------------------
     elif cmd in ["/sw", "/switch", "/swich"]:
+        _switch_balance_check = _wait_for_fresh_account_balance(
+            mode, timeout_sec=90.0, max_age_sec=15.0, poll_interval_sec=0.5
+        )
+        if not _switch_balance_check.get("ok"):
+            send_telegram_message(
+                f"🛑 [{mode}] 최신 잔고를 확인하지 못해 SWITCH를 시작하지 않았습니다.\n"
+                "• 매도 체결 이후 신규 KIS 잔고 응답이 필요합니다.\n"
+                "• 잔고 확인 전에는 주문을 보내지 않았습니다."
+            )
+            return
         _, _, holdings = account_balance(mode=mode, force=True)
         holdings = holdings or {}
         lev_qty = float((holdings.get(target_lev) or {}).get("qty", 0) or 0)

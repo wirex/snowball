@@ -10,6 +10,7 @@ EXPECTED = {
     "_account_usa_empty_snapshot_is_suspicious",
     "_account_balance_impl",
     "account_balance",
+    "_wait_for_fresh_account_balance",
     "reset_account_balance_cache",
     "_get_position_snapshot",
     "_decision_engine_market_holdings",

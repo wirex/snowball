@@ -143,7 +143,8 @@ def get_buy_qty_with_retry(ticker, price, mode, reserve_cash, retries=3, gap=0.4
     return 0
 
 def wait_until_sold(
-    ticker, mode, timeout=25.0, interval=0.4, after_ts=None
+    ticker, mode, timeout=25.0, interval=0.4, after_ts=None,
+    expected_remaining_qty=None,
 ):
     """매도 체결 이후 실제로 새로 조회된 잔고만으로 청산/부분잔여를 판정한다."""
     mode = str(mode or "").upper().strip()
@@ -189,6 +190,7 @@ def wait_until_sold(
             filled_at=filled_at,
             remaining_qty=remaining_qty,
             min_interval=min_interval,
+            expected_remaining_qty=expected_remaining_qty,
         )
         last_result = {
             "status": status,

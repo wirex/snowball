@@ -1,7 +1,7 @@
 """KIS market-data adapters and USA completed-candle collection runtime."""
 from __future__ import annotations
 
-VERSION = "12.29.06"
+VERSION = "12.29.07"
 
 from server_runtime_binding import bind_server_function
 import threading
