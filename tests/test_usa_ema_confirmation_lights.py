@@ -36,6 +36,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
             ),
         }
         installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
         self.builder = installed["_market_regime_status_message"]
         self.now = datetime(
             2026, 12, 24, 21, 0,
