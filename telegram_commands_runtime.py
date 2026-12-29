@@ -1831,6 +1831,16 @@ def handle_telegram_command(text, chat_id):
     # 🔄 스위칭: 전량 매도 후 lev/inv 매수 (/sw, /switch, /swich)
     # --------------------------------------------------------------------------
     elif cmd in ["/sw", "/switch", "/swich"]:
+        _switch_balance_check = _wait_for_fresh_account_balance(
+            mode, timeout_sec=90.0, max_age_sec=15.0, poll_interval_sec=0.5
+        )
+        if not _switch_balance_check.get("ok"):
+            send_telegram_message(
+                f"🛑 [{mode}] 최신 잔고를 확인하지 못해 SWITCH를 시작하지 않았습니다.\n"
+                "• 매도 체결 이후 신규 KIS 잔고 응답이 필요합니다.\n"
+                "• 잔고 확인 전에는 주문을 보내지 않았습니다."
+            )
+            return
         _, _, holdings = account_balance(mode=mode, force=True)
         holdings = holdings or {}
         lev_qty = float((holdings.get(target_lev) or {}).get("qty", 0) or 0)
