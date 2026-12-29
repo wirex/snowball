@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.29.06"
+VERSION = "12.29.07"
 # 12.29.02: Accept the blue WAIT marker in the official USA TRADING direction row filter.
 
 from server_runtime_binding import bind_server_function
