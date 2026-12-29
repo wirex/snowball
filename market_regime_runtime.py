@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.29.08"
+VERSION = "12.29.09"
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
@@ -1602,7 +1602,7 @@ def _market_regime_status_message(
         rapid_line = (
             f"⚠️ [SOXX RAPID RISK] {rapid.get('direction') or 'WAIT'} "
             f"| {rapid.get('reason') or strategy_diagnostics.get('soxx_rapid_reason') or 'SOXX 급변 기준 미도달'} "
-            "| 위험 관찰 전용 — 공식 방향과 EMA+ETF 매매신호는 변경하지 않음"
+            "| 위험 관찰 전용 — 공식 방향과 EMA+BOS 매매신호는 변경하지 않음"
             if rapid_risk_alert_active else
             f"• SOXX 급변 위험 감시: {rapid.get('direction') or 'WAIT'} "
             f"| {rapid.get('reason') or '±1.00%/1m, ±1.25%/2m, ±1.50%/3m 미도달'}"
@@ -1638,29 +1638,20 @@ def _market_regime_status_message(
                 return normalized if normalized in {"BULLISH", "BEARISH"} else "WAIT"
 
             ema_status = _compact_direction(trend_direction)
-            etf_status = _compact_direction(
-                strategy_diagnostics.get("etf_reference_direction", "WAIT")
-            )
             bos_status = _compact_direction(
                 strategy_diagnostics.get("bos_confirmation_direction", "WAIT")
-            )
-            etf_score_suffix = (
-                f" ({etf_score:+.2f})" if etf_score is not None else ""
             )
             if status == "DATA_WAIT":
                 short_reason = "데이터 확인 대기"
             elif trend_direction not in {"BULLISH", "BEARISH"}:
                 short_reason = "EMA 신호 확인 대기"
-            elif str(strategy_diagnostics.get("etf_reference_direction") or "WAIT").upper() != trend_direction:
-                short_reason = "ETF 방향 확인 대기"
             elif str(strategy_diagnostics.get("bos_confirmation_direction") or "WAIT").upper() != trend_direction:
                 short_reason = "BOS 구조 돌파 확인 대기"
             else:
-                short_reason = "EMA·ETF·BOS 방향 일치"
+                short_reason = "EMA·BOS 방향 일치"
             lines = [
                 f"{direction_light} [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: {direction_label}",
                 f"EMA = {ema_status}",
-                f"ETF = {etf_status}{etf_score_suffix}",
                 f"BOS = {bos_status}",
                 (
                     f"매매 = {target} | SOXL {price:,.2f} | "
@@ -3947,7 +3938,7 @@ def _market_regime_usa_etf_weighted_score_trend_line(result, bucket):
 
 
 def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
-    """Build a file-log-only market-input inventory and trade-pair diagnostic."""
+    """Build the market-input inventory for file logs and Telegram reference details."""
     mode = str(mode or "").upper().strip()
     if mode not in {"KOR", "USA"}:
         return ""
@@ -4089,23 +4080,24 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         )
         if rapid_active:
             confirmation_header = (
-                f"📊 [USA ETF UNIVERSE] [SOXX RAPID OVERRIDE] "
-                f"{now_kst:%Y-%m-%d %H:%M:%S} KST | 최종방향={direction} "
+                f"📊 [USA ETF UNIVERSE] [SOXX RAPID RISK] "
+                f"{now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} "
                 f"| SOXX={rapid_direction}({rapid_move_text})"
             )
             confirmation_reason = (
-                "• SOXX 급변 예외가 최우선 적용되어 EMA 방향과 ETF 합의 확인을 우회했습니다. "
-                "일반 방향 경로는 EMA·ETF 동일 방향 확인을 유지합니다."
+                "• SOXX 급변은 위험 관찰 전용이며, USA 공식 방향은 EMA와 동일 방향의 "
+                "완료 3분봉 BOS 조건으로 확정합니다."
             )
         else:
             confirmation_header = (
-                f"📊 [USA ETF UNIVERSE] [DIRECTION CONFIRMATION] "
-                f"{now_kst:%Y-%m-%d %H:%M:%S} KST | 최종방향={direction} "
-                f"| ETF 확인상태={status}"
+                f"📊 [USA ETF UNIVERSE] [DIRECTION REFERENCE] "
+                f"{now_kst:%Y-%m-%d %H:%M:%S} KST | 공식방향={direction} "
+                f"| ETF 참고상태={status}"
             )
             confirmation_reason = (
-                "• SOXX 급변 예외가 없으면 EMA 방향과 ETF 유니버스 방향이 일치할 때만 "
-                "최종 방향을 확정합니다. 불일치·데이터 대기는 🟡WAIT입니다."
+                "• USA 공식 방향은 EMA와 동일 방향의 완료 3분봉 BOS로 확정합니다. "
+                "ETF 유니버스는 참고용 진단 데이터이며 방향 불일치·데이터 대기는 "
+                "공식 방향을 차단하지 않습니다."
             )
         lines = [confirmation_header, confirmation_reason]
         lines.extend(

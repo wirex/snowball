@@ -100,7 +100,8 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertEqual(result["status"], "WAIT")
         self.assertIn("매매 = 🟡WAIT", message)
         self.assertIn("BOS = 🟡WAIT", message)
-        self.assertIn("사유 = ETF 방향 확인 대기", message)
+        self.assertIn("사유 = BOS 구조 돌파 확인 대기", message)
+        self.assertNotIn("\nETF = ", message)
         for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
             self.assertGreater(match.start(), 0)
             self.assertIn(message[match.start() - 1], {"🟡", "🔵"})
@@ -114,6 +115,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertEqual(result["direction"], "WAIT")
         self.assertEqual(result["final_trade_signal"], "WAIT")
         self.assertEqual(result["status"], "WAIT")
+        self.assertNotIn("\nETF = ", message)
 
     def test_official_direction_includes_detailed_etf_universe(self):
         result, _message = self._message("BEARISH", "BEARISH", "BULLISH")
@@ -163,8 +165,9 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         )
         self.assertIn("📊 [ETF UNIVERSE 상세]", message)
         self.assertIn(
-            "SOXX 급변 예외가 없으면 EMA 방향과 ETF 유니버스 방향이 일치할 때만 "
-            "최종 방향을 확정합니다. 불일치·데이터 대기는 🟡WAIT입니다.",
+            "USA 공식 방향은 EMA와 동일 방향의 완료 3분봉 BOS로 확정합니다. "
+            "ETF 유니버스는 참고용 진단 데이터이며 방향 불일치·데이터 대기는 "
+            "공식 방향을 차단하지 않습니다.",
             message,
         )
         self.assertIn(

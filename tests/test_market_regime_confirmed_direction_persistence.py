@@ -210,7 +210,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(missing["coordinator_status"], "NO_STRATEGY_REGISTERED")
         self.assertEqual(failed["coordinator_status"], "STRATEGY_ERROR")
 
-    def test_usa_wait_status_message_is_compact_and_shows_ema_etf_bos_lights(self):
+    def test_usa_wait_status_message_is_compact_and_shows_ema_bos_without_etf_summary(self):
         builder = self.installed["_market_regime_status_message"]
         result = {
             "direction": "WAIT",
@@ -249,10 +249,10 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("공식 방향: 🟡WAIT", message)
         self.assertIn("EMA = 🔴 BEARISH", message)
-        self.assertIn("ETF = 🟢 BULLISH (+12.50)", message)
+        self.assertNotIn("\nETF = ", message)
         self.assertIn("BOS = 🟢 BULLISH", message)
         self.assertIn("매매 = 🟡WAIT | SOXL 42.74", message)
-        self.assertIn("사유 = ETF 방향 확인 대기", message)
+        self.assertIn("사유 = BOS 구조 돌파 확인 대기", message)
         self.assertNotIn("EMA 방향 제안 진단", message)
         self.assertNotIn("ETF 유니버스 방향 확인:", message)
         self.assertNotIn("일반 방향 기준:", message)
@@ -267,9 +267,9 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         waiting_common["diagnostics"] = waiting_diagnostics
         waiting_result["common_pattern_engine"] = waiting_common
         waiting_message = builder("USA", waiting_result, now_kst=self.now)
-        self.assertIn("ETF = 🟡WAIT (+12.50)", waiting_message)
+        self.assertNotIn("\nETF = ", waiting_message)
         self.assertIn("BOS = 🟡WAIT", waiting_message)
-        self.assertIn("사유 = ETF 방향 확인 대기", waiting_message)
+        self.assertIn("사유 = BOS 구조 돌파 확인 대기", waiting_message)
 
     def test_plugin_confirmed_direction_persists_with_one_confirmed_sample(self):
         result = self.usa_result("BEARISH")
