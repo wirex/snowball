@@ -163,7 +163,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertIn("📊 [ETF UNIVERSE 상세]", message)
         self.assertIn(
             "SOXX 급변 예외가 없으면 EMA 방향과 ETF 유니버스 방향이 일치할 때만 "
-            "최종 방향을 확정합니다. 불일치·데이터 대기는 WAIT입니다.",
+            "최종 방향을 확정합니다. 불일치·데이터 대기는 🟡WAIT입니다.",
             message,
         )
         self.assertIn("반도체(SOXX)=USD 143.22", message)
