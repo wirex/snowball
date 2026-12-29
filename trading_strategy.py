@@ -1,4 +1,4 @@
-"""USA EMA12/EMA26 direction with same-direction ETF-universe confirmation."""
+"""USA EMA12/EMA26 direction with BOS confirmation; ETF Universe is reference-only."""
 from __future__ import annotations
 
 from math import isfinite
@@ -6,7 +6,7 @@ from math import isfinite
 VERSION = "12.29.08"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
-# Completed SOXL 3m EMA12/EMA26 proposes direction; ETF-universe alignment confirms it.
+# Completed SOXL 3m EMA12/EMA26 direction is confirmed by same-way BOS; ETF Universe is diagnostic only.
 TREND_TIMEFRAME_MINUTES = 3
 TREND_FAST_EMA_PERIOD = 12
 TREND_SLOW_EMA_PERIOD = 26
