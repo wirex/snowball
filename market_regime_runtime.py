@@ -3941,6 +3941,8 @@ def _market_regime_usa_etf_weighted_score_trend_line(result, bucket):
 
 def _market_regime_usa_etf_price_change_snapshot(rows, bucket):
     """Compare each ETF price with its own immediately preceding completed 3-minute sample."""
+    from datetime import datetime as _datetime
+
     rows = rows if isinstance(rows, dict) else {}
     bucket = str(bucket or "").strip()
     if not bucket:
@@ -4009,8 +4011,8 @@ def _market_regime_usa_etf_price_change_snapshot(rows, bucket):
         if saved_bucket:
             try:
                 bucket_gap_seconds = (
-                    datetime.strptime(bucket, "%Y%m%d%H%M")
-                    - datetime.strptime(saved_bucket, "%Y%m%d%H%M")
+                    _datetime.strptime(bucket, "%Y%m%d%H%M")
+                    - _datetime.strptime(saved_bucket, "%Y%m%d%H%M")
                 ).total_seconds()
             except (TypeError, ValueError, OverflowError):
                 bucket_gap_seconds = None
