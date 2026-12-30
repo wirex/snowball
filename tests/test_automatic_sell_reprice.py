@@ -92,6 +92,8 @@ class OrderCancelAndRetryTests(unittest.TestCase):
         self.assertIn("_auto_sell_cancel_pending_reconcile(", execute)
         self.assertIn("mode_key, ticker_key, side_key", execute)
         self.assertIn("PREVIOUS_ORDER_STILL_UNCERTAIN", execute)
+        self.assertIn('registry_side != "SELL"', SERVER)
+        self.assertIn("PENDING_BUY_", SERVER)
         pending = self._function(ORDER, "_auto_sell_cancel_pending_reconcile")
         self.assertIn('record.get("side") or "SELL"', pending)
         self.assertIn("state_file_unreadable", state)
