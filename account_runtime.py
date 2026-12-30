@@ -109,7 +109,11 @@ def _account_balance_impl(mode=None, force=False):
     def _get_cached():
         return cache.get("total_eval", 0.0), cache.get("cash", 0.0), cache.get("holdings", {})
 
-    backoff_until = float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0)
+    rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+    try:
+        backoff_until = float(rate_backoffs.get(mode, 0.0) or 0.0)
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        backoff_until = 0.0
     empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
     try:
         empty_backoff_until = float(empty_backoffs.get(mode, 0) or 0)
@@ -143,10 +147,27 @@ def _account_balance_impl(mode=None, force=False):
             holdings = {}
             total_eval = 0.0
             cash = 0.0
-            ok_any = False
-            last_error = None
+            successful_exchanges = set()
+            failed_exchanges = []
+            # KIS limits account-ledger calls per second. Pace NASD and AMEX
+            # instead of sending both exchange requests back-to-back.
+            exchange_gap_sec = max(
+                1.05,
+                _safe_float(LIVE_CONFIG.get("USA_BALANCE_EXCHANGE_GAP_SEC", 1.1), 1.1),
+            )
 
             for exchange in ("NASD", "AMEX"):
+                last_route_request_ts = _safe_float(
+                    LIVE_CONFIG.get("_USA_BALANCE_LAST_ROUTE_REQUEST_TS", 0.0), 0.0
+                )
+                route_wait = max(
+                    0.0,
+                    last_route_request_ts + exchange_gap_sec - time.time(),
+                )
+                if route_wait > 0.0:
+                    time.sleep(route_wait)
+                LIVE_CONFIG["_USA_BALANCE_LAST_ROUTE_REQUEST_TS"] = time.time()
+
                 params = {
                     "CANO": CONFIG["CANO"],
                     "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
@@ -159,17 +180,21 @@ def _account_balance_impl(mode=None, force=False):
                 res = kis_request("GET", url, headers=headers, params=params, timeout=10).json()
                 if res.get("rt_cd") != "0":
                     msg_cd = str(res.get("msg_cd") or "")
-                    last_error = f"{msg_cd} / {res.get('msg1')}"
+                    error_text = f"{msg_cd} / {res.get('msg1')}"
+                    failed_exchanges.append(f"{exchange}={error_text}")
                     if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
-                        # This is an account-ledger rate limit; even force=True stays blocked.
-                        LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = max(
-                            float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0),
+                        # USA throttling blocks USA only; it must not suppress KOR reads.
+                        rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+                        rate_backoffs = dict(rate_backoffs) if isinstance(rate_backoffs, dict) else {}
+                        rate_backoffs[mode] = max(
+                            float(rate_backoffs.get(mode, 0.0) or 0.0),
                             time.time() + 60.0,
                         )
-                        return _get_cached()
+                        LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
+                        break
                     continue
 
-                ok_any = True
+                successful_exchanges.add(exchange)
                 output2 = res.get("output2", {})
                 out2 = output2[0] if isinstance(output2, list) and output2 else (output2 if isinstance(output2, dict) else {})
 
@@ -197,9 +222,22 @@ def _account_balance_impl(mode=None, force=False):
                     }
                     LIVE_CONFIG.setdefault("_USA_TICKER_EXCHANGE_MAP", {})[ticker] = exchange
 
-            if not ok_any:
-                log_to_file(f"⚠️ [USA] 잔고조회 실패: {last_error}")
+            required_exchanges = {"NASD", "AMEX"}
+            missing_exchanges = sorted(required_exchanges - successful_exchanges)
+            if missing_exchanges:
+                failure_detail = "; ".join(failed_exchanges) or "응답 누락"
+                log_to_file(
+                    "⚠️ [USA] 잔고 스냅샷 불완전 — 이전 정상 잔고 유지 "
+                    f"| missing={missing_exchanges} | errors={failure_detail}"
+                )
                 return _get_cached()
+
+            # A complete USA snapshot clears only the USA rate-limit state.
+            rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+            if isinstance(rate_backoffs, dict) and mode in rate_backoffs:
+                rate_backoffs = dict(rate_backoffs)
+                rate_backoffs.pop(mode, None)
+                LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
 
             # ★ 9.21.09: 해외잔고 output2의 평가금액 필드가 0/누락되는 경우가 있다.
             # 보유종목이 없으면 USD 현금 자체가 계좌 총 평가금액이다.
@@ -280,10 +318,13 @@ def _account_balance_impl(mode=None, force=False):
                 log_to_file(f"⚠️ [KOR] 잔고조회 실패: {msg_cd} / {res.get('msg1')}")
                 if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
                     # Do not allow force=True to bypass this 60-second server backoff.
-                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = max(
-                        float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0),
+                    rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+                    rate_backoffs = dict(rate_backoffs) if isinstance(rate_backoffs, dict) else {}
+                    rate_backoffs[mode] = max(
+                        float(rate_backoffs.get(mode, 0.0) or 0.0),
                         time.time() + 60.0,
                     )
+                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
                 return _get_cached()
 
             output2 = res.get("output2", {})
@@ -371,6 +412,12 @@ def _account_balance_impl(mode=None, force=False):
                 "| 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음"
             )
             return _get_cached()
+
+        rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+        if isinstance(rate_backoffs, dict) and mode in rate_backoffs:
+            rate_backoffs = dict(rate_backoffs)
+            rate_backoffs.pop(mode, None)
+            LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
 
         BALANCE_CACHE[mode] = {
             "timestamp": time.time(),
@@ -537,17 +584,16 @@ def _wait_for_fresh_account_balance(
             empty_backoff = float(backoffs.get(mode, 0.0) or 0.0)
         except (AttributeError, TypeError, ValueError, OverflowError):
             empty_backoff = 0.0
+        rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
         try:
-            global_backoff = float(
-                LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0.0) or 0.0
-            )
-        except (TypeError, ValueError, OverflowError):
-            global_backoff = 0.0
+            market_backoff = float(rate_backoffs.get(mode, 0.0) or 0.0)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            market_backoff = 0.0
 
         next_allowed = max(
             request_ts + min_interval if request_ts > 0 else 0.0,
             empty_backoff,
-            global_backoff,
+            market_backoff,
         )
         wait_for_slot = max(0.0, next_allowed - time.time())
         sleep_for = max(poll_interval_sec, wait_for_slot)
