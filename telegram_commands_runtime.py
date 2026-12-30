@@ -631,19 +631,9 @@ def handle_telegram_command(text, chat_id):
                 )
                 log_to_file(f"⚙️ [{target_label}] ON | shared KIS gate remains ON")
                 return
-            # Serialize the switch with any in-flight broker order, balance read,
-            # or KIS request. Invalidate old snapshots so AUTO ON starts from a
-            # new account read rather than an AUTO OFF cache.
-            with ORDER_TRANSACTION_LOCK:
-                with BALANCE_QUERY_LOCK:
-                    with KIS_API_LOCK:
-                        reset_account_balance_cache()
-                        LIVE_CONFIG["AUTO_ENABLED"] = next_enabled
-                        OBSERVATION_MODE = False
-                        LIVE_CONFIG["OBSERVATION_MODE"] = False
-
-            # Determine the actual worksheet/Telegram-selected markets once.
-            # The same selection drives position reconciliation and the AUTO ON notice.
+            # Resolve the selected account markets before opening the KIS gate.
+            # AUTO ON is fail-closed: every selected market must have a recent,
+            # complete KIS snapshot before any order (manual or automatic) is allowed.
             _auto_selected_modes = []
             _auto_reconcile_modes = []
             try:
@@ -656,39 +646,137 @@ def handle_telegram_command(text, chat_id):
                 _auto_reconcile_modes = list(_auto_selected_modes)
                 if not _auto_reconcile_modes and str(CURRENT_MODE or "").upper() in ("KOR", "USA"):
                     _auto_reconcile_modes = [str(CURRENT_MODE).upper()]
-
-                # AUTO ON immediately opens the account reader and takes one fresh
-                # balance snapshot per selected market before strategy reconciliation.
-                for _candidate in _auto_reconcile_modes:
-                    try:
-                        account_balance(mode=_candidate, force=True)
-                    except Exception as _balance_error:
-                        log_to_file(
-                            f"⚠️ [/auto on] {_candidate} 최초 잔고조회 실패: "
-                            f"{type(_balance_error).__name__}: {_balance_error} "
-                            "| 잔고 검증 전 신규 주문은 기존 PRE-FLIGHT가 차단"
-                        )
-
-                _auto_reconcile_pending = LIVE_CONFIG.get(
-                    "_AUTO_ON_POSITION_RECONCILE_PENDING"
-                )
-                if not isinstance(_auto_reconcile_pending, dict):
-                    _auto_reconcile_pending = {}
-                for _candidate in _auto_reconcile_modes:
-                    _auto_reconcile_pending[_candidate] = time.time()
-                if _auto_reconcile_pending:
-                    LIVE_CONFIG["_AUTO_ON_POSITION_RECONCILE_PENDING"] = (
-                        _auto_reconcile_pending
-                    )
-                    log_to_file(
-                        "🔎 [/auto on] 기존 보유분 방향 대조 예약 "
-                        f"| markets={','.join(_auto_reconcile_modes)} "
-                        "| 다음 유효 방향 표본에서 계좌 방향 일치 여부 확인; 반대 보유분은 3분 유예 후에도 불일치할 때 매도"
-                    )
-            except Exception as _auto_reconcile_error:
+            except Exception as _auto_market_select_error:
                 log_to_file(
-                    f"⚠️ [/auto on] 기존 보유분 방향 대조 예약 실패: "
-                    f"{type(_auto_reconcile_error).__name__}: {_auto_reconcile_error}"
+                    f"⚠️ [/auto on] 계좌 대상 시장 선택 실패: "
+                    f"{type(_auto_market_select_error).__name__}: {_auto_market_select_error}"
+                )
+
+            if not _auto_reconcile_modes:
+                save_auto_mode_state(AUTO_MODE_STATE_PATH, False)
+                send_telegram_message(
+                    "🛑 [AUTO ON 거부] KIS 계좌를 확인할 시장이 선택되지 않았습니다.\n"
+                    "• SETTING의 CURRENT_MODE / DUAL_MARKET_MONITOR_ENABLED를 확인하세요.\n"
+                    "• AUTO 및 KIS 자동주문 게이트는 OFF로 유지했습니다."
+                )
+                return
+
+            LIVE_CONFIG["AUTO_ON_ACCOUNT_SYNC_PENDING"] = True
+            with ORDER_TRANSACTION_LOCK:
+                with BALANCE_QUERY_LOCK:
+                    with KIS_API_LOCK:
+                        LIVE_CONFIG["AUTO_ENABLED"] = next_enabled
+                        OBSERVATION_MODE = False
+                        LIVE_CONFIG["OBSERVATION_MODE"] = False
+
+            _auto_snapshot_failures = []
+            _auto_snapshot_summary = []
+            for _candidate in _auto_reconcile_modes:
+                try:
+                    # Reuse a complete KIS snapshot only when it is still recent.
+                    # Otherwise request a fresh one; force=True does not bypass KIS
+                    # rate-limit/backoff protection in account_runtime.py.
+                    if not account_snapshot_is_verified(_candidate, max_age_sec=45.0):
+                        account_balance(mode=_candidate, force=True)
+
+                    if not account_snapshot_is_verified(_candidate, max_age_sec=90.0):
+                        _cache = (BALANCE_CACHE or {}).get(_candidate) or {}
+                        _age = (
+                            max(0.0, time.time() - float(_cache.get("timestamp", 0.0) or 0.0))
+                            if float(_cache.get("timestamp", 0.0) or 0.0) > 0.0
+                            else None
+                        )
+                        _auto_snapshot_failures.append(
+                            f"{_candidate}(KIS 미확인"
+                            + (f", age={_age:.1f}s" if _age is not None else "")
+                            + ")"
+                        )
+                        continue
+
+                    _cache = (BALANCE_CACHE or {}).get(_candidate) or {}
+                    _currency = "₩" if _candidate == "KOR" else "$"
+                    _cash = float(_cache.get("cash", 0.0) or 0.0)
+                    _total = float(_cache.get("total_eval", 0.0) or 0.0)
+                    _holdings = _cache.get("holdings") or {}
+                    _holding_parts = []
+                    for _ticker, _info in sorted(_holdings.items()):
+                        if not isinstance(_info, dict):
+                            continue
+                        try:
+                            _qty = max(0.0, float(_info.get("qty", 0.0) or 0.0))
+                            _avg = max(0.0, float(_info.get("avg_price", 0.0) or 0.0))
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        if _qty > 0.0:
+                            _holding_parts.append(
+                                f"{str(_ticker).upper()} {_qty:g}주"
+                                + (f" @ {_currency}{_avg:,.2f}" if _avg > 0.0 else " (평단 미확인)")
+                            )
+                    _holding_text = ", ".join(_holding_parts) if _holding_parts else "보유주식 없음"
+                    _snapshot_line = (
+                        f"• [{_candidate}] 예수금={_currency}{_cash:,.2f} | "
+                        f"총평가={_currency}{_total:,.2f} | 보유={_holding_text}"
+                    )
+                    _auto_snapshot_summary.append(_snapshot_line)
+                    log_to_file(
+                        f"✅ [/auto on] 계좌 스냅샷 보관 | {_candidate} "
+                        f"| cash={_cash:.2f} | total_eval={_total:.2f} "
+                        f"| holdings={_holding_text} | source=KIS"
+                    )
+                except Exception as _balance_error:
+                    _auto_snapshot_failures.append(
+                        f"{_candidate}({type(_balance_error).__name__}: {_balance_error})"
+                    )
+
+            if _auto_snapshot_failures:
+                # Keep the entire shared gate OFF when even one selected account
+                # cannot be verified. Never start with an empty/partial account.
+                with ORDER_TRANSACTION_LOCK:
+                    with BALANCE_QUERY_LOCK:
+                        with KIS_API_LOCK:
+                            LIVE_CONFIG["AUTO_ENABLED"] = False
+                            OBSERVATION_MODE = True
+                            LIVE_CONFIG["OBSERVATION_MODE"] = True
+                            LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
+                            LIVE_CONFIG["AUTO_ON_ACCOUNT_SYNC_PENDING"] = False
+                _saved_off = save_auto_mode_state(AUTO_MODE_STATE_PATH, False)
+                log_to_file(
+                    "🛑 [/auto on] 계좌 스냅샷 검증 실패 — AUTO/KIS 게이트 OFF 유지 "
+                    f"| markets={','.join(_auto_snapshot_failures)}"
+                )
+                send_telegram_message(
+                    "🛑 [AUTO ON 거부] KIS 계좌 스냅샷을 완전하게 확인하지 못했습니다.\n"
+                    + "• 확인 실패: " + ", ".join(_auto_snapshot_failures) + "\n"
+                    + "• 현금·보유주식 중 일부만 확인된 상태로 매매를 시작하지 않았습니다.\n"
+                    + "• AUTO / KIS 자동주문 게이트: 🔴 OFF\n"
+                    + (
+                        "• OFF 상태 저장 완료"
+                        if _saved_off else
+                        "• ⚠️ OFF 저장 실패 — 현재 프로세스에서는 OFF이며 저장 파일을 확인해야 합니다."
+                    )
+                    + "\n잔고 API 제한이 풀린 뒤 /auto on을 다시 실행하세요."
+                )
+                return
+
+            # Orders (including explicit manual Telegram orders) remain blocked
+            # until every selected market has an accepted snapshot.
+            LIVE_CONFIG["AUTO_ON_ACCOUNT_SYNC_PENDING"] = False
+
+            _auto_reconcile_pending = LIVE_CONFIG.get(
+                "_AUTO_ON_POSITION_RECONCILE_PENDING"
+            )
+            if not isinstance(_auto_reconcile_pending, dict):
+                _auto_reconcile_pending = {}
+            for _candidate in _auto_reconcile_modes:
+                _auto_reconcile_pending[_candidate] = time.time()
+            if _auto_reconcile_pending:
+                LIVE_CONFIG["_AUTO_ON_POSITION_RECONCILE_PENDING"] = (
+                    _auto_reconcile_pending
+                )
+                log_to_file(
+                    "🔎 [/auto on] 기존 보유분 방향 대조 예약 "
+                    f"| markets={','.join(_auto_reconcile_modes)} "
+                    "| 모든 보유주식은 계좌 원장에 보관하고 전략 ETF만 전략 포지션으로 대조"
                 )
 
             # If emergency liquidation left strategy shares behind, permit SELL/stop
@@ -812,7 +900,9 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(
                 auto_header + "\n"
                 + _auto_on_lock_notice
-                + _auto_on_market_notice(_auto_selected_modes),
+                + _auto_on_market_notice(_auto_selected_modes)
+                + "\n\n📚 [KIS 임시 계좌 원장 — 전체 보유주식 기억]"
+                + "\n" + "\n".join(_auto_snapshot_summary),
                 apply_direction_light=False,
             )
 
