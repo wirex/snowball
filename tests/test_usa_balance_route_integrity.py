@@ -26,8 +26,28 @@ class FakeResponse:
         return self.payload
 
 
+def _present_balance(cash="100", quantity=None, *, ticker="SOXL"):
+    output1 = []
+    if quantity is not None:
+        output1.append({
+            "pdno": ticker,
+            "cblc_qty13": str(quantity),
+            "avg_unpr3": "30",
+            "ovrs_now_pric1": "31",
+            "ovrs_excg_cd": "NASD",
+        })
+    return {
+        "rt_cd": "0",
+        "output1": output1,
+        "output2": [{
+            "crcy_cd": "USD",
+            "frcr_dncl_amt_2": str(cash),
+        }],
+    }
+
+
 class UsaBalanceRouteIntegrityTests(unittest.TestCase):
-    def _namespace(self, amex_response=None):
+    def _namespace(self, response=None, *, mock=False):
         fake_time = FakeTime()
         cache_before = {
             "timestamp": 900.0,
@@ -36,20 +56,13 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
             "holdings": {},
         }
         calls = []
+        header_ids = []
 
         def kis_request(method, url, headers=None, params=None, timeout=None):
-            exchange = params["OVRS_EXCG_CD"]
-            calls.append((exchange, fake_time.time()))
-            if exchange == "AMEX" and amex_response is not None:
-                return FakeResponse(amex_response)
-            return FakeResponse({
-                "rt_cd": "0",
-                "output2": [{
-                    "frcr_evlu_amt_smtl": "100",
-                    "frcr_dnca_amt_smtl": "100",
-                }],
-                "output1": [],
-            })
+            calls.append((method, url, dict(params or {}), fake_time.time()))
+            return FakeResponse(
+                response if response is not None else _present_balance()
+            )
 
         namespace = {
             "BALANCE_QUERY_LOCK": threading.RLock(),
@@ -69,16 +82,20 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
                 "_BALANCE_BACKOFF_UNTIL_BY_MODE": {"KOR": fake_time.time() + 60.0},
             },
             "CONFIG": {
-                "URL_BASE": "https://openapi.koreainvestment.com:9443",
+                "URL_BASE": (
+                    "https://openapivts.koreainvestment.com:29443"
+                    if mock else "https://openapi.koreainvestment.com:9443"
+                ),
                 "CANO": "00000000",
                 "ACNT_CD": "01",
             },
             "time": fake_time,
             "get_access_token": lambda: "test-token",
-            "build_headers": lambda _tr_id: {},
+            "build_headers": lambda tr_id: (header_ids.append(tr_id) or {}),
             "kis_request": kis_request,
             "_safe_float": lambda value, default=0.0: (
-                float(value) if value not in (None, "") else float(default)
+                float(str(value).replace(",", ""))
+                if value not in (None, "") else float(default)
             ),
             "_safe_int": lambda value: int(float(value or 0)),
             "log_to_file": lambda *_args, **_kwargs: None,
@@ -87,35 +104,86 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
             "_readonly_kis_balance_access_active": lambda: False,
         }
         namespace.update(install_account_runtime(namespace))
-        return namespace, fake_time, calls, cache_before
+        return namespace, fake_time, calls, header_ids, cache_before
 
-    def test_kor_rate_limit_does_not_block_usa_balance_refresh(self):
-        namespace, fake_time, calls, _ = self._namespace()
+    def test_usa_uses_official_present_balance_endpoint_and_usd_cash_fields(self):
+        namespace, _fake_time, calls, header_ids, _ = self._namespace(
+            _present_balance(cash="80", quantity=2)
+        )
         result = namespace["_account_balance_impl"](mode="USA", force=True)
 
-        self.assertEqual({call[0] for call in calls}, {"NASD", "AMEX"})
-        self.assertGreaterEqual(fake_time.value, 1001.05)
-        self.assertEqual(result[2], {})
-        self.assertGreater(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 900.0)
+        self.assertEqual(len(calls), 1)
+        method, url, params, _ = calls[0]
+        self.assertEqual(method, "GET")
+        self.assertTrue(url.endswith("/uapi/overseas-stock/v1/trading/inquire-present-balance"))
+        self.assertEqual(params["WCRC_FRCR_DVSN_CD"], "02")
+        self.assertEqual(params["NATN_CD"], "840")
+        self.assertEqual(params["TR_MKET_CD"], "00")
+        self.assertEqual(params["INQR_DVSN_CD"], "00")
+        self.assertEqual(header_ids, ["CTRP6504R"])
+        self.assertEqual(result[0], 142.0)
+        self.assertEqual(result[1], 80.0)
+        self.assertEqual(result[2]["SOXL"]["qty"], 2.0)
+        self.assertEqual(result[2]["SOXL"]["exchange"], "NASD")
+        self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
 
-    def test_incomplete_amex_route_does_not_publish_a_fresh_empty_holdings_snapshot(self):
-        namespace, _fake_time, calls, cache_before = self._namespace({
+    def test_cash_only_account_is_verified_from_usd_foreign_currency_deposit(self):
+        namespace, _fake_time, calls, header_ids, _ = self._namespace(
+            _present_balance(cash="381.79", quantity=None), mock=True
+        )
+        result = namespace["_account_balance_impl"](mode="USA", force=True)
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(header_ids, ["VTRP6504R"])
+        self.assertEqual(result, (381.79, 381.79, {}))
+        self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+    def test_missing_usd_cash_field_does_not_publish_a_false_zero_snapshot(self):
+        malformed = {
+            "rt_cd": "0",
+            "output1": [],
+            "output2": [{"crcy_cd": "USD", "unknown_cash_field": "381.79"}],
+        }
+        namespace, _fake_time, _calls, _header_ids, cache_before = self._namespace(malformed)
+        result = namespace["_account_balance_impl"](mode="USA", force=True)
+
+        self.assertEqual(result[1], cache_before["cash"])
+        self.assertEqual(result[2], cache_before["holdings"])
+        self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 900.0)
+        self.assertFalse(namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+    def test_non_usd_currency_summary_is_not_misread_as_usd_cash(self):
+        malformed = {
+            "rt_cd": "0",
+            "output1": [],
+            "output2": [{"crcy_cd": "HKD", "frcr_dncl_amt_2": "10000"}],
+        }
+        namespace, _fake_time, _calls, _header_ids, cache_before = self._namespace(malformed)
+        namespace["_account_balance_impl"](mode="USA", force=True)
+
+        self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 900.0)
+        self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["cash"], cache_before["cash"])
+
+    def test_api_rate_limit_preserves_last_good_snapshot_and_sets_usa_backoff(self):
+        namespace, fake_time, calls, _header_ids, cache_before = self._namespace({
             "rt_cd": "1",
             "msg_cd": "EGW00215",
             "msg1": "per-second transaction limit exceeded",
         })
         result = namespace["_account_balance_impl"](mode="USA", force=True)
 
-        self.assertEqual([call[0] for call in calls], ["NASD", "AMEX"])
-        self.assertEqual(result[2], cache_before["holdings"])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result[1], cache_before["cash"])
         self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 900.0)
         self.assertGreater(
             namespace["LIVE_CONFIG"]["_BALANCE_BACKOFF_UNTIL_BY_MODE"]["USA"],
-            1000.0,
+            fake_time.time(),
         )
 
     def test_lagging_post_sell_kis_quantity_cannot_clear_snapshot_reconciliation(self):
-        namespace, fake_time, calls, _ = self._namespace()
+        namespace, fake_time, _calls, _header_ids, _ = self._namespace(
+            _present_balance(cash="100", quantity=4)
+        )
         cache = namespace["BALANCE_CACHE"]["USA"]
         cache.update({
             "timestamp": 900.0,
@@ -134,25 +202,6 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
             status="FILLED", order_no="SELL-1",
         )
 
-        def balance_response(quantity):
-            return FakeResponse({
-                "rt_cd": "0",
-                "output2": [{
-                    "frcr_evlu_amt_smtl": "220",
-                    "frcr_dnca_amt_smtl": "100",
-                }],
-                "output1": [{
-                    "ovrs_pdno": "SOXL",
-                    "ovrs_cblc_qty": str(quantity),
-                    "pchs_avg_pric": "30",
-                    "now_pric2": "30",
-                }],
-            })
-
-        namespace["kis_request"] = (
-            lambda method, url, headers=None, params=None, timeout=None:
-            balance_response(4)  # stale pre-sale KIS quantity
-        )
         stale_result = namespace["_account_balance_impl"](mode="USA", force=True)
         self.assertEqual(stale_result[2]["SOXL"]["qty"], 3.0)
         self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 0.0)
@@ -161,25 +210,20 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
         fake_time.value += 11.0
         namespace["kis_request"] = (
             lambda method, url, headers=None, params=None, timeout=None:
-            balance_response(3)  # quantity now reflects the confirmed sale
+            FakeResponse(_present_balance(cash="130", quantity=3))
         )
         fresh_result = namespace["_account_balance_impl"](mode="USA", force=True)
-        self.assertEqual(fresh_result[2]["SOXL"]["qty"], 3)
-        self.assertTrue(
-            namespace["account_snapshot_is_verified"]("USA", 90.0),
-            msg=repr({
-                "cache": namespace["BALANCE_CACHE"]["USA"],
-                "pending": namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED"),
-                "now": fake_time.time(),
-            }),
-        )
+        self.assertEqual(fresh_result[2]["SOXL"]["qty"], 3.0)
+        self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
         self.assertNotIn(
             "USA",
             namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED", {}),
         )
 
     def test_pending_order_blocks_until_order_is_closed_and_fill_qty_matches_account(self):
-        namespace, fake_time, _calls, _ = self._namespace()
+        namespace, fake_time, _calls, _header_ids, _ = self._namespace(
+            _present_balance(cash="40", quantity=5)
+        )
         cache = namespace["BALANCE_CACHE"]["USA"]
         cache.update({
             "timestamp": 900.0,
@@ -217,23 +261,9 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
             }
         )
 
-        def balance_response():
-            return FakeResponse({
-                "rt_cd": "0",
-                "output2": [{
-                    "frcr_evlu_amt_smtl": "195",
-                    "frcr_dnca_amt_smtl": "40",
-                }],
-                "output1": [{
-                    "ovrs_pdno": "SOXL",
-                    "ovrs_cblc_qty": "5",
-                    "pchs_avg_pric": "30.40",
-                    "now_pric2": "31",
-                }],
-            })
-
         namespace["kis_request"] = (
-            lambda method, url, headers=None, params=None, timeout=None: balance_response()
+            lambda method, url, headers=None, params=None, timeout=None:
+            FakeResponse(_present_balance(cash="40", quantity=5))
         )
         first = namespace["_account_balance_impl"](mode="USA", force=True)
         self.assertEqual(first[2]["SOXL"]["qty"], 3.0)
@@ -243,20 +273,12 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
         fake_time.value += 11.0
         presence["status"] = "CLOSED"
         second = namespace["_account_balance_impl"](mode="USA", force=True)
-        self.assertEqual(second[2]["SOXL"]["qty"], 5)
+        self.assertEqual(second[2]["SOXL"]["qty"], 5.0)
         self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
         self.assertNotIn(
             "USA",
             namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED", {}),
         )
-
-    def test_two_usa_exchange_routes_are_spaced_to_avoid_same_second_burst(self):
-        namespace, fake_time, calls, _ = self._namespace()
-        namespace["_account_balance_impl"](mode="USA", force=True)
-
-        self.assertEqual(len(calls), 2)
-        self.assertGreaterEqual(calls[1][1] - calls[0][1], 1.05)
-        self.assertTrue(any(seconds >= 1.05 for seconds in fake_time.sleeps))
 
 
 if __name__ == "__main__":
