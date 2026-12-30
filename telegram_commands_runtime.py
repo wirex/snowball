@@ -114,17 +114,18 @@ def handle_telegram_command(text, chat_id):
         parts, LIVE_CONFIG
     )
 
-    # AUTO OFF blocks internal reconciliation and range-guard controls.
-    # Explicit manual-order commands are allowed through the server's temporary
-    # thread-local KIS scope; /clearpending and /range remain AUTO ON-only.
+    # AUTO OFF blocks background reconciliation and range-guard controls.
+    # /clearpending uses the server wrapper's narrow read-only KIS balance scope:
+    # it requires explicit operator confirmation and never calls a broker order API.
+    # Range management remains AUTO ON-only.
     if is_observation_mode() and (
-        cmd in {"/clearpending"}
-        or (cmd in ("/range", "/rg") and len(parts) >= 3)
+        cmd in ("/range", "/rg") and len(parts) >= 3
     ):
         send_telegram_message(
             "🔒 AUTO OFF — 일반 KIS 계좌/거래 API가 차단되어 있습니다.\n"
             "• 자동 잔고조회·자동주문·자동 체결/미체결 대조·자동주문 취소는 중단되어 있습니다.\n"
-            "• 내부 미체결 대조/초기화와 가격범위 자동청산은 /auto on 이후에 사용할 수 있습니다."
+            "• /clearpending usa confirm은 KIS 잔고 GET만 사용해 내부 오래된 대기기록을 정리할 수 있습니다.\n"
+            "• 가격범위 자동청산은 /auto on 이후에만 사용할 수 있습니다."
         )
         log_to_file(f"⛔ [AUTO OFF COMMAND GATE] 일반 KIS 명령 미실행 | {cmd}")
         return
