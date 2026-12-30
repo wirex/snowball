@@ -13,10 +13,10 @@ class ManualUsaSeReconciliationTests(unittest.TestCase):
         cls.regime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         cls.telegram = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
 
-    def test_main_source_version_is_12_30_08(self):
-        self.assertIn('VERSION = "12.30.08"', self.server)
-        self.assertIn('VERSION = "12.30.08"', self.decision)
-        self.assertIn("# Version: 12.30.08", self.server.splitlines()[:10])
+    def test_main_source_version_is_12_30_09(self):
+        self.assertIn('VERSION = "12.30.09"', self.server)
+        self.assertIn('VERSION = "12.30.09"', self.decision)
+        self.assertIn("# Version: 12.30.09", self.server.splitlines()[:10])
 
     def test_market_order_se_routes_sold_usa_strategy_tickers_to_reconciler(self):
         start = self.telegram.index('elif cmd in ["/se", "/sell"]:')
