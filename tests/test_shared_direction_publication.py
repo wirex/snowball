@@ -7,6 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 TELEGRAM = (ROOT / "telegram_notification_runtime.py").read_text(encoding="utf-8")
+SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 
 
 def _top_level_function(source, name, namespace=None):
@@ -176,17 +177,19 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("or is_start_direction_row", TELEGRAM)
         self.assertIn('sheet_decision_direction = "WAIT" if is_start_direction_row else event_trend_direction', TELEGRAM)
     def test_version_declarations_match_release(self):
-        expected = {
-            "market_regime_runtime.py": "12.30.01",
-            "telegram_notification_runtime.py": "12.30.01",
-            "strategy_plugin.py": "12.30.01",
-            "trading_strategy.py": "12.30.01",
-        }
-        for path, version in expected.items():
+        version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
+        self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
+        expected = (
+            "market_regime_runtime.py",
+            "telegram_notification_runtime.py",
+            "strategy_plugin.py",
+            "trading_strategy.py",
+        )
+        for path in expected:
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn(f'VERSION = "{version}"', source, path)
-        server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn("# Version: 12.30.01", server)
+        self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
 
 if __name__ == "__main__":
