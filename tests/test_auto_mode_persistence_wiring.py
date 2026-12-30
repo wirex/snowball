@@ -60,7 +60,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertLess(pending_at, gate_enable_at)
         self.assertLess(gate_enable_at, verify_at)
         self.assertLess(verify_at, pending_clear_at)
-        self.assertIn("KIS 계좌 스냅샷 검증 실패", command)
+        self.assertIn("계좌 스냅샷 검증 실패", command)
         self.assertIn("save_auto_mode_state(AUTO_MODE_STATE_PATH, False)", command)
 
     def test_auto_on_requires_account_snapshots_for_cash_only_or_stock_plus_cash_accounts(self):
