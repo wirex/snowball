@@ -1085,7 +1085,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
     def test_market_data_runtime_release_version(self):
         source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.29.08"', source)
+        self.assertIn('VERSION = "12.30.01"', source)
 
     def test_kis_etf_exchange_routes_are_session_specific(self):
         routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
