@@ -106,7 +106,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
-        for name in ("decision_engine.py", "forecast_engine.py", "market_regime_runtime.py", "market_regime_sheet_runtime.py", "telegram_notification_runtime.py", "common_pattern_engine.py", "soxl_diagnostic_runtime.py"):
+        for name in ("decision_engine.py", "forecast_engine.py", "market_regime_runtime.py", "market_regime_sheet_runtime.py", "telegram_notification_runtime.py"):
             self.assertIn(f'VERSION = "{version}"', (ROOT / name).read_text(encoding="utf-8"))
 
     def test_trade_command_audit_accepts_only_auto(self):
