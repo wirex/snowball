@@ -79,7 +79,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("finally:", manual_commands)
 
         handler = _function(COMMANDS, "handle_telegram_command")
-        gate = handler[handler.index("# AUTO OFF blocks internal reconciliation"):handler.index("# 11.12.19: Persist")]
+        gate = handler[handler.index("# AUTO OFF blocks background reconciliation"):handler.index("# 11.12.19: Persist")]
         self.assertNotIn('cmd in {"/clearpending"}', gate)
         self.assertNotIn('"/b", "/bu", "/buy"', gate)
         self.assertIn('"/range", "/rg"', gate)
