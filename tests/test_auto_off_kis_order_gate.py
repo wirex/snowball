@@ -77,16 +77,20 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertNotIn('"/b", "/bu", "/buy"', gate)
         self.assertIn('"/range", "/rg"', gate)
 
-    def test_auto_on_off_transition_still_serializes_and_refreshes_balance_on_enable(self):
+    def test_auto_on_off_transition_serializes_and_fails_closed_on_unverified_account(self):
         handler = _function(COMMANDS, "handle_telegram_command")
         self.assertIn("with ORDER_TRANSACTION_LOCK:", handler)
         self.assertIn("with BALANCE_QUERY_LOCK:", handler)
         self.assertIn("with KIS_API_LOCK:", handler)
-        self.assertIn("reset_account_balance_cache()", handler)
+        self.assertNotIn("reset_account_balance_cache()", handler)
         self.assertIn("account_balance(mode=_candidate, force=True)", handler)
         on_start = handler.index('if arg in ("on", "true", "1", "auto", "자동"):')
         off_start = handler.index('elif arg in ("off", "false", "0", "관망"):')
         on_block = handler[on_start:off_start]
+        self.assertIn("AUTO_ON_ACCOUNT_SYNC_PENDING", on_block)
+        self.assertIn("account_snapshot_is_verified", on_block)
+        self.assertIn("KIS 계좌 스냅샷 검증 실패", on_block)
+        self.assertIn('LIVE_CONFIG["AUTO_ENABLED"] = False', on_block)
         self.assertIn("OBSERVATION_MODE = False", on_block)
         self.assertIn("reset_account_balance_cache()", on_block)
         self.assertIn("OBSERVATION_MODE = True", handler[off_start:])
