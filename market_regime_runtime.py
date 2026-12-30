@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.30.01"
+VERSION = "12.30.02"
 # 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
