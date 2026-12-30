@@ -3986,22 +3986,21 @@ def _market_regime_usa_etf_price_change_snapshot(rows, bucket):
     same_bucket = saved_bucket == bucket
 
     if same_bucket:
-        # The first valid price for a symbol in this bucket is immutable. A later
-        # call may fill a symbol that was missing at the first call, but cannot
-        # replace a price already recorded for this completed three-minute sample.
+        # Refresh the current bucket with the latest valid price for each symbol.
+        # The preceding bucket remains fixed as the comparison baseline.
         sampled_prices = {
             str(key).upper(): value
             for key, raw in saved_prices.items()
             if (value := _safe_float(raw, None)) is not None and value > 0.0
         }
-        added_prices = False
+        changed_prices = False
         for key, price in current_prices.items():
-            if key not in sampled_prices:
+            if sampled_prices.get(key) != price:
                 sampled_prices[key] = price
-                added_prices = True
+                changed_prices = True
         previous_prices = saved.get("previous_prices")
         previous_prices = previous_prices if isinstance(previous_prices, dict) else {}
-        if added_prices:
+        if changed_prices:
             state["usa_etf_price_change_samples"] = {
                 "bucket": bucket,
                 "prices": sampled_prices,
