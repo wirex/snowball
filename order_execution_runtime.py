@@ -1519,7 +1519,9 @@ def _auto_sell_cancel_pending_reconcile(mode, ticker, side="SELL"):
     if not isinstance(record, dict):
         return {"pending": False, "resolved": True}
 
-    side_key = str(record.get("side") or side_key).upper().strip()
+    # State files created before this release contained SELL records only.
+    # Treat their missing side field as SELL even when the next caller is BUY.
+    side_key = str(record.get("side") or "SELL").upper().strip()
     order_no = str(record.get("order_no") or "").strip()
     requested_qty = float(record.get("requested_qty", 0) or 0)
     if not order_no or requested_qty <= 0:
@@ -3181,7 +3183,7 @@ def execute_order(
                 except Exception as _persist_pending_error:
                     LIVE_CONFIG["LAST_ORDER_RESULT"]["pending_cancel_uncertain"] = True
                     LIVE_CONFIG["LAST_ORDER_RESULT"]["reason"] = (
-                        "SELL_CANCEL_UNCERTAIN_STATE_SAVE_FAILED"
+                        "ORDER_CANCEL_UNCERTAIN_STATE_SAVE_FAILED"
                     )
                     # A failed durable write means a restart could forget the
                     # possibly-live order. Disable AUTO immediately as a final
