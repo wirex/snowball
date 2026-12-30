@@ -120,6 +120,48 @@ class AccountRuntimeTests(unittest.TestCase):
         self.assertIsNone(holding["orderable_qty"])
         self.assertIsNone(holding["restricted_qty"])
 
+    def test_present_balance_parser_keeps_balance_and_orderable_quantities_separate(self):
+        parsed = _account_usa_parse_present_balance_payload({
+            "rt_cd": "0",
+            "output1": [{
+                "pdno": "SOXL",
+                "cblc_qty13": "10",
+                "ord_psbl_qty1": "9",
+                "avg_unpr3": "38.25",
+                "ovrs_now_pric1": "40.00",
+                "ovrs_excg_cd": "NASD",
+            }],
+            "output2": [{
+                "crcy_cd": "USD",
+                "frcr_dncl_amt_2": "100.00",
+            }],
+        })
+        self.assertTrue(parsed["ok"])
+        holding = parsed["holdings"]["SOXL"]
+        self.assertEqual(holding["qty"], 10.0)
+        self.assertEqual(holding["orderable_qty"], 9.0)
+        self.assertEqual(holding["restricted_qty"], 1.0)
+
+    def test_present_balance_parser_marks_missing_orderable_quantity_unknown(self):
+        parsed = _account_usa_parse_present_balance_payload({
+            "rt_cd": "0",
+            "output1": [{
+                "pdno": "SOXL",
+                "cblc_qty13": "9",
+                "avg_unpr3": "38.25",
+                "ovrs_now_pric1": "40.00",
+            }],
+            "output2": [{
+                "crcy_cd": "USD",
+                "frcr_dncl_amt_2": "100.00",
+            }],
+        })
+        self.assertTrue(parsed["ok"])
+        holding = parsed["holdings"]["SOXL"]
+        self.assertEqual(holding["qty"], 9.0)
+        self.assertIsNone(holding["orderable_qty"])
+        self.assertIsNone(holding["restricted_qty"])
+
     def test_present_balance_parser_rejects_missing_cash_and_non_usd_cash(self):
         for summary in (
             [{"crcy_cd": "USD", "unknown_cash_field": "381.79"}],
