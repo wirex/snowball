@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.30.09
-VERSION = "12.30.09"
+# Version: 12.30.10
+VERSION = "12.30.10"
+# 12.30.10: Apply a 30-second cancel/verify/retry lifecycle to every BUY/SELL order; preserve partial fills and block uncertain cancels.
 # 12.30.09: Cancel stale USA reversal targets before SELL and initialize the runtime market from worksheet settings.
 # 12.30.08: Allow operator-confirmed stale SELL cleanup under AUTO OFF using only the read-only KIS balance endpoint; no order APIs are authorized.
 # 12.30.06: Reconcile successful manual USA /se liquidation into CASH_WAIT only after a fresh KIS snapshot verifies SOXL and SOXS are both flat.
@@ -775,15 +776,18 @@ LIVE_CONFIG = {
     "DAILY_EQUITY_SESSION": {},
     "DAILY_EQUITY_BASELINE_TS": {},
     "DAILY_EQUITY_SAMPLE_INTERVAL_SEC": 30,
-    "ORDER_FILL_VERIFY_TIMEOUT_SEC": 2.5,
-    # 전환 매도는 KIS 주문 접수 직후 체결 반영 지연을 감안해 더 오래 확인한다.
-    # 동일 주문번호의 체결 상태만 재확인하고 중복 주문은 전송하지 않는다.
-    "ORDER_SELL_VERIFY_TIMEOUT_SEC": 6.0,
-    "ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC": 5.0,
+    # Every BUY/SELL order gets 30 seconds before cancel-and-retry.
+    "ORDER_RETRY_TIMEOUT_SEC": 30.0,
+    "ORDER_FILL_VERIFY_TIMEOUT_SEC": 30.0,
+    "ORDER_SELL_VERIFY_TIMEOUT_SEC": 30.0,
+    "ORDER_CANCEL_VERIFY_TIMEOUT_SEC": 8.0,
+    "ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC": 8.0,
     "ORDER_SELL_ENGINE_PENDING_RECONCILE_AFTER_SEC": 15.0,
     "ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75,
+    "ORDER_MAX_ATTEMPTS": 3,
     "ORDER_SELL_MAX_ATTEMPTS": 3,
-    "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
+    "ORDER_FILL_VERIFY_INTERVAL_SEC": 2.0,
+    "ORDER_BALANCE_VERIFY_INTERVAL_SEC": 5.0,
     # 전환 매도 주문의 최종 체결과 매도 후 신규 잔고를 최대 150초 확인한다.
     # 확인이 끝나기 전 반대 ETF 주문은 제출하지 않는다.
     "ORDER_SWITCH_SELL_WAIT_SEC": 150.0,
@@ -5645,6 +5649,16 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
             cancel_key = f"{mode}:{ticker}"
             registry_record = (cancel_state.get("orders") or {}).get(cancel_key)
             registry_record = registry_record if isinstance(registry_record, dict) else {}
+            registry_side = str(registry_record.get("side") or "SELL").upper().strip()
+            if registry_record and registry_side != "SELL":
+                log_event_keepalive(
+                    f"DECISION_ENGINE_SELL_BLOCKED_BY_PENDING_BUY_{mode}_{ticker}",
+                    f"🛑 [DECISION ENGINE] {mode} {ticker} 신규 SELL 보류 "
+                    f"| 기존 미확인 {registry_side} 주문={registry_record.get('order_no') or '-'} "
+                    "| 먼저 기존 BUY 주문의 취소·체결 상태를 확인합니다.",
+                    interval_sec=30,
+                )
+                return "WAIT"
             pending_order_no = str(pending.get("order_no") or "").strip()
             registry_order_no = str(registry_record.get("order_no") or "").strip()
             if pending_order_no and registry_order_no and pending_order_no != registry_order_no:

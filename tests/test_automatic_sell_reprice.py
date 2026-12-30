@@ -1,4 +1,4 @@
-"""Regression coverage for safe AUTO SELL cancel-and-reprice retries."""
+"""Regression coverage for safe BUY/SELL cancel-and-retry execution."""
 from pathlib import Path
 import unittest
 
@@ -10,7 +10,7 @@ SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 POSITION_EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
-class AutomaticSellRepriceTests(unittest.TestCase):
+class OrderCancelAndRetryTests(unittest.TestCase):
     def _function(self, source, name):
         start = source.index(f"def {name}(")
         next_def = source.find("\ndef ", start + 5)
@@ -24,24 +24,24 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         version = version_line.split(":", 1)[1].strip()
         self.assertIn(f"# Version: {version}", SERVER)
         self.assertIn(f'VERSION = "{version}"', SERVER)
-        self.assertIn('"ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC": 5.0', SERVER)
+        self.assertIn('"ORDER_RETRY_TIMEOUT_SEC": 30.0', SERVER)
+        self.assertIn('"ORDER_CANCEL_VERIFY_TIMEOUT_SEC": 8.0', SERVER)
+        self.assertIn('"ORDER_MAX_ATTEMPTS": 3', SERVER)
         self.assertIn('"ORDER_SELL_ENGINE_PENDING_RECONCILE_AFTER_SEC": 15.0', SERVER)
         self.assertIn('"ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75', SERVER)
         self.assertIn('"ORDER_SELL_MAX_ATTEMPTS": 3', SERVER)
 
-    def test_auto_sell_cancels_then_queries_the_same_order_before_repricing(self):
+    def test_buy_and_sell_cancel_then_verify_the_same_order_before_retry(self):
         execute = self._function(ORDER, "_execute_order_impl")
         cancel_at = execute.index("cancel_working_order(")
         verify_at = execute.index("_query_order_fill(", cancel_at)
         self.assertLess(cancel_at, verify_at)
-        self.assertIn('side == "SELL"', execute)
-        self.assertIn('not is_manual', execute)
-        self.assertIn('not is_market_close', execute)
-        self.assertIn('not is_range_guard', execute)
-        self.assertIn('order_no, qty', execute[verify_at:verify_at + 300])
+        self.assertIn('ticker, side, mode, order_no, qty', execute[verify_at:verify_at + 400])
         self.assertIn('query_working_order_presence(', execute)
+        self.assertIn('ticker, side, mode, order_no', execute)
         self.assertIn('open_order_status', execute)
         self.assertIn('== "CLOSED"', execute)
+        self.assertIn('ORDER_CANCEL_NOT_CONFIRMED', execute)
         self.assertIn('uapi/domestic-stock/v1/trading/inquire-psbl-rvsecncl', RISK)
         self.assertIn('uapi/overseas-stock/v1/trading/inquire-nccs', RISK)
 
@@ -52,12 +52,21 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn('not bool(last_result.get("cancel_confirmed", False))', execute)
         self.assertIn('"PENDING_CANCEL_UNCERTAIN"', execute)
 
-    def test_retry_uses_only_remaining_quantity_and_a_fresh_usa_quote(self):
+    def test_retry_uses_only_remaining_quantity_and_refreshes_automatic_quote(self):
         execute = self._function(ORDER, "execute_order")
         self.assertIn("attempt_qty = max(0.0, requested_qty - total_filled)", execute)
-        self.assertIn("current_order_price = order_price if attempts_used == 1 else None", execute)
+        self.assertIn("order_price if (is_manual or attempts_used == 1) else None", execute)
         self.assertIn("attempts_used >= max_attempts", execute)
         self.assertIn("min(3, max(1, configured_attempts))", execute)
+        self.assertIn('side_key in {"BUY", "SELL"}', execute)
+
+    def test_fill_verification_waits_thirty_seconds_and_tracks_partial_fill(self):
+        verifier = self._function(RISK, "verify_order_fill")
+        self.assertIn('ORDER_RETRY_TIMEOUT_SEC", 30.0', verifier)
+        self.assertIn('query_status == "FILLED"', verifier)
+        self.assertIn('query_filled > float(last.get("filled_qty", 0) or 0)', verifier)
+        self.assertIn('last["status"] = "PARTIAL"', verifier)
+        self.assertNotIn('if q.get("status") in ("FILLED","PARTIAL"): return q', verifier)
 
     def test_usa_automatic_strategy_exit_uses_shared_sell_retry_policy(self):
         start = POSITION_EXIT.index('        if mode == "USA":')
@@ -66,23 +75,27 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn('is_manual=False', usa_exit)
         self.assertNotIn('single_attempt=True', usa_exit)
 
-    def test_retry_excludes_manual_market_close_and_range_guard_orders(self):
+    def test_retry_runs_for_both_sides_unless_single_attempt_is_explicit(self):
         execute = self._function(ORDER, "execute_order")
-        gate = execute[execute.index("sell_retry_enabled = bool("):execute.index("try:", execute.index("sell_retry_enabled = bool("))]
-        self.assertIn('side_key == "SELL"', gate)
-        self.assertIn('not is_manual', gate)
-        self.assertIn('not is_market_close', gate)
-        self.assertIn('not is_range_guard', gate)
+        gate = execute[execute.index("order_retry_enabled = side_key"):execute.index("attempt_qty = requested_qty")]
+        self.assertIn('side_key in {"BUY", "SELL"}', gate)
+        self.assertIn("if order_retry_enabled and not single_attempt", gate)
+        self.assertNotIn("not is_manual", gate)
 
-    def test_uncertain_sell_is_persisted_and_reconciled_before_next_sell(self):
+    def test_uncertain_buy_or_sell_is_persisted_and_reconciled_before_next_order(self):
         execute = self._function(ORDER, "execute_order")
         state = self._function(ORDER, "_auto_sell_cancel_pending_state")
         self.assertIn("AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH", SERVER)
         self.assertIn("AUTO_SELL_CANCEL_UNCERTAIN_STATE_LOCK", SERVER)
         self.assertIn("write_json_state_file_atomic(", ORDER)
         self.assertIn("_auto_sell_cancel_pending_record(", execute)
-        self.assertIn("_auto_sell_cancel_pending_reconcile(mode_key, ticker_key)", execute)
-        self.assertIn("PREVIOUS_AUTO_SELL_STILL_UNCERTAIN", execute)
+        self.assertIn("_auto_sell_cancel_pending_reconcile(", execute)
+        self.assertIn("mode_key, ticker_key, side_key", execute)
+        self.assertIn("PREVIOUS_ORDER_STILL_UNCERTAIN", execute)
+        self.assertIn('registry_side != "SELL"', SERVER)
+        self.assertIn("PENDING_BUY_", SERVER)
+        pending = self._function(ORDER, "_auto_sell_cancel_pending_reconcile")
+        self.assertIn('record.get("side") or "SELL"', pending)
         self.assertIn("state_file_unreadable", state)
         self.assertIn("AUTO_SELL_CANCEL_STATE_UNREADABLE", ORDER)
 
