@@ -224,7 +224,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["etf_reference_status"], "DATA_WAIT")
 
     def test_release_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.29.08")
+        self.assertEqual(VERSION, "12.30.01")
 
 
 if __name__ == "__main__":
