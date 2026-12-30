@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.30.05"
+VERSION = "12.30.06"
 # 12.30.05: Execute confirmed USA EMA+BOS reversals as SELL -> KIS verified-flat -> target ETF BUY.
 # 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
@@ -11446,6 +11446,201 @@ def _market_regime_apply_usa_vertex_detection(signal, now_kst=None):
 
 
 
+def _market_regime_usa_reconcile_manual_sell(sold_tickers, now_kst=None):
+    """Move a manually liquidated USA strategy ETF into verified CASH_WAIT.
+
+    A manual /se order is not a Decision Engine SELL order, so its fill must be
+    reconciled explicitly. Never clear the strategy ledger from the order
+    acknowledgement alone: wait for a post-fill KIS snapshot and verify both
+    SOXL and SOXS are flat first.
+    """
+    sold = sorted({
+        str(item or "").upper().strip()
+        for item in (sold_tickers or [])
+        if str(item or "").upper().strip() in {"SOXL", "SOXS"}
+    })
+    if not sold:
+        return False
+
+    live_config = globals().get("LIVE_CONFIG")
+    live_config = live_config if isinstance(live_config, dict) else {}
+    last_sell_times = live_config.get("_LAST_SELL_FILL_TS")
+    last_sell_times = last_sell_times if isinstance(last_sell_times, dict) else {}
+    fill_timestamp = _safe_float(last_sell_times.get("USA"), 0.0) or 0.0
+
+    balance_waiter = globals().get("_wait_for_fresh_account_balance")
+    if not callable(balance_waiter):
+        log_event_keepalive(
+            "USA_MANUAL_SELL_BALANCE_HELPER_MISSING",
+            "🛑 [USA MANUAL SELL] 사후 KIS 잔고 검증 함수 없음 — 내부 포지션 유지",
+            interval_sec=60,
+        )
+        return False
+
+    try:
+        balance_check = balance_waiter(
+            "USA",
+            after_ts=fill_timestamp,
+            timeout_sec=90.0,
+            max_age_sec=15.0,
+            poll_interval_sec=0.5,
+        )
+    except Exception as exc:
+        balance_check = {
+            "ok": False,
+            "reason": f"{type(exc).__name__}: {exc}",
+        }
+
+    if not isinstance(balance_check, dict) or not balance_check.get("ok"):
+        reason = (
+            str((balance_check or {}).get("reason") or "FRESH_POST_SELL_BALANCE_TIMEOUT")
+            if isinstance(balance_check, dict) else "FRESH_POST_SELL_BALANCE_TIMEOUT"
+        )
+        log_event_keepalive(
+            "USA_MANUAL_SELL_WAIT_FRESH_BALANCE",
+            f"⏳ [USA MANUAL SELL] 매도 후 새 KIS 잔고 확인 대기 — 내부 HOLD 상태 유지 | {reason}",
+            interval_sec=60,
+        )
+        send_telegram_message(
+            "⏳ [USA 수동 매도] 매도 주문은 접수됐지만 새 KIS 잔고를 확인하지 못했습니다.\n"
+            "• SOXL/SOXS 잔고 0주 확인 전에는 CASH_WAIT으로 바꾸거나 반대 ETF를 매수하지 않습니다."
+        )
+        return False
+
+    # The waiter checks response timing; this adapter additionally requires a
+    # complete, verified KIS account snapshot before using the holdings.
+    holdings = _decision_engine_market_holdings("USA")
+    if holdings is None:
+        log_event_keepalive(
+            "USA_MANUAL_SELL_UNVERIFIED_BALANCE",
+            "🛑 [USA MANUAL SELL] KIS 계좌 스냅샷 미검증 — 내부 HOLD 상태 유지",
+            interval_sec=60,
+        )
+        return False
+
+    soxl_qty = _decision_engine_holding_qty("USA", holdings, "SOXL")
+    soxs_qty = _decision_engine_holding_qty("USA", holdings, "SOXS")
+    if soxl_qty > 0 or soxs_qty > 0:
+        log_event_keepalive(
+            "USA_MANUAL_SELL_NOT_FLAT",
+            f"⏳ [USA MANUAL SELL] 수동 매도 후 잔여 보유 확인 — CASH_WAIT 보류 "
+            f"| SOXL={soxl_qty:g}주 | SOXS={soxs_qty:g}주",
+            interval_sec=30,
+        )
+        return False
+
+    trade_state = _decision_engine_trade_state_load()
+    if (
+        not isinstance(trade_state, dict)
+        or bool(trade_state.get("state_load_error"))
+    ):
+        return False
+    pending_orders = (trade_state.get("pending_orders") or {}).get("USA")
+    if isinstance(pending_orders, dict):
+        log_event_keepalive(
+            "USA_MANUAL_SELL_PENDING_ORDER_BLOCK",
+            "🛑 [USA MANUAL SELL] Decision Engine 미해결 주문 존재 — 내부 포지션 정리 보류",
+            interval_sec=60,
+        )
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    _local_now, _local_clock, session_date = _market_regime_local_clock(
+        "USA", now_kst
+    )
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return False
+
+    positions = trade_state.setdefault("positions", {})
+    position = positions.get("USA")
+    position_ticker = (
+        str(position.get("ticker") or "").upper().strip()
+        if isinstance(position, dict) else ""
+    )
+    if position_ticker and position_ticker not in {"SOXL", "SOXS"}:
+        return False
+    if isinstance(position, dict):
+        positions["USA"] = None
+        if not _decision_engine_trade_state_save():
+            log_event_keepalive(
+                "USA_MANUAL_SELL_LEDGER_SAVE_FAILED",
+                "🛑 [USA MANUAL SELL] Decision Engine 보유 원장 저장 실패 — 자동 진입 보류",
+                interval_sec=60,
+            )
+            return False
+
+    balance_timestamp = _safe_float(
+        (balance_check or {}).get("timestamp"), 0.0
+    ) or 0.0
+    exit_timestamp = fill_timestamp or balance_timestamp or now_kst.timestamp()
+    sold_label = "+".join(sold)
+    source_key = f"MANUAL_SELL:{sold_label}:{int(exit_timestamp)}"
+    previous = default_usa_position_state(
+        market_state.get("usa_position_state")
+    )
+    held_ticker = (
+        previous.get("held_ticker")
+        if previous.get("held_ticker") in {"SOXL", "SOXS"}
+        else (position_ticker if position_ticker in {"SOXL", "SOXS"} else sold[0])
+    )
+    prepared = usa_prepare_exit(
+        previous,
+        held_ticker=held_ticker,
+        signal_key=source_key,
+        source_key=source_key,
+        source_time=exit_timestamp,
+        reason="MANUAL_SELL",
+        now_timestamp=now_kst.timestamp(),
+    )
+    current = usa_reconcile_position(
+        prepared,
+        None,
+        source_key=source_key,
+        now_timestamp=now_kst.timestamp(),
+    )
+    current["broker_flat_verified_at"] = balance_timestamp or now_kst.timestamp()
+    current["manual_exit_verified_at"] = balance_timestamp or now_kst.timestamp()
+    current["manual_exit_ticker"] = sold_label
+    market_state["usa_position_state"] = current
+
+    # A manual full liquidation is a new flat baseline, not an outstanding
+    # automatic reversal. The next distinct completed EMA+BOS signal may enter.
+    for key, value in {
+        "pending_flip_direction": "",
+        "pending_flip_reason": "",
+        "pending_flip_signal_key": "",
+        "pending_flip_source_key": "",
+        "pending_flip_source_timestamp": 0.0,
+        "pending_flip_confirmed": False,
+        "pending_initial_direction": "",
+        "last_trade_direction": "",
+        "last_vertex_entry_direction": "",
+        "vertex_entry_candidate_direction": "",
+        "vertex_entry_candidate_count": 0,
+        "vertex_entry_candidate_key": "",
+        "candidate_direction": "",
+        "candidate_count": 0,
+    }.items():
+        market_state[key] = value
+    market_state.pop("usa_active_entry_context", None)
+    _market_regime_state_save()
+
+    log_event_keepalive(
+        "USA_MANUAL_SELL_CASH_WAIT_CONFIRMED",
+        f"✅ [USA MANUAL SELL] KIS 실제 잔고 0주 확인 — CASH_WAIT 전환 "
+        f"| SOXL=0 | SOXS=0 | 다음 새 완료 EMA+BOS 신호 대기 | sold={sold_label}",
+        interval_sec=30,
+    )
+    send_telegram_message(
+        "✅ [USA 수동 매도 잔고 확인] SOXL·SOXS 모두 0주 확인\n"
+        "• Decision Engine 내부 보유 상태를 CASH_WAIT으로 정리했습니다.\n"
+        "• 다음에 새로 확정되는 BULLISH 신호는 SOXL, BEARISH 신호는 SOXS 자동매수 대상입니다.\n"
+        "• AUTO ON 및 기존 계좌·세션·위험 게이트는 그대로 적용됩니다."
+    )
+    return True
+
+
 def _market_regime_usa_reconcile_position_state(now_kst=None, source_key=""):
     """Reconcile HOLD/CASH_WAIT from the order ledger on every USA tick."""
     now_kst = _as_kst_datetime(now_kst)
@@ -13188,6 +13383,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_apply_usa_flash_crash",
         "_market_regime_notify_usa_rapid_move",
         "_market_regime_usa_reconcile_position_state",
+        "_market_regime_usa_reconcile_manual_sell",
         "_market_regime_usa_direction_priority",
         "_market_regime_usa_tick", "usa_market_regime_thread",
         "_usa_pattern_detect_v1_30m_slope", "_usa_pattern_detect_v1_rapid",
