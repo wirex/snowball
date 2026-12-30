@@ -988,10 +988,34 @@ def handle_telegram_command(text, chat_id):
             if age is None or age > 120:
                 lines.append("• 보유종목: 신선한 잔고 스냅샷이 없어 확정 표시하지 않음")
             elif holdings:
+                has_restricted_qty = False
                 for ticker, item in sorted(holdings.items()):
-                    qty = int(float((item or {}).get("qty", 0) or 0))
-                    avg = float((item or {}).get("avg_price", 0) or 0)
-                    lines.append(f"• 보유: {ticker} {qty}주 (평단 {currency}{avg:,.2f})")
+                    item = item if isinstance(item, dict) else {}
+                    qty = max(0, int(float(item.get("qty", 0) or 0)))
+                    orderable_value = item.get("orderable_qty")
+                    avg = float(item.get("avg_price", 0) or 0)
+                    if orderable_value is None:
+                        quantity_text = f"잔고 {qty}주 | 주문가능수량 미확인"
+                    else:
+                        orderable_qty = max(0, int(float(orderable_value or 0)))
+                        restricted_qty = max(0, qty - orderable_qty)
+                        quantity_text = (
+                            f"잔고 {qty}주 | 주문가능 {orderable_qty}주"
+                        )
+                        if restricted_qty > 0:
+                            quantity_text += f" | 주문제한 {restricted_qty}주"
+                            has_restricted_qty = True
+                        elif orderable_qty > qty:
+                            quantity_text += " | 수량 응답 불일치"
+                    lines.append(
+                        f"• 보유: {ticker} {quantity_text} "
+                        f"(평단 {currency}{avg:,.2f})"
+                    )
+                if has_restricted_qty:
+                    lines.append(
+                        "※ 주문제한은 KIS 잔고와 주문가능수량의 차이입니다. "
+                        "특정 미체결 매도주문 수량이라고 단정하지 않습니다."
+                    )
             else:
                 lines.append("• 보유종목: 없음 (KIS 조회 확인)")
             return lines
