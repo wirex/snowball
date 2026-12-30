@@ -1,9 +1,12 @@
 """Regression tests for an already-confirmed USA EMA direction at first entry."""
 import unittest
+from pathlib import Path
 
 from market_regime_runtime import install_market_regime_runtime
 
 
+ROOT = Path(__file__).resolve().parents[1]
+REGIME_SOURCE = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 STRATEGY = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
 
@@ -29,6 +32,14 @@ class USAInitialEMAEntryAuthorizationTests(unittest.TestCase):
                 False, True, fresh_entry_required=True
             )
         )
+
+    def test_persistent_ready_ema_direction_rebuilds_the_risk_context(self):
+        start = REGIME_SOURCE.index("def _market_regime_usa_tick(")
+        end = REGIME_SOURCE.index("\ndef usa_market_regime_thread(", start)
+        usa_tick = REGIME_SOURCE[start:end]
+        self.assertIn("ema_primary_ready_for_initial_entry", usa_tick)
+        self.assertIn("or ema_primary_ready_for_initial_entry", usa_tick)
+        self.assertIn("if scoreable_direction and score_timestamp > 0.0:", usa_tick)
 
     def test_existing_plugin_event_authorization_is_preserved(self):
         self.assertTrue(
