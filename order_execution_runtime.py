@@ -3168,6 +3168,10 @@ def execute_order(
             # Update the shared cash/holdings snapshot once per final order result.
             # The update is provisional; a fresh complete KIS balance response is
             # required before any subsequent manual or automatic order can proceed.
+            if side_key == "SELL" and total_filled > 0.0:
+                _last_sell_times = LIVE_CONFIG.setdefault("_LAST_SELL_FILL_TS", {})
+                _last_sell_times[mode_key] = time.time()
+
             _snapshot_record_order = globals().get("account_snapshot_apply_order_result")
             _final_status_for_snapshot = str(final_result.get("status") or "").upper()
             if callable(_snapshot_record_order) and (
