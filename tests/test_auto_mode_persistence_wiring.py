@@ -45,18 +45,35 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertNotIn("save_auto_strategy_state", TELEGRAM)
         self.assertNotIn('target_key = "AUTO2_ENABLED"', TELEGRAM)
 
-    def test_enable_persists_before_opening_the_shared_kis_gate(self):
+    def test_enable_stays_order_blocked_until_every_selected_kis_snapshot_is_verified(self):
         command = _block(
             TELEGRAM,
             'elif cmd == "/auto":',
             'elif cmd in ["/st","/status"]:',
         )
         persist_at = command.index("save_auto_mode_state(AUTO_MODE_STATE_PATH, True)")
-        common_start = command.index("# Serialize the switch with any in-flight broker order")
-        gate_enable_at = command.index('OBSERVATION_MODE = False', common_start)
-        self.assertLess(persist_at, common_start)
-        self.assertLess(common_start, gate_enable_at)
-        self.assertIn("reset_account_balance_cache()", command[common_start:gate_enable_at])
+        pending_at = command.index('LIVE_CONFIG["AUTO_ON_ACCOUNT_SYNC_PENDING"] = True')
+        gate_enable_at = command.index('OBSERVATION_MODE = False', pending_at)
+        verify_at = command.index("account_snapshot_is_verified(", gate_enable_at)
+        pending_clear_at = command.index('LIVE_CONFIG["AUTO_ON_ACCOUNT_SYNC_PENDING"] = False', verify_at)
+        self.assertLess(persist_at, pending_at)
+        self.assertLess(pending_at, gate_enable_at)
+        self.assertLess(gate_enable_at, verify_at)
+        self.assertLess(verify_at, pending_clear_at)
+        self.assertIn("KIS 계좌 스냅샷 검증 실패", command)
+        self.assertIn("save_auto_mode_state(AUTO_MODE_STATE_PATH, False)", command)
+
+    def test_auto_on_requires_account_snapshots_for_cash_only_or_stock_plus_cash_accounts(self):
+        command = _block(
+            TELEGRAM,
+            'elif cmd == "/auto":',
+            'elif cmd in ["/st","/status"]:',
+        )
+        self.assertIn('if not account_snapshot_is_verified(_candidate, max_age_sec=45.0):', command)
+        self.assertIn('account_balance(mode=_candidate, force=True)', command)
+        self.assertIn('holdings={_holding_text}', command)
+        self.assertIn('보유주식 없음', command)
+        self.assertIn('AUTO_ON_ACCOUNT_SYNC_PENDING', command)
 
     def test_auto_off_persists_false_and_closes_the_shared_kis_gate(self):
         command = _block(
