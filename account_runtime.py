@@ -135,6 +135,7 @@ def account_snapshot_apply_order_result(
     status="",
     order_no="",
     pending_cancel_uncertain=False,
+    pre_order_snapshot=None,
 ):
     """Apply only confirmed fills to the shared provisional account snapshot, then require KIS reconciliation."""
     mode = str(mode or "").upper().strip()
@@ -151,6 +152,15 @@ def account_snapshot_apply_order_result(
         qty, price = 0.0, 0.0
 
     with BALANCE_QUERY_LOCK:
+        if isinstance(pre_order_snapshot, dict):
+            baseline = dict(pre_order_snapshot)
+            baseline_holdings = baseline.get("holdings")
+            baseline["holdings"] = {
+                str(key).upper().strip(): dict(value)
+                for key, value in (baseline_holdings or {}).items()
+                if isinstance(value, dict)
+            } if isinstance(baseline_holdings, dict) else {}
+            BALANCE_CACHE[mode] = baseline
         cache = (BALANCE_CACHE or {}).get(mode)
         if not isinstance(cache, dict):
             cache = {
