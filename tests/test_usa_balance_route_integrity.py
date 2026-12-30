@@ -19,8 +19,9 @@ class FakeTime:
 
 
 class FakeResponse:
-    def __init__(self, payload):
+    def __init__(self, payload, headers=None):
         self.payload = payload
+        self.headers = headers or {}
 
     def json(self):
         return self.payload
@@ -126,6 +127,73 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
         self.assertEqual(result[2]["SOXL"]["qty"], 2.0)
         self.assertEqual(result[2]["SOXL"]["exchange"], "NASD")
         self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+    def test_present_balance_continuation_pages_are_combined_before_verification(self):
+        namespace, _fake_time, _calls, _header_ids, _ = self._namespace()
+        page1 = FakeResponse({
+            "rt_cd": "0",
+            "output1": [{
+                "pdno": "SOXL",
+                "cblc_qty13": "2",
+                "avg_unpr3": "30",
+                "ovrs_now_pric1": "31",
+                "ovrs_excg_cd": "NASD",
+            }],
+            "output2": [{"crcy_cd": "USD", "frcr_dncl_amt_2": "100"}],
+            "ctx_area_fk200": "NEXT-FK",
+            "ctx_area_nk200": "NEXT-NK",
+        }, headers={"tr_cont": "M"})
+        page2 = FakeResponse({
+            "rt_cd": "0",
+            "output1": [{
+                "pdno": "SOXS",
+                "cblc_qty13": "3",
+                "avg_unpr3": "20",
+                "ovrs_now_pric1": "21",
+                "ovrs_excg_cd": "AMEX",
+            }],
+            "output2": [{"crcy_cd": "USD", "frcr_dncl_amt_2": "100"}],
+        }, headers={"tr_cont": ""})
+        calls = []
+
+        def paged_request(method, url, headers=None, params=None, timeout=None):
+            calls.append((dict(headers or {}), dict(params or {})))
+            return page1 if len(calls) == 1 else page2
+
+        namespace["kis_request"] = paged_request
+        result = namespace["_account_balance_impl"](mode="USA", force=True)
+
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[1][0].get("tr_cont"), "N")
+        self.assertEqual(calls[1][1]["CTX_AREA_FK200"], "NEXT-FK")
+        self.assertEqual(calls[1][1]["CTX_AREA_NK200"], "NEXT-NK")
+        self.assertEqual(set(result[2]), {"SOXL", "SOXS"})
+        self.assertEqual(result[2]["SOXL"]["qty"], 2.0)
+        self.assertEqual(result[2]["SOXS"]["qty"], 3.0)
+        self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+    def test_repeated_present_balance_continuation_key_keeps_previous_snapshot(self):
+        namespace, _fake_time, _calls, _header_ids, cache_before = self._namespace()
+        response = FakeResponse({
+            "rt_cd": "0",
+            "output1": [],
+            "output2": [{"crcy_cd": "USD", "frcr_dncl_amt_2": "381.79"}],
+            "ctx_area_fk200": "SAME-FK",
+            "ctx_area_nk200": "SAME-NK",
+        }, headers={"tr_cont": "M"})
+        calls = []
+
+        def repeated_request(method, url, headers=None, params=None, timeout=None):
+            calls.append(dict(params or {}))
+            return response
+
+        namespace["kis_request"] = repeated_request
+        result = namespace["_account_balance_impl"](mode="USA", force=True)
+
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result[1], cache_before["cash"])
+        self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 900.0)
+        self.assertFalse(namespace["account_snapshot_is_verified"]("USA", 90.0))
 
     def test_cash_only_account_is_verified_from_usd_foreign_currency_deposit(self):
         namespace, _fake_time, calls, header_ids, _ = self._namespace(
