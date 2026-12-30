@@ -963,41 +963,123 @@ def _query_order_fill(ticker, side, mode, order_no, requested_qty):
     return {"status":"UNKNOWN","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":"UNVERIFIED"}
 
 def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapshot=None):
-    """주문 후 실제 체결 확인. 주문체결조회 실패 시 잔고 변화로 재확인한다."""
-    ticker=str(ticker or "").upper().strip(); side=str(side or "").upper().strip(); mode=str(mode or "").upper().strip()
-    requested_qty=float(requested_qty or 0); pre_snapshot=pre_snapshot or _get_position_snapshot(mode,ticker)
-    # SELL은 전환 매매에서 특히 중요하다. KIS 주문 접수 후 체결조회 반영이
-    # 2~3초 늦어지는 경우를 고려해 동일 주문번호를 최대 6초까지 재확인한다.
-    if side == "SELL":
-        timeout=max(3.0,float(LIVE_CONFIG.get("ORDER_SELL_VERIFY_TIMEOUT_SEC",6.0) or 6.0))
-    else:
-        timeout=max(1.0,float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_TIMEOUT_SEC",2.5) or 2.5))
-    interval=max(0.3,float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_INTERVAL_SEC",0.8) or 0.8))
-    deadline=time.time()+timeout; last={"status":"UNKNOWN","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no}
+    """Wait up to 30 seconds for the exact BUY/SELL order and track partial fills."""
+    ticker = str(ticker or "").upper().strip()
+    side = str(side or "").upper().strip()
+    mode = str(mode or "").upper().strip()
+    requested_qty = max(0.0, float(requested_qty or 0))
+    pre_snapshot = pre_snapshot or _get_position_snapshot(mode, ticker)
+
+    timeout = max(1.0, float(LIVE_CONFIG.get("ORDER_RETRY_TIMEOUT_SEC", 30.0) or 30.0))
+    interval = max(0.5, float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_INTERVAL_SEC", 2.0) or 2.0))
+    balance_interval = max(
+        2.0, float(LIVE_CONFIG.get("ORDER_BALANCE_VERIFY_INTERVAL_SEC", 5.0) or 5.0)
+    )
+    deadline = time.time() + timeout
+    next_balance_check = 0.0
+    last = {
+        "status": "PENDING",
+        "filled_qty": 0.0,
+        "avg_fill_price": 0.0,
+        "order_no": order_no,
+        "source": "UNVERIFIED",
+    }
+
     while True:
+        now = time.time()
         if order_no:
-            q=_query_order_fill(ticker,side,mode,order_no,requested_qty)
-            if q.get("status") in ("FILLED","PARTIAL"): return q
-            if q.get("status")=="NO_FILL": last=q
-        try:
-            _,post_cash,post_holdings=account_balance(mode=mode,force=True)
-            post_info=(post_holdings or {}).get(ticker) or {}
-            post_qty=float(post_info.get("qty",0) or 0); post_avg=float(post_info.get("avg_price",0) or 0)
-            pre_qty=float(pre_snapshot.get("qty",0) or 0); pre_avg=float(pre_snapshot.get("avg_price",0) or 0); pre_cash=float(pre_snapshot.get("cash",0) or 0)
-            if side=="BUY":
-                filled=max(0.0,post_qty-pre_qty); avg=0.0
-                if filled>0 and post_avg>0: avg=((post_avg*post_qty-pre_avg*pre_qty)/filled) if pre_qty>0 and pre_avg>0 else post_avg
-            else:
-                filled=max(0.0,pre_qty-post_qty); avg=0.0
-                cash_delta=float(post_cash or 0)-pre_cash
-                if filled>0 and cash_delta>0: avg=cash_delta/filled
-            if filled>=requested_qty and requested_qty>0: return {"status":"FILLED","filled_qty":filled,"avg_fill_price":avg,"order_no":order_no,"source":"BALANCE_DELTA"}
-            if filled>0: last={"status":"PARTIAL","filled_qty":filled,"avg_fill_price":avg,"order_no":order_no,"source":"BALANCE_DELTA"}
-        except Exception as e: log_to_file(f"⚠️ [ORDER_VERIFY] {mode} {ticker} 잔고 변화 확인 실패: {e}")
-        if time.time()>=deadline: break
-        time.sleep(interval)
-    if last.get("status")=="PARTIAL": return last
-    return {"status":"PENDING","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":last.get("source","UNVERIFIED")}
+            try:
+                query = _query_order_fill(ticker, side, mode, order_no, requested_qty) or {}
+                query_status = str(query.get("status") or "UNKNOWN").upper()
+                query_filled = min(
+                    requested_qty,
+                    max(0.0, float(query.get("filled_qty", 0) or 0)),
+                )
+                if query_status == "FILLED" and query_filled >= requested_qty - 1e-6:
+                    return {
+                        **query,
+                        "status": "FILLED",
+                        "filled_qty": query_filled,
+                        "order_no": order_no,
+                    }
+                if query_filled > float(last.get("filled_qty", 0) or 0):
+                    last = {
+                        **query,
+                        "status": "PARTIAL",
+                        "filled_qty": query_filled,
+                        "order_no": order_no,
+                    }
+            except Exception as query_error:
+                log_to_file(
+                    f"⚠️ [ORDER_VERIFY] {mode} {ticker} {side} 체결조회 실패: "
+                    f"{type(query_error).__name__}: {query_error}"
+                )
+
+        # Account snapshots are refreshed every five seconds, not on every
+        # order-status poll, to avoid excessive KIS balance API traffic.
+        if now >= next_balance_check:
+            try:
+                _, post_cash, post_holdings = account_balance(mode=mode, force=True)
+                post_info = (post_holdings or {}).get(ticker) or {}
+                post_qty = float(post_info.get("qty", 0) or 0)
+                post_avg = float(post_info.get("avg_price", 0) or 0)
+                pre_qty = float(pre_snapshot.get("qty", 0) or 0)
+                pre_avg = float(pre_snapshot.get("avg_price", 0) or 0)
+                pre_cash = float(pre_snapshot.get("cash", 0) or 0)
+
+                if side == "BUY":
+                    balance_filled = max(0.0, post_qty - pre_qty)
+                    balance_avg = 0.0
+                    if balance_filled > 0 and post_avg > 0:
+                        balance_avg = (
+                            (post_avg * post_qty - pre_avg * pre_qty) / balance_filled
+                            if pre_qty > 0 and pre_avg > 0
+                            else post_avg
+                        )
+                else:
+                    balance_filled = max(0.0, pre_qty - post_qty)
+                    balance_avg = 0.0
+                    cash_delta = float(post_cash or 0) - pre_cash
+                    if balance_filled > 0 and cash_delta > 0:
+                        balance_avg = cash_delta / balance_filled
+
+                if balance_filled >= requested_qty and requested_qty > 0:
+                    return {
+                        "status": "FILLED",
+                        "filled_qty": min(requested_qty, balance_filled),
+                        "avg_fill_price": balance_avg,
+                        "order_no": order_no,
+                        "source": "BALANCE_DELTA",
+                    }
+                if balance_filled > float(last.get("filled_qty", 0) or 0):
+                    last = {
+                        "status": "PARTIAL",
+                        "filled_qty": min(requested_qty, balance_filled),
+                        "avg_fill_price": balance_avg,
+                        "order_no": order_no,
+                        "source": "BALANCE_DELTA",
+                    }
+            except Exception as balance_error:
+                log_to_file(
+                    f"⚠️ [ORDER_VERIFY] {mode} {ticker} 잔고 변화 확인 실패: "
+                    f"{type(balance_error).__name__}: {balance_error}"
+                )
+            next_balance_check = time.time() + balance_interval
+
+        if time.time() >= deadline:
+            break
+        time.sleep(min(interval, max(0.1, deadline - time.time())))
+
+    if float(last.get("filled_qty", 0) or 0) > 0:
+        last["status"] = "PARTIAL"
+        return last
+    return {
+        "status": "PENDING",
+        "filled_qty": 0.0,
+        "avg_fill_price": 0.0,
+        "order_no": order_no,
+        "source": last.get("source", "UNVERIFIED"),
+    }
 
 def query_working_order_presence(ticker, side, mode, order_no):
     """Check whether this exact order remains cancellable in KIS open-order listings."""
