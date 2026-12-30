@@ -65,7 +65,7 @@ def _account_usa_parse_present_balance_payload(payload):
             item, ("avg_unpr3", "pchs_avg_pric", "pprc", "avg_price")
         ))
         current_price = number(first_value(
-            item, ("ovrs_now_pric1", "now_pric2", "ovrs_now_pric1", "current_price")
+            item, ("ovrs_now_pric1", "now_pric2", "current_price")
         ))
         exchange = str(first_value(
             item, ("ovrs_excg_cd", "item_lnkg_excg_cd", "tr_mket_cd")
