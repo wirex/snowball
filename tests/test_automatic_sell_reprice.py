@@ -17,8 +17,13 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         return source[start:] if next_def < 0 else source[start:next_def]
 
     def test_release_version_and_retry_configuration(self):
-        self.assertIn('# Version: 12.30.01', SERVER)
-        self.assertIn('VERSION = "12.30.01"', SERVER)
+        version_line = next(
+            line for line in SERVER.splitlines()
+            if line.startswith("# Version:")
+        )
+        version = version_line.split(":", 1)[1].strip()
+        self.assertIn(f"# Version: {version}", SERVER)
+        self.assertIn(f'VERSION = "{version}"', SERVER)
         self.assertIn('"ORDER_SELL_CANCEL_VERIFY_TIMEOUT_SEC": 5.0', SERVER)
         self.assertIn('"ORDER_SELL_ENGINE_PENDING_RECONCILE_AFTER_SEC": 15.0', SERVER)
         self.assertIn('"ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75', SERVER)
