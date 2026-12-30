@@ -779,8 +779,8 @@ LIVE_CONFIG = {
     "ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75,
     "ORDER_SELL_MAX_ATTEMPTS": 3,
     "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
-    # 전환 매도 주문이 접수됐으나 체결조회가 늦게 반영될 경우,
-    # 동일 주문번호를 최대 30초 추가 확인한다. 기존 주문은 재전송하지 않는다.
+    # 전환 매도 주문의 최종 체결과 매도 후 신규 잔고를 최대 150초 확인한다.
+    # 확인이 끝나기 전 반대 ETF 주문은 제출하지 않는다.
     "ORDER_SWITCH_SELL_WAIT_SEC": 150.0,
     "MANUAL_BUY_BALANCE_WAIT_SEC": 90.0,
     "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
@@ -3232,7 +3232,7 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
             wait_timeout = max(
                 60.0,
                 float(
-                    LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 90.0) or 90.0
+                    LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 150.0) or 150.0
                 ),
             )
             if pending_manual_sell:
