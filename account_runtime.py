@@ -290,15 +290,6 @@ def account_snapshot_apply_order_result(
                 required_since = float(current_pending.get("since", now) or now)
             except (TypeError, ValueError, OverflowError):
                 required_since = now
-        expected_qty = None
-        if updated:
-            try:
-                expected_qty = max(
-                    0.0,
-                    float((holdings.get(ticker) or {}).get("qty", 0.0) or 0.0),
-                )
-            except (TypeError, ValueError, OverflowError):
-                expected_qty = None
         baseline_holdings = (
             (pre_order_snapshot or {}).get("holdings")
             if isinstance(pre_order_snapshot, dict) else cache.get("holdings")
@@ -310,6 +301,17 @@ def account_snapshot_apply_order_result(
             )
         except (TypeError, ValueError, OverflowError):
             pre_order_qty = 0.0
+        expected_qty = None
+        if (
+            qty > 0.0
+            and was_verified
+            and conflict != "SELL_FILL_EXCEEDS_SNAPSHOT_HOLDING"
+        ):
+            expected_qty = (
+                pre_order_qty + qty
+                if side == "BUY"
+                else max(0.0, pre_order_qty - qty)
+            )
         try:
             requested_qty_value = max(0.0, float(requested_qty or 0.0))
             pending_requested_qty_value = max(
