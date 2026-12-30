@@ -1,5 +1,6 @@
 """USA 3m EMA-primary direction and observer-only box regressions."""
 import unittest
+from pathlib import Path
 
 from trading_strategy import (
     BOX_PRIMARY_LOOKBACK_BARS,
@@ -224,7 +225,9 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"]["etf_reference_status"], "DATA_WAIT")
 
     def test_release_version_is_date_based(self):
-        self.assertEqual(VERSION, "12.30.01")
+        server = (Path(__file__).resolve().parents[1] / "server.py").read_text(encoding="utf-8")
+        version_line = next(line for line in server.splitlines() if line.startswith('VERSION = "'))
+        self.assertEqual(VERSION, version_line.split('"')[1])
 
 
 if __name__ == "__main__":
