@@ -2,6 +2,8 @@
 from pathlib import Path
 import unittest
 
+from market_regime_runtime import _market_regime_cancel_stale_usa_pending_flip
+
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -68,6 +70,97 @@ class USAReversalSellThenBuyTests(unittest.TestCase):
         reconciler = RUNTIME[start:end]
         self.assertIn("if not preserve_confirmed_flip:", reconciler)
         self.assertIn("일반 청산 후 새 독립 진입 신호 대기", reconciler)
+
+    def test_stale_reversal_target_is_cancelled_before_sell_when_live_direction_changes(self):
+        market_state = {
+            "pending_flip_direction": "BEARISH",
+            "pending_flip_reason": "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE",
+            "pending_flip_signal_key": "old-bearish-signal",
+            "pending_flip_source_key": "old-source",
+            "pending_flip_source_timestamp": 123.0,
+            "pending_flip_confirmed": True,
+            "candidate_direction": "BEARISH",
+            "candidate_count": 2,
+            "usa_position_state": {
+                "state": "HOLD_SOXL",
+                "held_ticker": "SOXL",
+                "exit_pending": True,
+                "exit_reason": "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE",
+                "exit_signal_key": "old-bearish-signal",
+                "exit_source_key": "old-source",
+                "exit_source_timestamp": 123.0,
+            },
+        }
+        state = {
+            "positions": {
+                "USA": {
+                    "ticker": "SOXL",
+                    "exit_requested": True,
+                    "exit_reason": "AUTO_ON_ACCOUNT_DIRECTION_RECONCILE",
+                    "exit_source": "DECISION_ENGINE",
+                    "last_order_attempt_ts": 999.0,
+                }
+            },
+            "pending_orders": {"USA": None},
+        }
+
+        self.assertTrue(_market_regime_cancel_stale_usa_pending_flip(
+            "USA", "BULLISH", market_state, state
+        ))
+        self.assertEqual(market_state["pending_flip_direction"], "")
+        self.assertFalse(market_state["pending_flip_confirmed"])
+        self.assertFalse(market_state["usa_position_state"]["exit_pending"])
+        self.assertEqual(market_state["usa_position_state"]["state"], "HOLD_SOXL")
+        self.assertFalse(state["positions"]["USA"]["exit_requested"])
+        self.assertEqual(state["positions"]["USA"]["ticker"], "SOXL")
+
+    def test_stale_reversal_cancellation_preserves_in_flight_order(self):
+        market_state = {
+            "pending_flip_direction": "BEARISH",
+            "pending_flip_reason": "OLD_REVERSAL",
+            "pending_flip_confirmed": True,
+        }
+        state = {
+            "positions": {
+                "USA": {
+                    "ticker": "SOXL",
+                    "exit_requested": True,
+                    "exit_reason": "OLD_REVERSAL",
+                }
+            },
+            "pending_orders": {"USA": {"side": "SELL", "status": "SUBMITTING"}},
+        }
+
+        self.assertTrue(_market_regime_cancel_stale_usa_pending_flip(
+            "USA", "BULLISH", market_state, state
+        ))
+        self.assertEqual(market_state["pending_flip_direction"], "BEARISH")
+        self.assertTrue(state["positions"]["USA"]["exit_requested"])
+
+    def test_stale_reversal_cancellation_does_not_clear_independent_stop_exit(self):
+        market_state = {
+            "pending_flip_direction": "BEARISH",
+            "pending_flip_reason": "OLD_REVERSAL",
+            "pending_flip_confirmed": True,
+        }
+        state = {
+            "positions": {
+                "USA": {
+                    "ticker": "SOXL",
+                    "exit_requested": True,
+                    "exit_reason": "STOP_LOSS",
+                    "exit_source": "RISK",
+                }
+            },
+            "pending_orders": {"USA": None},
+        }
+
+        self.assertTrue(_market_regime_cancel_stale_usa_pending_flip(
+            "USA", "BULLISH", market_state, state
+        ))
+        self.assertEqual(market_state["pending_flip_direction"], "")
+        self.assertTrue(state["positions"]["USA"]["exit_requested"])
+        self.assertEqual(state["positions"]["USA"]["exit_reason"], "STOP_LOSS")
 
 
 if __name__ == "__main__":
