@@ -154,10 +154,24 @@ def wait_until_sold(
 
     filled_at = float(after_ts or time.time())
     min_interval = max(1.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 5.0))
+    rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+    empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+    try:
+        initial_backoff_until = max(
+            float(rate_backoffs.get(mode, 0.0) or 0.0),
+            float(empty_backoffs.get(mode, 0.0) or 0.0),
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        initial_backoff_until = 0.0
     try:
         timeout = max(float(timeout or 25.0), min_interval * 2.0 + 2.0)
     except (TypeError, ValueError):
         timeout = max(25.0, min_interval * 2.0 + 2.0)
+    # Allow one fresh post-fill balance request after an active KIS rate-limit window.
+    timeout = min(
+        180.0,
+        max(timeout, max(0.0, initial_backoff_until - time.time()) + min_interval + 3.0),
+    )
     deadline = time.time() + timeout
     verification_state = {}
     last_result = {"status": "UNVERIFIED", "remaining_qty": None, "samples": 0}
@@ -203,9 +217,21 @@ def wait_until_sold(
         now_ts = time.time()
         if now_ts >= deadline:
             break
-        next_allowed = request_ts + min_interval if request_ts > 0 else now_ts
+        rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+        empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+        try:
+            market_backoff = float(rate_backoffs.get(mode, 0.0) or 0.0)
+            empty_backoff = float(empty_backoffs.get(mode, 0.0) or 0.0)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            market_backoff = 0.0
+            empty_backoff = 0.0
+        next_allowed = max(
+            request_ts + min_interval if request_ts > 0 else now_ts,
+            market_backoff,
+            empty_backoff,
+        )
         wait_for_slot = max(0.0, next_allowed - now_ts)
-        sleep_for = max(float(interval or 0.4), min(wait_for_slot, 1.0))
+        sleep_for = max(float(interval or 0.4), wait_for_slot)
         time.sleep(min(sleep_for, max(0.0, deadline - now_ts)))
 
     # One positive/stale/failed snapshot is not enough to call a sell partial.
