@@ -5,9 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.30.07
-VERSION = "12.30.07"
-# 12.30.07: Read USA cash and holdings from KIS inquire-present-balance; keep AUTO/order gates fail-closed on incomplete snapshots.
+# Version: 12.30.08
+VERSION = "12.30.08"
+# 12.30.08: Allow operator-confirmed stale SELL cleanup under AUTO OFF using only the read-only KIS balance endpoint; no order APIs are authorized.
 # 12.30.06: Reconcile successful manual USA /se liquidation into CASH_WAIT only after a fresh KIS snapshot verifies SOXL and SOXS are both flat.
 # 12.30.05: Preserve confirmed USA reversals through SELL and verified-flat reconciliation, then BUY the target ETF after a fresh source/risk check.
 # 12.30.03: Require complete KIS account snapshots before AUTO ON and reconcile shared cash/holdings after every confirmed order fill.
@@ -3972,13 +3972,14 @@ from telegram_commands_runtime import install_telegram_commands as _install_tele
 globals().update(_install_telegram_commands(globals()))
 
 # AUTO OFF blocks background KIS access. Explicit manual orders get a narrow
-# scoped exception for balance/order/fill checks; /balance gets read-only balance
-# access only. The thread-local scope always ends when the command returns.
+# scoped exception for balance/order/fill checks. /balance and the operator-confirmed
+# /clearpending command get read-only account-balance GET access only. The thread-local
+# scope always ends when the command returns.
 _HANDLE_TELEGRAM_COMMAND_WITHOUT_MANUAL_KIS_SCOPE = handle_telegram_command
 _MANUAL_KIS_ORDER_COMMANDS = frozenset({
     "/b", "/bu", "/buy", "/sell", "/se", "/sw", "/switch", "/swich",
 })
-_READONLY_KIS_BALANCE_COMMANDS = frozenset({"/bal", "/balance"})
+_READONLY_KIS_BALANCE_COMMANDS = frozenset({"/bal", "/balance", "/clearpending"})
 
 
 def handle_telegram_command(text, chat_id):
