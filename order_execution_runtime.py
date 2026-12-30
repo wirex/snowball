@@ -1477,8 +1477,9 @@ def _auto_sell_cancel_pending_record(
     mode_key = str(mode or "").upper().strip()
     ticker_key = str(ticker or "").upper().strip()
     side_key = str(side or "SELL").upper().strip()
-    # Preserve the original key for existing SELL state; BUY gets a separate key.
-    key = f"{mode_key}:{ticker_key}" if side_key == "SELL" else f"{mode_key}:{ticker_key}:BUY"
+    # One unresolved order per ticker, regardless of side. This blocks an
+    # opposite-side order while an earlier BUY/SELL may still be working.
+    key = f"{mode_key}:{ticker_key}"
     state.setdefault("orders", {})[key] = {
         "mode": mode_key,
         "ticker": ticker_key,
@@ -1500,7 +1501,7 @@ def _auto_sell_cancel_pending_clear(mode, ticker, side="SELL"):
     mode_key = str(mode or "").upper().strip()
     ticker_key = str(ticker or "").upper().strip()
     side_key = str(side or "SELL").upper().strip()
-    key = f"{mode_key}:{ticker_key}" if side_key == "SELL" else f"{mode_key}:{ticker_key}:BUY"
+    key = f"{mode_key}:{ticker_key}"
     removed = state.setdefault("orders", {}).pop(key, None) is not None
     if removed:
         _auto_sell_cancel_pending_save()
@@ -1513,7 +1514,7 @@ def _auto_sell_cancel_pending_reconcile(mode, ticker, side="SELL"):
     mode_key = str(mode or "").upper().strip()
     ticker_key = str(ticker or "").upper().strip()
     side_key = str(side or "SELL").upper().strip()
-    key = f"{mode_key}:{ticker_key}" if side_key == "SELL" else f"{mode_key}:{ticker_key}:BUY"
+    key = f"{mode_key}:{ticker_key}"
     record = (state.get("orders") or {}).get(key)
     if not isinstance(record, dict):
         return {"pending": False, "resolved": True}
