@@ -3,7 +3,11 @@ import threading
 import time as time_module
 import unittest
 
-from account_runtime import (\n    _account_usa_empty_snapshot_is_suspicious,\n    _account_usa_parse_present_balance_payload,\n    install_account_runtime,\n)
+from account_runtime import (
+    _account_usa_empty_snapshot_is_suspicious,
+    _account_usa_parse_present_balance_payload,
+    install_account_runtime,
+)
 
 
 EXPECTED = {
