@@ -178,6 +178,19 @@ class AccountRuntimeTests(unittest.TestCase):
         })
         self.assertTrue(self.namespace["account_snapshot_is_verified"]("USA", 45.0))
 
+    def test_zero_cash_and_no_holdings_is_not_a_verified_auto_baseline(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 0.0,
+            "cash": 0.0,
+            "holdings": {},
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        self.assertFalse(self.namespace["account_snapshot_is_verified"]("USA", 45.0))
     def test_confirmed_buy_updates_cash_quantity_and_weighted_average_cost_provisionally(self):
         cache = self.namespace["BALANCE_CACHE"]["USA"]
         cache.update({
