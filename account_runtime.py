@@ -679,6 +679,116 @@ def _account_balance_impl(mode=None, force=False):
             reconcile_map.get(mode)
             if isinstance(reconcile_map, dict) else None
         )
+        if isinstance(pending_reconcile, dict) and bool(
+            pending_reconcile.get("unresolved_order", False)
+        ):
+            pending_ticker = str(pending_reconcile.get("ticker") or "").upper().strip()
+            pending_side = str(pending_reconcile.get("side") or "").upper().strip()
+            pending_order_no = str(pending_reconcile.get("order_no") or "").strip()
+            try:
+                pending_requested_qty = max(
+                    0.0, float(pending_reconcile.get("requested_qty", 0.0) or 0.0)
+                )
+                pending_pre_qty = max(
+                    0.0, float(pending_reconcile.get("pre_order_qty", 0.0) or 0.0)
+                )
+            except (TypeError, ValueError, OverflowError):
+                pending_requested_qty, pending_pre_qty = 0.0, 0.0
+
+            presence_reader = globals().get("query_working_order_presence")
+            fill_reader = globals().get("_query_order_fill")
+            if (
+                not pending_order_no
+                or not pending_ticker
+                or pending_side not in ("BUY", "SELL")
+                or not callable(presence_reader)
+                or not callable(fill_reader)
+            ):
+                log_to_file(
+                    f"🛑 [{mode}] 미확인 주문을 자동 대조할 수 없음 "
+                    f"| ticker={pending_ticker or '-'} | order_no={pending_order_no or '-'} "
+                    "| 계좌 원장 잠금 유지"
+                )
+                return _get_cached()
+
+            try:
+                presence = presence_reader(
+                    pending_ticker, pending_side, mode, pending_order_no
+                )
+            except Exception as _presence_error:
+                presence = {"status": "UNKNOWN", "reason": str(_presence_error)}
+            if str((presence or {}).get("status") or "UNKNOWN").upper() != "CLOSED":
+                log_to_file(
+                    f"⏳ [{mode}] 기존 주문 종료 확인 대기 | {pending_ticker} "
+                    f"| ODNO={pending_order_no} "
+                    f"| 상태={str((presence or {}).get('status') or 'UNKNOWN')} "
+                    "| 미체결 주문 잔존/상태 불명 — 신규 주문 잠금 유지"
+                )
+                return _get_cached()
+
+            try:
+                fill_result = fill_reader(
+                    pending_ticker,
+                    pending_side,
+                    mode,
+                    pending_order_no,
+                    pending_requested_qty,
+                )
+            except Exception as _fill_error:
+                fill_result = {"status": "UNKNOWN", "reason": str(_fill_error)}
+            fill_status = str((fill_result or {}).get("status") or "UNKNOWN").upper()
+            if fill_status not in ("NO_FILL", "PARTIAL", "FILLED"):
+                log_to_file(
+                    f"⏳ [{mode}] 주문 종료 후 체결내역 확인 대기 | {pending_ticker} "
+                    f"| ODNO={pending_order_no} | fill_status={fill_status} "
+                    "| 체결수량 확인 전 신규 주문 잠금 유지"
+                )
+                return _get_cached()
+
+            try:
+                reconciled_filled_qty = max(
+                    0.0, float((fill_result or {}).get("filled_qty", 0.0) or 0.0)
+                )
+            except (TypeError, ValueError, OverflowError):
+                reconciled_filled_qty = -1.0
+            if (
+                reconciled_filled_qty < 0.0
+                or reconciled_filled_qty > pending_requested_qty + 0.001
+            ):
+                return _get_cached()
+
+            expected_qty = (
+                pending_pre_qty + reconciled_filled_qty
+                if pending_side == "BUY"
+                else max(0.0, pending_pre_qty - reconciled_filled_qty)
+            )
+            broker_info = (holdings or {}).get(pending_ticker) or {}
+            try:
+                broker_qty = max(0.0, float(broker_info.get("qty", 0.0) or 0.0))
+            except (TypeError, ValueError, OverflowError):
+                broker_qty = -1.0
+            if broker_qty < 0.0 or abs(broker_qty - expected_qty) > 0.001:
+                log_to_file(
+                    f"⏳ [{mode}] 주문 종료·체결 확인 후 잔고 반영 대기 | {pending_ticker} "
+                    f"| KIS={broker_qty:g}주 | 체결기준 예상={expected_qty:g}주 "
+                    "| 불일치 — 임시 원장 유지 및 추가 주문 차단"
+                )
+                return _get_cached()
+
+            reconcile_map = dict(reconcile_map)
+            pending_reconcile = dict(pending_reconcile)
+            pending_reconcile.update({
+                "filled_qty": reconciled_filled_qty,
+                "expected_qty": expected_qty,
+                "status": fill_status,
+                "unresolved_order": False,
+                "order_terminal_confirmed": True,
+                "pending_cancel_uncertain": False,
+                "broker_order_presence": "CLOSED",
+            })
+            reconcile_map[mode] = pending_reconcile
+            LIVE_CONFIG["_ACCOUNT_BALANCE_RECONCILE_REQUIRED"] = reconcile_map
+
         if (
             isinstance(pending_reconcile, dict)
             and float(pending_reconcile.get("filled_qty", 0.0) or 0.0) > 0.0
