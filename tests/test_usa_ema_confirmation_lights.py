@@ -19,8 +19,12 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         namespace = {
             "_safe_float": _safe_float,
             "_market_regime_direction_action": (
-                lambda direction: "BUY" if direction == "BULLISH"
-                else "SELL" if direction == "BEARISH" else "WAIT"
+                lambda direction, mode=None: (
+                    "BUY SOXL" if mode == "USA" and direction == "BULLISH"
+                    else "BUY SOXS" if mode == "USA" and direction == "BEARISH"
+                    else "BUY" if direction == "BULLISH"
+                    else "SELL" if direction == "BEARISH" else "WAIT"
+                )
             ),
             "_market_regime_direction_ticker": (
                 lambda mode, direction: "SOXL" if direction == "BULLISH"
