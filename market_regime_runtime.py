@@ -4104,11 +4104,16 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         market_impact_change_pct = (
             -change_pct if inverse_adjustment and change_pct is not None else change_pct
         )
+        # USA ETF change lights describe the ETF's actual price move, not its
+        # directional market-impact interpretation. Keep legacy KOR semantics.
+        displayed_change_pct = (
+            change_pct if mode == "USA" else market_impact_change_pct
+        )
         change_light = (
-            "🟢" if market_impact_change_pct > 0
-            else "🔴" if market_impact_change_pct < 0
+            "🟢" if displayed_change_pct > 0
+            else "🔴" if displayed_change_pct < 0
             else "🟡"
-        ) if market_impact_change_pct is not None else "⚪"
+        ) if displayed_change_pct is not None else "⚪"
         sample_change = usa_price_change_samples.get(key, {})
         sample_change = sample_change if isinstance(sample_change, dict) else {}
         sample_change_pct = _safe_float(sample_change.get("change_pct"), None)
