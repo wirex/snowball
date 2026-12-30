@@ -80,9 +80,23 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
 
         handler = _function(COMMANDS, "handle_telegram_command")
         gate = handler[handler.index("# AUTO OFF blocks internal reconciliation"):handler.index("# 11.12.19: Persist")]
-        self.assertIn('cmd in {"/clearpending"}', gate)
+        self.assertNotIn('cmd in {"/clearpending"}', gate)
         self.assertNotIn('"/b", "/bu", "/buy"', gate)
         self.assertIn('"/range", "/rg"', gate)
+
+        readonly_commands = SERVER[
+            SERVER.index("_READONLY_KIS_BALANCE_COMMANDS"):
+            SERVER.index("def handle_telegram_command")
+        ]
+        self.assertIn('"/clearpending"', readonly_commands)
+        self.assertIn("ORDER_RESULT_LOCAL.readonly_kis_balance_access = True", manual_commands)
+
+        clear_start = handler.index('if cmd == "/clearpending":')
+        clear_end = handler.index('if cmd in ["/help"]:', clear_start)
+        clear_pending = handler[clear_start:clear_end]
+        self.assertIn('_decision_engine_market_holdings("USA")', clear_pending)
+        self.assertIn("_decision_engine_clear_stale_sell_pending", clear_pending)
+        self.assertNotIn("kis_request(", clear_pending)
 
     def test_auto_on_off_transition_serializes_and_fails_closed_on_unverified_account(self):
         handler = _function(COMMANDS, "handle_telegram_command")
