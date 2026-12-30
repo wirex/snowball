@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.29.09
-VERSION = "12.29.09"
+# Version: 12.30.01
+VERSION = "12.30.01"
+# 12.30.01: Show the latest-vs-previous three-minute weighted ETF score traffic light in USA DIRECTION messages.
 # 12.29.09: Remove ETF direction from the compact USA DIRECTION summary; retain detailed reference rows.
 # 12.29.07: Wait for post-fill KIS balance snapshots before SWITCH/manual BUY; safely reconcile confirmed residual shares.
 # 12.29.08: Exclude ETF Universe from official USA BULLISH/BEARISH direction; retain it as reference-only diagnostics.
