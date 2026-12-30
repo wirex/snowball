@@ -10,6 +10,7 @@ ORDER = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 COMMANDS = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 MARKET_DATA = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+TRANSPORT = (ROOT / "kis_transport_runtime.py").read_text(encoding="utf-8")
 
 
 def _function(source, name):
@@ -29,6 +30,12 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertLess(manual_exception, network)
         self.assertIn("AUTO_OFF: KIS trading/account endpoint is disabled", request)
         self.assertNotIn('"/quotations/"', request)
+
+    def test_readonly_balance_scope_allows_present_balance_endpoint(self):
+        request = _function(TRANSPORT, "kis_request")
+        self.assertIn('"/trading/inquire-balance"', request)
+        self.assertIn('"/trading/inquire-present-balance"', request)
+        self.assertIn("_readonly_kis_balance_access_active()", request)
 
     def test_balance_reads_are_cache_only_unless_manual_command_scope_is_active(self):
         balance = _function(ACCOUNT, "account_balance")
