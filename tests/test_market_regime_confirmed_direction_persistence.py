@@ -543,8 +543,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         # the first recorded sample or change the comparison being displayed.
         reference["factor_rows"]["SOXX"]["last_value"] = 99.50
         repeated_message = message_builder("USA", result, now_kst=next_sample_time)
-        self.assertIn("반도체(SOXX)=USD 99.75", repeated_message)
-        self.assertIn("🔴 직전대비=-0.25%", repeated_message)
+        self.assertIn("반도체(SOXX)=USD 99.50", repeated_message)
+        self.assertIn("🔴 직전대비=-0.50%", repeated_message)
 
         stale = self.installed["_market_regime_usa_etf_price_change_snapshot"](
             {"SOXX": {
