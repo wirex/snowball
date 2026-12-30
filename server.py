@@ -5649,6 +5649,16 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
             cancel_key = f"{mode}:{ticker}"
             registry_record = (cancel_state.get("orders") or {}).get(cancel_key)
             registry_record = registry_record if isinstance(registry_record, dict) else {}
+            registry_side = str(registry_record.get("side") or "SELL").upper().strip()
+            if registry_record and registry_side != "SELL":
+                log_event_keepalive(
+                    f"DECISION_ENGINE_SELL_BLOCKED_BY_PENDING_BUY_{mode}_{ticker}",
+                    f"🛑 [DECISION ENGINE] {mode} {ticker} 신규 SELL 보류 "
+                    f"| 기존 미확인 {registry_side} 주문={registry_record.get('order_no') or '-'} "
+                    "| 먼저 기존 BUY 주문의 취소·체결 상태를 확인합니다.",
+                    interval_sec=30,
+                )
+                return "WAIT"
             pending_order_no = str(pending.get("order_no") or "").strip()
             registry_order_no = str(registry_record.get("order_no") or "").strip()
             if pending_order_no and registry_order_no and pending_order_no != registry_order_no:
