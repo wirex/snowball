@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.30.08"
+VERSION = "12.30.09"
+# 12.30.09: Cancel a stale USA reversal target before SELL when the live direction has changed.
 # 12.30.05: Execute confirmed USA EMA+BOS reversals as SELL -> KIS verified-flat -> target ETF BUY.
 # 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
@@ -5033,6 +5034,96 @@ def _market_regime_exit_request_matches(position, reason):
     return str(position.get("exit_reason") or "").strip() == str(reason or "").strip()
 
 
+def _market_regime_cancel_stale_usa_pending_flip(mode, direction, market_state, state):
+    """Cancel an unsent USA reversal when the current qualified direction changed.
+
+    Never clear or replace an in-flight broker order. Only clear an exit latch
+    when its reason belongs to this exact pending reversal; independent risk
+    and stop exits remain untouched.
+    """
+    mode = str(mode or "").upper().strip()
+    direction = str(direction or "").upper().strip()
+    if mode != "USA" or direction not in {"BULLISH", "BEARISH"}:
+        return False
+    if not isinstance(market_state, dict) or not isinstance(state, dict):
+        return False
+
+    pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
+    if pending_flip not in {"BULLISH", "BEARISH"} or pending_flip == direction:
+        return False
+
+    pending_orders = state.get("pending_orders") or {}
+    pending_order = pending_orders.get("USA") if isinstance(pending_orders, dict) else None
+    if isinstance(pending_order, dict):
+        # An already-submitted order belongs to the broker/order reconciler.
+        # Do not erase its intent or pretend it can be recalled from this path.
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                "USA_STALE_FLIP_WAIT_PENDING_ORDER",
+                f"⏳ [USA SWITCH] 공식 방향={direction}, 저장 목표={pending_flip} 불일치 "
+                "| 기존 KIS 주문 상태 확인 중 — 주문/반전 원장 임의 변경 없이 대기",
+                interval_sec=15,
+            )
+        return True
+
+    pending_reason = str(market_state.get("pending_flip_reason") or "").strip()
+    reversal_exit_reasons = {
+        pending_reason,
+        f"MARKET_REGIME_REVERSAL_TO_{pending_flip}",
+        "Decision Engine 추세 반전",
+    }
+    reversal_exit_reasons.discard("")
+
+    positions = state.get("positions") or {}
+    position = positions.get("USA") if isinstance(positions, dict) else None
+    if isinstance(position, dict) and bool(position.get("exit_requested")):
+        saved_exit_reason = str(position.get("exit_reason") or "").strip()
+        if saved_exit_reason in reversal_exit_reasons:
+            position["exit_requested"] = False
+            position["exit_reason"] = ""
+            position.pop("exit_source", None)
+            position["last_order_attempt_ts"] = 0.0
+            positions["USA"] = position
+            state["positions"] = positions
+
+    usa_position_state = default_usa_position_state(
+        market_state.get("usa_position_state")
+    )
+    if (
+        bool(usa_position_state.get("exit_pending"))
+        and str(usa_position_state.get("exit_reason") or "").strip()
+            in reversal_exit_reasons
+    ):
+        usa_position_state["exit_pending"] = False
+        usa_position_state["exit_signal_key"] = ""
+        usa_position_state["exit_source_key"] = ""
+        usa_position_state["exit_source_timestamp"] = 0.0
+        usa_position_state["exit_direction"] = ""
+        usa_position_state["exit_reason"] = ""
+        usa_position_state["exit_recorded_at"] = 0.0
+        market_state["usa_position_state"] = usa_position_state
+
+    market_state["pending_flip_direction"] = ""
+    market_state["pending_flip_reason"] = ""
+    market_state["pending_flip_signal_key"] = ""
+    market_state["pending_flip_source_key"] = ""
+    market_state["pending_flip_source_timestamp"] = 0.0
+    market_state["pending_flip_confirmed"] = False
+    market_state["candidate_direction"] = ""
+    market_state["candidate_count"] = 0
+
+    logger = globals().get("log_event_keepalive")
+    if callable(logger):
+        logger(
+            f"USA_STALE_FLIP_CANCEL_{pending_flip}_{direction}",
+            f"🛡️ [USA SWITCH] 현재 공식 방향={direction}으로 변경 확인 "
+            f"| 과거 반전 목표={pending_flip} 취소 — 청산 주문 전에 기존 보유 유지",
+            interval_sec=60,
+        )
+    return True
+
+
 def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state):
     """Reconcile opposite startup holdings after the 180-second USA AUTO ON grace.
 
@@ -5551,6 +5642,16 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         return False
     # USA EMA proposes direction; the ETF-universe direction must match to confirm it and cannot reverse it.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
+    if (
+        scoreable_status
+        and _market_regime_cancel_stale_usa_pending_flip(
+            mode, direction, market_state, fast_state
+        )
+    ):
+        _decision_engine_trade_state_save()
+        _market_regime_state_save()
+        return False
+
 
     direction_algorithm = str(
         result.get("direction_algorithm") or ""
