@@ -465,7 +465,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(fourth["change_direction"], "BEARISH")
         self.assertEqual(fourth["direction"], "BULLISH")
 
-    def test_usa_direction_message_shows_three_minute_weighted_score_delta_light(self):
+    def test_usa_direction_message_shows_per_etf_three_minute_price_delta(self):
         scores = {
             "SOXX": -58.6, "VIXY": 0.9, "QQQ": -17.1,
             "USO": -61.1, "IEF": -0.0, "UUP": 0.8,
@@ -474,21 +474,25 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
             "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
         }
+        base_prices = {
+            "SOXX": 100.0, "VIXY": 10.0, "QQQ": 400.0,
+            "USO": 80.0, "IEF": 90.0, "UUP": 30.0,
+        }
+        factor_rows = {
+            key: {
+                "last_value": price,
+                "previous_close": price * 1.02,
+                "age_sec": 5.0,
+                "freshness_ok": True,
+            }
+            for key, price in base_prices.items()
+        }
         reference = {
             "status": "READY",
             "confidence": 80.0,
             "component_scores": scores,
             "factor_weights": weights,
-        }
-        snapshot = self.installed["_market_regime_usa_etf_confirmation_snapshot"]
-        snapshot(
-            {"usa_etf_reference_details": reference},
-            "202612101745",
-        )
-
-        current_reference = {
-            **reference,
-            "component_scores": {**scores, "SOXX": -48.6},
+            "factor_rows": factor_rows,
         }
         result = {
             "direction": "WAIT",
@@ -496,7 +500,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "direction_algorithm": "USA_EMA12_EMA26_3M_PRIMARY_V1",
             "direction_source": "STRATEGY_PLUGIN_V1",
             "status": "WAIT",
-            "usa_etf_reference_details": current_reference,
+            "usa_etf_reference_details": reference,
             "common_pattern_engine": {
                 "symbol": "SOXL",
                 "current_price": 42.74,
@@ -510,11 +514,47 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 },
             },
         }
-        message = self.installed["_market_regime_status_message"](
-            "USA", result, now_kst=self.now
+        message_builder = self.installed["_market_regime_status_message"]
+
+        baseline_message = message_builder("USA", result, now_kst=self.now)
+        self.assertIn("⚪ 직전대비=N/A", baseline_message)
+
+        current_prices = {
+            "SOXX": 99.75, "VIXY": 10.02, "QQQ": 399.60,
+            "USO": 80.40, "IEF": 89.91, "UUP": 30.03,
+        }
+        reference["factor_rows"] = {
+            key: {
+                **factor_rows[key],
+                "last_value": price,
+            }
+            for key, price in current_prices.items()
+        }
+        next_sample_time = self.now.replace(minute=53)
+        message = message_builder("USA", result, now_kst=next_sample_time)
+        self.assertIn("반도체(SOXX)=USD 99.75", message)
+        self.assertIn("🔴 직전대비=-0.25%", message)
+        self.assertIn("🟢 직전대비=+0.20%", message)
+        self.assertIn("전일대비=", message)
+        self.assertNotIn("점수=", message)
+        self.assertNotIn("ETF 6종 참고 가중 합산점수:", message)
+
+        # A second call during the same three-minute bucket cannot replace
+        # the first recorded sample or change the comparison being displayed.
+        reference["factor_rows"]["SOXX"]["last_value"] = 99.50
+        repeated_message = message_builder("USA", result, now_kst=next_sample_time)
+        self.assertIn("반도체(SOXX)=USD 99.75", repeated_message)
+        self.assertIn("🔴 직전대비=-0.25%", repeated_message)
+
+        stale = self.installed["_market_regime_usa_etf_price_change_snapshot"](
+            {"SOXX": {
+                "last_value": 99.40,
+                "age_sec": 601.0,
+                "freshness_ok": False,
+            }},
+            "202612101754",
         )
-        self.assertIn("ETF 6종 참고 가중 합산점수:", message)
-        self.assertIn("+4.00점 🟢 상승", message)
+        self.assertNotIn("SOXX", stale)
 
     def test_usa_etf_reference_weighted_score_delta_and_three_minute_persistence(self):
         scores = {
