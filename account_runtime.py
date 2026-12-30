@@ -81,6 +81,205 @@ def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, 
     return False
 
 
+def account_snapshot_is_verified(mode, max_age_sec=90.0):
+    """Return True only for a recent, complete KIS account snapshot with no pending fill reconciliation."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return False
+    cache = (BALANCE_CACHE or {}).get(mode) or {}
+    if not isinstance(cache, dict) or cache.get("verified") is not True:
+        return False
+    if bool(cache.get("reconcile_required")) or bool(cache.get("provisional")):
+        return False
+    pending = LIVE_CONFIG.get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED") or {}
+    if isinstance(pending, dict) and isinstance(pending.get(mode), dict):
+        return False
+    try:
+        timestamp = float(cache.get("timestamp", 0.0) or 0.0)
+        age_sec = time.time() - timestamp
+        max_age = max(0.0, float(max_age_sec))
+        total_eval = float(cache.get("total_eval", 0.0) or 0.0)
+        cash = float(cache.get("cash", 0.0) or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if timestamp <= 0.0 or age_sec < -5.0 or age_sec > max_age:
+        return False
+    if total_eval < 0.0 or cash < 0.0:
+        return False
+    return isinstance(cache.get("holdings"), dict)
+
+
+def account_snapshot_apply_order_result(
+    mode,
+    ticker,
+    side,
+    filled_qty=0.0,
+    avg_fill_price=0.0,
+    status="",
+    order_no="",
+    pending_cancel_uncertain=False,
+):
+    """Apply only confirmed fills to the shared provisional account snapshot, then require KIS reconciliation."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    side = str(side or "").upper().strip()
+    status = str(status or "").upper().strip()
+    if mode not in ("KOR", "USA") or not ticker or side not in ("BUY", "SELL"):
+        return {"updated": False, "reason": "INVALID_ORDER_IDENTITY"}
+
+    try:
+        qty = max(0.0, float(filled_qty or 0.0))
+        price = max(0.0, float(avg_fill_price or 0.0))
+    except (TypeError, ValueError, OverflowError):
+        qty, price = 0.0, 0.0
+
+    with BALANCE_QUERY_LOCK:
+        cache = (BALANCE_CACHE or {}).get(mode)
+        if not isinstance(cache, dict):
+            cache = {
+                "timestamp": 0.0,
+                "total_eval": 0.0,
+                "cash": 0.0,
+                "holdings": {},
+                "verified": False,
+            }
+            BALANCE_CACHE[mode] = cache
+
+        holdings = cache.get("holdings")
+        if not isinstance(holdings, dict):
+            holdings = {}
+        else:
+            holdings = {
+                str(key).upper().strip(): dict(value)
+                for key, value in holdings.items()
+                if isinstance(value, dict)
+            }
+
+        was_verified = (
+            cache.get("verified") is True
+            and not bool(cache.get("reconcile_required"))
+            and not bool(cache.get("provisional"))
+        )
+        updated = False
+        conflict = ""
+        gross = qty * price
+
+        if qty > 0.0:
+            if price <= 0.0:
+                conflict = "FILL_PRICE_UNVERIFIED"
+            elif not was_verified:
+                conflict = "PRE_ORDER_ACCOUNT_SNAPSHOT_UNVERIFIED"
+            else:
+                previous = dict(holdings.get(ticker) or {})
+                try:
+                    previous_qty = max(0.0, float(previous.get("qty", 0.0) or 0.0))
+                    previous_avg = max(0.0, float(previous.get("avg_price", 0.0) or 0.0))
+                except (TypeError, ValueError, OverflowError):
+                    previous_qty, previous_avg = 0.0, 0.0
+
+                if side == "BUY":
+                    if previous_qty > 0.0 and previous_avg <= 0.0:
+                        conflict = "EXISTING_AVERAGE_COST_UNVERIFIED"
+                    else:
+                        next_qty = previous_qty + qty
+                        next_avg = (
+                            (previous_qty * previous_avg + qty * price) / next_qty
+                            if next_qty > 0.0 else 0.0
+                        )
+                        previous.update({
+                            "ticker": ticker,
+                            "qty": next_qty,
+                            "avg_price": next_avg,
+                            "current_price": price,
+                        })
+                        holdings[ticker] = previous
+                        updated = True
+                else:
+                    if previous_qty + 1e-6 < qty:
+                        conflict = "SELL_FILL_EXCEEDS_SNAPSHOT_HOLDING"
+                    else:
+                        remaining = max(0.0, previous_qty - qty)
+                        if remaining <= 1e-6:
+                            holdings.pop(ticker, None)
+                        else:
+                            previous.update({
+                                "ticker": ticker,
+                                "qty": remaining,
+                            })
+                            holdings[ticker] = previous
+                        updated = True
+
+                if updated:
+                    try:
+                        cash = max(0.0, float(cache.get("cash", 0.0) or 0.0))
+                    except (TypeError, ValueError, OverflowError):
+                        cash = 0.0
+                    # Gross proceeds/cost are a provisional estimate; fees and settlement
+                    # adjustments are replaced by the next complete KIS snapshot.
+                    cash = max(0.0, cash - gross) if side == "BUY" else cash + gross
+                    market_value = 0.0
+                    for item in holdings.values():
+                        try:
+                            item_qty = max(0.0, float(item.get("qty", 0.0) or 0.0))
+                            item_price = max(
+                                0.0,
+                                float(item.get("current_price") or item.get("avg_price") or 0.0),
+                            )
+                            market_value += item_qty * item_price
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                    cache["cash"] = cash
+                    cache["total_eval"] = cash + market_value
+                    cache["holdings"] = holdings
+                    cache["provisional"] = True
+
+        now = time.time()
+        cache["timestamp"] = 0.0
+        cache["verified"] = False
+        cache["reconcile_required"] = True
+        cache["last_order"] = {
+            "ticker": ticker,
+            "side": side,
+            "status": status,
+            "filled_qty": qty,
+            "avg_fill_price": price,
+            "order_no": str(order_no or ""),
+            "pending_cancel_uncertain": bool(pending_cancel_uncertain),
+            "updated_at": now,
+            "provisional_updated": updated,
+            "conflict": conflict,
+        }
+        pending_map = LIVE_CONFIG.get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED")
+        if not isinstance(pending_map, dict):
+            pending_map = {}
+        current_pending = pending_map.get(mode)
+        required_since = now
+        if isinstance(current_pending, dict):
+            try:
+                required_since = float(current_pending.get("since", now) or now)
+            except (TypeError, ValueError, OverflowError):
+                required_since = now
+        pending_map[mode] = {
+            "since": required_since,
+            "updated_at": now,
+            "ticker": ticker,
+            "side": side,
+            "status": status,
+            "order_no": str(order_no or ""),
+            "pending_cancel_uncertain": bool(pending_cancel_uncertain),
+            "conflict": conflict,
+        }
+        LIVE_CONFIG["_ACCOUNT_BALANCE_RECONCILE_REQUIRED"] = pending_map
+
+        return {
+            "updated": updated,
+            "conflict": conflict,
+            "reconcile_required": True,
+            "cash": cache.get("cash", 0.0),
+            "holdings": cache.get("holdings") or {},
+        }
+
+
 def _account_balance_impl(mode=None, force=False):
     """
     국내/미국 잔고 조회
@@ -412,12 +611,29 @@ def _account_balance_impl(mode=None, force=False):
             rate_backoffs.pop(mode, None)
             LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
 
+        snapshot_timestamp = time.time()
         BALANCE_CACHE[mode] = {
-            "timestamp": time.time(),
+            "timestamp": snapshot_timestamp,
             "total_eval": total_eval,
             "cash": cash,
             "holdings": holdings,
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
         }
+        reconcile_map = LIVE_CONFIG.get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED")
+        if isinstance(reconcile_map, dict):
+            pending_reconcile = reconcile_map.get(mode)
+            if isinstance(pending_reconcile, dict):
+                try:
+                    pending_since = float(pending_reconcile.get("since", 0.0) or 0.0)
+                except (TypeError, ValueError, OverflowError):
+                    pending_since = 0.0
+                if snapshot_timestamp > pending_since:
+                    reconcile_map = dict(reconcile_map)
+                    reconcile_map.pop(mode, None)
+                    LIVE_CONFIG["_ACCOUNT_BALANCE_RECONCILE_REQUIRED"] = reconcile_map
         return total_eval, cash, holdings
 
     except Exception as e:
@@ -434,7 +650,12 @@ def reset_account_balance_cache():
                 "total_eval": 0.0,
                 "cash": 0.0,
                 "holdings": {},
+                "verified": False,
+                "source": "",
+                "provisional": False,
+                "reconcile_required": False,
             }
+        LIVE_CONFIG.pop("_ACCOUNT_BALANCE_RECONCILE_REQUIRED", None)
     return True
 
 
@@ -909,6 +1130,8 @@ def install_account_runtime(namespace):
     """Install account and holding readers into the shared server namespace."""
     names = (
         "_account_usa_empty_snapshot_is_suspicious",
+        "account_snapshot_is_verified",
+        "account_snapshot_apply_order_result",
         "_account_balance_impl",
         "account_balance",
         "_wait_for_fresh_account_balance",
