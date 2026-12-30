@@ -136,6 +136,8 @@ def account_snapshot_apply_order_result(
     order_no="",
     pending_cancel_uncertain=False,
     pre_order_snapshot=None,
+    requested_qty=0.0,
+    order_terminal_confirmed=False,
 ):
     """Apply only confirmed fills to the shared provisional account snapshot, then require KIS reconciliation."""
     mode = str(mode or "").upper().strip()
@@ -295,6 +297,28 @@ def account_snapshot_apply_order_result(
                 )
             except (TypeError, ValueError, OverflowError):
                 expected_qty = None
+        baseline_holdings = (
+            (pre_order_snapshot or {}).get("holdings")
+            if isinstance(pre_order_snapshot, dict) else cache.get("holdings")
+        ) or {}
+        try:
+            pre_order_qty = max(
+                0.0,
+                float((baseline_holdings.get(ticker) or {}).get("qty", 0.0) or 0.0),
+            )
+        except (TypeError, ValueError, OverflowError):
+            pre_order_qty = 0.0
+        try:
+            requested_qty_value = max(0.0, float(requested_qty or 0.0))
+        except (TypeError, ValueError, OverflowError):
+            requested_qty_value = 0.0
+        unresolved_order = bool(
+            not order_terminal_confirmed
+            and (
+                status in ("PENDING", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN")
+                or (status == "PARTIAL" and qty > 0.0)
+            )
+        )
         pending_map[mode] = {
             "since": required_since,
             "updated_at": now,
@@ -303,8 +327,12 @@ def account_snapshot_apply_order_result(
             "status": status,
             "filled_qty": qty,
             "expected_qty": expected_qty,
+            "pre_order_qty": pre_order_qty,
+            "requested_qty": requested_qty_value,
             "order_no": str(order_no or ""),
             "pending_cancel_uncertain": bool(pending_cancel_uncertain),
+            "order_terminal_confirmed": bool(order_terminal_confirmed),
+            "unresolved_order": unresolved_order,
             "conflict": conflict,
         }
         LIVE_CONFIG["_ACCOUNT_BALANCE_RECONCILE_REQUIRED"] = pending_map
