@@ -465,6 +465,57 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(fourth["change_direction"], "BEARISH")
         self.assertEqual(fourth["direction"], "BULLISH")
 
+    def test_usa_direction_message_shows_three_minute_weighted_score_delta_light(self):
+        scores = {
+            "SOXX": -58.6, "VIXY": 0.9, "QQQ": -17.1,
+            "USO": -61.1, "IEF": -0.0, "UUP": 0.8,
+        }
+        weights = {
+            "SOXX": 40.0, "VIXY": 25.0, "QQQ": 20.0,
+            "USO": 5.0, "IEF": 5.0, "UUP": 5.0,
+        }
+        reference = {
+            "status": "READY",
+            "confidence": 80.0,
+            "component_scores": scores,
+            "factor_weights": weights,
+        }
+        snapshot = self.installed["_market_regime_usa_etf_confirmation_snapshot"]
+        snapshot(
+            {"usa_etf_reference_details": reference},
+            "202612101745",
+        )
+
+        current_reference = {
+            **reference,
+            "component_scores": {**scores, "SOXX": -48.6},
+        }
+        result = {
+            "direction": "WAIT",
+            "final_trade_signal": "WAIT",
+            "direction_algorithm": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            "direction_source": "STRATEGY_PLUGIN_V1",
+            "status": "WAIT",
+            "usa_etf_reference_details": current_reference,
+            "common_pattern_engine": {
+                "symbol": "SOXL",
+                "current_price": 42.74,
+                "selected_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+                "candidate_direction": "WAIT",
+                "coordinator_status": "WAIT",
+                "patterns": [],
+                "diagnostics": {
+                    "trend_direction": "WAIT",
+                    "bos_confirmation_direction": "WAIT",
+                },
+            },
+        }
+        message = self.installed["_market_regime_status_message"](
+            "USA", result, now_kst=self.now
+        )
+        self.assertIn("ETF 6종 참고 가중 합산점수:", message)
+        self.assertIn("+4.00점 🟢 상승", message)
+
     def test_usa_etf_reference_weighted_score_delta_and_three_minute_persistence(self):
         scores = {
             "SOXX": -58.6, "VIXY": 0.9, "QQQ": -17.1,
