@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 VERSION = "12.30.01"
-# 12.30.01: Show the three-minute weighted ETF-score delta light in USA DIRECTION Telegram/TRADING diagnostics.
+# 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
@@ -1669,29 +1669,16 @@ def _market_regime_status_message(
                 "USA", result, now_kst=now_kst,
             )
             etf_universe_lines = etf_universe_message.splitlines()
-            # Compact only the Telegram copy: keep each ETF row through its score.
-            # The shared formatter and its file-log diagnostics retain weight/freshness/age/reason.
+            # Keep only price, previous-close change, and this ETF's own
+            # immediately preceding completed three-minute price change in Telegram.
+            # Scores, weights, freshness, and age remain in file diagnostics.
             etf_universe_detail = [
-                line.split(" | 가중치=", 1)[0]
+                line.split(" | 점수=", 1)[0]
                 if line.lstrip().startswith("- ") else line
                 for line in etf_universe_lines[1:-1]
             ]
             if etf_universe_detail:
-                score_bucket = now_kst.replace(
-                    minute=(now_kst.minute // 3) * 3,
-                    second=0,
-                    microsecond=0,
-                ).strftime("%Y%m%d%H%M")
-                weighted_score_trend_line = (
-                    _market_regime_usa_etf_weighted_score_trend_line(
-                        result, score_bucket,
-                    )
-                )
-                lines.extend([
-                    "",
-                    "📊 [ETF UNIVERSE 상세]",
-                    weighted_score_trend_line,
-                ])
+                lines.extend(["", "📊 [ETF UNIVERSE 상세]"])
                 lines.extend(etf_universe_detail)
 
             if rapid_risk_alert_active:
@@ -3952,6 +3939,112 @@ def _market_regime_usa_etf_weighted_score_trend_line(result, bucket):
     )
 
 
+def _market_regime_usa_etf_price_change_snapshot(rows, bucket):
+    """Compare each ETF price with its own immediately preceding completed 3-minute sample."""
+    rows = rows if isinstance(rows, dict) else {}
+    bucket = str(bucket or "").strip()
+    if not bucket:
+        return {}
+
+    state_loader = globals().get("_market_regime_state_load")
+    state_saver = globals().get("_market_regime_state_save")
+    try:
+        state = state_loader() if callable(state_loader) else None
+    except Exception:
+        state = None
+    if not isinstance(state, dict) or bool(state.get("state_load_error")):
+        return {}
+
+    current_prices = {}
+    for key, row in rows.items():
+        row = row if isinstance(row, dict) else {}
+        if row.get("freshness_ok") is False:
+            continue
+        age = _safe_float(row.get("age_sec"), None)
+        if age is not None and age > 300.0:
+            continue
+        price = _safe_float(row.get("last_value", row.get("last")), None)
+        if price is not None and price > 0.0:
+            current_prices[str(key).upper()] = price
+
+    saved = state.get("usa_etf_price_change_samples")
+    saved = saved if isinstance(saved, dict) else {}
+    saved_bucket = str(saved.get("bucket") or "")
+    saved_prices = saved.get("prices")
+    saved_prices = saved_prices if isinstance(saved_prices, dict) else {}
+    same_bucket = saved_bucket == bucket
+
+    if same_bucket:
+        # The first valid price for a symbol in this bucket is immutable. A later
+        # call may fill a symbol that was missing at the first call, but cannot
+        # replace a price already recorded for this completed three-minute sample.
+        sampled_prices = {
+            str(key).upper(): value
+            for key, raw in saved_prices.items()
+            if (value := _safe_float(raw, None)) is not None and value > 0.0
+        }
+        added_prices = False
+        for key, price in current_prices.items():
+            if key not in sampled_prices:
+                sampled_prices[key] = price
+                added_prices = True
+        previous_prices = saved.get("previous_prices")
+        previous_prices = previous_prices if isinstance(previous_prices, dict) else {}
+        if added_prices:
+            state["usa_etf_price_change_samples"] = {
+                "bucket": bucket,
+                "prices": sampled_prices,
+                "previous_prices": previous_prices,
+                "updated_at": _as_kst_datetime().isoformat(timespec="seconds"),
+            }
+            if callable(state_saver):
+                try:
+                    state_saver()
+                except Exception:
+                    pass
+    else:
+        # Only adjacent three-minute samples are comparable. A longer gap starts
+        # a new baseline rather than comparing against stale prices.
+        previous_prices = {}
+        if saved_bucket:
+            try:
+                bucket_gap_seconds = (
+                    datetime.strptime(bucket, "%Y%m%d%H%M")
+                    - datetime.strptime(saved_bucket, "%Y%m%d%H%M")
+                ).total_seconds()
+            except (TypeError, ValueError, OverflowError):
+                bucket_gap_seconds = None
+            if bucket_gap_seconds is not None and 0.0 < bucket_gap_seconds <= 240.0:
+                previous_prices = {
+                    str(key).upper(): value
+                    for key, raw in saved_prices.items()
+                    if (value := _safe_float(raw, None)) is not None and value > 0.0
+                }
+        sampled_prices = current_prices
+        state["usa_etf_price_change_samples"] = {
+            "bucket": bucket,
+            "prices": sampled_prices,
+            "previous_prices": previous_prices,
+            "updated_at": _as_kst_datetime().isoformat(timespec="seconds"),
+        }
+        if callable(state_saver):
+            try:
+                state_saver()
+            except Exception:
+                pass
+
+    changes = {}
+    for key, current_price in sampled_prices.items():
+        previous_price = _safe_float(previous_prices.get(key), None)
+        change_pct = (
+            ((current_price / previous_price) - 1.0) * 100.0
+            if previous_price is not None and previous_price > 0.0
+            else None
+        )
+        changes[key] = {"change_pct": change_pct}
+    return changes
+
+
 def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
     """Build the market-input inventory for file logs and Telegram reference details."""
     mode = str(mode or "").upper().strip()
@@ -3964,6 +4057,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
     now_kst = _as_kst_datetime(now_kst)
     direction = str(result.get("final_trade_signal") or result.get("direction") or "WAIT").upper().strip()
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    usa_price_change_samples = {}
 
     def _row_text(
         key, row, scores, weights, names, *,
@@ -4015,6 +4109,17 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             else "🔴" if market_impact_change_pct < 0
             else "🟡"
         ) if market_impact_change_pct is not None else "⚪"
+        sample_change = usa_price_change_samples.get(key, {})
+        sample_change = sample_change if isinstance(sample_change, dict) else {}
+        sample_change_pct = _safe_float(sample_change.get("change_pct"), None)
+        sample_change_text = (
+            f"{sample_change_pct:+.2f}%" if sample_change_pct is not None else "N/A"
+        )
+        sample_change_light = (
+            "🟢" if sample_change_pct > 0
+            else "🔴" if sample_change_pct < 0
+            else "🟡"
+        ) if sample_change_pct is not None else "⚪"
         score_light = (
             "🟢" if score > 0 else "🔴" if score < 0 else "🟡"
         ) if score is not None else "⚪"
@@ -4026,8 +4131,12 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         )
         age_text = f"{age:.0f}s" if age is not None else "N/A"
         line = (
-            f"{names.get(key, key)}({key})={price_text} | {change_light} 전일대비={change_text} "
-            f"| {score_light} 점수={score_text} | {weight_label}={weight_text} "
+            f"{names.get(key, key)}({key})={price_text} | {change_light} 전일대비={change_text}"
+        )
+        if mode == "USA":
+            line += f" | {sample_change_light} 직전대비={sample_change_text}"
+        line += (
+            f" | {score_light} 점수={score_text} | {weight_label}={weight_text} "
             f"| 신선도={freshness} | 경과={age_text}"
         )
         if key == "FOREIGN_FLOW":
@@ -4079,6 +4188,12 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
             scores = reference.get("component_scores") if isinstance(reference.get("component_scores"), dict) else {}
         if not weights:
             weights = reference.get("factor_weights") if isinstance(reference.get("factor_weights"), dict) else {}
+        price_bucket = now_kst.replace(
+            minute=(now_kst.minute // 3) * 3, second=0, microsecond=0,
+        ).strftime("%Y%m%d%H%M")
+        usa_price_change_samples = _market_regime_usa_etf_price_change_snapshot(
+            rows, price_bucket,
+        )
         common_diagnostics = (
             common.get("diagnostics")
             if isinstance(common.get("diagnostics"), dict) else {}
@@ -12714,6 +12829,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_etf_confirmation_snapshot",
         "_market_regime_usa_etf_weighted_score_line",
         "_market_regime_usa_etf_weighted_score_trend_line",
+        "_market_regime_usa_etf_price_change_snapshot",
         "_market_regime_etf_universe_log_message", "_market_regime_log_etf_universe_snapshot",
         "_market_regime_notify_fast_usa_timing",
         "_market_regime_notify_direction_change",
