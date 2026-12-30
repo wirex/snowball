@@ -86,7 +86,13 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         self.assertNotIn('pattern_evaluator("SOXL"', usa_tick)
         self.assertNotIn("_usa_pattern_detect_v1(", usa_tick)
         self.assertIn("if _strategy_entry_gate():", self.runtime)
-        self.assertEqual(self.runtime.count("if _strategy_entry_gate():"), 4)
+        self.assertEqual(
+            self.runtime.count("if _strategy_entry_gate():")
+            + self.runtime.count(
+                "if _strategy_entry_gate(\n        confirmed_initial_usa=confirmed_initial_usa_entry\n    ):"
+            ),
+            4,
+        )
         self.assertIn("def execute_order(", self.orders)
         self.assertIn("def execute_buy(", self.orders)
         self.assertIn("def _decision_engine_process_exit(", self.exits)
