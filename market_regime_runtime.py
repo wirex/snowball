@@ -5342,7 +5342,7 @@ def _market_regime_initial_entry_confirmation(
 
 def _market_regime_strategy_entry_allowed(
     mode, direction, status, direction_algorithm, plugin_entry_allowed,
-    initial_confirmation_passed=False,
+    initial_confirmation_passed=False, fresh_entry_required=False,
 ):
     """Allow a persistent USA EMA direction only after fresh initial-entry confirmation."""
     if bool(plugin_entry_allowed):
@@ -5354,6 +5354,7 @@ def _market_regime_strategy_entry_allowed(
         and str(direction_algorithm or "").upper().strip()
             == "USA_EMA12_EMA26_3M_PRIMARY_V1"
         and bool(initial_confirmation_passed)
+        and not bool(fresh_entry_required)
     )
 
 
@@ -5479,6 +5480,14 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
     strategy_entry_allowed = bool(result.get("entry_allowed"))
+    usa_position_state = market_state.get("usa_position_state")
+    usa_position_state = (
+        usa_position_state if isinstance(usa_position_state, dict) else {}
+    )
+    fresh_entry_required = bool(
+        usa_position_state.get("requires_fresh_entry")
+        or usa_position_state.get("exit_pending")
+    )
 
     def _strategy_entry_gate(confirmed_initial_usa=False):
         if _market_regime_strategy_entry_allowed(
@@ -5488,6 +5497,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             direction_algorithm,
             strategy_entry_allowed,
             initial_confirmation_passed=confirmed_initial_usa,
+            fresh_entry_required=fresh_entry_required,
         ):
             return False
         log_event_keepalive(
@@ -6106,6 +6116,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         and status == "READY"
         and not strategy_entry_allowed
         and not structure_immediate
+        and not fresh_entry_required
     )
     if confirmed_initial_usa_entry:
         log_event_keepalive(
@@ -11816,10 +11827,20 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     ).upper().strip()
     pattern_valid = bool(result.get("pattern_valid"))
     final_direction = str(result.get("direction") or "WAIT").upper().strip()
-    scoreable_direction = bool(
-        common_fields.get("signal_event")
-        and common_fields.get("entry_allowed")
+    ema_primary_ready_for_initial_entry = bool(
+        official_direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+        and str(common_evaluation.get("status") or "").upper().strip() == "READY"
         and final_direction in {"BULLISH", "BEARISH"}
+    )
+    scoreable_direction = bool(
+        final_direction in {"BULLISH", "BEARISH"}
+        and (
+            (
+                common_fields.get("signal_event")
+                and common_fields.get("entry_allowed")
+            )
+            or ema_primary_ready_for_initial_entry
+        )
     )
     score_direction = final_direction
     score_timestamp = _safe_float(
