@@ -3,11 +3,12 @@ import threading
 import time as time_module
 import unittest
 
-from account_runtime import _account_usa_empty_snapshot_is_suspicious, install_account_runtime
+from account_runtime import (\n    _account_usa_empty_snapshot_is_suspicious,\n    _account_usa_parse_present_balance_payload,\n    install_account_runtime,\n)
 
 
 EXPECTED = {
     "_account_usa_empty_snapshot_is_suspicious",
+    "_account_usa_parse_present_balance_payload",
     "account_snapshot_is_verified",
     "account_snapshot_apply_order_result",
     "_account_balance_impl",
@@ -51,6 +52,47 @@ class AccountRuntimeTests(unittest.TestCase):
         }
         self.installed = install_account_runtime(self.namespace)
         self.namespace.update(self.installed)
+
+    def test_present_balance_parser_reads_usd_cash_and_positions_from_official_fields(self):
+        parsed = _account_usa_parse_present_balance_payload({
+            "rt_cd": "0",
+            "output1": [{
+                "pdno": "SOXL",
+                "cblc_qty13": "11",
+                "avg_unpr3": "37.10",
+                "ovrs_now_pric1": "37.95",
+                "ovrs_excg_cd": "NASD",
+            }],
+            "output2": [{
+                "crcy_cd": "USD",
+                "frcr_dncl_amt_2": "381.79",
+            }],
+        })
+        self.assertTrue(parsed["ok"])
+        self.assertEqual(parsed["cash"], 381.79)
+        self.assertEqual(parsed["cash_source"], "frcr_dncl_amt_2")
+        self.assertEqual(parsed["holdings"]["SOXL"]["qty"], 11.0)
+        self.assertAlmostEqual(parsed["total_eval"], 798.24)
+
+    def test_present_balance_parser_rejects_missing_cash_and_non_usd_cash(self):
+        for summary in (
+            [{"crcy_cd": "USD", "unknown_cash_field": "381.79"}],
+            [{"crcy_cd": "HKD", "frcr_dncl_amt_2": "10000"}],
+        ):
+            parsed = _account_usa_parse_present_balance_payload({
+                "rt_cd": "0", "output1": [], "output2": summary,
+            })
+            self.assertFalse(parsed["ok"])
+            self.assertEqual(parsed["reason"], "USD_CASH_FIELD_MISSING")
+
+    def test_present_balance_parser_rejects_positive_holding_without_ticker(self):
+        parsed = _account_usa_parse_present_balance_payload({
+            "rt_cd": "0",
+            "output1": [{"cblc_qty13": "2", "ovrs_now_pric1": "30"}],
+            "output2": [{"crcy_cd": "USD", "frcr_dncl_amt_2": "100"}],
+        })
+        self.assertFalse(parsed["ok"])
+        self.assertEqual(parsed["reason"], "PRESENT_BALANCE_HOLDING_ROW_WITHOUT_TICKER")
 
     def test_empty_usa_snapshot_cannot_erase_a_material_prior_position(self):
         previous = {
