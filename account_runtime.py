@@ -232,13 +232,6 @@ def _account_balance_impl(mode=None, force=False):
                 )
                 return _get_cached()
 
-            # A complete USA snapshot clears only the USA rate-limit state.
-            rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
-            if isinstance(rate_backoffs, dict) and mode in rate_backoffs:
-                rate_backoffs = dict(rate_backoffs)
-                rate_backoffs.pop(mode, None)
-                LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
-
             # ★ 9.21.09: 해외잔고 output2의 평가금액 필드가 0/누락되는 경우가 있다.
             # 보유종목이 없으면 USD 현금 자체가 계좌 총 평가금액이다.
             # 보유종목이 있으면 현금 + 보유종목 현재가×수량으로 최소 평가금액을 복원한다.
