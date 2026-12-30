@@ -171,11 +171,11 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
             message,
         )
         self.assertIn(
-            "반도체(SOXX)=USD 143.22 | 🟢 전일대비=+0.32% | 🟢 점수=+4.7점",
+            "반도체(SOXX)=USD 143.22 | 🟢 전일대비=+0.32% | ⚪ 직전대비=N/A",
             message,
         )
+        self.assertNotIn("점수=", message)
         self.assertIn("변동성(VIXY)=USD 16.91", message)
-        self.assertIn("점수=N/A", message)
         self.assertIn("나스닥(QQQ)=USD 679.90", message)
         self.assertIn("원유(USO)=USD 136.08", message)
         self.assertIn("미국채(IEF)=USD 90.64", message)
