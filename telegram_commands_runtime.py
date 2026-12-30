@@ -992,8 +992,14 @@ def handle_telegram_command(text, chat_id):
                 for ticker, item in sorted(holdings.items()):
                     item = item if isinstance(item, dict) else {}
                     qty = max(0, int(float(item.get("qty", 0) or 0)))
-                    orderable_value = item.get("orderable_qty")
                     avg = float(item.get("avg_price", 0) or 0)
+                    if market != "USA":
+                        lines.append(
+                            f"• 보유: {ticker} {qty}주 "
+                            f"(평단 {currency}{avg:,.2f})"
+                        )
+                        continue
+                    orderable_value = item.get("orderable_qty")
                     if orderable_value is None:
                         quantity_text = f"잔고 {qty}주 | 주문가능수량 미확인"
                     else:
