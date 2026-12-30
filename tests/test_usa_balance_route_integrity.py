@@ -165,7 +165,14 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
         )
         fresh_result = namespace["_account_balance_impl"](mode="USA", force=True)
         self.assertEqual(fresh_result[2]["SOXL"]["qty"], 3)
-        self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
+        self.assertTrue(
+            namespace["account_snapshot_is_verified"]("USA", 90.0),
+            msg=repr({
+                "cache": namespace["BALANCE_CACHE"]["USA"],
+                "pending": namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED"),
+                "now": fake_time.time(),
+            }),
+        )
         self.assertNotIn(
             "USA",
             namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED", {}),
