@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.30.01
-VERSION = "12.30.01"
+# Version: 12.30.02
+VERSION = "12.30.02"
+# 12.30.02: Isolate KIS balance throttles by market; pace and require complete USA exchange snapshots before SWITCH BUY.
 # 12.30.01: Show each USA ETF previous-close and previous completed three-minute price change in DIRECTION messages.
 # 12.29.09: Remove ETF direction from the compact USA DIRECTION summary; retain detailed reference rows.
 # 12.29.07: Wait for post-fill KIS balance snapshots before SWITCH/manual BUY; safely reconcile confirmed residual shares.
@@ -778,9 +779,9 @@ LIVE_CONFIG = {
     "ORDER_SELL_CANCEL_VERIFY_INTERVAL_SEC": 0.75,
     "ORDER_SELL_MAX_ATTEMPTS": 3,
     "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
-    # 전환 매도 주문이 접수됐으나 체결조회가 늦게 반영될 경우,
-    # 동일 주문번호를 최대 30초 추가 확인한다. 기존 주문은 재전송하지 않는다.
-    "ORDER_SWITCH_SELL_WAIT_SEC": 90.0,
+    # 전환 매도 주문의 최종 체결과 매도 후 신규 잔고를 최대 150초 확인한다.
+    # 확인이 끝나기 전 반대 ETF 주문은 제출하지 않는다.
+    "ORDER_SWITCH_SELL_WAIT_SEC": 150.0,
     "MANUAL_BUY_BALANCE_WAIT_SEC": 90.0,
     "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
     "LAST_ORDER_RESULT": None,
@@ -3231,7 +3232,7 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
             wait_timeout = max(
                 60.0,
                 float(
-                    LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 90.0) or 90.0
+                    LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 150.0) or 150.0
                 ),
             )
             if pending_manual_sell:
