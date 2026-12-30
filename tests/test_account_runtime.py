@@ -243,6 +243,28 @@ class AccountRuntimeTests(unittest.TestCase):
             "S001",
         )
 
+    def test_known_fill_quantity_is_validated_even_when_fill_price_is_missing(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 200.0,
+            "cash": 100.0,
+            "holdings": {"SOXL": {"qty": 5, "avg_price": 20.0, "current_price": 20.0}},
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        self.namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "SELL", filled_qty=2, avg_fill_price=0,
+            status="PARTIAL", order_no="S003",
+            order_terminal_confirmed=True,
+        )
+        pending = self.namespace["LIVE_CONFIG"]["_ACCOUNT_BALANCE_RECONCILE_REQUIRED"]["USA"]
+        self.assertEqual(pending["expected_qty"], 3.0)
+        self.assertFalse(cache["verified"])
+        self.assertFalse(self.namespace["account_snapshot_is_verified"]("USA", 90.0))
+
     def test_full_sell_removes_only_the_sold_symbol_from_all_account_holdings(self):
         cache = self.namespace["BALANCE_CACHE"]["USA"]
         cache.update({
