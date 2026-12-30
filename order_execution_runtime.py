@@ -3222,6 +3222,20 @@ def execute_order(
                             _final_status_for_snapshot == "FILLED"
                             or bool(final_result.get("cancel_confirmed", False))
                         ),
+                        pending_order_requested_qty=(
+                            attempt_qty
+                            if _final_status_for_snapshot in (
+                                "PENDING", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN"
+                            ) or (
+                                _final_status_for_snapshot == "PARTIAL"
+                                and not bool(final_result.get("cancel_confirmed", False))
+                            )
+                            else 0.0
+                        ),
+                        already_confirmed_qty=max(
+                            0.0,
+                            total_filled - float(locals().get("attempt_filled", 0.0) or 0.0),
+                        ),
                     )
                     log_to_file(
                         f"🔄 [ACCOUNT SNAPSHOT] {mode_key} {ticker_key} {side_key} "
