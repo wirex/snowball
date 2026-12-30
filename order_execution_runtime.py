@@ -2626,7 +2626,17 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                     else:
                         entry_avg = float((entry_before or {}).get("entry_avg_price", 0) or 0)
                         entry_time = str((entry_before or {}).get("entry_time") or "")
-                        remain_qty = float((open_after or {}).get("open_qty", 0) or 0) if isinstance(open_after, dict) else 0.0
+                        journal_remaining_qty = None
+                        if isinstance(open_after, dict) and "open_qty" in open_after:
+                            try:
+                                journal_remaining_qty = max(0.0, float(open_after.get("open_qty") or 0))
+                            except (TypeError, ValueError, OverflowError):
+                                journal_remaining_qty = None
+                        journal_remaining_text = (
+                            f"{journal_remaining_qty:g}주"
+                            if journal_remaining_qty is not None
+                            else "내부 기록 미확인"
+                        )
                         pnl_pct = (
                             ((avg_fill_price - entry_avg) / entry_avg) * 100.0
                             if entry_avg > 0 and avg_fill_price > 0
@@ -2646,7 +2656,8 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                             f"• 이번 체결: {filled_qty:g}주{fill_price_text}\n"
                             f"{entry_lines}"
                             f"{pnl_line}"
-                            f"• 매도 후 잔여: {remain_qty:g}주"
+                            f"• 내부 거래기록 잔여: {journal_remaining_text}\n"
+                            "• KIS 실제 잔고: 매도 후 신규 잔고로 별도 확인"
                         )
 
                     # 10.24.03: Report actual gross fill amounts regardless of /auto state.
