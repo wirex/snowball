@@ -106,7 +106,24 @@ def account_snapshot_is_verified(mode, max_age_sec=90.0):
         return False
     if total_eval < 0.0 or cash < 0.0:
         return False
-    return isinstance(cache.get("holdings"), dict)
+    holdings = cache.get("holdings")
+    if not isinstance(holdings, dict):
+        return False
+    has_holdings = False
+    for item in holdings.values():
+        if not isinstance(item, dict):
+            continue
+        try:
+            if float(item.get("qty", 0.0) or 0.0) > 0.0:
+                has_holdings = True
+                break
+        except (TypeError, ValueError, OverflowError):
+            continue
+    # Cash-only and stock-only accounts are valid. A snapshot with neither
+    # available cash nor any positive holding is not a usable AUTO baseline.
+    if cash <= 0.0 and not has_holdings:
+        return False
+    return True
 
 
 def account_snapshot_apply_order_result(
