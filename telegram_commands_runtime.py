@@ -673,11 +673,10 @@ def handle_telegram_command(text, chat_id):
             _auto_snapshot_summary = []
             for _candidate in _auto_reconcile_modes:
                 try:
-                    # Reuse a complete KIS snapshot only when it is still recent.
-                    # Otherwise request a fresh one; force=True does not bypass KIS
-                    # rate-limit/backoff protection in account_runtime.py.
-                    if not account_snapshot_is_verified(_candidate, max_age_sec=45.0):
-                        account_balance(mode=_candidate, force=True)
+                    # Always request the account when /auto on is issued.
+                    # force=True still respects KIS rate-limit/backoff; if throttled,
+                    # only a recent verified snapshot can satisfy the order gate.
+                    account_balance(mode=_candidate, force=True)
 
                     if not account_snapshot_is_verified(_candidate, max_age_sec=90.0):
                         _cache = (BALANCE_CACHE or {}).get(_candidate) or {}
