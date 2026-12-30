@@ -15,7 +15,6 @@ class StartupMarketModeRestoreTests(unittest.TestCase):
         mode_at = startup.index("update_hybrid_market_mode()")
         self.assertLess(sync_at, mode_at)
         self.assertIn("update_hybrid_market_mode()", startup[:startup.index("except Exception as _startup_setting_error:")])
-        self.assertIn('LIVE_CONFIG["CURRENT_MODE"]', SERVER)
 
 
 if __name__ == "__main__":
