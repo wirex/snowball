@@ -1795,6 +1795,23 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         )
         return False
 
+    # Freeze the verified pre-order ledger once per serialized order transaction.
+    # Balance polling may race the fill; reconciliation must always apply the
+    # aggregate fill to this immutable pre-order baseline exactly once.
+    if not isinstance(LIVE_CONFIG.get("_ORDER_PRE_ACCOUNT_SNAPSHOT"), dict):
+        _account_cache = (BALANCE_CACHE or {}).get(mode) or {}
+        _account_snapshot = dict(_account_cache)
+        _account_holdings = _account_snapshot.get("holdings")
+        _account_snapshot["holdings"] = {
+            str(_key).upper().strip(): dict(_value)
+            for _key, _value in (_account_holdings or {}).items()
+            if isinstance(_value, dict)
+        } if isinstance(_account_holdings, dict) else {}
+        LIVE_CONFIG["_ORDER_PRE_ACCOUNT_SNAPSHOT"] = {
+            "mode": mode,
+            "snapshot": _account_snapshot,
+        }
+
     # ★ 장마감 강제청산 진행 중 일반 자동 주문 차단
     # 장마감 청산 주문(is_market_close=True)은 이 함수 자체가 강제청산 호출임을 명시하므로 예외 허용.
     # 수동 Telegram 주문(is_manual=True)도 기존대로 허용한다.
@@ -2855,6 +2872,7 @@ def execute_order(
     """Serialize broker execution; AUTO SELL re-prices only after cancel/fill reconciliation."""
     global OBSERVATION_MODE
     with ORDER_TRANSACTION_LOCK:
+        LIVE_CONFIG.pop("_ORDER_PRE_ACCOUNT_SNAPSHOT", None)
         ORDER_RESULT_LOCAL.last_result = None
         ORDER_RESULT_LOCAL.transaction_active = True
         try:
@@ -3194,6 +3212,11 @@ def execute_order(
                         pending_cancel_uncertain=bool(
                             final_result.get("pending_cancel_uncertain", False)
                         ),
+                        pre_order_snapshot=(
+                            (LIVE_CONFIG.get("_ORDER_PRE_ACCOUNT_SNAPSHOT") or {}).get("snapshot")
+                            if (LIVE_CONFIG.get("_ORDER_PRE_ACCOUNT_SNAPSHOT") or {}).get("mode") == mode_key
+                            else None
+                        ),
                     )
                     log_to_file(
                         f"🔄 [ACCOUNT SNAPSHOT] {mode_key} {ticker_key} {side_key} "
@@ -3220,6 +3243,7 @@ def execute_order(
                 dict(result) if isinstance(result, dict) else {}
             )
             ORDER_RESULT_LOCAL.transaction_active = False
+            LIVE_CONFIG.pop("_ORDER_PRE_ACCOUNT_SNAPSHOT", None)
 
 def install_order_execution_runtime(namespace):
     names = (
