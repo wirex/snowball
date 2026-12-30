@@ -259,12 +259,23 @@ def account_snapshot_apply_order_result(
                 required_since = float(current_pending.get("since", now) or now)
             except (TypeError, ValueError, OverflowError):
                 required_since = now
+        expected_qty = None
+        if updated:
+            try:
+                expected_qty = max(
+                    0.0,
+                    float((holdings.get(ticker) or {}).get("qty", 0.0) or 0.0),
+                )
+            except (TypeError, ValueError, OverflowError):
+                expected_qty = None
         pending_map[mode] = {
             "since": required_since,
             "updated_at": now,
             "ticker": ticker,
             "side": side,
             "status": status,
+            "filled_qty": qty,
+            "expected_qty": expected_qty,
             "order_no": str(order_no or ""),
             "pending_cancel_uncertain": bool(pending_cancel_uncertain),
             "conflict": conflict,
@@ -604,6 +615,40 @@ def _account_balance_impl(mode=None, force=False):
                 "| 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음"
             )
             return _get_cached()
+
+        # A successful-looking but lagging KIS response must not undo a just-confirmed
+        # BUY/SELL locally. Keep the provisional ledger and order gate closed until
+        # the broker reports the expected post-fill quantity for the traded symbol.
+        reconcile_map = LIVE_CONFIG.get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED")
+        pending_reconcile = (
+            reconcile_map.get(mode)
+            if isinstance(reconcile_map, dict) else None
+        )
+        if (
+            isinstance(pending_reconcile, dict)
+            and float(pending_reconcile.get("filled_qty", 0.0) or 0.0) > 0.0
+            and pending_reconcile.get("expected_qty") is not None
+        ):
+            pending_ticker = str(pending_reconcile.get("ticker") or "").upper().strip()
+            broker_info = (holdings or {}).get(pending_ticker) or {}
+            try:
+                broker_qty = max(0.0, float(broker_info.get("qty", 0.0) or 0.0))
+                expected_qty = max(0.0, float(pending_reconcile.get("expected_qty") or 0.0))
+            except (TypeError, ValueError, OverflowError):
+                broker_qty, expected_qty = -1.0, -2.0
+            if broker_qty < 0.0 or abs(broker_qty - expected_qty) > 0.001:
+                empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+                empty_backoffs = dict(empty_backoffs) if isinstance(empty_backoffs, dict) else {}
+                empty_backoffs[mode] = time.time() + max(
+                    2.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 2.0)
+                )
+                LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+                log_to_file(
+                    f"⏳ [{mode}] 체결 후 KIS 잔고 반영 대기 | {pending_ticker} "
+                    f"| broker={broker_qty:g}주 | expected={expected_qty:g}주 "
+                    "| 지연된 계좌 응답으로 판단 — 임시 원장 유지 및 추가 주문 차단"
+                )
+                return _get_cached()
 
         rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
         if isinstance(rate_backoffs, dict) and mode in rate_backoffs:
