@@ -23,10 +23,19 @@ class USAInitialEMAEntryAuthorizationTests(unittest.TestCase):
         self.assertTrue(
             self.authorize("USA", "BULLISH", "READY", STRATEGY, False, True)
         )
+        self.assertFalse(
+            self.authorize(
+                "USA", "BEARISH", "READY", STRATEGY,
+                False, True, fresh_entry_required=True
+            )
+        )
 
     def test_existing_plugin_event_authorization_is_preserved(self):
         self.assertTrue(
-            self.authorize("USA", "BEARISH", "READY", STRATEGY, True, False)
+            self.authorize(
+                "USA", "BEARISH", "READY", STRATEGY,
+                True, False, fresh_entry_required=True
+            )
         )
         self.assertTrue(
             self.authorize("KOR", "BULLISH", "READY", "KOR_ENGINE", True, False)
