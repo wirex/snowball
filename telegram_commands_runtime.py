@@ -1765,6 +1765,7 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(f"🚨 [{mode}] 보유 종목 전체 매도(전량 청산)를 시작합니다.")
             success_count = 0
             fail_count = 0
+            usa_strategy_sold_tickers = []
 
             for ticker, data in list(holdings.items()):
                 raw_qty = float(data.get("qty", 0) or 0)
@@ -1786,6 +1787,8 @@ def handle_telegram_command(text, chat_id):
                 if res:
                     success_count += 1
                     MANUAL_PROTECTED_TICKERS.discard(ticker)
+                    if mode == "USA" and str(ticker).upper().strip() in ("SOXL", "SOXS"):
+                        usa_strategy_sold_tickers.append(str(ticker).upper().strip())
                     arm_reentry_wait(
                         mode,
                         blocked_direction=_ai_norm_direction(
@@ -1799,6 +1802,18 @@ def handle_telegram_command(text, chat_id):
                     )
                 else:
                     fail_count += 1
+
+            if mode == "USA" and usa_strategy_sold_tickers:
+                manual_exit_reconciler = globals().get(
+                    "_market_regime_usa_reconcile_manual_sell"
+                )
+                if callable(manual_exit_reconciler):
+                    manual_exit_reconciler(usa_strategy_sold_tickers)
+                else:
+                    log_to_file(
+                        "🛑 [USA MANUAL SELL] CASH_WAIT reconciliation helper missing "
+                        "| Decision Engine position was not changed"
+                    )
 
             send_telegram_message(
                 f"📋 [{mode}] 수동 전량 청산 결과\n"
@@ -1915,6 +1930,15 @@ def handle_telegram_command(text, chat_id):
                 f"{'성공' if res else '실패'}\n"
                 f"• {price_text} × {sell_qty}주"
             )
+            if (
+                res and mode == "USA"
+                and ticker in ("SOXL", "SOXS")
+            ):
+                manual_exit_reconciler = globals().get(
+                    "_market_regime_usa_reconcile_manual_sell"
+                )
+                if callable(manual_exit_reconciler):
+                    manual_exit_reconciler([ticker])
 
     # --------------------------------------------------------------------------
     # 🔄 스위칭: 전량 매도 후 lev/inv 매수 (/sw, /switch, /swich)
