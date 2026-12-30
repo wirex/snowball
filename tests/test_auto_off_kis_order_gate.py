@@ -92,7 +92,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn("계좌 스냅샷 검증 실패", on_block)
         self.assertIn('LIVE_CONFIG["AUTO_ENABLED"] = False', on_block)
         self.assertIn("OBSERVATION_MODE = False", on_block)
-        self.assertIn("reset_account_balance_cache()", on_block)
+        self.assertNotIn("reset_account_balance_cache()", on_block)
         self.assertIn("OBSERVATION_MODE = True", handler[off_start:])
 
     def test_status_never_refreshes_account_in_auto_off(self):
