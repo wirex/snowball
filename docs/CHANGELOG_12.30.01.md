@@ -1,16 +1,18 @@
-# 12.30.01 — USA ETF weighted-score movement light
+# 12.30.01 — Per-ETF three-minute price-change details
 
-## Telegram / TRADING DIRECTION display
-- Display the six-ETF weighted aggregate score in the USA ETF UNIVERSE detail section.
-- Show the score delta against the immediately preceding completed three-minute sample.
-- Use 🟢 for a positive delta, 🔴 for a negative delta, and 🟡 for a zero delta.
-- When a valid comparison is not yet available, show the baseline/data-wait state rather than inventing a direction.
+## USA ETF Universe Telegram / TRADING display
+- Show each ETF's current price and percentage change versus its previous regular-session close.
+- Add `직전대비` for the same ETF's price change versus its immediately preceding completed three-minute sample.
+- Track SOXX, VIXY, QQQ, USO, IEF, and UUP independently; do not use the six-ETF weighted aggregate score as the price comparator.
+- Use 🟢 for positive price movement, 🔴 for negative movement, 🟡 for no change, and ⚪ when a valid comparison is unavailable.
+- Omit the score column from the compact USA DIRECTION Telegram detail. Keep score, weight, freshness, age, and exclusion reasons in file diagnostics.
+- Keep the first valid symbol price recorded within each three-minute bucket immutable. A later call in that bucket may fill a missing symbol but cannot overwrite an existing sample.
+- Exclude stale quotes and reset the comparison baseline after a gap greater than four minutes.
 
-## Calculation and safety
-- Reuse the existing persisted three-minute ETF score history and composition signature.
-- Keep duplicate updates within the same three-minute bucket idempotent.
-- Preserve resets when the contributor composition changes or the prior sample is too old.
-- This is a reference-only diagnostic. It does not change the EMA+BOS official direction, BUY/SELL signal, order execution, AUTO, sessions, holdings, or risk controls.
+## Trading safety
+- Display-only diagnostic change. The official USA direction remains completed SOXL 3-minute EMA12/EMA26 plus same-direction completed 3-minute BOS.
+- ETF Universe remains reference-only and does not gate, reverse, delay, or alter official direction, BUY/SELL decisions, order execution, AUTO, sessions, positions, or risk controls.
+- KOR output and scoring are unchanged.
 
 ## Version
-- Align the core server and strategy/runtime version declarations to `12.30.01`.
+- Keep the runtime version declarations aligned to `12.30.01`.
