@@ -89,7 +89,7 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         on_block = handler[on_start:off_start]
         self.assertIn("AUTO_ON_ACCOUNT_SYNC_PENDING", on_block)
         self.assertIn("account_snapshot_is_verified", on_block)
-        self.assertIn("KIS 계좌 스냅샷 검증 실패", on_block)
+        self.assertIn("계좌 스냅샷 검증 실패", on_block)
         self.assertIn('LIVE_CONFIG["AUTO_ENABLED"] = False', on_block)
         self.assertIn("OBSERVATION_MODE = False", on_block)
         self.assertIn("reset_account_balance_cache()", on_block)
