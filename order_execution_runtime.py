@@ -3217,6 +3217,11 @@ def execute_order(
                             if (LIVE_CONFIG.get("_ORDER_PRE_ACCOUNT_SNAPSHOT") or {}).get("mode") == mode_key
                             else None
                         ),
+                        requested_qty=requested_qty,
+                        order_terminal_confirmed=(
+                            _final_status_for_snapshot == "FILLED"
+                            or bool(final_result.get("cancel_confirmed", False))
+                        ),
                     )
                     log_to_file(
                         f"🔄 [ACCOUNT SNAPSHOT] {mode_key} {ticker_key} {side_key} "
