@@ -586,9 +586,10 @@ def _account_balance_impl(mode=None, force=False):
                 "INQR_DVSN_CD": "00",
             }
 
-            response = kis_request(
+            response_obj = kis_request(
                 "GET", url, headers=headers, params=params, timeout=10
-            ).json()
+            )
+            response = response_obj.json()
             if str(response.get("rt_cd") or "") != "0":
                 msg_cd = str(response.get("msg_cd") or "")
                 msg1 = str(response.get("msg1") or "")
@@ -605,6 +606,103 @@ def _account_balance_impl(mode=None, force=False):
                     )
                     LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
                 return _get_cached()
+
+            # Collect every KIS continuation page before publishing any account
+            # snapshot. Never accept a partial output1 position list as a complete
+            # holdings ledger.
+            page_count = 1
+            page_rows = []
+            output1 = response.get("output1")
+            if isinstance(output1, list):
+                page_rows.extend(item for item in output1 if isinstance(item, dict))
+            elif isinstance(output1, dict) and output1:
+                page_rows.append(output1)
+            summary_output2 = response.get("output2")
+            summary_output3 = response.get("output3")
+            response_headers = getattr(response_obj, "headers", {}) or {}
+            tr_cont = str(
+                response_headers.get("tr_cont")
+                or response_headers.get("TR_CONT")
+                or ""
+            ).strip().upper()
+            seen_contexts = set()
+
+            while tr_cont in ("M", "F"):
+                if page_count >= 10:
+                    log_to_file(
+                        "⚠️ [USA] KIS 현재잔고 페이지 수가 10회를 초과 — "
+                        "불완전 스냅샷을 거부하고 이전 정상 잔고를 유지합니다."
+                    )
+                    return _get_cached()
+
+                fk200 = str(response.get("ctx_area_fk200") or "").strip()
+                nk200 = str(response.get("ctx_area_nk200") or "").strip()
+                context_key = (fk200, nk200)
+                if not fk200 and not nk200 or context_key in seen_contexts:
+                    log_to_file(
+                        "⚠️ [USA] KIS 현재잔고 연속조회 키 누락/반복 — "
+                        "불완전 스냅샷을 거부하고 이전 정상 잔고를 유지합니다."
+                    )
+                    return _get_cached()
+                seen_contexts.add(context_key)
+
+                params.update({
+                    "CTX_AREA_FK200": fk200,
+                    "CTX_AREA_NK200": nk200,
+                })
+                next_headers = dict(headers or {})
+                next_headers["tr_cont"] = "N"
+                response_obj = kis_request(
+                    "GET", url, headers=next_headers, params=params, timeout=10
+                )
+                response = response_obj.json()
+                if str(response.get("rt_cd") or "") != "0":
+                    msg_cd = str(response.get("msg_cd") or "")
+                    msg1 = str(response.get("msg1") or "")
+                    log_to_file(
+                        f"⚠️ [USA] KIS 현재잔고 연속조회 실패 "
+                        f"| msg_cd={msg_cd or '-'} | msg1={msg1[:160]}"
+                    )
+                    if "EGW00215" in msg_cd or "초당" in msg1:
+                        rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+                        rate_backoffs = dict(rate_backoffs) if isinstance(rate_backoffs, dict) else {}
+                        rate_backoffs[mode] = max(
+                            float(rate_backoffs.get(mode, 0.0) or 0.0),
+                            time.time() + 60.0,
+                        )
+                        LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
+                    return _get_cached()
+
+                next_rows = response.get("output1")
+                if isinstance(next_rows, list):
+                    page_rows.extend(item for item in next_rows if isinstance(item, dict))
+                elif isinstance(next_rows, dict) and next_rows:
+                    page_rows.append(next_rows)
+
+                if summary_output2 in (None, [], {}):
+                    summary_output2 = response.get("output2")
+                if summary_output3 in (None, [], {}):
+                    summary_output3 = response.get("output3")
+
+                response_headers = getattr(response_obj, "headers", {}) or {}
+                tr_cont = str(
+                    response_headers.get("tr_cont")
+                    or response_headers.get("TR_CONT")
+                    or ""
+                ).strip().upper()
+                page_count += 1
+
+            response = dict(response)
+            response["output1"] = page_rows
+            if summary_output2 not in (None, [], {}):
+                response["output2"] = summary_output2
+            if summary_output3 not in (None, [], {}):
+                response["output3"] = summary_output3
+            if page_count > 1:
+                log_to_file(
+                    f"📚 [USA] KIS 현재잔고 연속조회 완료 | pages={page_count} "
+                    f"| holdings_rows={len(page_rows)}"
+                )
 
             parsed = _account_usa_parse_present_balance_payload(response)
             if not parsed.get("ok"):
