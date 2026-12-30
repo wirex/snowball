@@ -39,6 +39,11 @@ class SheetDecisionHelperBindingTests(unittest.TestCase):
         fn = namespace["_sheet_direction_decision_value"]
         self.assertEqual(fn("BULLISH", True), "BUY")
         self.assertEqual(fn("BEARISH", True), "SELL")
+        self.assertEqual(fn("BULLISH", True, "USA"), "BUY SOXL")
+        self.assertEqual(fn("BEARISH", True, "USA"), "BUY SOXS")
+        self.assertEqual(fn("WAIT", True, "USA"), "WAIT")
+        self.assertEqual(fn("BULLISH", True, "KOR"), "BUY")
+        self.assertEqual(fn("BEARISH", True, "KOR"), "SELL")
         self.assertEqual(fn("WAIT", True), "WAIT")
         self.assertEqual(fn("NEUTRAL", True), "WAIT")
         self.assertEqual(fn("BULLISH", False), "")

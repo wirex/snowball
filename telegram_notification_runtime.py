@@ -1,7 +1,7 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "12.30.03"
+VERSION = "12.30.04"
 # 12.29.02: Accept the blue WAIT marker in the official USA TRADING direction row filter.
 
 from server_runtime_binding import bind_server_function
@@ -849,11 +849,21 @@ def send_telegram_message(
         )
         return False
 
-def _sheet_direction_decision_value(direction, is_official_direction_row=False):
-    """Map the official direction to a worksheet action, not an order/fill status."""
+def _sheet_direction_decision_value(
+    direction, is_official_direction_row=False, market=None
+):
+    """Map an official direction to the intended ETF entry, not a fill result."""
     if not is_official_direction_row:
         return ""
     normalized = str(direction or "").upper().strip()
+    market_code = str(market or "").upper().strip()
+    if market_code == "USA":
+        return {
+            "BULLISH": "BUY SOXL",
+            "BEARISH": "BUY SOXS",
+            "WAIT": "WAIT",
+            "NEUTRAL": "WAIT",
+        }.get(normalized, "")
     if normalized == "BULLISH":
         return "BUY"
     if normalized == "BEARISH":
@@ -1809,6 +1819,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 new_row_data[12] = _sheet_direction_decision_value(
                     sheet_decision_direction,
                     is_official_direction_row,
+                    event_market_code,
                 )
                 new_row_data[target_col_idx - 1] = str(log_msg)
 

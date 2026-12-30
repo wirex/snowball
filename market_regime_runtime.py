@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.30.03"
+VERSION = "12.30.04"
 # 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
@@ -1463,9 +1463,18 @@ def _market_regime_usa_str_status_message(result, now_kst=None):
     ])
 
 
-def _market_regime_direction_action(direction):
-    """Map the official direction to the worksheet/Telegram decision label."""
+def _market_regime_direction_action(direction, mode=None):
+    """Map an official direction to its market-specific ETF entry action."""
     normalized = str(direction or "").upper().strip()
+    market = str(mode or "").upper().strip()
+    if market == "USA":
+        return {
+            "BULLISH": "BUY SOXL",
+            "BEARISH": "BUY SOXS",
+            "WAIT": "WAIT",
+            "NEUTRAL": "WAIT",
+        }.get(normalized, "WAIT")
+    # Preserve the legacy/KOR label contract for existing consumers.
     return {
         "BULLISH": "BUY",
         "BEARISH": "SELL",
@@ -1873,7 +1882,7 @@ def _market_regime_status_message(
         ]
         lines.insert(
             1,
-            f"• 매매 결정: {_market_regime_direction_action(final_signal)}",
+            f"• 매매 결정: {_market_regime_direction_action(final_signal, mode)}",
         )
         return "\n".join(lines)
     if mode == "USA" and str(result.get("direction_source") or "").upper() == USA_STEADY_TREND_REVERSAL_V1_ID:
@@ -2094,7 +2103,7 @@ def _market_regime_status_message(
     if mode in {"KOR", "USA"}:
         lines.insert(
             1,
-            f"• 매매 결정: {_market_regime_direction_action(direction)}",
+            f"• 매매 결정: {_market_regime_direction_action(direction, mode)}",
         )
 
     if is_kor_vertex_direction:
@@ -5331,6 +5340,24 @@ def _market_regime_initial_entry_confirmation(
     return market_state["candidate_count"] >= required
 
 
+def _market_regime_strategy_entry_allowed(
+    mode, direction, status, direction_algorithm, plugin_entry_allowed,
+    initial_confirmation_passed=False, fresh_entry_required=False,
+):
+    """Allow a persistent USA EMA direction only after fresh initial-entry confirmation."""
+    if bool(plugin_entry_allowed):
+        return True
+    return bool(
+        str(mode or "").upper().strip() == "USA"
+        and str(direction or "").upper().strip() in {"BULLISH", "BEARISH"}
+        and str(status or "").upper().strip() == "READY"
+        and str(direction_algorithm or "").upper().strip()
+            == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+        and bool(initial_confirmation_passed)
+        and not bool(fresh_entry_required)
+    )
+
+
 def _market_regime_apply_direction(mode, result, now_kst=None):
     """Apply the canonical direction; USA uses EMA-primary and KOR keeps its own engine."""
 
@@ -5453,13 +5480,29 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
     strategy_entry_allowed = bool(result.get("entry_allowed"))
+    usa_position_state = market_state.get("usa_position_state")
+    usa_position_state = (
+        usa_position_state if isinstance(usa_position_state, dict) else {}
+    )
+    fresh_entry_required = bool(
+        usa_position_state.get("requires_fresh_entry")
+        or usa_position_state.get("exit_pending")
+    )
 
-    def _strategy_entry_gate():
-        if strategy_entry_allowed:
+    def _strategy_entry_gate(confirmed_initial_usa=False):
+        if _market_regime_strategy_entry_allowed(
+            mode,
+            direction,
+            status,
+            direction_algorithm,
+            strategy_entry_allowed,
+            initial_confirmation_passed=confirmed_initial_usa,
+            fresh_entry_required=fresh_entry_required,
+        ):
             return False
         log_event_keepalive(
             f"{mode}_STRATEGY_ENTRY_NOT_ALLOWED",
-            f"⏸️ [{mode}] 전략 방향은 확인됐지만 플러그인이 entry_allowed=True를 명시하지 않아 신규 BUY 보류",
+            f"⏸️ [{mode}] 전략 방향은 확인됐지만 신규 BUY 승인 조건(entry_allowed 또는 USA 최초 완료봉 확인)을 충족하지 않아 대기",
             interval_sec=60,
         )
         _market_regime_state_save()
@@ -6064,7 +6107,28 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
         _market_regime_state_save()
-    if _strategy_entry_gate():
+    # A persistent EMA+BOS direction can outlive its one-time signal_event (for
+    # example, when AUTO was OFF at the original transition). For a flat USA account,
+    # authorize it only after two distinct fresh completed 3m source samples above.
+    confirmed_initial_usa_entry = bool(
+        mode == "USA"
+        and direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+        and status == "READY"
+        and not strategy_entry_allowed
+        and not structure_immediate
+        and not fresh_entry_required
+    )
+    if confirmed_initial_usa_entry:
+        log_event_keepalive(
+            "USA_EMA_PRIMARY_INITIAL_ENTRY_CONFIRMED",
+            f"✅ [USA EMA 최초 진입] 지속 {direction} 방향 확인 "
+            f"| 완료 3분봉 {MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}개 신규 표본 확인 "
+            "| ETF Universe는 참고 전용 | KIS·계좌·세션·위험 게이트 통과 후 매수",
+            interval_sec=60,
+        )
+    if _strategy_entry_gate(
+        confirmed_initial_usa=confirmed_initial_usa_entry
+    ):
         return False
     return _market_regime_try_buy(
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
@@ -11763,10 +11827,20 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     ).upper().strip()
     pattern_valid = bool(result.get("pattern_valid"))
     final_direction = str(result.get("direction") or "WAIT").upper().strip()
-    scoreable_direction = bool(
-        common_fields.get("signal_event")
-        and common_fields.get("entry_allowed")
+    ema_primary_ready_for_initial_entry = bool(
+        official_direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+        and str(common_evaluation.get("status") or "").upper().strip() == "READY"
         and final_direction in {"BULLISH", "BEARISH"}
+    )
+    scoreable_direction = bool(
+        final_direction in {"BULLISH", "BEARISH"}
+        and (
+            (
+                common_fields.get("signal_event")
+                and common_fields.get("entry_allowed")
+            )
+            or ema_primary_ready_for_initial_entry
+        )
     )
     score_direction = final_direction
     score_timestamp = _safe_float(
@@ -12874,7 +12948,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_neutral_confirmation",
         "_market_regime_clear_usa_neutral_score_state",
         "_market_regime_usa_neutral_score_exit_confirmation",
-        "_market_regime_initial_entry_confirmation", "_market_regime_apply_direction",
+        "_market_regime_initial_entry_confirmation", "_market_regime_strategy_entry_allowed", "_market_regime_apply_direction",
         "_market_regime_kor_result",
         "_market_regime_flash_flip_action",
         "_market_regime_apply_kor_flash_crash",
