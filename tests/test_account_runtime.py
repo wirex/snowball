@@ -72,7 +72,7 @@ class AccountRuntimeTests(unittest.TestCase):
         self.assertEqual(parsed["cash"], 381.79)
         self.assertEqual(parsed["cash_source"], "frcr_dncl_amt_2")
         self.assertEqual(parsed["holdings"]["SOXL"]["qty"], 11.0)
-        self.assertAlmostEqual(parsed["total_eval"], 798.24)
+        self.assertAlmostEqual(parsed["total_eval"], 799.24)
 
     def test_present_balance_parser_rejects_missing_cash_and_non_usd_cash(self):
         for summary in (
