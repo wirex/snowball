@@ -1,4 +1,4 @@
-"""Regression coverage for safe AUTO SELL cancel-and-reprice retries."""
+"""Regression coverage for safe BUY/SELL cancel-and-retry execution."""
 from pathlib import Path
 import unittest
 
@@ -10,7 +10,7 @@ SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 POSITION_EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
-class AutomaticSellRepriceTests(unittest.TestCase):
+class OrderCancelAndRetryTests(unittest.TestCase):
     def _function(self, source, name):
         start = source.index(f"def {name}(")
         next_def = source.find("\ndef ", start + 5)
@@ -82,15 +82,16 @@ class AutomaticSellRepriceTests(unittest.TestCase):
         self.assertIn("if order_retry_enabled and not single_attempt", gate)
         self.assertNotIn("not is_manual", gate)
 
-    def test_uncertain_sell_is_persisted_and_reconciled_before_next_sell(self):
+    def test_uncertain_buy_or_sell_is_persisted_and_reconciled_before_next_order(self):
         execute = self._function(ORDER, "execute_order")
         state = self._function(ORDER, "_auto_sell_cancel_pending_state")
         self.assertIn("AUTO_SELL_CANCEL_UNCERTAIN_STATE_PATH", SERVER)
         self.assertIn("AUTO_SELL_CANCEL_UNCERTAIN_STATE_LOCK", SERVER)
         self.assertIn("write_json_state_file_atomic(", ORDER)
         self.assertIn("_auto_sell_cancel_pending_record(", execute)
-        self.assertIn("_auto_sell_cancel_pending_reconcile(mode_key, ticker_key)", execute)
-        self.assertIn("PREVIOUS_AUTO_SELL_STILL_UNCERTAIN", execute)
+        self.assertIn("_auto_sell_cancel_pending_reconcile(", execute)
+        self.assertIn("mode_key, ticker_key, side_key", execute)
+        self.assertIn("PREVIOUS_ORDER_STILL_UNCERTAIN", execute)
         self.assertIn("state_file_unreadable", state)
         self.assertIn("AUTO_SELL_CANCEL_STATE_UNREADABLE", ORDER)
 
