@@ -6,7 +6,7 @@
 - Track SOXX, VIXY, QQQ, USO, IEF, and UUP independently; do not use the six-ETF weighted aggregate score as the price comparator.
 - Use 🟢 for positive price movement, 🔴 for negative movement, 🟡 for no change, and ⚪ when a valid comparison is unavailable.
 - Omit the score column from the compact USA DIRECTION Telegram detail. Keep score, weight, freshness, age, and exclusion reasons in file diagnostics.
-- Keep the first valid symbol price recorded within each three-minute bucket immutable. A later call in that bucket may fill a missing symbol but cannot overwrite an existing sample.
+- Refresh each symbol's current-bucket sample with its latest valid quote on repeated calls, while keeping the preceding bucket's comparison price fixed. Missing symbols can be filled later in the bucket without disturbing other symbols.
 - Exclude stale quotes and reset the comparison baseline after a gap greater than four minutes.
 
 ## Trading safety
