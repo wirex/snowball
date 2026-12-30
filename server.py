@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.30.10
-VERSION = "12.30.10"
+# Version: 12.31.01
+VERSION = "12.31.01"
+# 12.31.01: Show KIS USA total holdings, orderable quantity, and restricted-share difference in /bal.
 # 12.30.10: Apply a 30-second cancel/verify/retry lifecycle to every BUY/SELL order; preserve partial fills and block uncertain cancels.
 # 12.30.09: Cancel stale USA reversal targets before SELL and initialize the runtime market from worksheet settings.
 # 12.30.08: Allow operator-confirmed stale SELL cleanup under AUTO OFF using only the read-only KIS balance endpoint; no order APIs are authorized.

@@ -53,6 +53,21 @@ def _account_usa_parse_present_balance_payload(payload):
         if qty <= 0.0:
             continue
 
+        # Keep broker-reported balance quantity separate from orderable quantity.
+        # A difference may reflect reserved/unsettled shares; it is not by itself
+        # proof of a specific open sell order.
+        orderable_value = first_value(
+            item, ("ord_psbl_qty1", "ord_psbl_qty", "ovrs_ord_psbl_qty")
+        )
+        orderable_qty = (
+            None if orderable_value is None
+            else max(0.0, number(orderable_value))
+        )
+        restricted_qty = (
+            None if orderable_qty is None
+            else max(0.0, qty - orderable_qty)
+        )
+
         ticker_value = first_value(
             item, ("pdno", "ovrs_pdno", "std_pdno", "ticker")
         )
@@ -75,6 +90,8 @@ def _account_usa_parse_present_balance_payload(payload):
             "ticker": ticker,
             "exchange": exchange,
             "qty": qty,
+            "orderable_qty": orderable_qty,
+            "restricted_qty": restricted_qty,
             "avg_price": avg_price,
             "current_price": current_price,
         }
@@ -739,13 +756,22 @@ def _account_balance_impl(mode=None, force=False):
                     exchange_map[ticker] = exchange
 
             hold_keys = list(holdings.keys())
-            log_key = f"USA_{total_eval:.2f}_{cash:.2f}_{hold_keys}"
+            holding_summary = ",".join(
+                f"{ticker}:{float(item.get('qty', 0) or 0):g}/"
+                + (
+                    f"{float(item.get('orderable_qty')):g}"
+                    if item.get("orderable_qty") is not None else "?"
+                )
+                for ticker, item in sorted(holdings.items())
+            )
+            log_key = f"USA_{total_eval:.2f}_{cash:.2f}_{holding_summary}"
             if force or LIVE_CONFIG.get("_LAST_BAL_LOG_USA") != log_key:
                 LIVE_CONFIG["_LAST_BAL_LOG_USA"] = log_key
                 log_to_file(
                     f"📊 [USA] KIS 체결기준현재잔고 확인 완료: "
                     f"total=${total_eval:,.2f}, cash=${cash:,.2f}, "
-                    f"holdings={hold_keys} | cash_field={parsed['cash_source']} "
+                    f"holdings(balance/orderable)={holding_summary or hold_keys} "
+                    f"| cash_field={parsed['cash_source']} "
                     f"| holdings_value=${parsed['market_value']:,.2f}"
                 )
 
