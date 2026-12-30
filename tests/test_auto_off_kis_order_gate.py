@@ -48,6 +48,13 @@ class AutoOffKisOrderGateTests(unittest.TestCase):
         self.assertIn('for market in ("KOR", "USA")', reset)
         self.assertIn('"timestamp": 0.0', reset)
 
+    def test_orders_wait_for_initial_and_post_fill_account_snapshot_reconciliation(self):
+        order = _function(ORDER, "_execute_order_impl")
+        self.assertIn("AUTO_ON_ACCOUNT_SYNC_PENDING", order)
+        self.assertIn("account_snapshot_is_verified", order)
+        self.assertIn("ACCOUNT_SNAPSHOT_NOT_VERIFIED", order)
+        self.assertIn("account_snapshot_apply_order_result", ORDER)
+
     def test_automatic_order_gate_requires_manual_scope_exception_not_is_manual_flag_alone(self):
         order = _function(ORDER, "_execute_order_impl")
         expected = "if is_observation_mode() and not _manual_kis_access_active():"
