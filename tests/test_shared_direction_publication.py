@@ -33,12 +33,17 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         action = _top_level_function(REGIME, "_market_regime_direction_action")
         self.assertEqual(action("BULLISH"), "BUY")
         self.assertEqual(action("BEARISH"), "SELL")
+        self.assertEqual(action("BULLISH", "USA"), "BUY SOXL")
+        self.assertEqual(action("BEARISH", "USA"), "BUY SOXS")
+        self.assertEqual(action("WAIT", "USA"), "WAIT")
+        self.assertEqual(action("BULLISH", "KOR"), "BUY")
+        self.assertEqual(action("BEARISH", "KOR"), "SELL")
         self.assertEqual(action("WAIT"), "WAIT")
         self.assertEqual(action("NEUTRAL"), "WAIT")
 
     def test_status_builder_prints_action_for_both_official_directions(self):
-        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(final_signal)}"', REGIME)
-        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(direction)}"', REGIME)
+        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(final_signal, mode)}"', REGIME)
+        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(direction, mode)}"', REGIME)
 
     def test_publisher_fans_out_the_same_message_object_to_sheet_and_telegram(self):
         publisher = _block(
