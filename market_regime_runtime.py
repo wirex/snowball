@@ -1672,9 +1672,18 @@ def _market_regime_status_message(
             # Keep only price, previous-close change, and this ETF's own
             # immediately preceding completed three-minute price change in Telegram.
             # Scores, weights, freshness, and age remain in file diagnostics.
+            def _compact_usa_etf_telegram_row(line):
+                if not line.lstrip().startswith("- "):
+                    return line
+                score_index = line.find("점수=")
+                if score_index >= 0:
+                    score_separator = line.rfind(" | ", 0, score_index)
+                    if score_separator >= 0:
+                        return line[:score_separator]
+                return line
+
             etf_universe_detail = [
-                line.split(" | 점수=", 1)[0]
-                if line.lstrip().startswith("- ") else line
+                _compact_usa_etf_telegram_row(line)
                 for line in etf_universe_lines[1:-1]
             ]
             if etf_universe_detail:
