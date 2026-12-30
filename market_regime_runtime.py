@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.29.09"
+VERSION = "12.30.01"
+# 12.30.01: Show the three-minute weighted ETF-score delta light in USA DIRECTION Telegram/TRADING diagnostics.
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
 # 12.23.04: Add file-log-only SOXL 15m/30m trend context observation; official direction and orders unchanged.
 # 12.23.01: Publish USA 5m EMA12/26 trend-only diagnostics; remove all pivot/micro/BOS fields from official direction summary.
@@ -1676,7 +1677,21 @@ def _market_regime_status_message(
                 for line in etf_universe_lines[1:-1]
             ]
             if etf_universe_detail:
-                lines.extend(["", "📊 [ETF UNIVERSE 상세]"])
+                score_bucket = now_kst.replace(
+                    minute=(now_kst.minute // 3) * 3,
+                    second=0,
+                    microsecond=0,
+                ).strftime("%Y%m%d%H%M")
+                weighted_score_trend_line = (
+                    _market_regime_usa_etf_weighted_score_trend_line(
+                        result, score_bucket,
+                    )
+                )
+                lines.extend([
+                    "",
+                    "📊 [ETF UNIVERSE 상세]",
+                    weighted_score_trend_line,
+                ])
                 lines.extend(etf_universe_detail)
 
             if rapid_risk_alert_active:
