@@ -49,7 +49,13 @@ def kis_request(method, url, **kwargs):
         # scoped manual order command, or GET on the account balance endpoint only.
         readonly_balance_allowed = (
             method == "GET"
-            and "/trading/inquire-balance" in request_target.lower()
+            and any(
+                endpoint in request_target.lower()
+                for endpoint in (
+                    "/trading/inquire-balance",
+                    "/trading/inquire-present-balance",
+                )
+            )
             and _readonly_kis_balance_access_active()
         )
         if (
