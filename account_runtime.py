@@ -138,6 +138,8 @@ def account_snapshot_apply_order_result(
     pre_order_snapshot=None,
     requested_qty=0.0,
     order_terminal_confirmed=False,
+    pending_order_requested_qty=0.0,
+    already_confirmed_qty=0.0,
 ):
     """Apply only confirmed fills to the shared provisional account snapshot, then require KIS reconciliation."""
     mode = str(mode or "").upper().strip()
@@ -310,8 +312,16 @@ def account_snapshot_apply_order_result(
             pre_order_qty = 0.0
         try:
             requested_qty_value = max(0.0, float(requested_qty or 0.0))
+            pending_requested_qty_value = max(
+                0.0, float(pending_order_requested_qty or 0.0)
+            )
+            already_confirmed_qty_value = max(
+                0.0, float(already_confirmed_qty or 0.0)
+            )
         except (TypeError, ValueError, OverflowError):
             requested_qty_value = 0.0
+            pending_requested_qty_value = 0.0
+            already_confirmed_qty_value = 0.0
         unresolved_order = bool(
             not order_terminal_confirmed
             and (
@@ -329,6 +339,8 @@ def account_snapshot_apply_order_result(
             "expected_qty": expected_qty,
             "pre_order_qty": pre_order_qty,
             "requested_qty": requested_qty_value,
+            "pending_order_requested_qty": pending_requested_qty_value,
+            "already_confirmed_qty": already_confirmed_qty_value,
             "order_no": str(order_no or ""),
             "pending_cancel_uncertain": bool(pending_cancel_uncertain),
             "order_terminal_confirmed": bool(order_terminal_confirmed),
@@ -687,13 +699,21 @@ def _account_balance_impl(mode=None, force=False):
             pending_order_no = str(pending_reconcile.get("order_no") or "").strip()
             try:
                 pending_requested_qty = max(
-                    0.0, float(pending_reconcile.get("requested_qty", 0.0) or 0.0)
+                    0.0,
+                    float(
+                        pending_reconcile.get("pending_order_requested_qty")
+                        or pending_reconcile.get("requested_qty", 0.0)
+                        or 0.0
+                    ),
                 )
                 pending_pre_qty = max(
                     0.0, float(pending_reconcile.get("pre_order_qty", 0.0) or 0.0)
                 )
+                already_confirmed_qty = max(
+                    0.0, float(pending_reconcile.get("already_confirmed_qty", 0.0) or 0.0)
+                )
             except (TypeError, ValueError, OverflowError):
-                pending_requested_qty, pending_pre_qty = 0.0, 0.0
+                pending_requested_qty, pending_pre_qty, already_confirmed_qty = 0.0, 0.0, 0.0
 
             presence_reader = globals().get("query_working_order_presence")
             fill_reader = globals().get("_query_order_fill")
@@ -757,10 +777,11 @@ def _account_balance_impl(mode=None, force=False):
             ):
                 return _get_cached()
 
+            cumulative_filled_qty = already_confirmed_qty + reconciled_filled_qty
             expected_qty = (
-                pending_pre_qty + reconciled_filled_qty
+                pending_pre_qty + cumulative_filled_qty
                 if pending_side == "BUY"
-                else max(0.0, pending_pre_qty - reconciled_filled_qty)
+                else max(0.0, pending_pre_qty - cumulative_filled_qty)
             )
             broker_info = (holdings or {}).get(pending_ticker) or {}
             try:
@@ -778,7 +799,7 @@ def _account_balance_impl(mode=None, force=False):
             reconcile_map = dict(reconcile_map)
             pending_reconcile = dict(pending_reconcile)
             pending_reconcile.update({
-                "filled_qty": reconciled_filled_qty,
+                "filled_qty": cumulative_filled_qty,
                 "expected_qty": expected_qty,
                 "status": fill_status,
                 "unresolved_order": False,
