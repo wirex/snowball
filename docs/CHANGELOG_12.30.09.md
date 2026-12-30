@@ -20,3 +20,5 @@
 - `server.py`: `VERSION = "12.30.09"`
 - `decision_engine.py`: `VERSION = "12.30.09"`
 - `market_regime_runtime.py`: `VERSION = "12.30.09"`
+- `strategy_plugin.py`: `VERSION = "12.30.09"`
+- `telegram_notification_runtime.py`: `VERSION = "12.30.09"`
