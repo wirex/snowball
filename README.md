@@ -58,7 +58,7 @@
 
 **12.30.07:** Replace USA account cash/holdings parsing with KIS overseas present-balance (`CTRP6504R` live / `VTRP6504R` paper), read USD cash from `frcr_dncl_amt_2`, reconcile every paginated USA holding row from `output1`, and preserve fail-closed account/order gates when the response is incomplete. Add regression coverage for cash-only accounts, position ledgers, missing USD fields, rate limits, and post-fill reconciliation.
 
-# Current production architecture — 12.30.08
+# Current production architecture — 12.30.09
 
 **USA AUTO trading window and holding policy:** BUY and SELL remain eligible across KIS DAY (10:00~18:00 KST standard time / 10:00~17:00 daylight time), PREMARKET, REGULAR, and AFTER. The previous 05:50~06:00 and 09:50~10:00 standard-time / 08:50~09:00 daylight-time sell-only restrictions are removed. USA holdings are not force-liquidated at worksheet CLOSE, AFTER end, or New York date rollover; they may carry for multiple trading dates. Only strategy-confirmed direction/reversal, Hard Stop, stop-loss, take-profit/range protection, daily risk controls, or an explicit user/manual exit may sell a position. Actual unsupported KIS/NYSE gaps still block both sides: during U.S. daylight time this includes KST 09:00~10:00; weekends, exchange holidays, AUTO OFF, missing/stale quotes, broker/API restrictions, and risk gates remain effective. This is continuous trading across the supported broker sessions, not literal 24/7 exchange availability.
 
