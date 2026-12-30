@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.30.05"
+VERSION = "12.30.06"
 # 12.30.05: Execute confirmed USA EMA+BOS reversals as SELL -> KIS verified-flat -> target ETF BUY.
 # 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
 # 12.29.02: Include the USA EMA strategy ID in the shared direction heading accepted by Telegram and TRADING.
