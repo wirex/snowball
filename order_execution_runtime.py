@@ -1624,6 +1624,24 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
     mode = str(mode or "").upper().strip()
 
+    # No automatic or explicit manual order may race the initial AUTO ON account snapshot.
+    if bool(LIVE_CONFIG.get("AUTO_ON_ACCOUNT_SYNC_PENDING", False)):
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+            "ticker": ticker,
+            "side": side,
+            "requested_qty": float(qty or 0),
+            "filled_qty": 0.0,
+            "avg_fill_price": 0.0,
+            "order_no": "",
+            "status": "BLOCKED",
+            "fully_filled": False,
+            "reason": "AUTO_ON_ACCOUNT_SYNC_PENDING",
+        }
+        log_to_file(
+            f"⏳ [ACCOUNT SNAPSHOT GATE] 최초 계좌 동기화 중 주문 보류 | {mode} {side} {ticker}"
+        )
+        return False
+
     # AUTO OFF blocks background/automatic orders. Explicit Telegram manual
     # commands pass only while their thread-local KIS scope is active.
     if is_observation_mode() and not _manual_kis_access_active():
@@ -1763,6 +1781,36 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         except Exception as e:
             log_to_file(f"⚠️ [ORDER_VERIFY] {mode} {ticker} 주문 전 잔고 동기화 실패: {e}")
     LIVE_CONFIG["LAST_ORDER_RESULT"]={"ticker":ticker,"side":side,"requested_qty":float(qty),"filled_qty":0.0,"avg_fill_price":0.0,"order_no":"","status":"NOT_SENT","fully_filled":False}
+
+    _snapshot_verifier = globals().get("account_snapshot_is_verified")
+    if callable(_snapshot_verifier) and not _snapshot_verifier(mode, max_age_sec=90.0):
+        LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+            "status": "BLOCKED",
+            "fully_filled": False,
+            "reason": "ACCOUNT_SNAPSHOT_NOT_VERIFIED",
+        })
+        log_to_file(
+            f"🛑 [ACCOUNT SNAPSHOT GATE] {mode} {ticker} {side} 차단 "
+            "| KIS 최신 계좌 스냅샷 또는 직전 체결 재대조가 확인되지 않았습니다."
+        )
+        return False
+
+    # Freeze the verified pre-order ledger once per serialized order transaction.
+    # Balance polling may race the fill; reconciliation must always apply the
+    # aggregate fill to this immutable pre-order baseline exactly once.
+    if not isinstance(LIVE_CONFIG.get("_ORDER_PRE_ACCOUNT_SNAPSHOT"), dict):
+        _account_cache = (BALANCE_CACHE or {}).get(mode) or {}
+        _account_snapshot = dict(_account_cache)
+        _account_holdings = _account_snapshot.get("holdings")
+        _account_snapshot["holdings"] = {
+            str(_key).upper().strip(): dict(_value)
+            for _key, _value in (_account_holdings or {}).items()
+            if isinstance(_value, dict)
+        } if isinstance(_account_holdings, dict) else {}
+        LIVE_CONFIG["_ORDER_PRE_ACCOUNT_SNAPSHOT"] = {
+            "mode": mode,
+            "snapshot": _account_snapshot,
+        }
 
     # ★ 장마감 강제청산 진행 중 일반 자동 주문 차단
     # 장마감 청산 주문(is_market_close=True)은 이 함수 자체가 강제청산 호출임을 명시하므로 예외 허용.
@@ -2687,23 +2735,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
                     log_to_all(COL_DECI,fill_msg)
                     send_telegram_message(fill_msg, execution_fill=True)
-                    if side=="SELL":
-                        try:
-                            _sell_mode = "USA" if is_usa else "KOR"
-                            _last_sell_times = LIVE_CONFIG.setdefault(
-                                "_LAST_SELL_FILL_TS", {}
-                            )
-                            _last_sell_times[_sell_mode] = time.time()
-                            # Invalidate the pre-fill ledger while retaining its
-                            # values for diagnostics; only a later KIS response
-                            # may authorize another manual BUY or SWITCH BUY.
-                            BALANCE_CACHE[_sell_mode]["timestamp"] = 0
-                        except Exception as _sell_balance_invalidate_error:
-                            log_to_file(
-                                f"⚠️ [SELL BALANCE INVALIDATE] {mode} {ticker}: "
-                                f"{type(_sell_balance_invalidate_error).__name__}: "
-                                f"{_sell_balance_invalidate_error}"
-                            )
                     return True
                 else:
                     msg = res.get("msg1", "")
@@ -2841,6 +2872,7 @@ def execute_order(
     """Serialize broker execution; AUTO SELL re-prices only after cancel/fill reconciliation."""
     global OBSERVATION_MODE
     with ORDER_TRANSACTION_LOCK:
+        LIVE_CONFIG.pop("_ORDER_PRE_ACCOUNT_SNAPSHOT", None)
         ORDER_RESULT_LOCAL.last_result = None
         ORDER_RESULT_LOCAL.transaction_active = True
         try:
@@ -3150,6 +3182,79 @@ def execute_order(
                     )
                     result_ok = False
             result_ok = bool(result_ok or total_filled > 0)
+
+            # Update the shared cash/holdings snapshot once per final order result.
+            # The update is provisional; a fresh complete KIS balance response is
+            # required before any subsequent manual or automatic order can proceed.
+            if side_key == "SELL" and total_filled > 0.0:
+                _last_sell_times = LIVE_CONFIG.setdefault("_LAST_SELL_FILL_TS", {})
+                _last_sell_times[mode_key] = time.time()
+
+            _snapshot_record_order = globals().get("account_snapshot_apply_order_result")
+            _final_status_for_snapshot = str(final_result.get("status") or "").upper()
+            if callable(_snapshot_record_order) and (
+                total_filled > 0.0
+                or _final_status_for_snapshot in (
+                    "PENDING", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN"
+                )
+            ):
+                try:
+                    _snapshot_update = _snapshot_record_order(
+                        mode_key,
+                        ticker_key,
+                        side_key,
+                        filled_qty=total_filled,
+                        avg_fill_price=(
+                            total_fill_value / total_filled if total_filled > 0.0 else 0.0
+                        ),
+                        status=_final_status_for_snapshot,
+                        order_no=str(final_result.get("order_no") or ""),
+                        pending_cancel_uncertain=bool(
+                            final_result.get("pending_cancel_uncertain", False)
+                        ),
+                        pre_order_snapshot=(
+                            (LIVE_CONFIG.get("_ORDER_PRE_ACCOUNT_SNAPSHOT") or {}).get("snapshot")
+                            if (LIVE_CONFIG.get("_ORDER_PRE_ACCOUNT_SNAPSHOT") or {}).get("mode") == mode_key
+                            else None
+                        ),
+                        requested_qty=requested_qty,
+                        order_terminal_confirmed=(
+                            _final_status_for_snapshot == "FILLED"
+                            or bool(final_result.get("cancel_confirmed", False))
+                        ),
+                        pending_order_requested_qty=(
+                            attempt_qty
+                            if _final_status_for_snapshot in (
+                                "PENDING", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN"
+                            ) or (
+                                _final_status_for_snapshot == "PARTIAL"
+                                and not bool(final_result.get("cancel_confirmed", False))
+                            )
+                            else 0.0
+                        ),
+                        already_confirmed_qty=max(
+                            0.0,
+                            total_filled - float(locals().get("attempt_filled", 0.0) or 0.0),
+                        ),
+                    )
+                    log_to_file(
+                        f"🔄 [ACCOUNT SNAPSHOT] {mode_key} {ticker_key} {side_key} "
+                        f"| status={_final_status_for_snapshot} | fill={total_filled:g} "
+                        f"| provisional={bool(_snapshot_update.get('updated'))} "
+                        "| 다음 KIS 잔고 재조회 전 추가 주문 보류"
+                    )
+                except Exception as _snapshot_update_error:
+                    try:
+                        _cache = BALANCE_CACHE.setdefault(mode_key, {})
+                        _cache["timestamp"] = 0.0
+                        _cache["verified"] = False
+                        _cache["reconcile_required"] = True
+                    except Exception:
+                        pass
+                    log_to_file(
+                        f"🛑 [ACCOUNT SNAPSHOT] {mode_key} 주문 후 원장 반영 예외 — "
+                        f"추가 주문은 잔고 재검증 전까지 보류: {_snapshot_update_error}"
+                    )
             return result_ok
         finally:
             result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
@@ -3157,6 +3262,7 @@ def execute_order(
                 dict(result) if isinstance(result, dict) else {}
             )
             ORDER_RESULT_LOCAL.transaction_active = False
+            LIVE_CONFIG.pop("_ORDER_PRE_ACCOUNT_SNAPSHOT", None)
 
 def install_order_execution_runtime(namespace):
     names = (

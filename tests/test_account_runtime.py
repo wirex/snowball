@@ -8,6 +8,8 @@ from account_runtime import _account_usa_empty_snapshot_is_suspicious, install_a
 
 EXPECTED = {
     "_account_usa_empty_snapshot_is_suspicious",
+    "account_snapshot_is_verified",
+    "account_snapshot_apply_order_result",
     "_account_balance_impl",
     "account_balance",
     "_wait_for_fresh_account_balance",
@@ -161,6 +163,152 @@ class AccountRuntimeTests(unittest.TestCase):
         result = self.namespace["account_balance"](mode="USA", force=True)
         self.assertEqual(result, (500.0, 120.0, {"SOXL": {"qty": 4}}))
         self.assertEqual(calls, [("USA", True)])
+
+    def test_cash_only_kis_snapshot_is_a_valid_verified_starting_state(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 250.0,
+            "cash": 250.0,
+            "holdings": {},
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        self.assertTrue(self.namespace["account_snapshot_is_verified"]("USA", 45.0))
+
+    def test_zero_cash_and_no_holdings_is_not_a_verified_auto_baseline(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 0.0,
+            "cash": 0.0,
+            "holdings": {},
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        self.assertFalse(self.namespace["account_snapshot_is_verified"]("USA", 45.0))
+    def test_confirmed_buy_updates_cash_quantity_and_weighted_average_cost_provisionally(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 500.0,
+            "cash": 120.0,
+            "holdings": {
+                "SOXL": {"qty": 4, "avg_price": 90.0, "current_price": 95.0},
+                "QQQ": {"qty": 2, "avg_price": 300.0, "current_price": 310.0},
+            },
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        result = self.namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "BUY", filled_qty=2, avg_fill_price=100.0,
+            status="FILLED", order_no="B001",
+        )
+        self.assertTrue(result["updated"])
+        self.assertEqual(cache["holdings"]["SOXL"]["qty"], 6.0)
+        self.assertAlmostEqual(cache["holdings"]["SOXL"]["avg_price"], (4 * 90 + 2 * 100) / 6)
+        self.assertEqual(cache["holdings"]["QQQ"]["qty"], 2)
+        self.assertEqual(cache["cash"], 0.0)
+        self.assertTrue(cache["provisional"])
+        self.assertFalse(self.namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+    def test_confirmed_sell_updates_remaining_shares_and_provisional_cash(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 500.0,
+            "cash": 100.0,
+            "holdings": {"SOXL": {"qty": 5, "avg_price": 20.0, "current_price": 22.0}},
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        result = self.namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "SELL", filled_qty=2, avg_fill_price=25.0,
+            status="PARTIAL", order_no="S001",
+        )
+        self.assertTrue(result["updated"])
+        self.assertEqual(cache["holdings"]["SOXL"]["qty"], 3.0)
+        self.assertEqual(cache["cash"], 150.0)
+        self.assertTrue(cache["reconcile_required"])
+        self.assertEqual(
+            self.namespace["LIVE_CONFIG"]["_ACCOUNT_BALANCE_RECONCILE_REQUIRED"]["USA"]["order_no"],
+            "S001",
+        )
+
+    def test_known_fill_quantity_is_validated_even_when_fill_price_is_missing(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 200.0,
+            "cash": 100.0,
+            "holdings": {"SOXL": {"qty": 5, "avg_price": 20.0, "current_price": 20.0}},
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        self.namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "SELL", filled_qty=2, avg_fill_price=0,
+            status="PARTIAL", order_no="S003",
+            order_terminal_confirmed=True,
+        )
+        pending = self.namespace["LIVE_CONFIG"]["_ACCOUNT_BALANCE_RECONCILE_REQUIRED"]["USA"]
+        self.assertEqual(pending["expected_qty"], 3.0)
+        self.assertFalse(cache["verified"])
+        self.assertFalse(self.namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+    def test_full_sell_removes_only_the_sold_symbol_from_all_account_holdings(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": time_module.time(),
+            "total_eval": 500.0,
+            "cash": 100.0,
+            "holdings": {
+                "SOXL": {"qty": 5, "avg_price": 20.0, "current_price": 22.0},
+                "QQQ": {"qty": 2, "avg_price": 300.0, "current_price": 310.0},
+            },
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        result = self.namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "SELL", filled_qty=5, avg_fill_price=25.0,
+            status="FILLED", order_no="S002",
+        )
+        self.assertTrue(result["updated"])
+        self.assertNotIn("SOXL", cache["holdings"])
+        self.assertIn("QQQ", cache["holdings"])
+        self.assertEqual(cache["holdings"]["QQQ"]["qty"], 2)
+
+    def test_unverified_pre_order_snapshot_never_invents_post_fill_holdings(self):
+        cache = self.namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": 0.0,
+            "total_eval": 0.0,
+            "cash": 0.0,
+            "holdings": {},
+            "verified": False,
+            "source": "",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        result = self.namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "BUY", filled_qty=2, avg_fill_price=20.0,
+            status="FILLED", order_no="B002",
+        )
+        self.assertFalse(result["updated"])
+        self.assertEqual(cache["holdings"], {})
+        self.assertEqual(result["conflict"], "PRE_ORDER_ACCOUNT_SNAPSHOT_UNVERIFIED")
+        self.assertFalse(self.namespace["account_snapshot_is_verified"]("USA", 90.0))
 
     def test_position_snapshot_reads_shared_balance_cache(self):
         result = self.namespace["_get_position_snapshot"]("USA", "SOXL")

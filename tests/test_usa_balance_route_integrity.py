@@ -114,6 +114,142 @@ class UsaBalanceRouteIntegrityTests(unittest.TestCase):
             1000.0,
         )
 
+    def test_lagging_post_sell_kis_quantity_cannot_clear_snapshot_reconciliation(self):
+        namespace, fake_time, calls, _ = self._namespace()
+        cache = namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": 900.0,
+            "total_eval": 220.0,
+            "cash": 100.0,
+            "holdings": {
+                "SOXL": {"ticker": "SOXL", "qty": 4, "avg_price": 30.0, "current_price": 30.0},
+            },
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "SELL", filled_qty=1, avg_fill_price=30.0,
+            status="FILLED", order_no="SELL-1",
+        )
+
+        def balance_response(quantity):
+            return FakeResponse({
+                "rt_cd": "0",
+                "output2": [{
+                    "frcr_evlu_amt_smtl": "220",
+                    "frcr_dnca_amt_smtl": "100",
+                }],
+                "output1": [{
+                    "ovrs_pdno": "SOXL",
+                    "ovrs_cblc_qty": str(quantity),
+                    "pchs_avg_pric": "30",
+                    "now_pric2": "30",
+                }],
+            })
+
+        namespace["kis_request"] = (
+            lambda method, url, headers=None, params=None, timeout=None:
+            balance_response(4)  # stale pre-sale KIS quantity
+        )
+        stale_result = namespace["_account_balance_impl"](mode="USA", force=True)
+        self.assertEqual(stale_result[2]["SOXL"]["qty"], 3.0)
+        self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 0.0)
+        self.assertFalse(namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+        fake_time.value += 11.0
+        namespace["kis_request"] = (
+            lambda method, url, headers=None, params=None, timeout=None:
+            balance_response(3)  # quantity now reflects the confirmed sale
+        )
+        fresh_result = namespace["_account_balance_impl"](mode="USA", force=True)
+        self.assertEqual(fresh_result[2]["SOXL"]["qty"], 3)
+        self.assertTrue(
+            namespace["account_snapshot_is_verified"]("USA", 90.0),
+            msg=repr({
+                "cache": namespace["BALANCE_CACHE"]["USA"],
+                "pending": namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED"),
+                "now": fake_time.time(),
+            }),
+        )
+        self.assertNotIn(
+            "USA",
+            namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED", {}),
+        )
+
+    def test_pending_order_blocks_until_order_is_closed_and_fill_qty_matches_account(self):
+        namespace, fake_time, _calls, _ = self._namespace()
+        cache = namespace["BALANCE_CACHE"]["USA"]
+        cache.update({
+            "timestamp": 900.0,
+            "total_eval": 190.0,
+            "cash": 100.0,
+            "holdings": {
+                "SOXL": {"ticker": "SOXL", "qty": 3, "avg_price": 30.0, "current_price": 30.0},
+            },
+            "verified": True,
+            "source": "KIS",
+            "provisional": False,
+            "reconcile_required": False,
+        })
+        pre_order = {
+            **cache,
+            "holdings": {key: dict(value) for key, value in cache["holdings"].items()},
+        }
+        namespace["account_snapshot_apply_order_result"](
+            "USA", "SOXL", "BUY", filled_qty=0, avg_fill_price=0,
+            status="PENDING", order_no="BUY-OPEN",
+            pre_order_snapshot=pre_order,
+            requested_qty=2,
+            pending_order_requested_qty=2,
+        )
+        presence = {"status": "OPEN"}
+        namespace["query_working_order_presence"] = (
+            lambda ticker, side, mode, order_no: dict(presence)
+        )
+        namespace["_query_order_fill"] = (
+            lambda ticker, side, mode, order_no, requested_qty: {
+                "status": "FILLED",
+                "filled_qty": 2,
+                "avg_fill_price": 31.0,
+                "order_no": order_no,
+            }
+        )
+
+        def balance_response():
+            return FakeResponse({
+                "rt_cd": "0",
+                "output2": [{
+                    "frcr_evlu_amt_smtl": "195",
+                    "frcr_dnca_amt_smtl": "40",
+                }],
+                "output1": [{
+                    "ovrs_pdno": "SOXL",
+                    "ovrs_cblc_qty": "5",
+                    "pchs_avg_pric": "30.40",
+                    "now_pric2": "31",
+                }],
+            })
+
+        namespace["kis_request"] = (
+            lambda method, url, headers=None, params=None, timeout=None: balance_response()
+        )
+        first = namespace["_account_balance_impl"](mode="USA", force=True)
+        self.assertEqual(first[2]["SOXL"]["qty"], 3.0)
+        self.assertEqual(namespace["BALANCE_CACHE"]["USA"]["timestamp"], 0.0)
+        self.assertFalse(namespace["account_snapshot_is_verified"]("USA", 90.0))
+
+        fake_time.value += 11.0
+        presence["status"] = "CLOSED"
+        second = namespace["_account_balance_impl"](mode="USA", force=True)
+        self.assertEqual(second[2]["SOXL"]["qty"], 5)
+        self.assertTrue(namespace["account_snapshot_is_verified"]("USA", 90.0))
+        self.assertNotIn(
+            "USA",
+            namespace["LIVE_CONFIG"].get("_ACCOUNT_BALANCE_RECONCILE_REQUIRED", {}),
+        )
+
     def test_two_usa_exchange_routes_are_spaced_to_avoid_same_second_burst(self):
         namespace, fake_time, calls, _ = self._namespace()
         namespace["_account_balance_impl"](mode="USA", force=True)

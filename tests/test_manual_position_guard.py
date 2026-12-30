@@ -111,9 +111,12 @@ class TestManualPositionGuard(unittest.TestCase):
         cache_guard_position = block.index("if pre_ts <= 0 or time.time() - pre_ts > 15.0:")
         self.assertLess(wait_position, cache_guard_position)
 
-    def test_sell_fill_marks_balance_snapshot_as_invalid_until_refreshed(self):
-        self.assertIn('LIVE_CONFIG.setdefault("_LAST_SELL_FILL_TS", {})', SOURCE)
-        self.assertIn('BALANCE_CACHE[_sell_mode]["timestamp"] = 0', SOURCE)
+    def test_buy_and_sell_fills_invalidate_shared_account_snapshot_until_kis_reconciliation(self):
+        self.assertIn('account_snapshot_apply_order_result', SOURCE)
+        self.assertIn('side_key == "SELL" and total_filled > 0.0', SOURCE)
+        self.assertIn('cache["timestamp"] = 0.0', SOURCE)
+        self.assertIn('cache["reconcile_required"] = True', SOURCE)
+        self.assertIn('account_snapshot_is_verified', SOURCE)
 
     def test_manual_positions_are_not_scheduled_for_market_close_liquidation(self):
         self.assertNotIn("def _close_manual_positions_at_market_close(", SOURCE)

@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.30.02
-VERSION = "12.30.02"
+# Version: 12.30.03
+VERSION = "12.30.03"
+# 12.30.03: Require complete KIS account snapshots before AUTO ON and reconcile shared cash/holdings after every confirmed order fill.
 # 12.30.02: Isolate KIS balance throttles by market; pace and require complete USA exchange snapshots before SWITCH BUY.
 # 12.30.01: Show each USA ETF previous-close and previous completed three-minute price change in DIRECTION messages.
 # 12.29.09: Remove ETF direction from the compact USA DIRECTION summary; retain detailed reference rows.
@@ -1186,8 +1187,10 @@ LIVE_CONFIG = {
 
 # 잔고 캐시
 BALANCE_CACHE = {
-    "USA": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {}},
-    "KOR": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {}},
+    "USA": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {},
+            "verified": False, "source": "", "provisional": False, "reconcile_required": False},
+    "KOR": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {},
+            "verified": False, "source": "", "provisional": False, "reconcile_required": False},
 }
 # 10.29.02: Account-ledger calls are serialized and rate-limited independently of force=True.
 BALANCE_QUERY_LOCK = threading.RLock()
