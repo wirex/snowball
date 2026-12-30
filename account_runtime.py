@@ -1475,6 +1475,7 @@ def install_account_runtime(namespace):
     """Install account and holding readers into the shared server namespace."""
     names = (
         "_account_usa_empty_snapshot_is_suspicious",
+        "_account_usa_parse_present_balance_payload",
         "account_snapshot_is_verified",
         "account_snapshot_apply_order_result",
         "_account_balance_impl",
