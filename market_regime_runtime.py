@@ -11544,6 +11544,14 @@ def _market_regime_usa_reconcile_manual_sell(sold_tickers, now_kst=None):
         )
         return False
 
+    now_kst = _as_kst_datetime(now_kst)
+    _local_now, _local_clock, session_date = _market_regime_local_clock(
+        "USA", now_kst
+    )
+    market_state = _market_regime_market_state("USA", session_date)
+    if not isinstance(market_state, dict):
+        return False
+
     positions = trade_state.setdefault("positions", {})
     position = positions.get("USA")
     position_ticker = (
@@ -11561,14 +11569,6 @@ def _market_regime_usa_reconcile_manual_sell(sold_tickers, now_kst=None):
                 interval_sec=60,
             )
             return False
-
-    now_kst = _as_kst_datetime(now_kst)
-    _local_now, _local_clock, session_date = _market_regime_local_clock(
-        "USA", now_kst
-    )
-    market_state = _market_regime_market_state("USA", session_date)
-    if not isinstance(market_state, dict):
-        return False
 
     balance_timestamp = _safe_float(
         (balance_check or {}).get("timestamp"), 0.0
