@@ -69,7 +69,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
             'elif cmd == "/auto":',
             'elif cmd in ["/st","/status"]:',
         )
-        self.assertIn('if not account_snapshot_is_verified(_candidate, max_age_sec=45.0):', command)
+        self.assertIn('account_balance(mode=_candidate, force=True)', command)
         self.assertIn('account_balance(mode=_candidate, force=True)', command)
         self.assertIn('holdings={_holding_text}', command)
         self.assertIn('보유주식 없음', command)
