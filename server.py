@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.30.04
-VERSION = "12.30.04"
+# Version: 12.30.05
+VERSION = "12.30.05"
+# 12.30.05: Preserve confirmed USA reversals through SELL and verified-flat reconciliation, then BUY the target ETF after a fresh source/risk check.
 # 12.30.03: Require complete KIS account snapshots before AUTO ON and reconcile shared cash/holdings after every confirmed order fill.
 # 12.30.02: Isolate KIS balance throttles by market; pace and require complete USA exchange snapshots before SWITCH BUY.
 # 12.30.01: Show each USA ETF previous-close and previous completed three-minute price change in DIRECTION messages.
