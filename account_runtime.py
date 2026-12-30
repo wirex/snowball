@@ -4,6 +4,148 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 
 
+def _account_usa_parse_present_balance_payload(payload):
+    """Parse KIS overseas present-balance output1/output2 into a USD account snapshot.
+
+    KIS inquire-balance output2 is not a USD cash/equity summary. The official
+    inquire-present-balance API supplies positions in output1 and foreign-currency
+    cash in output2/output3 (frcr_dncl_amt_2).
+    """
+    import math
+
+    if not isinstance(payload, dict) or str(payload.get("rt_cd") or "") != "0":
+        return {"ok": False, "reason": "KIS_RESPONSE_NOT_SUCCESS"}
+
+    if "output1" not in payload or not (
+        "output2" in payload or "output3" in payload
+    ):
+        return {"ok": False, "reason": "PRESENT_BALANCE_OUTPUT_MISSING"}
+
+    def rows(value):
+        if isinstance(value, dict):
+            return [value] if value else []
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+        return []
+
+    def first_value(row, keys):
+        for key in keys:
+            value = row.get(key)
+            if value not in (None, ""):
+                return value
+        return None
+
+    def number(value):
+        try:
+            result = float(str(value).replace(",", "").strip())
+            return result if math.isfinite(result) else 0.0
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    holding_rows = rows(payload.get("output1"))
+    holdings = {}
+    invalid_holding_rows = 0
+    for item in holding_rows:
+        qty_value = first_value(
+            item, ("cblc_qty13", "ovrs_cblc_qty", "hldg_qty", "cblc_qty")
+        )
+        qty = number(qty_value)
+        if qty <= 0.0:
+            continue
+
+        ticker_value = first_value(
+            item, ("pdno", "ovrs_pdno", "std_pdno", "ticker")
+        )
+        ticker = str(ticker_value or "").strip().upper()
+        if not ticker:
+            invalid_holding_rows += 1
+            continue
+
+        avg_price = number(first_value(
+            item, ("avg_unpr3", "pchs_avg_pric", "pprc", "avg_price")
+        ))
+        current_price = number(first_value(
+            item, ("ovrs_now_pric1", "now_pric2", "ovrs_now_pric1", "current_price")
+        ))
+        exchange = str(first_value(
+            item, ("ovrs_excg_cd", "item_lnkg_excg_cd", "tr_mket_cd")
+        ) or "").strip().upper()
+
+        holdings[ticker] = {
+            "ticker": ticker,
+            "exchange": exchange,
+            "qty": qty,
+            "avg_price": avg_price,
+            "current_price": current_price,
+        }
+
+    if invalid_holding_rows:
+        return {
+            "ok": False,
+            "reason": "PRESENT_BALANCE_HOLDING_ROW_WITHOUT_TICKER",
+            "invalid_holding_rows": invalid_holding_rows,
+        }
+
+    summary_rows = rows(payload.get("output2")) + rows(payload.get("output3"))
+    usd_rows = []
+    for row in summary_rows:
+        currency = str(
+            first_value(row, ("crcy_cd", "buy_crcy_cd", "crcy_cd_name")) or ""
+        ).strip().upper()
+        if not currency or currency in ("USD", "840", "US$", "US DOLLAR", "미국달러"):
+            usd_rows.append(row)
+
+    cash_fields = (
+        "frcr_dncl_amt_2",
+        "frcr_use_psbl_amt",
+        "frcr_drwg_psbl_amt_1",
+        "nxdy_frcr_drwg_psbl_amt",
+    )
+    cash = None
+    cash_source = ""
+    for field in cash_fields:
+        for row in usd_rows:
+            if field in row and row[field] not in (None, ""):
+                cash = number(row[field])
+                cash_source = field
+                break
+        if cash is not None:
+            break
+
+    if cash is None:
+        fields = sorted({
+            str(key)
+            for row in summary_rows
+            for key in row.keys()
+        })
+        return {
+            "ok": False,
+            "reason": "USD_CASH_FIELD_MISSING",
+            "summary_fields": fields,
+            "holding_rows": len(holding_rows),
+        }
+
+    market_value = 0.0
+    for item in holdings.values():
+        valuation_price = item["current_price"] or item["avg_price"]
+        market_value += item["qty"] * valuation_price
+
+    return {
+        "ok": True,
+        "cash": max(0.0, cash),
+        "total_eval": max(0.0, cash + market_value),
+        "holdings": holdings,
+        "market_value": max(0.0, market_value),
+        "cash_source": cash_source,
+        "holding_rows": len(holding_rows),
+        "summary_fields": sorted({
+            str(key)
+            for row in summary_rows
+            for key in row.keys()
+        }),
+    }
+
+
 
 def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, holdings):
     """Reject incomplete USA snapshots that make held assets disappear without proceeds.
@@ -429,125 +571,92 @@ def _account_balance_impl(mode=None, force=False):
 
     try:
         if mode == "USA":
-            url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/inquire-balance"
-            tr_id = "VTTS3012R" if is_mock else "TTTS3012R"
+            # Use the KIS overseas present-balance API for both holdings and USD cash.
+            # The older inquire-balance output2 does not expose the USD cash fields
+            # consumed by this runtime and can therefore produce false zero balances.
+            url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/inquire-present-balance"
+            tr_id = "VTRP6504R" if is_mock else "CTRP6504R"
             headers = build_headers(tr_id)
-            holdings = {}
-            total_eval = 0.0
-            cash = 0.0
-            successful_exchanges = set()
-            failed_exchanges = []
-            # KIS limits account-ledger calls per second. Pace NASD and AMEX
-            # instead of sending both exchange requests back-to-back.
-            exchange_gap_sec = max(
-                1.05,
-                _safe_float(LIVE_CONFIG.get("USA_BALANCE_EXCHANGE_GAP_SEC", 1.1), 1.1),
-            )
+            params = {
+                "CANO": CONFIG["CANO"],
+                "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+                "WCRC_FRCR_DVSN_CD": "02",
+                "NATN_CD": "840",
+                "TR_MKET_CD": "00",
+                "INQR_DVSN_CD": "00",
+            }
 
-            for exchange in ("NASD", "AMEX"):
-                last_route_request_ts = _safe_float(
-                    LIVE_CONFIG.get("_USA_BALANCE_LAST_ROUTE_REQUEST_TS", 0.0), 0.0
-                )
-                route_wait = max(
-                    0.0,
-                    last_route_request_ts + exchange_gap_sec - time.time(),
-                )
-                if route_wait > 0.0:
-                    time.sleep(route_wait)
-                LIVE_CONFIG["_USA_BALANCE_LAST_ROUTE_REQUEST_TS"] = time.time()
-
-                params = {
-                    "CANO": CONFIG["CANO"],
-                    "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
-                    "OVRS_EXCG_CD": exchange,
-                    "TR_CRCY_CD": "USD",
-                    "CTX_AREA_FK200": "",
-                    "CTX_AREA_NK200": "",
-                }
-
-                res = kis_request("GET", url, headers=headers, params=params, timeout=10).json()
-                if res.get("rt_cd") != "0":
-                    msg_cd = str(res.get("msg_cd") or "")
-                    error_text = f"{msg_cd} / {res.get('msg1')}"
-                    failed_exchanges.append(f"{exchange}={error_text}")
-                    if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
-                        # USA throttling blocks USA only; it must not suppress KOR reads.
-                        rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
-                        rate_backoffs = dict(rate_backoffs) if isinstance(rate_backoffs, dict) else {}
-                        rate_backoffs[mode] = max(
-                            float(rate_backoffs.get(mode, 0.0) or 0.0),
-                            time.time() + 60.0,
-                        )
-                        LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
-                        break
-                    continue
-
-                successful_exchanges.add(exchange)
-                output2 = res.get("output2", {})
-                out2 = output2[0] if isinstance(output2, list) and output2 else (output2 if isinstance(output2, dict) else {})
-
-                total_eval = max(
-                    total_eval,
-                    _safe_float(out2.get("frcr_evlu_amt_smtl") or out2.get("tot_evlu_amt") or out2.get("evlu_amt_smtl_amt")),
-                )
-                cash = max(cash, _safe_float(out2.get("frcr_dnca_amt_smtl") or out2.get("ovrs_dncl_amt")))
-
-                for item in (res.get("output1") or []):
-                    if not isinstance(item, dict):
-                        continue
-                    qty = _safe_int(item.get("ovrs_cblc_qty") or item.get("ovrs_ccls_qty") or item.get("hldg_qty"))
-                    if qty <= 0:
-                        continue
-                    ticker = str(item.get("ovrs_pdno") or item.get("pdno") or "").strip().upper()
-                    if not ticker:
-                        continue
-                    holdings[ticker] = {
-                        "ticker": ticker,
-                        "exchange": exchange,
-                        "qty": qty,
-                        "avg_price": _safe_float(item.get("pchs_avg_pric") or item.get("pprc")),
-                        "current_price": _safe_float(item.get("now_pric2") or item.get("ovrs_now_pric1")),
-                    }
-                    LIVE_CONFIG.setdefault("_USA_TICKER_EXCHANGE_MAP", {})[ticker] = exchange
-
-            required_exchanges = {"NASD", "AMEX"}
-            missing_exchanges = sorted(required_exchanges - successful_exchanges)
-            if missing_exchanges:
-                failure_detail = "; ".join(failed_exchanges) or "응답 누락"
+            response = kis_request(
+                "GET", url, headers=headers, params=params, timeout=10
+            ).json()
+            if str(response.get("rt_cd") or "") != "0":
+                msg_cd = str(response.get("msg_cd") or "")
+                msg1 = str(response.get("msg1") or "")
                 log_to_file(
-                    "⚠️ [USA] 잔고 스냅샷 불완전 — 이전 정상 잔고 유지 "
-                    f"| missing={missing_exchanges} | errors={failure_detail}"
+                    f"⚠️ [USA] KIS 체결기준현재잔고 조회 실패 "
+                    f"| tr_id={tr_id} | msg_cd={msg_cd or '-'} | msg1={msg1[:160]}"
+                )
+                if "EGW00215" in msg_cd or "초당" in msg1:
+                    rate_backoffs = LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL_BY_MODE") or {}
+                    rate_backoffs = dict(rate_backoffs) if isinstance(rate_backoffs, dict) else {}
+                    rate_backoffs[mode] = max(
+                        float(rate_backoffs.get(mode, 0.0) or 0.0),
+                        time.time() + 60.0,
+                    )
+                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL_BY_MODE"] = rate_backoffs
+                return _get_cached()
+
+            parsed = _account_usa_parse_present_balance_payload(response)
+            if not parsed.get("ok"):
+                empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+                empty_backoffs = dict(empty_backoffs) if isinstance(empty_backoffs, dict) else {}
+                empty_backoffs[mode] = time.time() + max(
+                    5.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 5.0)
+                )
+                LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+                log_to_file(
+                    f"⚠️ [USA] KIS 체결기준현재잔고 응답 불완전 — 이전 정상 잔고 유지 "
+                    f"| reason={parsed.get('reason')} "
+                    f"| output1_rows={parsed.get('holding_rows', 0)} "
+                    f"| summary_fields={parsed.get('summary_fields', [])}"
                 )
                 return _get_cached()
 
-            # ★ 9.21.09: 해외잔고 output2의 평가금액 필드가 0/누락되는 경우가 있다.
-            # 보유종목이 없으면 USD 현금 자체가 계좌 총 평가금액이다.
-            # 보유종목이 있으면 현금 + 보유종목 현재가×수량으로 최소 평가금액을 복원한다.
-            if total_eval <= 0:
-                holdings_market_value = 0.0
-                for _ticker, _item in holdings.items():
-                    try:
-                        _qty = float(_item.get("qty", 0) or 0)
-                        _px = float(_item.get("current_price", 0) or 0)
-                        if _qty > 0 and _px > 0:
-                            holdings_market_value += _qty * _px
-                    except Exception:
-                        continue
+            total_eval = float(parsed["total_eval"])
+            cash = float(parsed["cash"])
+            holdings = dict(parsed["holdings"])
 
-                if cash > 0 or holdings_market_value > 0:
-                    total_eval = round(float(cash) + holdings_market_value, 2)
-                    log_to_file(
-                        f"🔧 [EQUITY] USA KIS 평가금액 필드 보정: "
-                        f"cash={cash:,.2f} + holdings={holdings_market_value:,.2f}"
-                        f" → total={total_eval:,.2f}"
-                    )
+            # Normalize KIS exchange labels for subsequent order routing.
+            exchange_map = LIVE_CONFIG.setdefault("_USA_TICKER_EXCHANGE_MAP", {})
+            for ticker, item in holdings.items():
+                exchange = str(item.get("exchange") or "").upper().strip()
+                if exchange in ("NASDAQ", "NAS", "NASD"):
+                    exchange = "NASD"
+                elif exchange in ("NEW YORK", "NEWYORK", "NYSE"):
+                    exchange = "NYSE"
+                elif exchange in ("AMEX", "NYSEAMERICAN"):
+                    exchange = "AMEX"
+                if exchange in ("NASD", "NYSE", "AMEX"):
+                    item["exchange"] = exchange
+                    exchange_map[ticker] = exchange
 
-            # 통합증거금: 달러 예수금 부족 시 원화 환산
+            hold_keys = list(holdings.keys())
+            log_key = f"USA_{total_eval:.2f}_{cash:.2f}_{hold_keys}"
+            if force or LIVE_CONFIG.get("_LAST_BAL_LOG_USA") != log_key:
+                LIVE_CONFIG["_LAST_BAL_LOG_USA"] = log_key
+                log_to_file(
+                    f"📊 [USA] KIS 체결기준현재잔고 확인 완료: "
+                    f"total=${total_eval:,.2f}, cash=${cash:,.2f}, "
+                    f"holdings={hold_keys} | cash_field={parsed['cash_source']} "
+                    f"| holdings_value=${parsed['market_value']:,.2f}"
+                )
+
+            # Preserve the existing integrated-margin fallback for accounts whose
+            # USD cash is zero but whose verified KOR cash can fund USA orders.
             if cash <= 0 and LIVE_CONFIG.get("INTEGRATED_MARGIN", True):
                 try:
                     kor_cache = BALANCE_CACHE.get("KOR", {})
                     kor_cash = kor_cache.get("cash", 0.0)
-                    # KOR 캐시가 유효하면 재조회하지 않음
                     if kor_cash <= 0 or (now - kor_cache.get("timestamp", 0) >= BALANCE_CACHE_TTL):
                         _, kor_cash, _ = account_balance(mode="KOR", force=False)
 
@@ -568,12 +677,6 @@ def _account_balance_impl(mode=None, force=False):
                             )
                 except Exception as ex:
                     log_to_file(f"⚠️ [USA] 통합증거금 환산 예외: {ex}")
-
-            hold_keys = list(holdings.keys())
-            log_key = f"USA_{total_eval:.2f}_{cash:.2f}_{hold_keys}"
-            if force or LIVE_CONFIG.get("_LAST_BAL_LOG_USA") != log_key:
-                LIVE_CONFIG["_LAST_BAL_LOG_USA"] = log_key
-                log_to_file(f"📊 [USA] 잔고 조회 완료: total=${total_eval:,.2f}, cash=${cash:,.2f}, holdings={hold_keys}")
 
         else:  # KOR
             url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-balance"
