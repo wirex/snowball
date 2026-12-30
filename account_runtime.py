@@ -186,6 +186,14 @@ def account_snapshot_apply_order_result(
                 if isinstance(value, dict)
             }
 
+        # Preserve the true pre-fill quantity before mutating the provisional
+        # holdings. Production callers pass an immutable order snapshot, while
+        # direct/reconciliation callers may rely on the cache's original state.
+        baseline_holdings_for_reconcile = {
+            str(key).upper().strip(): dict(value)
+            for key, value in holdings.items()
+            if isinstance(value, dict)
+        }
         was_verified = (
             cache.get("verified") is True
             and not bool(cache.get("reconcile_required"))
@@ -292,7 +300,8 @@ def account_snapshot_apply_order_result(
                 required_since = now
         baseline_holdings = (
             (pre_order_snapshot or {}).get("holdings")
-            if isinstance(pre_order_snapshot, dict) else cache.get("holdings")
+            if isinstance(pre_order_snapshot, dict)
+            else baseline_holdings_for_reconcile
         ) or {}
         try:
             pre_order_qty = max(
