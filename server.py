@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.30.08
-VERSION = "12.30.08"
+# Version: 12.30.09
+VERSION = "12.30.09"
+# 12.30.09: Cancel stale USA reversal targets before SELL and initialize the runtime market from worksheet settings.
 # 12.30.08: Allow operator-confirmed stale SELL cleanup under AUTO OFF using only the read-only KIS balance endpoint; no order APIs are authorized.
 # 12.30.06: Reconcile successful manual USA /se liquidation into CASH_WAIT only after a fresh KIS snapshot verifies SOXL and SOXS are both flat.
 # 12.30.05: Preserve confirmed USA reversals through SELL and verified-flat reconciliation, then BUY the target ETF after a fresh source/risk check.
@@ -6234,9 +6235,10 @@ def _usa_soxx_orb_reconcile_pending(state):
 if __name__ == "__main__":
     try:
         sync_sheet_settings()
+        update_hybrid_market_mode()
     except Exception as _startup_setting_error:
         log_to_file(
-            f"⚠️ [STARTUP SETTING] Google Sheet 동기화 실패 — 코드 기본값/기존값 유지: "
+            f"⚠️ [STARTUP SETTING] Google Sheet 동기화/시장 모드 초기화 실패 — 코드 기본값/기존값 유지: "
             f"{type(_startup_setting_error).__name__}: {_startup_setting_error}"
         )
     try:
