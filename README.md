@@ -54,7 +54,7 @@
 
 **12.23.23 (historical; superseded by 12.24.05):** Add the top-priority USA SOXX rapid-shock override. A fresh completed SOXX 1-minute candle sequence triggers BULLISH/BEARISH immediately at the existing thresholds (1m ±1.00%, 2m ±1.25%, 3m ±1.50%), bypassing both the EMA proposal and ETF-universe direction agreement. The event is de-duplicated by direction/source candle and uses the existing official Telegram/TRADING publication path. It does not bypass AUTO, session, account/balance, pending-order, SELL-to-flat reconciliation, entry-risk, stop-loss, or daily loss safeguards. Without a confirmed SOXX shock, the regular USA path remains SOXL completed 3-minute EMA12/EMA26 proposal plus same-direction ETF-universe confirmation. KOR remains unchanged.
 
-**12.30.07:** Replace USA account cash/holdings parsing with KIS overseas present-balance (`CTRP6504R` live / `VTRP6504R` paper), read USD cash from `frcr_dncl_amt_2`, reconcile the complete USA holding ledger from `output1`, and preserve fail-closed account/order gates when the response is incomplete. Add regression coverage for cash-only accounts, position ledgers, missing USD fields, rate limits, and post-fill reconciliation.
+**12.30.07:** Replace USA account cash/holdings parsing with KIS overseas present-balance (`CTRP6504R` live / `VTRP6504R` paper), read USD cash from `frcr_dncl_amt_2`, reconcile every paginated USA holding row from `output1`, and preserve fail-closed account/order gates when the response is incomplete. Add regression coverage for cash-only accounts, position ledgers, missing USD fields, rate limits, and post-fill reconciliation.
 
 # Current production architecture — 12.30.07
 
