@@ -1,8 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.31.02"
-# 12.31.02: Use completed 3m BOS alone for USA official direction; EMA remains diagnostic-only.
+VERSION = "12.31.03"
+# 12.31.03: Wire USA official direction, metadata, entry confirmation, restart identity, and notifications consistently to BOS-only; EMA/ETF are diagnostics only.
 # 12.30.09: Cancel a stale USA reversal target before SELL when the live direction has changed.
 # 12.30.05: Execute confirmed USA EMA+BOS reversals as SELL -> KIS verified-flat -> target ETF BUY.
 # 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
@@ -1603,19 +1603,19 @@ def _market_regime_status_message(
             strategy_diagnostics.get("etf_reference_direction", "WAIT")
         )
         etf_diagnostic_line = (
-            "• ETF 유니버스 방향 확인: "
+            "• ETF 유니버스 참고 진단: "
             f"점수={etf_score_text} "
             f"| 참고 점수방향={etf_score_direction_label} "
             f"| 최근변화={etf_delta_text} "
             f"| 변화추세={strategy_diagnostics.get('etf_reference_change_direction', 'WAIT')} "
             f"| ETF 방향={etf_direction_label} "
-            + "| 최종 방향은 EMA 후보와 ETF 방향이 일치해야 확정"
+            + "| 공식 방향 판정에는 반영하지 않음"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
         rapid_line = (
             f"⚠️ [SOXX RAPID RISK] {rapid.get('direction') or 'WAIT'} "
             f"| {rapid.get('reason') or strategy_diagnostics.get('soxx_rapid_reason') or 'SOXX 급변 기준 미도달'} "
-            "| 위험 관찰 전용 — 공식 방향과 EMA+BOS 매매신호는 변경하지 않음"
+            "| 위험 관찰 전용 — BOS 공식 방향은 변경하지 않음"
             if rapid_risk_alert_active else
             f"• SOXX 급변 위험 감시: {rapid.get('direction') or 'WAIT'} "
             f"| {rapid.get('reason') or '±1.00%/1m, ±1.25%/2m, ±1.50%/3m 미도달'}"
@@ -1656,14 +1656,14 @@ def _market_regime_status_message(
             )
             if status == "DATA_WAIT":
                 short_reason = "데이터 확인 대기"
-            elif trend_direction not in {"BULLISH", "BEARISH"}:
-                short_reason = "EMA 신호 확인 대기"
-            elif str(strategy_diagnostics.get("bos_confirmation_direction") or "WAIT").upper() != trend_direction:
-                short_reason = "BOS 구조 돌파 확인 대기"
+            elif bos_status not in {"BULLISH", "BEARISH"}:
+                short_reason = "BOS 구조 돌파 신호 대기"
+            elif bos_status != direction:
+                short_reason = "공식 방향과 BOS 진단 불일치 — 확인 대기"
             else:
-                short_reason = "EMA·BOS 방향 일치"
+                short_reason = f"BOS 단독 공식 방향={direction} (EMA 참고={ema_status})"
             lines = [
-                f"{direction_light} [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: {direction_label}",
+                f"{direction_light} [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: {direction_label}",
                 f"EMA = {ema_status}",
                 f"BOS = {bos_status}",
                 (
@@ -3432,7 +3432,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             if mode == "USA":
                 plugin_state = market.get("strategy_plugin_state")
                 plugin_state = plugin_state if isinstance(plugin_state, dict) else {}
-                if str(plugin_state.get("last_signal_pattern") or "") != "USA_EMA12_EMA26_3M_PRIMARY_V1":
+                if str(plugin_state.get("last_signal_pattern") or "") != "USA_BOS_3M_ONLY_V1":
                     accepted_sources = set()
             snapshots = (
                 (market.get("last_confirmed_direction"), market.get("last_confirmed_direction_source"), market.get("last_confirmed_status"), market.get("last_confirmed_score"), market.get("last_confirmed_confidence"), market.get("last_confirmed_at"), market.get("last_confirmed_source_key")),
@@ -3457,12 +3457,12 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
     saved_source_display = (
-        "USA_EMA12_EMA26_3M_PRIMARY_V1" if mode == "USA" else COMMON_PATTERN_ENGINE_ID
+        "USA_BOS_3M_ONLY_V1" if mode == "USA" else COMMON_PATTERN_ENGINE_ID
     )
     light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
     if mode == "USA":
         guidance = (
-            "• 공식 방향 엔진: 완료 3분봉 BOS 단독 (SOXL)\n"
+            "• 공식 방향 엔진: USA_BOS_3M_ONLY_V1 (완료 3분봉 BOS 단독, SOXL)\n"
             "• 완료 3분봉 BOS 단독으로 BULLISH/BEARISH/WAIT를 결정합니다. EMA12/EMA26은 기존 계산을 유지한 참고 진단입니다.\n"
             "• EMA12/EMA26과 ETF 유니버스는 참고 진단 전용이며 공식 BOS 신호를 차단하지 않습니다.\n"
             "• 방향 매핑: BULLISH=SOXL BUY, BEARISH=SOXS BUY\n"
@@ -4252,7 +4252,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
                 f"| ETF 참고상태={status}"
             )
             confirmation_reason = (
-                "• USA 공식 방향은 EMA와 동일 방향의 완료 3분봉 BOS로 확정합니다. "
+                "• USA 공식 방향은 완료 3분봉 BOS 단독으로 결정합니다. "
                 "ETF 유니버스는 참고용 진단 데이터이며 방향 불일치·데이터 대기는 "
                 "공식 방향을 차단하지 않습니다."
             )
@@ -4509,7 +4509,7 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     bearish_gap_text = f"{bearish_gap:.2f}점" if bearish_gap is not None else "N/A"
     return (
         "🧮 [USA DIRECTION DIAGNOSTICS] "
-        f"공식 엔진=USA_EMA12_EMA26_3M_PRIMARY_V1 | ETF_UNIVERSE=DIRECTION_CONFIRMATION | 선택 패턴={source_pattern} | "
+        f"공식 엔진=USA_BOS_3M_ONLY_V1 | EMA=DIAGNOSTIC_ONLY | ETF_UNIVERSE=REFERENCE_ONLY | 선택 패턴={source_pattern} | "
         f"RAPID_REFERENCE={rapid_direction} ({rapid_reason[:120]}) | "
         f"ETF 참고 점수={score_text} | "
         f"+10 BULLISH까지={bullish_gap_text} | "
@@ -5463,7 +5463,7 @@ def _market_regime_strategy_entry_allowed(
     mode, direction, status, direction_algorithm, plugin_entry_allowed,
     initial_confirmation_passed=False, fresh_entry_required=False,
 ):
-    """Allow a persistent USA EMA direction only after fresh initial-entry confirmation."""
+    """Allow a persistent BOS-only USA direction only after fresh initial-entry confirmation."""
     if bool(plugin_entry_allowed):
         return True
     return bool(
@@ -5471,7 +5471,7 @@ def _market_regime_strategy_entry_allowed(
         and str(direction or "").upper().strip() in {"BULLISH", "BEARISH"}
         and str(status or "").upper().strip() == "READY"
         and str(direction_algorithm or "").upper().strip()
-            == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+            == "USA_BOS_3M_ONLY_V1"
         and bool(initial_confirmation_passed)
         and not bool(fresh_entry_required)
     )
@@ -5641,7 +5641,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     ):
         _market_regime_state_save()
         return False
-    # USA EMA proposes direction; the ETF-universe direction must match to confirm it and cannot reverse it.
+    # USA official direction is BOS-only; EMA/ETF are diagnostic and cannot gate or reverse it.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if (
         scoreable_status
@@ -5657,25 +5657,25 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     direction_algorithm = str(
         result.get("direction_algorithm") or ""
     ).upper().strip()
-    ema_primary_event = bool(
+    bos_only_event = bool(
         mode == "USA"
-        and direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+        and direction_algorithm == "USA_BOS_3M_ONLY_V1"
         and result.get("signal_event")
     )
     event_driven_direction = bool(
         str(result.get("direction_source") or "").upper() == "VERTEX_DETECTION_V3"
         or direction_algorithm in {
             COMMON_PATTERN_ENGINE_ID,
-            "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            "USA_BOS_3M_ONLY_V1",
         }
     )
-    # Accepted EMA+ETF confirmation is an immediate event; SOXX rapid-risk
+    # Accepted completed 3m BOS direction is an immediate event; SOXX rapid-risk
     # observations never participate in the official direction or entry gate.
     structure_immediate = bool(
         event_driven_direction
         and (
             result.get("structure_confirmed")
-            or ema_primary_event
+            or bos_only_event
         )
     )
 
@@ -5867,7 +5867,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         pending_flip_confirmed = bool(market_state.get("pending_flip_confirmed"))
         if not pending_flip_confirmed:
             pending_flip_confirmed = bool(
-                direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+                direction_algorithm == "USA_BOS_3M_ONLY_V1"
                 and status == "READY"
                 and direction == pending_flip
             )
@@ -6421,12 +6421,12 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = "KOR_SCHEDULED_TRADE_CYCLE"
         _market_regime_state_save()
-    # A persistent EMA+BOS direction can outlive its one-time signal_event (for
+    # A persistent BOS-only direction can outlive its one-time signal_event (for
     # example, when AUTO was OFF at the original transition). For a flat USA account,
     # authorize it only after two distinct fresh completed 3m source samples above.
     confirmed_initial_usa_entry = bool(
         mode == "USA"
-        and direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+        and direction_algorithm == "USA_BOS_3M_ONLY_V1"
         and status == "READY"
         and not strategy_entry_allowed
         and not structure_immediate
@@ -6434,8 +6434,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     )
     if confirmed_initial_usa_entry:
         log_event_keepalive(
-            "USA_EMA_PRIMARY_INITIAL_ENTRY_CONFIRMED",
-            f"✅ [USA EMA 최초 진입] 지속 {direction} 방향 확인 "
+            "USA_BOS_ONLY_INITIAL_ENTRY_CONFIRMED",
+            f"✅ [USA BOS 최초 진입] 지속 {direction} 방향 확인 "
             f"| 완료 3분봉 {MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}개 신규 표본 확인 "
             "| ETF Universe는 참고 전용 | KIS·계좌·세션·위험 게이트 통과 후 매수",
             interval_sec=60,
@@ -6540,7 +6540,7 @@ def _market_regime_common_pattern_snapshot(
         if (
             mode == "USA"
             and str(previous.get("last_signal_pattern") or "")
-            != "USA_EMA12_EMA26_3M_PRIMARY_V1"
+            != "USA_BOS_3M_ONLY_V1"
         ):
             # Historical ETF-primary direction is not valid EMA-primary state.
             previous = {}
@@ -6613,7 +6613,7 @@ def _market_regime_common_pattern_snapshot(
     saved_source = str(market_state.get("last_confirmed_direction_source") or "").upper().strip()
     if (
         saved_source == COMMON_PATTERN_ENGINE_ID
-        and (mode != "USA" or prior_state.get("last_signal_pattern") == "USA_EMA12_EMA26_3M_PRIMARY_V1")
+        and (mode != "USA" or prior_state.get("last_signal_pattern") == "USA_BOS_3M_ONLY_V1")
         and saved_direction in {"BULLISH", "BEARISH"}
         and prior_state.get("last_accepted_direction") not in {"BULLISH", "BEARISH"}
     ):
@@ -11909,7 +11909,7 @@ def _market_regime_usa_direction_priority(
         "coordinator_status": "LEGACY_DIRECTION_PATH_DISABLED",
         "reason": (
             "레거시 USA 급변/ETF 단독 방향 경로 비활성화 — "
-            "완료 3분봉 EMA와 동일 방향 ETF 확인이 필요합니다."
+            "완료 3분봉 BOS 단독 공식 방향 경로에서만 판정합니다."
         ),
         "score": score_value,
         "bullish_consensus": round(bull_weight, 4),
@@ -12231,7 +12231,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         common_evaluation.get("latest_1m_timestamp"), 0.0
     ) or 0.0
 
-    # The registered strategy uses EMA as the direction proposal and ETF-universe alignment as confirmation.
+    # The registered strategy uses completed 3m BOS as the sole official direction. EMA and ETF are diagnostic-only.
     # Missing EMA or ETF confirmation data safely remains DATA_WAIT.
     pattern_result = common_evaluation if isinstance(common_evaluation, dict) else {}
     pattern_candidate = str(
@@ -12303,27 +12303,27 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     soxx_rapid_risk_alert_active = bool(
         soxx_rapid_diagnostics.get("soxx_rapid_risk_alert")
     )
-    official_direction_algorithm = "USA_EMA12_EMA26_3M_PRIMARY_V1"
+    official_direction_algorithm = "USA_BOS_3M_ONLY_V1"
     common_fields["direction_source"] = official_engine_id
     common_fields["direction_algorithm"] = official_direction_algorithm
     common_fields["data_key"] = pattern_source_key
     common_fields["bar_key"] = pattern_source_key
-    common_fields["score_model"]["etf_score_reference_only"] = False
-    common_fields["score_model"]["etf_confirmation_filter_enabled"] = True
-    common_fields["score_model"]["etf_can_block_official_direction"] = True
+    common_fields["score_model"]["etf_score_reference_only"] = True
+    common_fields["score_model"]["etf_confirmation_filter_enabled"] = False
+    common_fields["score_model"]["etf_can_block_official_direction"] = False
     common_fields["score_model"]["ema_confirmation_filter_enabled"] = False
-    common_fields["score_model"]["ema_is_primary_engine"] = True
-    common_fields["score_model"]["ema_can_block_official_direction"] = True
-    common_fields["score_model"]["ema_confirmation_bypassed"] = False
-    common_fields["score_model"]["etf_confirmation_bypassed"] = False
+    common_fields["score_model"]["ema_is_primary_engine"] = False
+    common_fields["score_model"]["ema_can_block_official_direction"] = False
+    common_fields["score_model"]["ema_confirmation_bypassed"] = True
+    common_fields["score_model"]["etf_confirmation_bypassed"] = True
     common_fields["score_model"]["etf_can_override_official_direction"] = False
     common_fields["score_model"]["direction_engine"] = official_direction_algorithm
     common_fields["score_model"]["official_direction_basis"] = official_direction_algorithm
     common_fields["score_model"]["etf_consensus_role"] = (
-        "DIRECTION_CONFIRMATION"
+        "REFERENCE_ONLY"
     )
     common_fields["score_model"]["ema_role"] = (
-        "PRIMARY_DIRECTION_ENGINE"
+        "DIAGNOSTIC_ONLY"
     )
     common_fields["score_model"]["rapid_move_priority"] = False
     common_fields["score_model"]["rapid_override"] = False
@@ -12354,8 +12354,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     ).upper().strip()
     pattern_valid = bool(result.get("pattern_valid"))
     final_direction = str(result.get("direction") or "WAIT").upper().strip()
-    ema_primary_ready_for_initial_entry = bool(
-        official_direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"
+    bos_only_ready_for_initial_entry = bool(
+        official_direction_algorithm == "USA_BOS_3M_ONLY_V1"
         and str(common_evaluation.get("status") or "").upper().strip() == "READY"
         and final_direction in {"BULLISH", "BEARISH"}
     )
@@ -12366,7 +12366,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 common_fields.get("signal_event")
                 and common_fields.get("entry_allowed")
             )
-            or ema_primary_ready_for_initial_entry
+            or bos_only_ready_for_initial_entry
         )
     )
     score_direction = final_direction
@@ -12395,22 +12395,18 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             for item in common_pattern.get("patterns", [])
             if isinstance(item, dict)
         ],
-        "etf_score_reference_only": False,
+        "etf_score_reference_only": True,
         "etf_confirmation_filter_enabled": False,
         "etf_can_block_official_direction": False,
         "ema_confirmation_filter_enabled": False,
         "ema_is_primary_engine": False,
         "ema_can_block_official_direction": False,
         "ema_confirmation_bypassed": True,
-        "etf_confirmation_bypassed": False,
+        "etf_confirmation_bypassed": True,
         "etf_can_override_official_direction": False,
         "official_direction_basis": official_direction_algorithm,
-        "etf_consensus_role": (
-            "DIRECTION_CONFIRMATION"
-        ),
-        "ema_role": (
-            "PRIMARY_DIRECTION_ENGINE"
-        ),
+        "etf_consensus_role": "REFERENCE_ONLY",
+        "ema_role": "DIAGNOSTIC_ONLY",
         "rapid_move_priority": False,
         "soxx_rapid_risk_alert": soxx_rapid_risk_alert_active,
         "official_source_pattern": selected_source_pattern,
