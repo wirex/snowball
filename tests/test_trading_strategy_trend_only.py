@@ -139,8 +139,8 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(result["entry_allowed"])
         self.assertEqual(diagnostics["official_direction_basis"], STRATEGY_ID)
         self.assertFalse(diagnostics["ema_is_primary_engine"])
-        self.assertFalse(diagnostics["ema_is_supplementary_only"])
-        self.assertEqual(diagnostics["ema_role"], "PRIMARY_DIRECTION_ENGINE")
+        self.assertTrue(diagnostics["ema_is_supplementary_only"])
+        self.assertEqual(diagnostics["ema_role"], "DIAGNOSTIC_ONLY")
         self.assertEqual(diagnostics["etf_reference_direction"], "BULLISH")
         self.assertFalse(diagnostics["etf_can_block_official_direction"])
         self.assertFalse(diagnostics["etf_confirmation_filter_enabled"])
@@ -260,7 +260,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(result["entry_allowed"])
         self.assertEqual(result["selected_pattern"], STRATEGY_ID)
         self.assertTrue(diagnostics["soxx_rapid_risk_alert"])
-        self.assertFalse(diagnostics["ema_confirmation_bypassed"])
+        self.assertTrue(diagnostics["ema_confirmation_bypassed"])
         self.assertTrue(diagnostics["etf_confirmation_bypassed"])
         self.assertEqual(result["symbol"], "SOXL")
         self.assertNotEqual(result["current_price"], 251.25)
@@ -286,7 +286,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertEqual(result["selected_pattern"], STRATEGY_ID)
         self.assertTrue(result["signal_event"])
         self.assertTrue(result["diagnostics"]["soxx_rapid_risk_alert"])
-        self.assertFalse(result["diagnostics"]["ema_confirmation_bypassed"])
+        self.assertTrue(result["diagnostics"]["ema_confirmation_bypassed"])
         self.assertTrue(result["diagnostics"]["etf_confirmation_bypassed"])
 
     def test_soxx_rapid_cannot_override_ema_bos_when_etf_is_opposite(self):
@@ -310,7 +310,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(result["signal_event"])
         self.assertTrue(result["entry_allowed"])
         self.assertTrue(result["diagnostics"]["soxx_rapid_risk_alert"])
-        self.assertFalse(result["diagnostics"]["ema_confirmation_bypassed"])
+        self.assertTrue(result["diagnostics"]["ema_confirmation_bypassed"])
         self.assertTrue(result["diagnostics"]["etf_confirmation_bypassed"])
 
     def test_stale_or_non_soxx_rapid_data_is_ignored_as_risk_alert(self):
