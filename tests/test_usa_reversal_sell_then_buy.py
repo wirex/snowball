@@ -1,4 +1,4 @@
-"""USA EMA+BOS automatic reversal must SELL, verify flat, then BUY target ETF."""
+"""USA BOS-only automatic reversal must SELL, verify flat, then BUY target ETF."""
 from pathlib import Path
 import unittest
 
