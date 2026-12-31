@@ -175,7 +175,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             {
                 "status": "READY",
                 "direction": "WAIT",
-                "selected_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+                "selected_pattern": "USA_BOS_3M_ONLY_V1",
                 "diagnostics": {"trend_direction": "WAIT"},
             },
             [
@@ -215,7 +215,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         result = {
             "direction": "WAIT",
             "final_trade_signal": "WAIT",
-            "direction_algorithm": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            "direction_algorithm": "USA_BOS_3M_ONLY_V1",
             "direction_source": "STRATEGY_PLUGIN_V1",
             "status": "WAIT",
             "reason": "구조 확인 대기",
@@ -223,7 +223,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 "symbol": "SOXL",
                 "current_price": 42.74,
                 "trend_bias": "BEARISH",
-                "selected_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+                "selected_pattern": "USA_BOS_3M_ONLY_V1",
                 "candidate_direction": "WAIT",
                 "coordinator_status": "WAIT_FOR_CONFIRMATION",
                 "patterns": [],
@@ -366,7 +366,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
+        self.assertIn("USA_BOS_3M_ONLY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -383,7 +383,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", self.usa_result("BULLISH"), self.now))
         self.assertIn("공식 방향 재계산 대기", self.messages[0])
-        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
+        self.assertIn("USA_BOS_3M_ONLY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn(saved_message, self.messages[0])
 
@@ -396,7 +396,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         self.assertTrue(self.startup_notice("USA", result, self.now))
         self.assertEqual(len(self.messages), 1)
-        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
+        self.assertIn("USA_BOS_3M_ONLY_V1", self.messages[0])
         self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
         self.assertNotIn("현재 방향: BULLISH", self.messages[0])
         self.assertNotIn("STR legacy result", self.messages[0])
@@ -497,14 +497,14 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         result = {
             "direction": "WAIT",
             "final_trade_signal": "WAIT",
-            "direction_algorithm": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            "direction_algorithm": "USA_BOS_3M_ONLY_V1",
             "direction_source": "STRATEGY_PLUGIN_V1",
             "status": "WAIT",
             "usa_etf_reference_details": reference,
             "common_pattern_engine": {
                 "symbol": "SOXL",
                 "current_price": 42.74,
-                "selected_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+                "selected_pattern": "USA_BOS_3M_ONLY_V1",
                 "candidate_direction": "WAIT",
                 "coordinator_status": "WAIT",
                 "patterns": [],
