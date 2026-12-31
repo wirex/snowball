@@ -269,7 +269,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         waiting_message = builder("USA", waiting_result, now_kst=self.now)
         self.assertNotIn("\nETF = ", waiting_message)
         self.assertIn("BOS = 🟡WAIT", waiting_message)
-        self.assertIn("사유 = BOS 구조 돌파 확인 대기", waiting_message)
+        self.assertIn("사유 = BOS 구조 돌파 신호 대기", waiting_message)
 
     def test_plugin_confirmed_direction_persists_with_one_confirmed_sample(self):
         result = self.usa_result("BEARISH")
