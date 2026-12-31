@@ -115,7 +115,7 @@ def _market_regime_usa_etf_quote_age(row, now_ts):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# USA EMA direction is official only after same-direction ETF-universe confirmation.
+# USA official direction is completed 3m BOS only; EMA and ETF are diagnostic/reference-only.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
@@ -3482,7 +3482,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         saved_score_label = "직전 EMA 진단값" if mode == "USA" else "저장 점수"
         detail_lines.append(f"• {saved_score_label}: {saved_score:+.2f}/100")
     if saved_confidence is not None:
-        saved_confidence_label = "직전 EMA 확인 신뢰도" if mode == "USA" else "저장 신뢰도"
+        saved_confidence_label = "직전 EMA 진단 신뢰도" if mode == "USA" else "저장 신뢰도"
         detail_lines.append(f"• {saved_confidence_label}: {saved_confidence:.1f}%")
     if saved_source_key: detail_lines.append(f"• 저장 데이터 키: {saved_source_key}")
     message = (
@@ -3691,7 +3691,7 @@ def _market_regime_usa_etf_weighted_score_line(current_score, previous_score=Non
 
 
 def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
-    """Build the ETF-universe direction used to confirm the EMA proposal."""
+    """Build the ETF-universe reference direction for diagnostics only."""
     current_score = _market_regime_usa_etf_weighted_score(result)
     reference = result.get("usa_etf_reference_details") if isinstance(result, dict) else {}
     reference = reference if isinstance(reference, dict) else {}
@@ -3767,7 +3767,7 @@ def _market_regime_usa_etf_confirmation_snapshot(result, bucket):
         score_direction = "BEARISH"
 
     # The 3-minute bucket tracks ETF-score movement for diagnostics. Final direction
-    # still requires the weighted ETF direction to agree with the EMA proposal.
+    # Weighted ETF direction is diagnostic-only and never gates the BOS official direction.
     state_loader = globals().get("_market_regime_state_load")
     state_saver = globals().get("_market_regime_state_save")
     try:
@@ -4400,7 +4400,7 @@ def _market_regime_log_etf_universe_snapshot(mode, result, now_kst=None):
 
 
 def _market_regime_score_diagnostic_log_message(mode, result):
-    """Log the USA ETF-universe confirmation inputs beside the official EMA/SOXX result."""
+    """Log USA ETF-universe reference inputs beside the BOS-only official direction."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if (
@@ -4490,7 +4490,7 @@ def _market_regime_score_diagnostic_log_message(mode, result):
         if official_direction in {"BULLISH", "BEARISH"}
         else str(
             result.get("reason")
-            or "EMA 공식 방향 데이터 대기"
+            or "EMA 참고 진단 데이터 대기"
         )[:220]
     )
     score_model = result.get("score_model") if isinstance(result.get("score_model"), dict) else {}
@@ -4517,8 +4517,8 @@ def _market_regime_score_diagnostic_log_message(mode, result):
         f"BEARISH 합의도={bearish_consensus:.2f}% | "
         f"참고 합의 기준={consensus_threshold:.2f}% | "
         f"원시 ETF 점수 방향={reference_direction} | ETF 참고 판정 사유={reference_wait_reason} | "
-        f"EMA 공식 WAIT 사유={official_wait_reason} | "
-        f"EMA 공식 최종={official_direction} | 공식 판정 근거={official_wait_reason}"
+        f"EMA 참고 진단 사유={official_wait_reason} | "
+        f"EMA 참고 방향={official_direction} | BOS 공식 판정 근거={official_wait_reason}"
     )
 
 def _market_regime_publish_status(mode, result, now_kst=None):
@@ -6012,7 +6012,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
 
-    # A persistent Vertex/EMA direction is status context, never a new trade.
+    # A persistent Vertex/BOS direction is status context, never a new trade.
     # Only a newly accepted strategy event may initiate or reverse a position.
     if event_driven_direction and not structure_immediate:
         market_state["last_direction"] = direction
@@ -11706,7 +11706,7 @@ def _market_regime_usa_reconcile_manual_sell(sold_tickers, now_kst=None):
     market_state["usa_position_state"] = current
 
     # A manual full liquidation is a new flat baseline, not an outstanding
-    # automatic reversal. The next distinct completed EMA+BOS signal may enter.
+    # automatic reversal. The next distinct completed BOS-only signal may enter.
     for key, value in {
         "pending_flip_direction": "",
         "pending_flip_reason": "",
@@ -12021,7 +12021,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "usa_timing_3m_bucket": "DISABLED",
         "usa_timing_5m_diagnostic": "NOT_USED_BY_ETF_PRIMARY_ENGINE",
     }
-    # EMA proposes the USA direction; weighted ETF-universe direction confirms it.
+    # Completed 3m BOS determines USA direction; EMA and ETF are diagnostic-only.
     # A mismatch or unavailable ETF confirmation must leave the official result at WAIT.
     try:
         from forecast_engine import score_usa_decision
@@ -12175,7 +12175,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             "direction": "WAIT",
             "symbol": "SOXX",
             "reason": (
-                f"SOXX 급변 계산 실패 — 일반 EMA+ETF 경로 사용 "
+                f"SOXX 급변 계산 실패 — BOS 단독 공식 방향 경로 유지 "
                 f"({type(rapid_eval_exc).__name__})"
             ),
         }
@@ -12230,8 +12230,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         common_evaluation.get("latest_1m_timestamp"), 0.0
     ) or 0.0
 
-    # The registered strategy uses completed 3m BOS as the sole official direction. EMA and ETF are diagnostic-only.
-    # Missing EMA or ETF confirmation data safely remains DATA_WAIT.
+    # The registered strategy uses completed 3m BOS as the sole official direction.
+    # Missing EMA/ETF diagnostics do not block BOS; missing/stale BOS data remains DATA_WAIT.
     pattern_result = common_evaluation if isinstance(common_evaluation, dict) else {}
     pattern_candidate = str(
         pattern_result.get("candidate_direction") or "WAIT"
