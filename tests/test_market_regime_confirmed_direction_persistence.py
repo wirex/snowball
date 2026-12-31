@@ -241,7 +241,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                     "etf_reference_score_direction": "BULLISH",
                     "etf_reference_change_direction": "BEARISH",
                     "etf_reference_direction": "BULLISH",
-                    "bos_confirmation_direction": "BULLISH",
+                    "bos_confirmation_direction": "WAIT",
                     "etf_reference_reason": "ETF 유니버스 참고 방향=BULLISH",
                 },
             },
@@ -250,9 +250,9 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("공식 방향: 🟡WAIT", message)
         self.assertIn("EMA = 🔴 BEARISH", message)
         self.assertNotIn("\nETF = ", message)
-        self.assertIn("BOS = 🟢 BULLISH", message)
+        self.assertIn("BOS = 🟡WAIT", message)
         self.assertIn("매매 = 🟡WAIT | SOXL 42.74", message)
-        self.assertIn("사유 = BOS 구조 돌파 확인 대기", message)
+        self.assertIn("사유 = BOS 구조 돌파 신호 대기", message)
         self.assertNotIn("EMA 방향 제안 진단", message)
         self.assertNotIn("ETF 유니버스 방향 확인:", message)
         self.assertNotIn("일반 방향 기준:", message)
