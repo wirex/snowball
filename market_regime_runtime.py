@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.31.04"
+VERSION = "12.31.05"
+# 12.31.05: Persist the canonical USA BOS strategy identity and reject legacy restart latches.
 # 12.31.04: Remove all remaining EMA/ETF-primary fallback wording; keep every USA direction/status path BOS-only.
 # 12.30.09: Cancel a stale USA reversal target before SELL when the live direction has changed.
 # 12.30.05: Execute confirmed USA EMA+BOS reversals as SELL -> KIS verified-flat -> target ETF BUY.
@@ -668,8 +669,12 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     plugin_state["last_signal_timestamp"] = _safe_float(
         result.get("latest_1m_timestamp"), now_kst.timestamp()
     )
-    plugin_state["last_signal_pattern"] = str(
-        result.get("selected_pattern") or "STRATEGY_PLUGIN_V1"
+    # Persist the canonical official USA strategy identity, not a diagnostic
+    # or legacy pattern label supplied by an older result envelope.
+    plugin_state["last_signal_pattern"] = (
+        "USA_BOS_3M_ONLY_V1"
+        if mode == "USA"
+        else str(result.get("selected_pattern") or "STRATEGY_PLUGIN_V1")
     )
     market["strategy_plugin_state"] = plugin_state
 
@@ -3419,7 +3424,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         return False
 
     saved_direction = saved_source = saved_source_key = saved_at = ""
-    saved_status = "RESTORED"
+    saved_status = "NOT_RESTORED"
     saved_score = saved_confidence = None
     try:
         state = _market_regime_state_load()
