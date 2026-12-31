@@ -6541,7 +6541,7 @@ def _market_regime_common_pattern_snapshot(
             and str(previous.get("last_signal_pattern") or "")
             != "USA_BOS_3M_ONLY_V1"
         ):
-            # Historical ETF-primary direction is not valid EMA-primary state.
+            # Historical EMA/ETF-primary direction latch is not valid BOS-only state.
             previous = {}
         # Preserve the accepted direction/spacing controller, but never restore
         # old pivot bars or historical pattern snapshots across process restarts.
@@ -12116,7 +12116,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     # Adaptive scoring is disabled in plug-in-only mode.
     shadow_elapsed = 0.0
 
-    # STRATEGY_PLUGIN_V1 executes the EMA-primary strategy with mandatory ETF alignment.
+    # STRATEGY_PLUGIN_V1 executes the BOS-only USA strategy; EMA/ETF are diagnostic-only.
     etf_reference = {
         "direction": str(result.get("direction") or "WAIT").upper().strip(),
         "status": str(result.get("status") or "DATA_WAIT").upper().strip(),
