@@ -83,7 +83,7 @@ class UsaVertexNoticeTests(unittest.TestCase):
         startup = source[startup_start:startup_end]
         self.assertIn("STRATEGY_PLUGIN_V1", startup)
         self.assertIn("공식 방향 엔진: USA_BOS_3M_ONLY_V1", startup)
-        self.assertIn("EMA12/EMA26 정렬·간격·EMA26 기울기·완료 종가로 BULLISH/BEARISH/WAIT를 결정합니다.", startup)
+        self.assertIn("완료 3분봉 BOS 단독으로 BULLISH/BEARISH/WAIT를 결정합니다. EMA12/EMA26은 기존 계산을 유지한 참고 진단입니다.", startup)
         self.assertIn("BULLISH=SOXL BUY", startup)
         self.assertIn("BEARISH=SOXS BUY", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
