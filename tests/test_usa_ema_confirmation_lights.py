@@ -104,7 +104,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         self.assertEqual(result["status"], "WAIT")
         self.assertIn("매매 = 🟡WAIT", message)
         self.assertIn("BOS = 🟡WAIT", message)
-        self.assertIn("사유 = BOS 구조 돌파 확인 대기", message)
+        self.assertIn("사유 = BOS 구조 돌파 신호 대기", message)
         self.assertNotIn("\nETF = ", message)
         for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
             self.assertGreater(match.start(), 0)
