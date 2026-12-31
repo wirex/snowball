@@ -145,8 +145,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("BULLISH 합의도=5.00%", score_diagnostic)
         self.assertIn("BEARISH 합의도=85.00%", score_diagnostic)
         self.assertIn("ETF 참고 판정 사유=BEARISH 참고 점수 기준까지 1.00점 부족", score_diagnostic)
-        self.assertIn("EMA 공식 최종=WAIT", score_diagnostic)
-        self.assertIn("EMA 공식 WAIT 사유=EMA 공식 방향 데이터 대기", score_diagnostic)
+        self.assertIn("EMA 참고 진단 사유=EMA 참고 진단 데이터 대기", score_diagnostic)
+        self.assertIn("EMA 참고 방향=WAIT", score_diagnostic)
 
         decorated_wait_diagnostic = installed[
             "_market_regime_score_diagnostic_log_message"
@@ -175,8 +175,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 },
             },
         )
-        self.assertIn("EMA 공식 최종=WAIT", decorated_wait_diagnostic)
-        self.assertIn("공식 판정 근거=EMA 공식 방향 데이터 대기", decorated_wait_diagnostic)
+        self.assertIn("EMA 참고 방향=WAIT", decorated_wait_diagnostic)
+        self.assertIn("BOS 공식 판정 근거=EMA 참고 진단 데이터 대기", decorated_wait_diagnostic)
 
         error_line = message.split("• 수집 진단: ", 1)[1].splitlines()[0]
         error_positions = [
