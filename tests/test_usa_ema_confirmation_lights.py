@@ -71,11 +71,11 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
             "final_trade_signal": "WAIT",
             "status": "WAIT",
             "direction_source": "STRATEGY_PLUGIN_V1",
-            "direction_algorithm": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            "direction_algorithm": "USA_BOS_3M_ONLY_V1",
             "reason": "EMA와 ETF 방향 불일치",
             "common_pattern_engine": {
                 "diagnostics": diagnostics,
-                "selected_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+                "selected_pattern": "USA_BOS_3M_ONLY_V1",
                 "candidate_direction": "WAIT",
                 "event": False,
                 "trade_cycle_event": False,
@@ -96,7 +96,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
     def test_blue_when_previous_and_etf_agree_against_ema(self):
         result, message = self._message("BEARISH", "BULLISH", "BEARISH")
         self.assertTrue(message.startswith(
-            "🔵 [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1]"
+            "🔵 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1]"
         ))
         self.assertIn("공식 방향: 🔵WAIT", message)
         self.assertEqual(result["direction"], "WAIT")
@@ -113,7 +113,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
     def test_yellow_when_previous_and_ema_agree_against_etf(self):
         result, message = self._message("BULLISH", "BULLISH", "BEARISH")
         self.assertTrue(message.startswith(
-            "🟡 [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1]"
+            "🟡 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1]"
         ))
         self.assertIn("공식 방향: 🟡WAIT", message)
         self.assertEqual(result["direction"], "WAIT")
@@ -169,7 +169,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         )
         self.assertIn("📊 [ETF UNIVERSE 상세]", message)
         self.assertIn(
-            "USA 공식 방향은 EMA와 동일 방향의 완료 3분봉 BOS로 확정합니다. "
+            "USA 공식 방향은 완료 3분봉 BOS 단독으로 결정합니다. "
             "ETF 유니버스는 참고용 진단 데이터이며 방향 불일치·데이터 대기는 "
             "공식 방향을 차단하지 않습니다.",
             message,
@@ -202,7 +202,7 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
             with self.subTest(previous=previous, ema=ema, etf=etf):
                 result, message = self._message(previous, ema, etf)
                 self.assertTrue(message.startswith(
-                    "🟡 [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1]"
+                    "🟡 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1]"
                 ))
                 self.assertIn("공식 방향: 🟡WAIT", message)
                 self.assertEqual(result["direction"], "WAIT")
