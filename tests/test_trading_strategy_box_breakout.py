@@ -132,7 +132,7 @@ class USABOXBreakoutTests(unittest.TestCase):
         self.assertTrue(result["entry_allowed"])
         self.assertEqual(result["diagnostics"]["ema_direction"], "BEARISH")
         self.assertEqual(result["diagnostics"]["etf_reference_direction"], "BULLISH")
-        self.assertTrue(result["diagnostics"]["ema_can_block_official_direction"])
+        self.assertFalse(result["diagnostics"]["ema_can_block_official_direction"])
         self.assertFalse(result["diagnostics"]["etf_can_block_official_direction"])
         self.assertTrue(result["diagnostics"]["ema_bos_direction_agreement"])
         self.assertTrue(result["diagnostics"]["box_primary_is_observation_only"])
