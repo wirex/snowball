@@ -4242,8 +4242,7 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
                 f"| SOXX={rapid_direction}({rapid_move_text})"
             )
             confirmation_reason = (
-                "• SOXX 급변은 위험 관찰 전용이며, USA 공식 방향은 EMA와 동일 방향의 "
-                "완료 3분봉 BOS 조건으로 확정합니다."
+                "• SOXX 급변은 위험 관찰 전용이며, USA 공식 방향은 완료 3분봉 BOS 단독으로 결정합니다."
             )
         else:
             confirmation_header = (
@@ -5478,7 +5477,7 @@ def _market_regime_strategy_entry_allowed(
 
 
 def _market_regime_apply_direction(mode, result, now_kst=None):
-    """Apply the canonical direction; USA uses EMA-primary and KOR keeps its own engine."""
+    """Apply the canonical direction; USA uses completed 3m BOS-only and KOR keeps its own engine."""
 
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
@@ -12285,7 +12284,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "bullish_consensus": 0.0,
         "bearish_consensus": 0.0,
         "consensus_threshold": None,
-        "etf_reference_only": False,
+        "etf_reference_only": True,
         "etf_confirmation_filter_enabled": False,
         "etf_can_block_official_direction": False,
         "etf_can_override_official_direction": False,
