@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.31.03"
+VERSION = "12.31.04"
 STRATEGY_ID = "USA_BOS_3M_ONLY_V1"
 
 # Completed SOXL 3m BOS alone determines direction; EMA12/EMA26 remains unchanged as diagnostic only.
