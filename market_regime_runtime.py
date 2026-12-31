@@ -11866,10 +11866,9 @@ def _market_regime_usa_direction_priority(
 ):
     """Fail closed: the retired rapid/ETF-only USA direction path cannot signal.
 
-    The live USA strategy requires a completed SOXL 3m EMA proposal and a
-    same-direction weighted ETF-universe confirmation. This legacy helper has
-    no EMA input, so it is deliberately incapable of returning an official
-    direction. A fresh SOXX rapid move is returned only as risk observation.
+    The live USA strategy uses completed SOXL 3m BOS as the sole official direction.
+    EMA and ETF values are diagnostics only. This legacy helper cannot determine
+    official direction; a fresh SOXX rapid move is returned only as risk observation.
     """
     state_out = dict(state) if isinstance(state, dict) else {}
     latest_ts = _safe_float(latest_bar_timestamp, 0.0) or 0.0
