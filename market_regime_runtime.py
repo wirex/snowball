@@ -1,8 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.31.03"
-# 12.31.03: Wire USA official direction, metadata, entry confirmation, restart identity, and notifications consistently to BOS-only; EMA/ETF are diagnostics only.
+VERSION = "12.31.04"
+# 12.31.04: Remove all remaining EMA/ETF-primary fallback wording; keep every USA direction/status path BOS-only.
 # 12.30.09: Cancel a stale USA reversal target before SELL when the live direction has changed.
 # 12.30.05: Execute confirmed USA EMA+BOS reversals as SELL -> KIS verified-flat -> target ETF BUY.
 # 12.30.01: Show each USA ETF's previous-close and previous completed three-minute price changes in DIRECTION diagnostics.
@@ -1712,19 +1712,19 @@ def _market_regime_status_message(
                 f"• 매매 결정: {target} | 상태={status} | 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
                 price_line,
                 (
-                    f"• 공식 메인 엔진: 완료 3분봉 EMA12/EMA26 → ETF 방향 확인 "
-                    f"| 선택={selected} | EMA 후보={trend_candidate_direction} "
-                    f"| EMA 확인={trend_direction} | 공식방향={direction}"
+                    f"• 공식 엔진: 완료 3분봉 BOS 단독 "
+                    f"| BOS={strategy_diagnostics.get('bos_confirmation_direction', 'WAIT')} "
+                    f"| EMA 참고={trend_direction} | 공식방향={direction}"
                     if mode == "USA"
                     else f"• 선택 패턴: {selected} | 추세 편향={common.get('trend_bias') or 'WAIT'}"
                 ),
                 f"• 판정 근거: {result.get('reason') or '공통 패턴 대기'}",
                 *([trend_diagnostic_line, etf_diagnostic_line] if mode == "USA" else []),
                 *([
-                    "• 일반 방향 기준: SOXL 완료 3분봉 EMA12/EMA26이 먼저 방향을 제안하고 ETF 유니버스 동일 방향 확인 후 확정합니다.",
-                    "• EMA 방향 조건: 종가·EMA12·EMA26의 정렬, EMA12/EMA26 간격, EMA26 기울기를 함께 확인합니다.",
-                    "• EMA 또는 ETF 확인 데이터가 부족·지연되면 DATA_WAIT이며, 방향이 불일치하면 WAIT입니다.",
-                    "• SOXX 급변은 별도 위험 관찰 신호이며 EMA·ETF 두 단계의 공식 방향을 변경하지 않습니다.",
+                    "• 공식 방향 기준: SOXL 완료 3분봉 BOS 단독으로 BULLISH/BEARISH/WAIT를 결정합니다.",
+                    "• EMA12/EMA26 계산과 임계값은 그대로 유지하며 참고 진단으로만 표시합니다.",
+                    "• EMA 또는 ETF 데이터 부족·불일치는 BOS 공식 방향을 차단하지 않습니다. BOS 데이터가 부족·지연되면 DATA_WAIT입니다.",
+                    "• ETF 유니버스는 참고 진단 전용이며 SOXX 급변은 별도 위험 관찰입니다. 둘 다 BOS 공식 방향을 변경하지 않습니다.",
                     "• 신규 매수 위험 차단은 별도 USA FLASH CRASH GUARD가 독립적으로 판단합니다."
                 ] if mode == "USA" else [
                     f"• 매매 횟수 제한: KST 장초반·11:30·14:30 구간 각 1회 ({common.get('daily_direction_change_count', 0)}/3회) | 공식 방향은 확인 신호에 따라 갱신"
@@ -1798,7 +1798,7 @@ def _market_regime_status_message(
             f"• 방향 전환 확인: {pending_direction} {pending_count}/2 완료 1분봉 "
             f"| 현재 공식 방향 {direction} 유지"
             if pending_direction in {"BULLISH", "BEARISH"} and pending_count > 0
-            else "• 방향 안정화: EMA 후보와 ETF 유니버스 방향이 일치할 때만 공식 방향을 확정합니다."
+            else "• 방향 안정화: 완료 3분봉 BOS 단독 판정으로 공식 방향을 확정합니다."
         )
         lines = [
             f"{light} [USA] [DIRECTION] [PATTERN_DETECT_V1] 공식 방향: {direction}",
@@ -1808,8 +1808,8 @@ def _market_regime_status_message(
             consensus_line,
             f"• 판정 근거: {reason}",
             reversal_line,
-            "• 공식 방향: EMA 1차 제안 → ETF 유니버스 2차 동일 방향 확인; 급변 관찰은 공식 방향에 영향 없음.",
-            "• ETF 대체 기준: 점수 +10 이상 및 BULLISH 합의도 60% 이상 / 점수 -10 이하 및 BEARISH 합의도 60% 이상",
+            "• 공식 방향: 완료 3분봉 BOS 단독; EMA12/EMA26 및 ETF 유니버스는 참고 진단 전용.",
+            "• ETF 유니버스 점수는 참고용이며 공식 방향 판정·진입 신호에 반영하지 않습니다.",
             "• 확정 방향이 없을 때는 마지막으로 확정된 공식 방향을 유지하고, 데이터가 유효하지 않으면 WAIT 합니다.",
             "• 주문은 /auto·세션·잔고·미체결·손실 제한·매도 후 잔고 0 확인 절차를 통과해야 합니다.",
         ]
@@ -5903,7 +5903,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         )
         reason = str(
             market_state.get("pending_flip_reason")
-            or result.get("reason") or "EMA+BOS 반전 후 기존 ETF 청산 완료"
+            or result.get("reason") or "BOS 단독 방향 반전 후 기존 ETF 청산 완료"
         )
         # The signal that authorized the SELL is latched, but BUY requires a
         # later completed source sample (usa_can_enter_after_exit) and fresh
@@ -6157,7 +6157,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
             market_state["pending_flip_direction"] = target
             market_state["pending_flip_reason"] = str(
-                result.get("reason") or "EMA+BOS 반대 방향 신호 확정"
+                result.get("reason") or "BOS 단독 반대 방향 신호 확정"
             )
             market_state["pending_flip_signal_key"] = str(
                 result.get("data_key") or source_key
@@ -6326,7 +6326,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         if mode == "USA":
             market_state["pending_flip_reason"] = str(
-                result.get("reason") or "USA EMA+BOS 방향 반전"
+                result.get("reason") or "USA BOS 단독 방향 반전"
             )
             market_state["pending_flip_signal_key"] = str(
                 result.get("data_key") or source_key
@@ -11730,7 +11730,7 @@ def _market_regime_usa_reconcile_manual_sell(sold_tickers, now_kst=None):
     log_event_keepalive(
         "USA_MANUAL_SELL_CASH_WAIT_CONFIRMED",
         f"✅ [USA MANUAL SELL] KIS 실제 잔고 0주 확인 — CASH_WAIT 전환 "
-        f"| SOXL=0 | SOXS=0 | 다음 새 완료 EMA+BOS 신호 대기 | sold={sold_label}",
+        f"| SOXL=0 | SOXS=0 | 다음 새 완료 BOS 단독 신호 대기 | sold={sold_label}",
         interval_sec=30,
     )
     send_telegram_message(
@@ -12156,7 +12156,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             if callable(rapid_logger):
                 rapid_logger(
                     "USA_SOXX_RAPID_DATA_READ_ERROR",
-                    "⚠️ [SOXX RAPID] 완료 1분봉 조회 실패 — 일반 EMA+ETF 확인 경로만 사용 "
+                    "⚠️ [SOXX RAPID] 완료 1분봉 조회 실패 — BOS 단독 공식 방향 경로는 유지하며 EMA/ETF는 참고 진단 "
                     f"| {type(rapid_data_exc).__name__}: {str(rapid_data_exc)[:120]}",
                     interval_sec=300,
                 )
