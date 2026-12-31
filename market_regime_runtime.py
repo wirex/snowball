@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "12.31.05"
+VERSION = "1.01.01"
+# 1.01.01: Export pending-flip cancellation into the rebound runtime namespace; clarify BOS-only diagnostics.
 # 12.31.05: Persist the canonical USA BOS strategy identity and reject legacy restart latches.
 # 12.31.04: Remove all remaining EMA/ETF-primary fallback wording; keep every USA direction/status path BOS-only.
 # 12.30.09: Cancel a stale USA reversal target before SELL when the live direction has changed.
@@ -12023,7 +12024,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "evaluated": bool(completed_bar_key),
         "score_model": {},
         "usa_timing_3m_bucket": "DISABLED",
-        "usa_timing_5m_diagnostic": "NOT_USED_BY_ETF_PRIMARY_ENGINE",
+        "usa_timing_5m_diagnostic": "NOT_USED_BY_BOS_ONLY_ENGINE",
     }
     # Completed 3m BOS determines USA direction; EMA and ETF are diagnostic-only.
     # A mismatch or unavailable ETF confirmation must leave the official result at WAIT.
@@ -12616,8 +12617,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         f" | evaluated={bool(result.get('evaluated'))}"
         f" | status={result.get('status') or '-'}"
         f" | direction={result.get('direction') or '-'}"
-        f" | ema_assist=3m | timing_3m_bucket={result.get('usa_timing_3m_bucket') or 'DISABLED'}"
-        f" | timing_3m_detail={result.get('usa_timing_3m_diagnostic') or 'ETF_PRIMARY_ENGINE'}"
+        f" | ema_diagnostic=3m | timing_3m_bucket={result.get('usa_timing_3m_bucket') or 'DISABLED'}"
+        f" | timing_3m_detail={result.get('usa_timing_3m_diagnostic') or 'BOS_ONLY'}"
         f" | inputs={' '.join(input_ages)}"
     )
     return result
@@ -13433,7 +13434,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
-        "_market_regime_exit_request_matches", "_market_regime_auto_on_mismatch_exit",
+        "_market_regime_exit_request_matches", "_market_regime_cancel_stale_usa_pending_flip",
+        "_market_regime_auto_on_mismatch_exit",
         "_market_regime_direction_ticker", "_market_regime_timing_price_line",
         "_market_regime_log_confirmed_timing_sheet",
         "_market_regime_signal_message", "_market_regime_confirmation_progress",
