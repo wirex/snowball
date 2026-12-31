@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.31.02"
-STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
+VERSION = "12.31.03"
+STRATEGY_ID = "USA_BOS_3M_ONLY_V1"
 
 # Completed SOXL 3m BOS alone determines direction; EMA12/EMA26 remains unchanged as diagnostic only.
 TREND_TIMEFRAME_MINUTES = 3
@@ -626,7 +626,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         ema_direction = "WAIT"
 
     # SOXX rapid movement is risk-only. ETF Universe is read for diagnostics but
-    # does not gate or override the EMA + BOS official direction.
+    # does not gate or override the BOS-only official direction.
     etf_reference = _etf_reference_snapshot(
         context.get("usa_etf_confirmation")
     )

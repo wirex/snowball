@@ -118,7 +118,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         for icon, direction in (("🟢", "BULLISH"), ("🔴", "BEARISH"), ("🟡", "WAIT"), ("🔵", "WAIT")):
             message = (
                 f"{icon} [USA] [DIRECTION] "
-                f"[USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: {direction}"
+                f"[USA_BOS_3M_ONLY_V1] 공식 방향: {direction}"
             )
             self.assertTrue(telegram_allow(message), message)
             self.assertTrue(sheet_allow(message), message)
@@ -141,7 +141,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
 
     def test_usa_status_builder_emits_the_engine_marker_required_by_both_destinations(self):
         self.assertIn(
-            "[USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향:",
+            "[USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향:",
             REGIME,
         )
 
