@@ -241,7 +241,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                     "etf_reference_score_direction": "BULLISH",
                     "etf_reference_change_direction": "BEARISH",
                     "etf_reference_direction": "BULLISH",
-                    "bos_confirmation_direction": "BULLISH",
+                    "bos_confirmation_direction": "WAIT",
                     "etf_reference_reason": "ETF 유니버스 참고 방향=BULLISH",
                 },
             },
@@ -250,9 +250,9 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertIn("공식 방향: 🟡WAIT", message)
         self.assertIn("EMA = 🔴 BEARISH", message)
         self.assertNotIn("\nETF = ", message)
-        self.assertIn("BOS = 🟢 BULLISH", message)
+        self.assertIn("BOS = 🟡WAIT", message)
         self.assertIn("매매 = 🟡WAIT | SOXL 42.74", message)
-        self.assertIn("사유 = BOS 구조 돌파 확인 대기", message)
+        self.assertIn("사유 = BOS 구조 돌파 신호 대기", message)
         self.assertNotIn("EMA 방향 제안 진단", message)
         self.assertNotIn("ETF 유니버스 방향 확인:", message)
         self.assertNotIn("일반 방향 기준:", message)
@@ -269,7 +269,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         waiting_message = builder("USA", waiting_result, now_kst=self.now)
         self.assertNotIn("\nETF = ", waiting_message)
         self.assertIn("BOS = 🟡WAIT", waiting_message)
-        self.assertIn("사유 = BOS 구조 돌파 확인 대기", waiting_message)
+        self.assertIn("사유 = BOS 구조 돌파 신호 대기", waiting_message)
 
     def test_plugin_confirmed_direction_persists_with_one_confirmed_sample(self):
         result = self.usa_result("BEARISH")
@@ -280,6 +280,10 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(saved["last_confirmed_source_key"], "USA:1800000000")
         self.assertEqual(saved["last_confirmed_sample_count"], 1)
         self.assertIsNone(saved["last_confirmed_sample_bucket"])
+        self.assertEqual(
+            saved["strategy_plugin_state"]["last_signal_pattern"],
+            "USA_BOS_3M_ONLY_V1",
+        )
         self.assertTrue(result["usa_direction_confirmed"])
         self.assertEqual(result["usa_direction_confirmation_count"], 1)
 
@@ -296,6 +300,42 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 result = self.usa_result("BULLISH", source=source)
                 self.assertFalse(self.record("USA", result, self.now))
         self.assertNotIn("last_confirmed_direction", self.state["markets"]["USA"])
+
+    def test_startup_restores_only_canonical_bos_strategy_identity(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_direction_source": PATTERN_ID,
+            "last_confirmed_status": "READY",
+            "strategy_plugin_state": {
+                "last_accepted_direction": "BEARISH",
+                "last_signal_pattern": "USA_BOS_3M_ONLY_V1",
+            },
+        }
+
+        self.assertTrue(self.startup_notice("USA", None, self.now))
+        self.assertIn("마지막 공식 방향 복원", self.messages[0])
+        self.assertIn("직전 상태: 🔴BEARISH", self.messages[0])
+        self.assertIn("공식 엔진 출처: USA_BOS_3M_ONLY_V1", self.messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
+
+    def test_startup_rejects_legacy_ema_primary_strategy_identity(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_direction_source": PATTERN_ID,
+            "last_confirmed_status": "READY",
+            "strategy_plugin_state": {
+                "last_accepted_direction": "BEARISH",
+                "last_signal_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            },
+        }
+
+        self.assertTrue(self.startup_notice("USA", None, self.now))
+        self.assertIn("공식 방향 재계산 대기", self.messages[0])
+        self.assertIn("직전 상태: 🟡WAIT", self.messages[0])
+        self.assertIn("마지막 확정 방향: 저장된 공식 방향 없음", self.messages[0])
+        self.assertIn("공식 엔진 출처: USA_BOS_3M_ONLY_V1", self.messages[0])
+        self.assertIn("저장 상태: NOT_RESTORED", self.messages[0])
+        self.assertNotIn("EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
 
     def test_usa_rollover_drops_legacy_vertex_trade_cycle_guard(self):
         self.state["markets"]["USA"] = {
