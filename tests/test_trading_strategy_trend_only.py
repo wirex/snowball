@@ -166,9 +166,14 @@ class TrendOnlyStrategyTests(unittest.TestCase):
             etf=etf_reference("BEARISH", score=-30.0, confidence=95.0),
         )
         diagnostics = result["diagnostics"]
-        self.assertEqual(result["status"], "WAIT")
-        self.assertEqual(result["direction"], "WAIT")
-        self.assertFalse(result["entry_allowed"])
+        # A completed BOS is authoritative even while the EMA diagnostic has
+        # only one confirmation sample and still reports WAIT.
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["signal_event"])
+        self.assertTrue(result["entry_allowed"])
+        self.assertEqual(diagnostics["bos_confirmation_direction"], "BULLISH")
+        self.assertEqual(diagnostics["ema_direction"], "WAIT")
         self.assertEqual(diagnostics["trend_candidate_direction"], "BULLISH")
         self.assertEqual(diagnostics["ema_candidate_direction"], "BULLISH")
         self.assertEqual(diagnostics["ema_confirmed_direction"], "WAIT")
