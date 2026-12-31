@@ -280,6 +280,10 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertEqual(saved["last_confirmed_source_key"], "USA:1800000000")
         self.assertEqual(saved["last_confirmed_sample_count"], 1)
         self.assertIsNone(saved["last_confirmed_sample_bucket"])
+        self.assertEqual(
+            saved["strategy_plugin_state"]["last_signal_pattern"],
+            "USA_BOS_3M_ONLY_V1",
+        )
         self.assertTrue(result["usa_direction_confirmed"])
         self.assertEqual(result["usa_direction_confirmation_count"], 1)
 
@@ -296,6 +300,42 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
                 result = self.usa_result("BULLISH", source=source)
                 self.assertFalse(self.record("USA", result, self.now))
         self.assertNotIn("last_confirmed_direction", self.state["markets"]["USA"])
+
+    def test_startup_restores_only_canonical_bos_strategy_identity(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_direction_source": PATTERN_ID,
+            "last_confirmed_status": "READY",
+            "strategy_plugin_state": {
+                "last_accepted_direction": "BEARISH",
+                "last_signal_pattern": "USA_BOS_3M_ONLY_V1",
+            },
+        }
+
+        self.assertTrue(self.startup_notice("USA", None, self.now))
+        self.assertIn("마지막 공식 방향 복원", self.messages[0])
+        self.assertIn("직전 상태: 🔴BEARISH", self.messages[0])
+        self.assertIn("공식 엔진 출처: USA_BOS_3M_ONLY_V1", self.messages[0])
+        self.assertIn("최종 매매신호: 🟡WAIT", self.messages[0])
+
+    def test_startup_rejects_legacy_ema_primary_strategy_identity(self):
+        self.state["markets"]["USA"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_direction_source": PATTERN_ID,
+            "last_confirmed_status": "READY",
+            "strategy_plugin_state": {
+                "last_accepted_direction": "BEARISH",
+                "last_signal_pattern": "USA_EMA12_EMA26_3M_PRIMARY_V1",
+            },
+        }
+
+        self.assertTrue(self.startup_notice("USA", None, self.now))
+        self.assertIn("공식 방향 재계산 대기", self.messages[0])
+        self.assertIn("직전 상태: 🟡WAIT", self.messages[0])
+        self.assertIn("마지막 확정 방향: 저장된 공식 방향 없음", self.messages[0])
+        self.assertIn("공식 엔진 출처: USA_BOS_3M_ONLY_V1", self.messages[0])
+        self.assertIn("저장 상태: NOT_RESTORED", self.messages[0])
+        self.assertNotIn("EMA12_EMA26_3M_PRIMARY_V1", self.messages[0])
 
     def test_usa_rollover_drops_legacy_vertex_trade_cycle_guard(self):
         self.state["markets"]["USA"] = {
