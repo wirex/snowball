@@ -155,7 +155,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertGreater(diagnostics["trend_ema_spread_pct"], 0.03)
         self.assertGreater(diagnostics["trend_slow_ema_slope_pct"], 0.02)
 
-    def test_single_completed_three_minute_surge_does_not_confirm_bullish(self):
+    def test_single_completed_three_minute_bos_confirms_even_when_ema_waits(self):
         closes = [100.0] * 59 + [102.0]
         result = evaluate(
             closes,
