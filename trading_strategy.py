@@ -1,12 +1,12 @@
-"""USA EMA12/EMA26 direction with BOS confirmation; ETF Universe is reference-only."""
+"""USA completed 3m BOS-only direction; EMA12/EMA26 and ETF remain diagnostic-only."""
 from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "12.31.01"
+VERSION = "12.31.02"
 STRATEGY_ID = "USA_EMA12_EMA26_3M_PRIMARY_V1"
 
-# Completed SOXL 3m EMA12/EMA26 direction is confirmed by same-way BOS; ETF Universe is diagnostic only.
+# Completed SOXL 3m BOS alone determines direction; EMA12/EMA26 remains unchanged as diagnostic only.
 TREND_TIMEFRAME_MINUTES = 3
 TREND_FAST_EMA_PERIOD = 12
 TREND_SLOW_EMA_PERIOD = 26
@@ -598,7 +598,7 @@ def _box_breakout_snapshot(
 
 
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Require completed 3m EMA and a same-way BOS; ETF Universe is diagnostic only."""
+    """Use completed 3m BOS alone for official direction; EMA and ETF are diagnostic only."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
     state = dict(context.get("state") or {})
@@ -661,25 +661,35 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         and 0.0 <= rapid_age <= 180.0
         and (now_ts <= 0 or rapid_timestamp + 60.0 <= now_ts + 1.0)
     )
-    ema_reason = str(ema_snapshot.get("reason") or "완료 3분봉 EMA 데이터 대기")
-    if not ema_ready:
-        status = "DATA_WAIT"
-        reason = f"EMA 방향 데이터 대기 | {ema_reason}"
-    elif ema_direction not in {"BULLISH", "BEARISH"}:
-        status = "WAIT"
-        reason = f"EMA 방향 미확정 | EMA={ema_direction}"
-    elif bos_direction != ema_direction:
-        status = "WAIT"
-        reason = (
-            f"BOS 구조 이탈 대기 | EMA={ema_direction} "
-            f"| BOS={bos_direction} | {bos_reference.get('reason')}"
-        )
+    ema_reason = str(ema_snapshot.get("reason") or "EMA 진단 데이터 대기")
+    # BOS is the sole official signal. EMA remains calculated exactly as before
+    # and is retained only as a diagnostic; it cannot delay, block, or override BOS.
+    latest_bos_bar = bars_3m[-1] if bars_3m else {}
+    bos_received_at = _number(latest_bos_bar.get("_fetched_at"))
+    if bos_received_at is not None and now_ts > 0:
+        bos_data_age = max(0.0, now_ts - bos_received_at)
+    elif latest_bos_bar:
+        bos_data_age = max(
+            0.0, now_ts - (float(latest_bos_bar.get("timestamp") or 0.0) + 180.0)
+        ) if now_ts > 0 else 0.0
     else:
-        direction = ema_direction
+        bos_data_age = None
+
+    if not bars_3m:
+        status = "DATA_WAIT"
+        reason = "완료 3분봉 BOS 데이터 대기"
+    elif bos_data_age is not None and bos_data_age > TREND_MAX_BAR_AGE_SECONDS:
+        status = "DATA_WAIT"
+        reason = f"완료 3분봉 BOS 데이터 지연({bos_data_age:.0f}초)"
+    elif bos_direction not in {"BULLISH", "BEARISH"}:
+        status = "WAIT"
+        reason = f"BOS 신호 대기 | {bos_reference.get('reason')}"
+    else:
+        direction = bos_direction
         status = "READY"
         reason = (
-            f"최종 방향 확정={direction} | EMA + BOS 2개 조건 일치 "
-            f"| {ema_reason} | {bos_reference.get('reason')} "
+            f"BOS 단독 공식 방향={direction} | {bos_reference.get('reason')} "
+            f"| EMA 참고(판정 미반영)={ema_direction} ({ema_reason}) "
             f"| ETF 참고(판정 미반영)={etf_direction} ({etf_reference.get('reason')})"
         )
 
@@ -747,10 +757,10 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "official_direction_basis": selected_pattern,
         "official_direction": direction,
         "direction_engine": selected_pattern,
-        "ema_role": "PRIMARY_DIRECTION_ENGINE",
+        "ema_role": "DIAGNOSTIC_ONLY",
         "ema_direction": ema_direction,
-        "ema_is_primary_engine": True,
-        "ema_is_supplementary_only": False,
+        "ema_is_primary_engine": False,
+        "ema_is_supplementary_only": True,
         "soxx_rapid_risk_alert": soxx_rapid_risk_alert,
         "soxx_rapid_direction": rapid_direction if soxx_rapid_risk_alert else "WAIT",
         "soxx_rapid_category": rapid_category if soxx_rapid_risk_alert else "NORMAL",
@@ -760,11 +770,11 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "soxx_rapid_horizon_minutes": rapid_raw.get("horizon_minutes") if soxx_rapid_risk_alert else None,
         "soxx_rapid_threshold_pct": _number(rapid_raw.get("threshold_pct")) if soxx_rapid_risk_alert else None,
         "soxx_rapid_age_sec": rapid_age if soxx_rapid_risk_alert else None,
-        "ema_can_block_official_direction": True,
-        "ema_can_override_official_direction": True,
-        "ema_confirmation_status": status,
-        "ema_confirmation_bypassed": False,
-        "official_direction_confirmation": "EMA_AND_BOS_SAME_DIRECTION",
+        "ema_can_block_official_direction": False,
+        "ema_can_override_official_direction": False,
+        "ema_confirmation_status": "DIAGNOSTIC_ONLY",
+        "ema_confirmation_bypassed": True,
+        "official_direction_confirmation": "BOS_ONLY",
         "bos_confirmation_enabled": True,
         "bos_confirmation_direction": bos_direction,
         "bos_confirmation_state": bos_reference.get("state"),
