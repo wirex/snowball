@@ -106,6 +106,19 @@ class SoxlDiagnosticRuntimeTests(unittest.TestCase):
         self.assertEqual(namespace["SOXL_DIAGNOSTIC_VERSION"], VERSION)
         self.assertIs(bindings["_market_regime_usa_tick"].__globals__, namespace)
 
+    def test_installer_exports_stale_usa_flip_canceller_into_rebound_namespace(self):
+        namespace = {}
+        bindings = install_market_regime_runtime(namespace)
+        helper = bindings.get("_market_regime_cancel_stale_usa_pending_flip")
+        self.assertTrue(callable(helper))
+        self.assertIs(helper.__globals__, namespace)
+
+    def test_usa_timing_diagnostics_use_bos_only_labels(self):
+        self.assertNotIn("ETF_PRIMARY_ENGINE", REGIME_RUNTIME)
+        self.assertIn('"NOT_USED_BY_BOS_ONLY_ENGINE"', REGIME_RUNTIME)
+        self.assertIn("or 'BOS_ONLY'", REGIME_RUNTIME)
+        self.assertIn("ema_diagnostic=3m", REGIME_RUNTIME)
+
     def test_runtime_observer_is_inside_usa_path_and_not_a_signal_publisher(self):
         usa_start = REGIME_RUNTIME.index("def _market_regime_usa_tick(")
         observer_at = REGIME_RUNTIME.index("observe_soxl_diagnostic(", usa_start)

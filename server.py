@@ -5,8 +5,9 @@ The strategy plug-in is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.31.05
-VERSION = "12.31.05"
+# Version: 1.01.01
+VERSION = "1.01.01"
+# 1.01.01: Export the USA pending-flip helper and align BOS-only timing diagnostics.
 # 12.31.05: Canonicalize USA BOS-only direction state across process restarts.
 # 12.31.04: Make all USA direction/status fallbacks BOS-only and align runtime diagnostics.
 # 12.31.01: Show KIS USA total holdings, orderable quantity, and restricted-share difference in /bal.

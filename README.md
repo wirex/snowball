@@ -1,3 +1,5 @@
+**1.01.01:** Fix the USA pending-flip `NameError` by exporting `_market_regime_cancel_stale_usa_pending_flip` into the shared runtime namespace. Replace the remaining ETF-primary timing labels with explicit BOS-only/EMA-diagnostic wording. Add installer-binding and diagnostic-label regression tests. Preserve BOS-only official direction, AUTO OFF startup, KIS account verification, entry-risk rejection, order execution, session, position, and risk safeguards.
+
 **12.31.05:** Canonicalize USA restart persistence to `USA_BOS_3M_ONLY_V1`. Every newly confirmed USA direction stores the BOS-only strategy identity explicitly, independent of diagnostic pattern labels. On restart, restore a prior direction only when both the official strategy source and saved strategy identity match the current BOS-only policy; discard legacy EMA-primary latches and show WAIT until a new completed 3-minute BOS evaluation. EMA calculations, ETF diagnostics, orders, account reconciliation, AUTO, sessions, positions, and risk controls are unchanged.
 
 **12.31.04:** Finish the USA BOS-only conversion across every status path. `USA_BOS_3M_ONLY_V1` is the sole official USA direction identity; completed SOXL 3-minute BOS alone determines BULLISH/BEARISH/WAIT. EMA12/EMA26 calculations and thresholds remain unchanged and diagnostic-only; ETF Universe is reference-only. Telegram, worksheet, startup, fallback status, and entry/restart identity use the same BOS-only policy. Order execution, account reconciliation, AUTO, sessions, positions, and risk controls remain unchanged.
@@ -66,7 +68,7 @@
 
 **12.30.07:** Replace USA account cash/holdings parsing with KIS overseas present-balance (`CTRP6504R` live / `VTRP6504R` paper), read USD cash from `frcr_dncl_amt_2`, reconcile every paginated USA holding row from `output1`, and preserve fail-closed account/order gates when the response is incomplete. Add regression coverage for cash-only accounts, position ledgers, missing USD fields, rate limits, and post-fill reconciliation.
 
-# Current production architecture — 12.31.05
+# Current production architecture — 1.01.01
 
 **BUY/SELL order execution — 12.30.10:** Each order gets up to 30 seconds for fill completion. If still pending or partially filled, cancel the unfilled remainder, query the same order's cumulative fills, and confirm it is absent from KIS working orders before resubmitting only the remaining quantity. Automatic retries refresh the best quote; an explicit manual limit stays unchanged. Retry is limited to three total attempts. Uncertain cancel/fill results are persisted by ticker and prevent any opposite-side order from proceeding. Call sites that explicitly set single_attempt=True remain one-shot.
 
