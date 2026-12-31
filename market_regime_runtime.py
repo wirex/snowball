@@ -3462,7 +3462,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     if mode == "USA":
         guidance = (
             "• 공식 방향 엔진: USA_EMA12_EMA26_3M_PRIMARY_V1 (SOXL 완료 3분봉 EMA12/EMA26)\n"
-            "• EMA12/EMA26 정렬·간격·EMA26 기울기·완료 종가로 BULLISH/BEARISH/WAIT를 결정합니다.\n"
+            "• 완료 3분봉 BOS 단독으로 BULLISH/BEARISH/WAIT를 결정합니다. EMA12/EMA26은 기존 계산을 유지한 참고 진단입니다.\n"
             "• ETF 유니버스는 참고 진단 전용이며 점수·합의도·데이터 부족이 EMA 신호를 차단하지 않습니다.\n"
             "• 방향 매핑: BULLISH=SOXL BUY, BEARISH=SOXS BUY\n"
         )
@@ -12285,10 +12285,10 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "bearish_consensus": 0.0,
         "consensus_threshold": None,
         "etf_reference_only": False,
-        "etf_confirmation_filter_enabled": True,
-        "etf_can_block_official_direction": True,
+        "etf_confirmation_filter_enabled": False,
+        "etf_can_block_official_direction": False,
         "etf_can_override_official_direction": False,
-        "official_direction_confirmation": "EMA_AND_ETF_SAME_DIRECTION",
+        "official_direction_confirmation": "BOS_ONLY",
         "ema_confirmation_filter_enabled": False,
     }
     official_engine_id = COMMON_PATTERN_ENGINE_ID
@@ -12398,9 +12398,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "etf_confirmation_filter_enabled": True,
         "etf_can_block_official_direction": True,
         "ema_confirmation_filter_enabled": False,
-        "ema_is_primary_engine": True,
-        "ema_can_block_official_direction": True,
-        "ema_confirmation_bypassed": False,
+        "ema_is_primary_engine": False,
+        "ema_can_block_official_direction": False,
+        "ema_confirmation_bypassed": True,
         "etf_confirmation_bypassed": False,
         "etf_can_override_official_direction": False,
         "official_direction_basis": official_direction_algorithm,
