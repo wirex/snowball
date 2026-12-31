@@ -77,7 +77,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         server = (Path(__file__).resolve().parents[1] / "server.py").read_text(encoding="utf-8")
         version_line = next(line for line in server.splitlines() if line.startswith('VERSION = "'))
         self.assertEqual(VERSION, version_line.split('"')[1])
-        self.assertEqual(STRATEGY_ID, "USA_EMA12_EMA26_3M_PRIMARY_V1")
+        self.assertEqual(STRATEGY_ID, "USA_BOS_3M_ONLY_V1")
         self.assertEqual(TREND_TIMEFRAME_MINUTES, 3)
         self.assertEqual(TREND_FAST_EMA_PERIOD, 12)
         self.assertEqual(TREND_SLOW_EMA_PERIOD, 26)
@@ -138,7 +138,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(result["signal_event"])
         self.assertTrue(result["entry_allowed"])
         self.assertEqual(diagnostics["official_direction_basis"], STRATEGY_ID)
-        self.assertTrue(diagnostics["ema_is_primary_engine"])
+        self.assertFalse(diagnostics["ema_is_primary_engine"])
         self.assertFalse(diagnostics["ema_is_supplementary_only"])
         self.assertEqual(diagnostics["ema_role"], "PRIMARY_DIRECTION_ENGINE")
         self.assertEqual(diagnostics["etf_reference_direction"], "BULLISH")
@@ -151,7 +151,7 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         self.assertTrue(diagnostics["bos_confirmation_enabled"])
         self.assertEqual(diagnostics["bos_confirmation_direction"], "BULLISH")
         self.assertTrue(diagnostics["ema_bos_direction_agreement"])
-        self.assertEqual(diagnostics["official_direction_confirmation"], "EMA_AND_BOS_SAME_DIRECTION")
+        self.assertEqual(diagnostics["official_direction_confirmation"], "BOS_ONLY")
         self.assertGreater(diagnostics["trend_ema_spread_pct"], 0.03)
         self.assertGreater(diagnostics["trend_slow_ema_slope_pct"], 0.02)
 
@@ -440,9 +440,9 @@ class TrendOnlyStrategyTests(unittest.TestCase):
         start = source.index("def _market_regime_apply_direction(")
         end = source.find("\ndef ", start + 1)
         apply_direction = source[start:end]
-        self.assertIn('direction_algorithm == "USA_EMA12_EMA26_3M_PRIMARY_V1"', apply_direction)
-        self.assertIn("ema_primary_event", apply_direction)
-        self.assertIn("or ema_primary_event", apply_direction)
+        self.assertIn('direction_algorithm == "USA_BOS_3M_ONLY_V1"', apply_direction)
+        self.assertIn("bos_only_event", apply_direction)
+        self.assertIn("or bos_only_event", apply_direction)
         self.assertIn("structure_immediate", apply_direction)
 
 
