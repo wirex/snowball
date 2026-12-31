@@ -338,7 +338,7 @@ def _is_telegram_official_direction_status(message):
                 "[COMMON_PATTERN_ENGINE_V1]",
                 "[PATTERN_DETECT_V1]",
                 "[STRATEGY_PLUGIN_V1]",
-                "[USA_EMA12_EMA26_3M_PRIMARY_V1]",
+                "[USA_BOS_3M_ONLY_V1]",
             )
         )
     )
@@ -351,7 +351,7 @@ def _is_official_direction_sheet_row(message):
         re.search(
             r"(?m)^\s*(?:(?:🟢|🔴|🟡|🔵|⚪|🧭|🚨)\s+)?"
             r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
-            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1|USA_EMA12_EMA26_3M_PRIMARY_V1)\](?:\s|$)",
+            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1|USA_BOS_3M_ONLY_V1)\](?:\s|$)",
             text,
             flags=re.IGNORECASE,
         )
