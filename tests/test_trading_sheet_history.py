@@ -70,13 +70,13 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_usa_ema_primary_direction_passes_telegram_and_sheet_filters(self):
         message = (
-            "🔴 [USA] [DIRECTION] [USA_EMA12_EMA26_3M_PRIMARY_V1] 공식 방향: BEARISH\n"
+            "🔴 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BEARISH\n"
             "• 매매 결정: SOXS BUY | 상태=READY\n"
             "• 기준 종목: SOXL | 최신 완료 3분봉 종가=37.25"
         )
         self.assertTrue(self._is_telegram_official_direction_status(message))
         self.assertTrue(self._is_official_direction_sheet_row(message))
-        self.assertIn("[USA_EMA12_EMA26_3M_PRIMARY_V1]", self.server)
+        self.assertIn("[USA_BOS_3M_ONLY_V1]", self.server)
         self.assertIn("title_match = re.search(", self.sheet_logger)
         self.assertIn("return title_match.group(1).upper()", self.sheet_logger)
 
@@ -84,7 +84,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         message = (
             "✅ [USA] [SYSTEM RESTART] [STARTUP DIRECTION] 재시작 완료\n"
             "• 최종 매매신호: WAIT\n"
-            "• 공식 엔진 출처: USA_EMA12_EMA26_3M_PRIMARY_V1 | 저장 상태: RESTORED"
+            "• 공식 엔진 출처: USA_BOS_3M_ONLY_V1 | 저장 상태: RESTORED"
         )
         self.assertIn("source_match = re.search(", self.sheet_logger)
         self.assertIn("return source_match.group(1).upper()", self.sheet_logger)
@@ -94,7 +94,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         )
         self.assertIn("sheet_price_ticker = USA_LEV", self.sheet_logger)
         self.assertIn("even for WAIT and", self.sheet_logger)
-        self.assertIn("USA_EMA12_EMA26_3M_PRIMARY_V1", message)
+        self.assertIn("USA_BOS_3M_ONLY_V1", message)
 
     def test_only_confirmed_buy_sell_trade_event_titles_are_accepted(self):
         accepted = (
