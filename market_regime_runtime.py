@@ -4541,13 +4541,14 @@ def _market_regime_common_pattern_snapshot(
 
 
 def _market_regime_common_pattern_direction_fields(mode, evaluation):
-    """Adapt the common engine result to the existing one-direction market contract."""
+    """Adapt the registered BOS plug-in result to the shared market direction contract."""
     mode = str(mode or "").upper().strip()
     evaluation = evaluation if isinstance(evaluation, dict) else {}
     direction = str(evaluation.get("direction") or "WAIT").upper().strip()
     evaluation_status = str(evaluation.get("status") or "DATA_WAIT").upper().strip()
     if direction not in {"BULLISH", "BEARISH"} or evaluation_status == "DATA_WAIT":
         direction = "WAIT"
+
     candidate = str(evaluation.get("candidate_direction") or "WAIT").upper().strip()
     if candidate not in {"BULLISH", "BEARISH"}:
         candidate = "WAIT"
@@ -4570,15 +4571,10 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         else "DATA_WAIT" if common_status == "DATA_WAIT" or not source_key
         else "WAIT"
     )
-    selected_pattern = str(evaluation.get("selected_pattern") or "NO_TRADE")
     expected_algorithm = (
         "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
     )
-    reason = str(evaluation.get("reason") or "공통 패턴 방향 확인 대기")
-    try:
-        latest_ts = float(evaluation.get("latest_1m_timestamp") or 0.0)
-    except (TypeError, ValueError, OverflowError):
-        latest_ts = 0.0
+    reason = str(evaluation.get("reason") or "완료 3분봉 BOS 방향 확인 대기")
     previous_direction = str(
         evaluation.get("previous_direction") or "WAIT"
     ).upper().strip()
@@ -4587,44 +4583,17 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
     last_confirmed_direction = (
         direction if direction != "WAIT" else previous_direction
     )
-        "direction": direction,
-        "candidate_direction": candidate,
-        "direction_changed": event and previous_direction != direction,
-        "trigger_type": selected_pattern,
-        "reason": reason,
-        "last_confirmed_direction": direction if direction != "WAIT" else previous_direction,
-        "completed_1m_bar_count": evaluation.get("fresh_1m_bar_count", 0),
-        "completed_5m_bar_count": evaluation.get("fresh_5m_bar_count", 0),
-        "completed_10m_bar_count": evaluation.get("completed_10m_bars", 0),
-        "pending_direction": evaluation.get("pending_direction", ""),
-        "pending_confirmation_count": evaluation.get("pending_confirmation_count", 0),
-        "daily_direction_change_count": evaluation.get("daily_direction_change_count", 0),
-        "exception_flip_used": evaluation.get("exception_flip_used", False),
-        "completed_1m_bar_timestamp": latest_ts or None,
-        "structure_confirmed": event,
-        "trade_cycle_event": trade_cycle_event,
-        "trade_cycle_kind": str(evaluation.get("trade_cycle_kind") or ""),
-        "trade_cycle_slot": evaluation.get("trade_cycle_slot"),
-    }
-    market_direction_payload = {
-        "algorithm": expected_algorithm,
-        "market": mode,
-        "symbol": "069500" if mode == "KOR" else "SOXL",
-        "market_direction": direction,
-        "last_confirmed_direction": last_confirmed_direction,
-        "entry_direction": candidate if event else "",
-        "structure_confirmed": event,
-        "reason": reason,
-        "source_key": source_key,
-        "vertex": vertex,
-        "pattern": evaluation,
-    }
-    # Keep the historical source labels as compatibility aliases for existing
-    # persisted state and notification consumers. The actual active algorithm
-    # is always explicitly identified by direction_algorithm below.
-    legacy_source = COMMON_PATTERN_ENGINE_ID
+    confidence = (
+        evaluation.get("confidence")
+        if isinstance(evaluation.get("confidence"), (int, float))
+        else (100.0 if direction in {"BULLISH", "BEARISH"} else 0.0)
+    )
+    diagnostics = (
+        dict(evaluation.get("diagnostics"))
+        if isinstance(evaluation.get("diagnostics"), dict) else {}
+    )
     return {
-        "direction_source": legacy_source,
+        "direction_source": COMMON_PATTERN_ENGINE_ID,
         "direction_algorithm": expected_algorithm,
         "common_pattern_engine": evaluation,
         "pattern_state": common_status,
@@ -4636,7 +4605,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "direction": direction,
         "market_direction": direction,
         "final_trade_signal": direction,
-        "last_confirmed_direction": vertex["last_confirmed_direction"],
+        "last_confirmed_direction": last_confirmed_direction,
         "entry_direction": candidate if event else "",
         "entry_allowed": bool(event and evaluation.get("entry_allowed")),
         "structure_confirmed": event,
@@ -4645,20 +4614,8 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "trade_cycle_kind": str(evaluation.get("trade_cycle_kind") or ""),
         "trade_cycle_slot": evaluation.get("trade_cycle_slot"),
         "status": status,
-        **(
-            {
-                "score": evaluation.get("score"),
-                "confidence": (
-                    evaluation.get("confidence")
-                    if isinstance(evaluation.get("confidence"), (int, float))
-                    else 0.0
-                ),
-            }
-            if mode == "USA"
-            else {
-                "confidence": 100.0 if direction in {"BULLISH", "BEARISH"} else 0.0
-            }
-        ),
+        "score": evaluation.get("score"),
+        "confidence": confidence,
         "data_status": "READY" if source_key else "DATA_WAIT",
         "data_key": source_key,
         "bar_key": source_key,
@@ -4667,13 +4624,10 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "signal_authority": "OFFICIAL",
         "reason": reason,
         "current_price": evaluation.get("current_price"),
+        "latest_1m_timestamp": evaluation.get("latest_1m_timestamp"),
         "latest_3m_timestamp": evaluation.get("latest_3m_timestamp"),
-        "diagnostics": (
-            dict(evaluation.get("diagnostics"))
-            if isinstance(evaluation.get("diagnostics"), dict) else {}
-        ),
+        "diagnostics": diagnostics,
     }
-
 
 def _market_regime_kor_result(now_kst, market):
     """Score only KIS KOSPI200 futures, Samsung, Hynix and the compact US context."""
