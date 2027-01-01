@@ -11,6 +11,10 @@ from trading_strategy import (
 KST = timezone(timedelta(hours=9))
 
 
+def _kst_ts(hour, minute):
+    return datetime(2027, 1, 4, hour, minute, tzinfo=KST).timestamp()
+
+
 def _bars(direction="BULLISH", *, start_hour=9, start_minute=0):
     """Build 12 contiguous completed 3m buckets from valid 1m OHLC rows."""
     start = datetime(2027, 1, 4, start_hour, start_minute, tzinfo=KST)
@@ -97,33 +101,33 @@ class KorBosOnlyStrategyTests(unittest.TestCase):
     def test_three_normal_slots_are_independent_and_daily_limited(self):
         state = {}
         common = {
-            "direction": "BULLISH", "latest_3m_timestamp": 1000.0,
+            "latest_3m_timestamp": _kst_ts(9, 12),
             "session_date": "20270104", "regular_session": True,
             "opening_minute": 9 * 60, "closing_minute": 15 * 60 + 20,
         }
         first = _kor_scheduled_cycle(
-            state, now_ts=9 * 60 * 60 + 15 * 60, **common
+            state, "BULLISH", now_ts=_kst_ts(9, 15), **common
         )
         self.assertTrue(first["trade_cycle_event"])
         self.assertEqual(first["trade_cycle_slot"], 1)
         self.assertEqual(first["trade_cycle_kind"], "NORMAL_SLOT")
 
         repeated = _kor_scheduled_cycle(
-            first["state"], now_ts=9 * 60 * 60 + 16 * 60,
-            **{**common, "latest_3m_timestamp": 1180.0},
+            first["state"], "BULLISH", now_ts=_kst_ts(9, 16),
+            **{**common, "latest_3m_timestamp": _kst_ts(9, 15)},
         )
         self.assertFalse(repeated["trade_cycle_event"])
 
         second = _kor_scheduled_cycle(
-            repeated["state"], now_ts=11 * 60 * 60 + 31 * 60,
-            **{**common, "latest_3m_timestamp": 2000.0},
+            repeated["state"], "BULLISH", now_ts=_kst_ts(11, 31),
+            **{**common, "latest_3m_timestamp": _kst_ts(11, 27)},
         )
         self.assertTrue(second["trade_cycle_event"])
         self.assertEqual(second["trade_cycle_slot"], 2)
 
         third = _kor_scheduled_cycle(
-            second["state"], now_ts=14 * 60 * 60 + 31 * 60,
-            **{**common, "latest_3m_timestamp": 3000.0},
+            second["state"], "BULLISH", now_ts=_kst_ts(14, 31),
+            **{**common, "latest_3m_timestamp": _kst_ts(14, 27)},
         )
         self.assertTrue(third["trade_cycle_event"])
         self.assertEqual(third["trade_cycle_slot"], 3)
@@ -143,7 +147,7 @@ class KorBosOnlyStrategyTests(unittest.TestCase):
             "opening_minute": 9 * 60, "closing_minute": 15 * 60 + 20,
         }
         opposite = _kor_scheduled_cycle(
-            state, now_ts=11 * 60 * 60 + 32 * 60,
+            state, "BULLISH", now_ts=_kst_ts(11, 32),
             rapid_raw={
                 "entry_confirmed": True, "direction": "BEARISH",
                 "event": {"direction": "BEARISH", "signal_key": "rapid-opposite"},
@@ -153,7 +157,7 @@ class KorBosOnlyStrategyTests(unittest.TestCase):
         self.assertFalse(opposite["trade_cycle_event"])
 
         aligned = _kor_scheduled_cycle(
-            state, now_ts=11 * 60 * 60 + 32 * 60,
+            state, "BULLISH", now_ts=_kst_ts(11, 32),
             rapid_raw={
                 "entry_confirmed": True, "direction": "BULLISH",
                 "event": {"direction": "BULLISH", "signal_key": "rapid-aligned"},
@@ -173,8 +177,8 @@ class KorBosOnlyStrategyTests(unittest.TestCase):
             "exception_flip_used": True,
         }
         result = _kor_scheduled_cycle(
-            state, "BULLISH", latest_3m_timestamp=5000.0,
-            now_ts=11 * 60 * 60 + 32 * 60, session_date="20270104",
+            state, "BULLISH", latest_3m_timestamp=_kst_ts(11, 30),
+            now_ts=_kst_ts(11, 32), session_date="20270104",
             regular_session=True, opening_minute=9 * 60,
             closing_minute=15 * 60 + 20,
             rapid_raw={
