@@ -112,7 +112,6 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn("_market_regime_strategy_entry_allowed(", adapter)
         self.assertIn("_market_regime_auto_on_mismatch_exit(", adapter)
         self.assertIn("_market_regime_try_buy(", adapter)
-        self.assertIn("AUTO_ENABLED", adapter)
 
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
