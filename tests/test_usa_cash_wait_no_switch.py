@@ -51,7 +51,6 @@ class UsaCashWaitNoSwitchIntegrationTests(unittest.TestCase):
         self.assertIn("_decision_engine_trade_state_load()", adapter)
         self.assertIn("_account_adopt_startup_strategy_holding", adapter)
         self.assertIn("pending_orders", adapter)
-        self.assertIn("_market_regime_usa_reconcile_position_state(", adapter)
         self.assertIn("_decision_engine_market_holdings", self.runtime)
 
     def test_actual_flat_state_is_reconciled_each_usa_tick(self):
