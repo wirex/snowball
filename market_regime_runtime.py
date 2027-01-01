@@ -3494,20 +3494,44 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
             market = markets.get(mode) if isinstance(markets, dict) else None
             market = market if isinstance(market, dict) else {}
             official_source = COMMON_PATTERN_ENGINE_ID
-            accepted_sources = {official_source}
-            if mode == "USA":
-                plugin_state = market.get("strategy_plugin_state")
-                plugin_state = plugin_state if isinstance(plugin_state, dict) else {}
-                if str(plugin_state.get("last_signal_pattern") or "") != "USA_BOS_3M_ONLY_V1":
-                    accepted_sources = set()
+            expected_algorithm = (
+                "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
+            )
+            plugin_state = market.get("strategy_plugin_state")
+            plugin_state = plugin_state if isinstance(plugin_state, dict) else {}
             snapshots = (
-                (market.get("last_confirmed_direction"), market.get("last_confirmed_direction_source"), market.get("last_confirmed_status"), market.get("last_confirmed_score"), market.get("last_confirmed_confidence"), market.get("last_confirmed_at"), market.get("last_confirmed_source_key")),
-                (market.get("restart_display_direction"), market.get("restart_display_direction_source"), market.get("restart_display_status"), market.get("restart_display_score"), market.get("restart_display_confidence"), market.get("restart_display_at"), market.get("restart_display_source_key")),
+                (
+                    market.get("last_confirmed_direction"),
+                    market.get("last_confirmed_direction_source"),
+                    market.get("last_confirmed_status"),
+                    market.get("last_confirmed_score"),
+                    market.get("last_confirmed_confidence"),
+                    market.get("last_confirmed_at"),
+                    market.get("last_confirmed_source_key"),
+                    market.get("last_confirmed_direction_algorithm")
+                    or plugin_state.get("last_signal_pattern"),
+                ),
+                (
+                    market.get("restart_display_direction"),
+                    market.get("restart_display_direction_source"),
+                    market.get("restart_display_status"),
+                    market.get("restart_display_score"),
+                    market.get("restart_display_confidence"),
+                    market.get("restart_display_at"),
+                    market.get("restart_display_source_key"),
+                    market.get("restart_display_direction_algorithm")
+                    or plugin_state.get("last_signal_pattern"),
+                ),
             )
             for snapshot in snapshots:
                 candidate = str(snapshot[0] or "").upper().strip()
                 source = str(snapshot[1] or "").upper().strip()
-                if candidate in {"BULLISH", "BEARISH"} and source in accepted_sources:
+                algorithm = str(snapshot[7] or "").upper().strip()
+                if (
+                    candidate in {"BULLISH", "BEARISH"}
+                    and source == official_source
+                    and algorithm == expected_algorithm
+                ):
                     saved_direction, saved_source = candidate, source
                     saved_status = str(snapshot[2] or "RESTORED").upper().strip()
                     saved_score = _safe_float(snapshot[3], None)
@@ -3523,7 +3547,7 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
     saved_source_display = (
-        "USA_BOS_3M_ONLY_V1" if mode == "USA" else COMMON_PATTERN_ENGINE_ID
+        "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
     )
     light = {"BULLISH": "🟢", "BEARISH": "🔴", "WAIT": "🟡"}[direction]
     if mode == "USA":
@@ -3535,9 +3559,11 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
         )
     else:
         guidance = (
-            "• 공식 방향 엔진: STRATEGY_PLUGIN_V1 (trading_strategy.py)\n"
-            "• KOR/USA는 같은 표준 인터페이스를 사용하며 시장별 완료봉을 전달합니다.\n"
-            "• 전략 모듈이 없거나 결과가 유효하지 않으면 WAIT이며 신규 자동진입은 없습니다.\n"
+            "• 공식 방향 엔진: KOR_BOS_3M_ONLY_V1 (완료 3분봉 BOS 단독, KODEX 200 069500)\n"
+            "• 완료 3분봉 BOS만 BULLISH/BEARISH/WAIT를 결정합니다. EMA12/EMA26은 참고 진단입니다.\n"
+            "• EMA/ETF 데이터 부족·불일치는 BOS 공식 방향을 차단하지 않습니다.\n"
+            "• 방향 매핑: BULLISH=KODEX 레버리지 BUY, BEARISH=KODEX 인버스 BUY\n"
+            "• 장초반·11:30·14:30 정규 사이클과 급등락 추가 1회 제한을 유지합니다.\n"
             "• 계좌·세션·AUTO·주문·손절·위험 관리는 별도 실행 런타임이 유지합니다.\n"
         )
     title = "마지막 공식 방향 복원" if saved_direction else "공식 방향 재계산 대기"
