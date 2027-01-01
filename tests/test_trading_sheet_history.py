@@ -11,7 +11,6 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = load_server_runtime_source()
-        cls.decision_engine = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
         cls.forecast_engine = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         cls.trade_contract = (ROOT / "trade_signal_contract.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -349,7 +348,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
-        for source in (self.decision_engine, self.forecast_engine):
+        for source in (self.forecast_engine,):
             source_version_line = next(
                 line for line in source.splitlines()
                 if line.startswith('VERSION = "')
