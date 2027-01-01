@@ -142,7 +142,7 @@ class KorBosOnlyStrategyTests(unittest.TestCase):
             "direction_change_count": 3,
         }
         common = {
-            "direction": "BULLISH", "latest_3m_timestamp": 4000.0,
+            "latest_3m_timestamp": _kst_ts(11, 30),
             "session_date": "20270104", "regular_session": True,
             "opening_minute": 9 * 60, "closing_minute": 15 * 60 + 20,
         }
