@@ -7,7 +7,7 @@ VERSION = "1.01.02"
 STRATEGY_ID = "USA_BOS_3M_ONLY_V1"
 KOR_STRATEGY_ID = "KOR_BOS_3M_ONLY_V1"
 
-# Completed SOXL 3m BOS alone determines direction; EMA12/EMA26 remains unchanged as diagnostic only.
+# KOR completed KODEX 200 and USA completed SOXL 3m BOS determine direction; EMA12/EMA26 stays diagnostic-only.
 TREND_TIMEFRAME_MINUTES = 3
 TREND_FAST_EMA_PERIOD = 12
 TREND_SLOW_EMA_PERIOD = 26
