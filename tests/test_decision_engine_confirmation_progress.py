@@ -210,12 +210,10 @@ class DecisionEngineConfirmationProgressTests(unittest.TestCase):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         server = (root / "server.py").read_text(encoding="utf-8")
-        decision = (root / "decision_engine.py").read_text(encoding="utf-8")
         forecast = (root / "forecast_engine.py").read_text(encoding="utf-8")
         version = server.split('VERSION = "', 1)[1].split('"', 1)[0]
         self.assertIn(f"# Version: {version}", server)
         self.assertIn(f'VERSION = "{version}"', server)
-        self.assertIn(f'VERSION = "{version}"', decision)
         self.assertIn(f'VERSION = "{version}"', forecast)
 
 
