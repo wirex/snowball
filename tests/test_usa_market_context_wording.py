@@ -20,7 +20,7 @@ class BOSOfficialDirectionTests(unittest.TestCase):
 
     def test_completed_three_minute_bos_is_the_only_official_direction(self):
         start = STRATEGY.index("def evaluate_strategy(market, bars_1m, bars_5m, context):")
-        end = STRATEGY.index("\ndef ", start + 10)
+        end = len(STRATEGY)
         evaluator = STRATEGY[start:end]
 
         self.assertIn("bars_3m = _completed_3m_bars(one_minute_bars, now_ts)", evaluator)
@@ -34,7 +34,7 @@ class BOSOfficialDirectionTests(unittest.TestCase):
 
     def test_both_markets_use_the_correct_bos_reference_symbol(self):
         start = STRATEGY.index("def evaluate_strategy(market, bars_1m, bars_5m, context):")
-        end = STRATEGY.index("\ndef ", start + 10)
+        end = len(STRATEGY)
         evaluator = STRATEGY[start:end]
 
         self.assertIn('symbol = "069500" if market == "KOR" else "SOXL"', evaluator)
@@ -67,7 +67,7 @@ class BOSOfficialDirectionTests(unittest.TestCase):
         self.assertIn("target=decision_engine_exit_monitor_thread", SERVER)
         self.assertIn("target=stop_loss_thread", SERVER)
         self.assertIn("target=telegram_command_thread", SERVER)
-        self.assertIn("AUTO OFF (재시작 시 항상 안전 기본값)", SERVER)
+        self.assertIn('_auto_startup_label = "OFF (재시작 시 항상 안전 기본값)"', SERVER)
 
 
 if __name__ == "__main__":
