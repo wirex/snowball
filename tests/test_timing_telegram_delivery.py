@@ -12,7 +12,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
     def test_publisher_sends_one_bos_status_to_sheet_and_telegram(self):
         runtime = (Path(__file__).resolve().parents[1] / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = runtime.index("def _market_regime_publish_status(")
-        end = runtime.index("\\ndef _market_regime_try_buy(", start)
+        end = runtime.index("\ndef _market_regime_try_buy(", start)
         publisher = runtime[start:end]
 
         self.assertNotIn("def _market_regime_notify_direction_change(", runtime)
