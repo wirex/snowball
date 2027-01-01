@@ -1,8 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "1.01.03"
-# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
+VERSION = "1.01.04"
+# 1.01.04: Reformat USA DIRECTION output: BOS first, then the reason, EMA diagnostic, and ETF Universe details.
 # 1.01.01: Export pending-flip cancellation into the rebound runtime namespace; clarify BOS-only diagnostics.
 # 12.31.05: Persist the canonical USA BOS strategy identity and reject legacy restart latches.
 # 12.31.04: Remove all remaining EMA/ETF-primary fallback wording; keep every USA direction/status path BOS-only.
@@ -952,18 +952,34 @@ def _market_regime_status_message(
                 else "USA_BOS_3M_ONLY_V1"
             )
             symbol = str(common.get("symbol") or ("069500" if mode == "KOR" else "SOXL"))
-            lines = [
-                f"{direction_light} [{mode}] [DIRECTION] [{algorithm}] 공식 방향: {direction_label}",
-                f"EMA = {ema_status}",
-                f"BOS = {bos_status}",
-                (
-                    f"매매 = {target} | {symbol} {price:,.2f} | "
-                    f"{now_kst:%H:%M} KST"
-                    if price is not None
-                    else f"매매 = {target} | 가격 대기 | {now_kst:%H:%M} KST"
-                ),
-                f"사유 = {short_reason}",
-            ]
+            heading_line = (
+                f"{direction_light} [{mode}] [DIRECTION] [{algorithm}] 공식 방향: {direction_label}"
+            )
+            trade_line = (
+                f"매매 = {target} | {symbol} {price:,.2f} | "
+                f"{now_kst:%H:%M} KST"
+                if price is not None
+                else f"매매 = {target} | 가격 대기 | {now_kst:%H:%M} KST"
+            )
+            if mode == "USA":
+                # Official summary is BOS-first; EMA and ETF remain diagnostics only.
+                lines = [
+                    heading_line,
+                    f"BOS = {bos_status}",
+                    trade_line,
+                    f"사유 = {short_reason}",
+                    "",
+                    f"📊 EMA = {ema_status}",
+                ]
+            else:
+                # Keep the existing KOR summary ordering unchanged.
+                lines = [
+                    heading_line,
+                    f"EMA = {ema_status}",
+                    f"BOS = {bos_status}",
+                    trade_line,
+                    f"사유 = {short_reason}",
+                ]
 
             if mode == "USA":
                 # ETF Universe remains a diagnostic inventory only.
@@ -987,7 +1003,7 @@ def _market_regime_status_message(
                     for line in etf_universe_lines[1:-1]
                 ]
                 if etf_universe_detail:
-                    lines.extend(["", "📊 [ETF UNIVERSE 상세]"])
+                    lines.append("📊 ETF UNIVERSE")
                     lines.extend(etf_universe_detail)
                 if rapid_risk_alert_active:
                     lines.append(

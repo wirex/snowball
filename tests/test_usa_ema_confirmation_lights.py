@@ -162,7 +162,19 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         message = format_direction_labels(
             self.builder("USA", result, self.now, include_quality_diagnostics=False)
         )
-        self.assertIn("📊 [ETF UNIVERSE 상세]", message)
+        self.assertEqual(
+            message.splitlines()[:7],
+            [
+                "🟡 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: 🟡WAIT",
+                "BOS = 🟡WAIT",
+                "매매 = 🟡WAIT | SOXL 50.00 | 21:00 KST",
+                "사유 = BOS 구조 돌파 신호 대기",
+                "",
+                "📊 EMA = 🔴 BEARISH",
+                "📊 ETF UNIVERSE",
+            ],
+        )
+        self.assertNotIn("📊 [ETF UNIVERSE 상세]", message)
         self.assertIn(
             "USA 공식 방향은 완료 3분봉 BOS 단독으로 결정합니다. "
             "ETF 유니버스는 참고용 진단 데이터이며 방향 불일치·데이터 대기는 "

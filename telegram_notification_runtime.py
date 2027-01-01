@@ -1,8 +1,8 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "1.01.03"
-# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
+VERSION = "1.01.04"
+# 1.01.04: Reformat USA DIRECTION output: BOS first, then the reason, EMA diagnostic, and ETF Universe details.
 # 1.01.02: Accept the KOR BOS-only official direction header in Telegram and TRADING rows.
 # 12.29.02: Accept the blue WAIT marker in the official USA TRADING direction row filter.
 

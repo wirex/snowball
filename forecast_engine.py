@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta, timezone
-VERSION = "1.01.03"
-# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
+VERSION = "1.01.04"
+# 1.01.04: Reformat USA DIRECTION output: BOS first, then the reason, EMA diagnostic, and ETF Universe details.
 # USA core direction uses fresh, aligned QQQ/SOXX; VIXY/USO/IEF/UUP are optional weighted support.
 # KOR continues to use its separate domestic direction engine.
 

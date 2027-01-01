@@ -14,8 +14,8 @@ import importlib
 import math
 from copy import deepcopy
 
-VERSION = "1.01.03"
-# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
+VERSION = "1.01.04"
+# 1.01.04: Reformat USA DIRECTION output: BOS first, then the reason, EMA diagnostic, and ETF Universe details.
 ENGINE_ID = "STRATEGY_PLUGIN_V1"
 STRATEGY_MODULE = "trading_strategy"
 _ALLOWED_DIRECTIONS = {"BULLISH", "BEARISH", "WAIT"}

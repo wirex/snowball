@@ -128,9 +128,9 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
 
     def test_exact_startup_banner_is_the_only_version_system_row(self):
         self.assertTrue(self.version_row(
-            "🚀 [SYSTEM] [MARKET=USA] Starting SnowBall Engine Control System (1.01.03)..."
+            "🚀 [SYSTEM] [MARKET=USA] Starting SnowBall Engine Control System (1.01.04)..."
         ))
-        self.assertFalse(self.version_row("[SYSTEM] SnowBall Engine 시작 | VERSION=1.01.03"))
+        self.assertFalse(self.version_row("[SYSTEM] SnowBall Engine 시작 | VERSION=1.01.04"))
 
     def test_source_version_matches_the_release_header(self):
         version_line = next(
@@ -138,7 +138,7 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = version_line.split('"')[1]
-        self.assertEqual(version, "1.01.03")
+        self.assertEqual(version, "1.01.04")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         for path in ("forecast_engine.py", "market_regime_runtime.py",
                      "strategy_plugin.py", "trading_strategy.py",

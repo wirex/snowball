@@ -1,4 +1,6 @@
-# Current production architecture — 1.01.03
+# Current production architecture — 1.01.04
+
+**1.01.04:** Reformat the USA DIRECTION message: show BOS immediately after the official heading, keep the trade and reason lines next, then display EMA as a separate diagnostic and rename the detailed section to `📊 ETF UNIVERSE`. KOR message ordering, strategy calculations, official direction, order execution, AUTO, sessions, positions, and risk controls are unchanged.
 
 **1.01.03:** Remove standalone legacy scorers and strategy modules that have no production import path. The live process remains `server.py`; both markets' official direction continues through `strategy_plugin.py` → `trading_strategy.py` using completed 3-minute BOS. Account, broker, order, AUTO, session, position, exit, and risk protections are unchanged.
 

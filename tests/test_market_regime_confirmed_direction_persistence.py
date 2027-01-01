@@ -249,7 +249,10 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         message = builder("USA", result, now_kst=self.now)
         self.assertIn("공식 방향: 🟡WAIT", message)
-        self.assertIn("EMA = 🔴 BEARISH", message)
+        self.assertIn("📊 EMA = 🔴 BEARISH", message)
+        self.assertNotIn("\nEMA = ", message)
+        self.assertLess(message.index("\nBOS = "), message.index("\n매매 = "))
+        self.assertLess(message.index("\n사유 = "), message.index("\n\n📊 EMA = "))
         self.assertNotIn("\nETF = ", message)
         self.assertIn("BOS = 🟡WAIT", message)
         self.assertIn("매매 = 🟡WAIT | SOXL 42.74", message)

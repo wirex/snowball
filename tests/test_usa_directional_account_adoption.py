@@ -16,7 +16,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
             line for line in SERVER.splitlines() if line.startswith('VERSION = "')
         )
         version = server_version_line.split('"')[1]
-        self.assertEqual(version, "1.01.03")
+        self.assertEqual(version, "1.01.04")
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
         self.assertIn(f'VERSION = "{version}"', STRATEGY)
 

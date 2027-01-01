@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "1.01.03"
-# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
+VERSION = "1.01.04"
+# 1.01.04: Reformat USA DIRECTION output: BOS first, then the reason, EMA diagnostic, and ETF Universe details.
 STRATEGY_ID = "USA_BOS_3M_ONLY_V1"
 KOR_STRATEGY_ID = "KOR_BOS_3M_ONLY_V1"
 

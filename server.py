@@ -5,9 +5,9 @@ Completed 3-minute BOS is the sole official direction authority for both markets
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 1.01.03
-VERSION = "1.01.03"
-# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
+# Version: 1.01.04
+VERSION = "1.01.04"
+# 1.01.04: Reformat USA DIRECTION output: BOS first, then the reason, EMA diagnostic, and ETF Universe details.
 # 1.01.02: Unify KOR and USA official direction on completed 3-minute BOS; EMA/ETF stay diagnostic-only.
 # 1.01.01: Export the USA pending-flip helper and align BOS-only timing diagnostics.
 # 12.31.05: Canonicalize USA BOS-only direction state across process restarts.
