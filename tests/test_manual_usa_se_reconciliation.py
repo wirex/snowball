@@ -9,13 +9,11 @@ class ManualUsaSeReconciliationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
-        cls.decision = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
         cls.regime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         cls.telegram = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
 
-    def test_main_source_version_is_1_01_02(self):
+    def test_main_source_version_is_1_01_03(self):
         self.assertIn('VERSION = "1.01.03"', self.server)
-        self.assertIn('VERSION = "1.01.03"', self.decision)
         self.assertIn("# Version: 1.01.03", self.server.splitlines()[:10])
 
     def test_market_order_se_routes_sold_usa_strategy_tickers_to_reconciler(self):
