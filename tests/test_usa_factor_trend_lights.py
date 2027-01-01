@@ -9,7 +9,8 @@ from market_regime_runtime import install_market_regime_runtime
 class USAFactorTrendLightTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        namespace = {}
+        fixed_now = datetime(2027, 1, 1, 23, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        namespace = {"_as_kst_datetime": lambda value=None: value or fixed_now}
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
         cls.build_reference_message = staticmethod(installed["_market_regime_etf_universe_log_message"])
