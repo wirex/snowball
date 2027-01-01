@@ -1393,7 +1393,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
         text = str(message or "")
 
         operational_match = re.search(
-            r"\\[(BOOT|SYSTEM|SESSION|MODE)\\]",
+            r"\[(BOOT|SYSTEM|SESSION|MODE)\]",
             text,
             flags=re.IGNORECASE,
         )
@@ -1422,7 +1422,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
 
         if is_trade_signal_row:
             strategy_match = re.search(
-                r"(?m)^\\s*•\\s*알고리즘\\s*:\\s*([A-Z0-9_.-]{3,80})\\s*$",
+                r"(?m)^\s*•\s*알고리즘\s*:\s*([A-Z0-9_.-]{3,80})\s*$",
                 text,
                 flags=re.IGNORECASE,
             )
@@ -1434,15 +1434,15 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
             or is_buy_signal_row
         ):
             source_match = re.search(
-                r"(?mi)^\\s*•\\s*공식 엔진 출처:\\s*([A-Z0-9_.-]{3,80})",
+                r"(?mi)^\s*•\s*공식 엔진 출처:\s*([A-Z0-9_.-]{3,80})",
                 text,
             )
             if source_match:
                 return source_match.group(1).upper()
             title_match = re.search(
-                r"(?m)^\\s*(?:🟢|🔴|🟡|⚪)?\\s*"
-                r"\\[(?:KOR|USA)\\]\\s+\\[DIRECTION\\]\\s+"
-                r"\\[([A-Z0-9_.-]{3,80})\\]",
+                r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*"
+                r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
+                r"\[([A-Z0-9_.-]{3,80})\]",
                 text,
                 flags=re.IGNORECASE,
             )
