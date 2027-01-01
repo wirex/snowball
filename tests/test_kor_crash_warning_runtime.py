@@ -246,7 +246,7 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
 
 
 
-    def test_kor_tick_publishes_warning_then_uses_abcd_direction_without_legacy_guard(self):
+    def test_kor_tick_publishes_warning_then_routes_bos_direction(self):
         from market_regime_runtime import install_market_regime_runtime
 
         now = datetime(2026, 12, 4, 13, 48, 0)
@@ -256,7 +256,8 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         }
         result = {
             "direction": "WAIT", "status": "WAIT",
-            "direction_source": "MARKET_REGIME_DETECTOR_V1",
+            "direction_source": "STRATEGY_PLUGIN_V1",
+            "direction_algorithm": "KOR_BOS_3M_ONLY_V1",
             "_kor_crash_warning": warning,
         }
         calls = []
@@ -265,19 +266,12 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
             "_market_regime_mode_selected": lambda _mode: True,
             "_market_regime_engine_window_active": lambda _mode, _now=None: True,
             "_market_regime_kor_result": lambda _now, _market: result,
-            "_market_regime_abcd_observe": lambda *args, **kwargs: {
-                "market": "KOR", "ready": False, "direction": "WAIT",
-                "final_trade_signal": "WAIT", "entry_allowed": False,
-            },
-            "_market_regime_abcd_direction_result": lambda value: value,
             "_kor_crash_warning_publish": lambda observed, now_kst=None: calls.append(("warning", observed)),
-            "_market_regime_apply_kor_flash_crash": lambda _result, now_kst=None: calls.append(("legacy_guard", None)),
             "_market_regime_publish_status": lambda _mode, _result, now_kst=None: calls.append(("status", None)),
             "_market_regime_apply_direction": lambda _mode, _result, now_kst=None: calls.append(("direction", None)),
         }
         namespace = dict(overrides)
-        installed = install_market_regime_runtime(namespace)
-        namespace.update(installed)
+        namespace.update(install_market_regime_runtime(namespace))
         namespace.update(overrides)
 
         observed = namespace["_market_regime_kor_tick"](now_kst=now, market={})
@@ -286,7 +280,5 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
         self.assertNotIn("_kor_crash_warning", result)
         self.assertEqual([name for name, _ in calls], ["warning", "status", "direction"])
         self.assertIs(calls[0][1], warning)
-
-
 if __name__ == "__main__":
     unittest.main()
