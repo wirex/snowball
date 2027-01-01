@@ -214,12 +214,16 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertNotIn("def _calculate_session_ema_direction(", self.source)
         self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", self.runtime)
         self.assertIn("evaluated = evaluate_common_pattern(", self.runtime)
-        self.assertIn("def _market_regime_notify_direction_change(", self.runtime)
+        self.assertNotIn("def _market_regime_notify_direction_change(", self.runtime)
+        self.assertIn("def _market_regime_publish_status(", self.runtime)
 
-    def test_completed_five_minute_quality_is_visible_in_diagnostics(self):
-        self.assertIn("추세 품질 진단", self.runtime)
-        self.assertIn("trend_bars", self.runtime)
-        self.assertIn("trend_required_bars", self.runtime)
+    def test_completed_three_minute_bos_progress_is_visible_in_diagnostics(self):
+        strategy = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
+        self.assertIn("BOS_LOOKBACK_BARS = 10", strategy)
+        self.assertIn("BOS_MAX_AGE_BARS = 10", strategy)
+        self.assertIn("latest_3m_timestamp", strategy)
+        self.assertIn("completed_3m_bars", self.runtime)
+        self.assertIn("BOS =", self.runtime)
 
     def test_last_target_is_saved_and_restored(self):
         save_source = ast.get_source_segment(self.engine_state_source, self.engine_state_functions["save_engine_state"])
