@@ -4584,8 +4584,9 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
     ).upper().strip()
     if previous_direction not in {"BULLISH", "BEARISH"}:
         previous_direction = "WAIT"
-    vertex = {
-        "algorithm": expected_algorithm,
+    last_confirmed_direction = (
+        direction if direction != "WAIT" else previous_direction
+    )
         "direction": direction,
         "candidate_direction": candidate,
         "direction_changed": event and previous_direction != direction,
@@ -4610,7 +4611,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "market": mode,
         "symbol": "069500" if mode == "KOR" else "SOXL",
         "market_direction": direction,
-        "last_confirmed_direction": vertex["last_confirmed_direction"],
+        "last_confirmed_direction": last_confirmed_direction,
         "entry_direction": candidate if event else "",
         "structure_confirmed": event,
         "reason": reason,
@@ -4626,21 +4627,10 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "direction_source": legacy_source,
         "direction_algorithm": expected_algorithm,
         "common_pattern_engine": evaluation,
-        "vertex_detection": market_direction_payload,
-        "pattern_detect_v1": evaluation if mode == "USA" else None,
         "pattern_state": common_status,
         "pattern_valid": direction in {"BULLISH", "BEARISH"},
         "score_model": {
             "direction_engine": expected_algorithm,
-            "pattern_detectors": [
-                {
-                    "pattern_id": item.get("pattern_id"),
-                    "priority": item.get("priority"),
-                    "direction": item.get("direction"),
-                }
-                for item in evaluation.get("patterns", [])
-                if isinstance(item, dict)
-            ],
             "reference_scores_do_not_override": True,
         },
         "direction": direction,
@@ -4990,7 +4980,6 @@ def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recoveri
         usa_state["broker_flat_verified_at"] = now_kst.timestamp()
         market_state["usa_position_state"] = usa_state
         market_state["last_trade_direction"] = ""
-        market_state["last_vertex_entry_direction"] = ""
         market_state["pending_flip_direction"] = ""
         market_state["pending_flip_reason"] = ""
         _market_regime_state_save()
@@ -5751,10 +5740,6 @@ def _market_regime_usa_reconcile_manual_sell(sold_tickers, now_kst=None):
         "pending_flip_confirmed": False,
         "pending_initial_direction": "",
         "last_trade_direction": "",
-        "last_vertex_entry_direction": "",
-        "vertex_entry_candidate_direction": "",
-        "vertex_entry_candidate_count": 0,
-        "vertex_entry_candidate_key": "",
         "candidate_direction": "",
         "candidate_count": 0,
     }.items():
@@ -5985,8 +5970,6 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "bar_key": completed_bar_key,
         "evaluated": bool(completed_bar_key),
         "score_model": {},
-        "usa_timing_3m_bucket": "DISABLED",
-        "usa_timing_5m_diagnostic": "NOT_USED_BY_BOS_ONLY_ENGINE",
     }
     # Completed 3m BOS determines USA direction; EMA and ETF are diagnostic-only.
     # A mismatch or unavailable ETF confirmation must leave the official result at WAIT.
