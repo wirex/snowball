@@ -46,7 +46,8 @@ class DirectionSheetQuoteTests(unittest.TestCase):
     def test_usa_soxx_structure_rows_always_record_soxl_reference_quote(self):
         writer = self.functions["log_to_sheet_col"]
         self.assertIn("sheet_price_ticker = USA_LEV", writer)
-        self.assertIn(r'r"(?m)^\s*•\s*SOXL 현재가:', writer)
+        self.assertIn("sheet_price_ticker = USA_LEV", writer)
+        self.assertIn("fetch_current_price(event_price_ticker, mode=event_market_mode)", writer)
         self.assertIn("sheet_event_price_snapshot = quoted_price", writer)
 
     def test_async_writer_records_price_without_blocking_quant_thread(self):
