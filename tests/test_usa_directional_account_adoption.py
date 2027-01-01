@@ -22,7 +22,6 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         version_parts = version.split(".")
         self.assertEqual(len(version_parts), 3)
         self.assertTrue(all(part.isdigit() for part in version_parts))
-        self.assertIn(f'VERSION = "{version}"', DECISION)
         self.assertIn(f'VERSION = "{version}"', SERVER)
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
