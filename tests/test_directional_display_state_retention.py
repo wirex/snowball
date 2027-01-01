@@ -134,7 +134,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertEqual(decide("NEUTRAL", True), "WAIT")
         self.assertEqual(decide("BULLISH", False), "")
 
-    def test_trade_sheet_rows_use_the_strategy_id_from_the_common_event(self):
+    def test_trade_sheet_rows_use_the_strategy_id_from_the_bos_event(self):
         outer = self.functions["log_to_sheet_col"]
         helper = next(
             node for node in ast.walk(outer)
@@ -163,11 +163,11 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         exec(compile(module, "<sheet-strategy-label>", "exec"), namespace)
         message = "\n".join((
             "🟢 [USA] [매매] BUY SOXL",
-            "• 알고리즘: VERTEX_DETECTION_V3",
+            "• 알고리즘: USA_BOS_3M_ONLY_V1",
             "• 매수 방향: BULLISH",
         ))
         label = namespace["_sheet_direction_algorithm_for_message"](message)
-        self.assertEqual(label, "VERTEX_DETECTION_V3")
+        self.assertEqual(label, "USA_BOS_3M_ONLY_V1")
 
         # Broker lifecycle rows keep ORDER_EXECUTION even if text also carries
         # a strategy-style trade heading.
