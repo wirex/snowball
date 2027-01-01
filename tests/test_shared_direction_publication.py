@@ -115,6 +115,12 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertTrue(
             telegram_allow("🔴 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BEARISH")
         )
+        self.assertTrue(
+            telegram_allow("🟢 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BULLISH")
+        )
+        self.assertTrue(
+            sheet_allow("🔴 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BEARISH")
+        )
         for icon, direction in (("🟢", "BULLISH"), ("🔴", "BEARISH"), ("🟡", "WAIT"), ("🔵", "WAIT")):
             message = (
                 f"{icon} [USA] [DIRECTION] "
