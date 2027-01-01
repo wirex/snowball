@@ -306,13 +306,9 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         "last_confirmed_source_key": str(
             result.get("data_key") or result.get("bar_key") or ""
         ),
-        "last_confirmed_sample_count": (
-            1 if direction_source == COMMON_PATTERN_ENGINE_ID
-            else int((result.get("market_regime_abcd") or {}).get("strategy_switch_confirm_bars") or 2)
-        ),
-        "last_confirmed_sample_bucket": (
-            None if direction_source == COMMON_PATTERN_ENGINE_ID
-            else _safe_float((result.get("market_regime_abcd") or {}).get("latest_5m_timestamp"), None)
+        "last_confirmed_sample_count": 1,
+        "last_confirmed_sample_bucket": _safe_float(
+            result.get("latest_3m_timestamp"), None
         ),
         # Display memory survives clean restarts but is never consumed by order routing.
         "restart_display_direction": direction,
@@ -406,11 +402,6 @@ def _market_regime_market_state(mode, session_date):
             else:
                 previous_direction = ""
                 previous_direction_source = ""
-        if mode == "USA":
-            # Never carry retired USA Vertex/STR entry or alert state into score mode.
-            previous_vertex_entry_direction = ""
-            previous_vertex_alert_state = {}
-            previous_vertex_state = {}
         previous_direction_snapshot = {}
         if previous_direction in ("BULLISH", "BEARISH"):
             previous_direction_snapshot = {
@@ -458,30 +449,6 @@ def _market_regime_market_state(mode, session_date):
                 )
             elif common_state_value is not None:
                 previous_common_pattern_state[common_state_key] = common_state_value
-
-        previous_kor_vertex_state = {}
-        saved_kor_coordinator = market.get("kor_vertex_coordinator_state")
-        if isinstance(saved_kor_coordinator, dict):
-            previous_kor_vertex_state["kor_vertex_coordinator_state"] = dict(
-                saved_kor_coordinator
-            )
-        for process_key in (
-            "kor_vertex_process_start_timestamp",
-            "kor_vertex_fresh_bar_start_timestamp",
-            "kor_vertex_v3_migration_complete",
-        ):
-            process_value = market.get(process_key)
-            if process_value is not None:
-                previous_kor_vertex_state[process_key] = process_value
-        saved_kor_snapshot = market.get("last_kor_vertex_pivot_snapshot")
-        if (
-            isinstance(saved_kor_snapshot, dict)
-            and str(saved_kor_snapshot.get("algorithm") or "") == "VERTEX_DETECTION_V3"
-            and str(saved_kor_snapshot.get("symbol") or "") == "069500"
-        ):
-            previous_kor_vertex_state["last_kor_vertex_pivot_snapshot"] = dict(
-                saved_kor_snapshot
-            )
 
         market = {
             **previous_common_pattern_state,
@@ -1148,174 +1115,6 @@ def _market_regime_status_message(
             message,
         )
         return message
-def _market_regime_notify_fast_usa_timing(result, previous, source_key, now_kst):
-    """Send a separate alert-only USA lead signal from two confirmed 1m samples."""
-    result = result if isinstance(result, dict) else {}
-    previous = previous if isinstance(previous, dict) else {}
-    details = result.get("details")
-    details = details if isinstance(details, dict) else {}
-    signal = result.get("fast_timing_signal") or details.get("fast_timing_signal")
-    signal = signal if isinstance(signal, dict) else {}
-
-    status = str(result.get("status") or "DATA_WAIT").upper().strip()
-    signal_direction = str(signal.get("direction") or "").upper().strip()
-    signal_ready = (
-        status in {"READY", "PARTIAL"}
-        and bool(signal.get("ready"))
-        and signal_direction in {"BULLISH", "BEARISH"}
-    )
-    if not signal_ready:
-        signal_direction = ""
-
-    # A single completed source sample can only be counted once.
-    if str(source_key or "") == str(
-        previous.get("telegram_fast_last_source_key") or ""
-    ):
-        hold = str(previous.get("telegram_fast_hold_direction") or "").upper()
-        main_direction = str(result.get("direction") or "").upper()
-        return False, hold in {"BULLISH", "BEARISH"} and hold != main_direction
-
-    previous["telegram_fast_last_source_key"] = str(source_key or "")
-    candidate = str(
-        previous.get("telegram_fast_candidate_direction") or ""
-    ).upper()
-    try:
-        candidate_count = max(
-            0, int(previous.get("telegram_fast_candidate_count") or 0)
-        )
-    except (TypeError, ValueError, OverflowError):
-        candidate_count = 0
-
-    if signal_direction:
-        candidate_count = candidate_count + 1 if candidate == signal_direction else 1
-        previous["telegram_fast_candidate_direction"] = signal_direction
-        previous["telegram_fast_candidate_count"] = min(2, candidate_count)
-        previous["telegram_fast_neutral_count"] = 0
-    else:
-        previous["telegram_fast_candidate_direction"] = ""
-        previous["telegram_fast_candidate_count"] = 0
-        try:
-            neutral_count = int(previous.get("telegram_fast_neutral_count") or 0) + 1
-        except (TypeError, ValueError, OverflowError):
-            neutral_count = 1
-        previous["telegram_fast_neutral_count"] = min(3, neutral_count)
-        if neutral_count >= 3:
-            previous.pop("telegram_fast_hold_direction", None)
-            previous.pop("telegram_fast_last_alert_direction", None)
-
-    main_direction = str(result.get("direction") or "NEUTRAL").upper().strip()
-    hold_direction = str(
-        previous.get("telegram_fast_hold_direction") or ""
-    ).upper().strip()
-    sent = False
-
-    if signal_direction and candidate_count >= 2:
-        if signal_direction == main_direction:
-            # The full engine has caught up; let its normal alert path proceed.
-            previous.pop("telegram_fast_hold_direction", None)
-            hold_direction = ""
-        else:
-            last_fast_alert = str(
-                previous.get("telegram_fast_last_alert_direction") or ""
-            ).upper()
-            if last_fast_alert == signal_direction:
-                # Keep suppressing a contradictory full-engine alert, but do not repeat.
-                hold_direction = signal_direction
-                previous["telegram_fast_hold_direction"] = signal_direction
-            else:
-                action = "BUY" if signal_direction == "BULLISH" else "SELL"
-                label = "매수" if action == "BUY" else "매도"
-                icon = "🟢" if action == "BUY" else "🔴"
-                fast_score = _safe_float(signal.get("score"), None)
-                fast_score_text = (
-                    f"{fast_score:+.2f}/100"
-                    if fast_score is not None else "산출 불가"
-                )
-                core_scores = signal.get("core_scores")
-                core_scores = core_scores if isinstance(core_scores, dict) else {}
-                qqq_score = _safe_float(core_scores.get("QQQ"), None)
-                soxx_score = _safe_float(core_scores.get("SOXX"), None)
-                core_text = (
-                    f"QQQ={qqq_score:+.1f} | SOXX={soxx_score:+.1f}"
-                    if qqq_score is not None and soxx_score is not None
-                    else "QQQ/SOXX 동시 확인"
-                )
-                main_score = _safe_float(result.get("score"), None)
-                main_score_text = (
-                    f"{main_score:+.2f}/100"
-                    if main_score is not None else "산출 불가"
-                )
-                main_light = {
-                    "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"
-                }.get(main_direction, "⚪")
-                lines = [
-                    f"⚡ {icon} [USA] [DIRECTION] [FAST TIMING] "
-                    f"[빠른 매매 타이밍] 조기 {label} 신호 확정",
-                    f"• 단기 방향: {icon} {signal_direction} | 선행 신호: {action}",
-                    f"• 단기 모멘텀: {fast_score_text} | {core_text}",
-                    f"• 종합 Decision Engine: {main_light} {main_direction} "
-                    f"| 총점: {main_score_text} | 합의도: "
-                    f"{_safe_float(result.get('confidence'), 0.0):.0f}%",
-                    _market_regime_timing_price_line(
-                        "USA", signal_direction, now_kst=now_kst
-                    ),
-                    "• 확인 근거: QQQ와 SOXX 모두 KIS 완료 1분·5분 모멘텀이 같은 방향이며 "
-                    "서로 다른 완료 1분 표본 2개에서 연속 확인",
-                    "• 이 알림은 자동주문을 실행하지 않는 선행 신호입니다. "
-                    "실제 주문은 기본 Decision Engine 방향과 기존 /auto·시간·세션·리스크 조건을 "
-                    "별도로 통과해야 합니다.",
-                ]
-                try:
-                    message = "\n".join(lines)
-                    sent = bool(
-                        send_telegram_message(
-                            message, apply_direction_light=False
-                        )
-                    )
-                except Exception as exc:
-                    sent = False
-                    log_event_keepalive(
-                        "USA_FAST_TIMING_TELEGRAM_ERROR",
-                        f"⚠️ [USA FAST TIMING] Telegram 전송 오류 "
-                        f"| {type(exc).__name__}: {exc}",
-                        interval_sec=60,
-                    )
-                if sent:
-                    _market_regime_log_confirmed_timing_sheet(
-                        "USA", signal_direction, message
-                    )
-                    now_kst = _as_kst_datetime(now_kst)
-                    hold_direction = signal_direction
-                    previous.update({
-                        "telegram_fast_last_alert_direction": signal_direction,
-                        "telegram_fast_hold_direction": signal_direction,
-                        "last_timing_action": action,
-                        "last_timing_direction": signal_direction,
-                        "last_timing_source_key": source_key,
-                        "last_timing_at": now_kst.isoformat(timespec="seconds"),
-                    })
-                    log_to_file(
-                        f"✅ [USA FAST TIMING] 조기 {label} 신호 Telegram 전송 "
-                        f"| direction={signal_direction} | score={fast_score_text} "
-                        f"| source={source_key}"
-                    )
-                else:
-                    # A failed send must not arm the contradictory-alert hold.
-                    hold_direction = str(
-                        previous.get("telegram_fast_hold_direction") or ""
-                    ).upper()
-
-    if hold_direction in {"BULLISH", "BEARISH"} and hold_direction == main_direction:
-        previous.pop("telegram_fast_hold_direction", None)
-        hold_direction = ""
-    suppress_main = (
-        hold_direction in {"BULLISH", "BEARISH"}
-        and main_direction in {"BULLISH", "BEARISH"}
-        and hold_direction != main_direction
-    )
-    return bool(sent), bool(suppress_main)
-
-
 def _market_regime_read_last_usa_status_message_from_log():
     """Recover the previous full USA status from the active/dated server logs.
 
@@ -1345,7 +1144,7 @@ def _market_regime_read_last_usa_status_message_from_log():
             pass
 
     timestamp_pattern = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s*(.*)$")
-    title_marker = "[USA] [DIRECTION] [DECISION ENGINE] [STR V1.1]"
+    title_marker = "[USA] [DIRECTION] [USA_BOS_3M_ONLY_V1]"
     matches = []
     for path in paths:
         try:
@@ -2393,12 +2192,6 @@ def _market_regime_etf_universe_log_message(mode, result, now_kst=None):
         lines.append("  - " + line)
 
     kor_price = _safe_float(common.get("current_price"), None)
-    if kor_price is None:
-        vertex = result.get("vertex_detection")
-        vertex = vertex if isinstance(vertex, dict) else {}
-        instrument = vertex.get("instrument")
-        instrument = instrument if isinstance(instrument, dict) else {}
-        kor_price = _safe_float(instrument.get("price"), None)
     kor_price_text = f"KRW {kor_price:,.0f}" if kor_price is not None else "N/A"
     lines.append(
         "• 매매 ETF 매핑(방향 입력이 아닌 실행 대상): "
@@ -2590,7 +2383,6 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     if mode in {"KOR", "USA"}:
         _market_regime_record_confirmed_direction(mode, result, now_kst=now_kst)
         _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
-        _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
     if mode == "USA" and bool(result.get("duplicate_bar")):
         return False
@@ -4059,7 +3851,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
 
-    # A persistent Vertex/BOS direction is status context, never a new trade.
+    # A persistent BOS direction is status context, never a new trade.
     # Only a newly accepted strategy event may initiate or reverse a position.
     if event_driven_direction and not structure_immediate:
         market_state["last_direction"] = direction
@@ -4433,8 +4225,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             mode, direction, reentry_reason, now_kst, market_state, reentry_key
         )
 
-    # Ordinary Decision Engine entries need two completed samples. A newly
-    # confirmed SOXL Vertex Detection is already the trigger and bypasses that delay.
+    # Only a newly accepted completed-3m BOS event may initiate or reverse a position.
     if not structure_immediate and not _market_regime_initial_entry_confirmation(
         market_state, direction, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
     ):
@@ -5174,8 +4965,8 @@ def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recoveri
         )
         return "회복 및 양쪽 잔고 0주 확인 — 3분 후 일반 매매 재개"
 
-    # USA protective flash-crash handling is liquidation-only. KOR keeps its
-    # existing inverse-pair policy, but USA must wait for a fresh STR/RAPID entry.
+    # USA protective flash-crash handling is liquidation-only. After verified-flat,
+    # USA waits for a new independent completed-3m BOS event before entering again.
     if mode == "USA":
         if isinstance(position, dict) and ticker == sell_ticker and held_direction == sell_direction:
             source_key = str(market_state.get(f"{prefix}_flash_crash_last_source_key") or "FLASH_CRASH")
@@ -5209,7 +5000,7 @@ def _market_regime_flash_flip_action(mode, market_state, now_kst, risk, recoveri
         market_state["pending_flip_direction"] = ""
         market_state["pending_flip_reason"] = ""
         _market_regime_state_save()
-        return "CASH_WAIT — 급변 방어 종료, 새로운 독립 STR/RAPID 진입 신호 대기"
+        return "CASH_WAIT — 급변 방어 종료, 새로운 완료 3분봉 BOS 신호 대기"
 
     # An old adverse KOR ETF must be fully sold before the inverse ETF can be bought.
     if isinstance(position, dict):
@@ -5363,8 +5154,7 @@ def _market_regime_kor_tick(now_kst=None, market=None):
                     f"| {type(exc).__name__}: {str(exc)[:120]}",
                     interval_sec=300,
                 )
-    # The ABCD D gate is the single rapid/sideways no-trade authority.
-    # Legacy KOR crash/Vertex calculations remain diagnostic-only.
+    # KOR crash warnings remain separate risk observations; completed 3m BOS alone sets direction.
     _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
     return result
@@ -5700,24 +5490,6 @@ def _market_regime_apply_usa_flash_crash(result, now_kst=None):
 
 
 
-
-
-def _market_regime_usa_clear_strategy_pending(strategy_name, now_kst=None):
-    """Clear only one disabled strategy's queued signals; do not alter broker orders."""
-    strategy = str(strategy_name or "").upper().strip()
-    _local_now, _local_clock, session_date = _market_regime_local_clock("USA", _as_kst_datetime(now_kst))
-    state = _market_regime_market_state("USA", session_date)
-    if not isinstance(state, dict):
-        return False
-    if strategy not in {"STR", "AUTO", "USA_STEADY_TREND_REVERSAL_V1"}:
-        return False
-    # Re-enable starts with a fresh completed-bar bootstrap; never replay
-    # structural events accumulated while AUTO was OFF.
-    state.pop("usa_str_pending_events", None)
-    state.pop("usa_steady_trend_reversal_v1_state", None)
-    state["last_usa_str_snapshot_log_key"] = ""
-    _market_regime_state_save()
-    return True
 
 
 def _market_regime_usa_soxl_reference_quote():
@@ -6930,8 +6702,6 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_etf_weighted_score_trend_line",
         "_market_regime_usa_etf_price_change_snapshot",
         "_market_regime_etf_universe_log_message", "_market_regime_log_etf_universe_snapshot",
-        "_market_regime_notify_fast_usa_timing",
-        "_market_regime_usa_clear_strategy_pending",
         "_market_regime_usa_soxl_reference_quote",
         "_market_regime_usa_soxl_quote_text",
         "_market_regime_publish_status",
