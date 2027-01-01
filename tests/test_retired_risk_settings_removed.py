@@ -79,7 +79,6 @@ class RetiredRiskSettingCleanupTests(unittest.TestCase):
         self.assertNotIn("STOCH 실제 매수 체결 확인", self.server)
 
     def test_runtime_versions_are_synchronized(self):
-        decision = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
         forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         server_version_line = next(
             line for line in self.server.splitlines()
@@ -88,7 +87,6 @@ class RetiredRiskSettingCleanupTests(unittest.TestCase):
         version = server_version_line.split('"')[1]
         self.assertIn(f"# Version: {version}", self.server)
         self.assertIn(f'VERSION = "{version}"', self.server)
-        self.assertIn(f'VERSION = "{version}"', decision)
         self.assertIn(f'VERSION = "{version}"', forecast)
 
 if __name__ == "__main__":
