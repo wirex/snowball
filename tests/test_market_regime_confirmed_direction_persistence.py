@@ -288,6 +288,45 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         self.assertTrue(result["usa_direction_confirmed"])
         self.assertEqual(result["usa_direction_confirmation_count"], 1)
 
+    def test_kor_bos_direction_persists_with_explicit_market_algorithm(self):
+        result = {
+            "evaluated": True,
+            "duplicate_bar": False,
+            "status": "READY",
+            "direction": "BULLISH",
+            "final_trade_signal": "BULLISH",
+            "direction_source": PATTERN_ID,
+            "direction_algorithm": "KOR_BOS_3M_ONLY_V1",
+            "score": None,
+            "confidence": 100.0,
+            "data_key": "KOR:KOR_BOS_3M_ONLY_V1:3m:1800000000:BULLISH",
+            "latest_1m_timestamp": 1800000000,
+        }
+        self.assertTrue(self.record("KOR", result, self.now))
+        saved = self.state["markets"]["KOR"]
+        self.assertEqual(saved["last_confirmed_direction"], "BULLISH")
+        self.assertEqual(saved["last_confirmed_direction_algorithm"], "KOR_BOS_3M_ONLY_V1")
+        self.assertEqual(
+            saved["strategy_plugin_state"]["last_signal_pattern"],
+            "KOR_BOS_3M_ONLY_V1",
+        )
+
+    def test_kor_legacy_vertex_direction_is_not_restored_as_bos(self):
+        self.state["markets"]["KOR"] = {
+            "last_confirmed_direction": "BEARISH",
+            "last_confirmed_direction_source": "VERTEX_DETECTION_V3",
+            "last_confirmed_status": "READY",
+            "strategy_plugin_state": {
+                "last_accepted_direction": "BEARISH",
+                "last_signal_pattern": "VERTEX_DETECTION_V3",
+            },
+            "kor_vertex_v3_migration_complete": True,
+        }
+        self.assertTrue(self.startup_notice("KOR", None, self.now))
+        self.assertIn("공식 방향 재계산 대기", self.messages[0])
+        self.assertIn("공식 엔진 출처: KOR_BOS_3M_ONLY_V1", self.messages[0])
+        self.assertIn("저장 상태: NOT_RESTORED", self.messages[0])
+
     def test_only_strategy_plugin_can_persist_as_official_direction(self):
         pattern = self.usa_result("BULLISH", source=PATTERN_ID)
         self.assertTrue(self.record("USA", pattern, self.now))
