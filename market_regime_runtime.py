@@ -6688,6 +6688,38 @@ def _market_regime_common_pattern_snapshot(
 
     fresh_1m = _fresh_completed(bars_1m, 60.0)
     fresh_5m = _fresh_completed(bars_5m, 300.0) if isinstance(bars_5m, list) else None
+    kor_rapid_diagnostics = None
+    if mode == "KOR" and fresh_1m:
+        try:
+            from kor_rapid_move import evaluate_kor_rapid_move
+            rapid_state = market_state.get("kor_rapid_move_state")
+            rapid_state = rapid_state if isinstance(rapid_state, dict) else {}
+            latest_rapid_bar_ts = _safe_float(fresh_1m[-1].get("timestamp"), 0.0)
+            last_resolved_rapid_ts = _safe_float(
+                rapid_state.get("last_resolved_timestamp"), 0.0
+            )
+            if latest_rapid_bar_ts > last_resolved_rapid_ts:
+                kor_rapid_diagnostics = evaluate_kor_rapid_move(
+                    fresh_1m, state=rapid_state, now_ts=now_ts
+                )
+                next_rapid_state = kor_rapid_diagnostics.get("state")
+                if isinstance(next_rapid_state, dict):
+                    market_state["kor_rapid_move_state"] = dict(next_rapid_state)
+            else:
+                kor_rapid_diagnostics = {
+                    "status": "UNCHANGED",
+                    "entry_confirmed": False,
+                    "direction": "WAIT",
+                    "state": rapid_state,
+                    "reason": "동일 완료 1분봉 급등락 중복 평가 방지",
+                }
+        except Exception as rapid_error:
+            kor_rapid_diagnostics = {
+                "status": "ERROR",
+                "entry_confirmed": False,
+                "direction": "WAIT",
+                "reason": f"KOR 급등락 추가 사이클 진단 실패: {type(rapid_error).__name__}",
+            }
     prior_state = market_state.get("strategy_plugin_state")
     prior_state = dict(prior_state) if isinstance(prior_state, dict) else {}
     # The publisher also records every confirmed official direction in the
@@ -6740,6 +6772,7 @@ def _market_regime_common_pattern_snapshot(
         usa_soxx_rapid_risk_alert=(
             usa_soxx_rapid_risk_alert if mode == "USA" else None
         ),
+        kor_rapid_move=(kor_rapid_diagnostics if mode == "KOR" else None),
     )
     next_state = evaluated.get("state")
     if isinstance(next_state, dict):
