@@ -813,27 +813,6 @@ def _market_regime_status_message(
         trade_cycle_kind = str(common.get("trade_cycle_kind") or "").upper()
         trade_cycle_slot = common.get("trade_cycle_slot")
         direction_light = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
-        # A blue WAIT marks the raw EMA candidate moving against the last confirmed
-        # direction while the ETF still agrees with that prior direction. It can
-        # appear during the two-bar EMA confirmation window; it is display-only.
-        if mode == "USA" and direction == "WAIT":
-            previous_direction = str(
-                strategy_diagnostics.get("last_confirmed_direction") or "WAIT"
-            ).upper().strip()
-            ema_candidate_direction = str(
-                strategy_diagnostics.get("ema_candidate_direction") or "WAIT"
-            ).upper().strip()
-            etf_confirmation_direction = str(
-                strategy_diagnostics.get("etf_confirmation_direction") or "WAIT"
-            ).upper().strip()
-            if (
-                previous_direction in {"BULLISH", "BEARISH"}
-                and ema_candidate_direction in {"BULLISH", "BEARISH"}
-                and etf_confirmation_direction in {"BULLISH", "BEARISH"}
-                and previous_direction != ema_candidate_direction
-                and etf_confirmation_direction == previous_direction
-            ):
-                direction_light = "🔵"
         if direction == "WAIT":
             target = "WAIT"
         elif mode == "KOR":
@@ -947,11 +926,7 @@ def _market_regime_status_message(
                 f"• 신규 방향 이벤트: 없음 | 후보={candidate} "
                 f"| 제어={common.get('coordinator_status') or 'WAIT'}"
             )
-        direction_label = (
-            "🔵WAIT"
-            if mode == "USA" and direction == "WAIT" and direction_light == "🔵"
-            else direction
-        )
+        direction_label = direction
         if mode in {"USA", "KOR"}:
             def _compact_direction(value):
                 normalized = str(value or "WAIT").upper().strip()
@@ -5703,8 +5678,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "evaluated": bool(completed_bar_key),
         "score_model": {},
     }
-    # Completed 3m BOS determines USA direction; EMA and ETF are diagnostic-only.
-    # A mismatch or unavailable ETF confirmation must leave the official result at WAIT.
+    # Completed 3m BOS is the only USA direction authority; EMA and ETF data are diagnostic/reference-only.
     try:
         from forecast_engine import score_usa_decision
 
@@ -5913,7 +5887,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     ) or 0.0
 
     # The registered strategy uses completed 3m BOS as the sole official direction.
-    # Missing EMA/ETF diagnostics do not block BOS; missing/stale BOS data remains DATA_WAIT.
+    # EMA/ETF reference gaps never block a valid BOS; missing/stale BOS data remains DATA_WAIT.
     pattern_result = common_evaluation if isinstance(common_evaluation, dict) else {}
     pattern_candidate = str(
         pattern_result.get("candidate_direction") or "WAIT"
