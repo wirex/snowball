@@ -1040,26 +1040,6 @@ def sheet_get_records(ws):
         records.append(rec)
     return records
 
-def _is_telegram_usa_vertex_notice(message):
-    """Allow only strict observer-only Vertex Detection V3 notices."""
-    text = str(message or "")
-    title_is_vertex_notice = bool(
-        re.search(
-            r"(?m)^\s*(?:🟢|🔴)\s+\[USA\]\s+"
-            r"\[VERTEX DETECTION\]\s+(?:BULLISH|BEARISH)\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
-    has_strategy_id = bool(
-        re.search(
-            r"(?m)^\s*•\s*알고리즘\s*:\s*VERTEX_DETECTION_V3\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
-    return title_is_vertex_notice and has_strategy_id
-
 def _is_telegram_strategy_trade_signal(message):
     """Accept only confirmed platform trade events, including USA SOXL-labeled signals."""
     text = str(message or "")
@@ -1071,22 +1051,6 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    title_is_usa_vertex = bool(
-        re.search(
-            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
-    title_is_usa_soxl = bool(
-        re.search(
-            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[SOXL SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
     has_strategy_id = bool(
         re.search(
             r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
@@ -1094,7 +1058,7 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    return (title_is_standard or title_is_usa_vertex or title_is_usa_soxl) and has_strategy_id
+    return title_is_standard
 
 def _is_trade_signal_sheet_row(message):
     """Accept only confirmed KOR legacy or USA SOXL-labeled strategy trade-event titles."""
@@ -1108,20 +1072,6 @@ def _is_trade_signal_sheet_row(message):
             flags=re.IGNORECASE,
         )
     )
-    is_usa_vertex_trade_event = bool(
-        re.search(
-            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            title_line,
-            flags=re.IGNORECASE,
-        )
-    )
-    is_usa_soxl_trade_event = bool(
-        re.search(
-            r"\[USA\]\s+\[SOXL SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            title_line,
-            flags=re.IGNORECASE,
-        )
-    )
     has_strategy_id = bool(
         re.search(
             r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
@@ -1129,9 +1079,8 @@ def _is_trade_signal_sheet_row(message):
             flags=re.IGNORECASE,
         )
     )
-    # Preserve the established KOR/legacy BUY-SELL rule. USA strategy titles
-    # must also carry a strategy ID so generic direction chatter cannot pass.
-    return is_standard_trade_event or ((is_usa_vertex_trade_event or is_usa_soxl_trade_event) and has_strategy_id)
+    # Only actual KOR/USA BUY/SELL order-event titles enter trade history.
+    return is_standard_trade_event)
 
 def _is_telegram_trade_command_sheet_row(message):
     """Accept explicit Telegram trading commands for the TRADING audit history."""
@@ -1596,17 +1545,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
     if is_market_timing_row and _sheet_event_market_code in ("KOR", "USA"):
         sheet_price_market_mode = _sheet_event_market_code
 
-    is_usa_vertex_trade_row = bool(
-        is_trade_signal_row
-        and _sheet_event_market_code == "USA"
-        and "[VERTEX DETECTION SIGNAL]" in log_msg.upper()
-    )
-    if is_usa_vertex_trade_row:
-        # Direction is decided by SOXX Vertex Detection, but the displayed worksheet quote is SOXL
-        # for both BULLISH and BEARISH structure events.
-        sheet_price_market_mode = "USA"
-        sheet_price_ticker = USA_LEV
-    elif (
+    if (
         (_is_direction_price_row or is_market_timing_row)
         and sheet_price_market_mode in ("KOR", "USA")
     ):
@@ -1645,18 +1584,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                         sheet_event_price_snapshot = quoted_price
                 except (TypeError, ValueError, OverflowError):
                     sheet_event_price_snapshot = None
-    elif is_usa_vertex_trade_row:
-        soxl_quote_match = re.search(
-            r"(?m)^\s*•\s*SOXL 현재가:\s*\$(?P<price>[\d,]+(?:\.[\d]+)?)",
-            log_msg,
-        )
-        if soxl_quote_match:
-            try:
-                quoted_price = float(soxl_quote_match.group("price").replace(",", ""))
-                if quoted_price > 0:
-                    sheet_event_price_snapshot = quoted_price
-            except (TypeError, ValueError, OverflowError):
-                sheet_event_price_snapshot = None
+
 
     try:
         ttl = float(
@@ -1923,7 +1851,6 @@ def install_telegram_notification_runtime(namespace):
         "update_trading_status",
         "get_gspread_client",
         "sheet_get_records",
-        "_is_telegram_usa_vertex_notice",
         "_is_telegram_official_direction_status",
         "_is_official_direction_sheet_row",
         "_is_telegram_strategy_trade_signal",
