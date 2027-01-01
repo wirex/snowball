@@ -41,6 +41,12 @@ RETIRED_TESTS = (
     "test_usa_vertex_notices.py",
     "test_vertex_detection_v3.py",
     "test_vertex_direction_split.py",
+    "test_trading_strategy_box_breakout.py",
+    "test_trading_strategy_trend_only.py",
+    "test_usa_rapid_first_official_direction.py",
+    "test_telegram_vertex_allowlist.py",
+    "test_usa_final_trade_signal.py",
+    "test_decision_engine_confirmation_progress.py",
 )
 
 RETIRED_RUNTIME_FUNCTIONS = (
