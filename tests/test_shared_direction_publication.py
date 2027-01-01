@@ -42,8 +42,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertEqual(action("NEUTRAL"), "WAIT")
 
     def test_status_builder_prints_action_for_both_official_directions(self):
-        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(final_signal, mode)}"', REGIME)
-        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(direction, mode)}"', REGIME)
+        self.assertIn('f"매매 = {target} | {symbol} {price:,.2f} | "', REGIME)
+        self.assertIn('"SOXL BUY" if direction == "BULLISH" else "SOXS BUY"', REGIME)
+        self.assertIn('"KODEX 레버리지 BUY" if direction == "BULLISH" else "KODEX 인버스 BUY"', REGIME)
 
     def test_publisher_fans_out_the_same_message_object_to_sheet_and_telegram(self):
         publisher = _block(
@@ -89,15 +90,17 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("or usa_direction_heartbeat", publisher)
         self.assertIn("last_write_timestamps[mode] = now_write_ts", publisher)
 
-    def test_official_direction_does_not_emit_a_separate_timing_message(self):
-        notifier = _block(
+    def test_official_direction_uses_one_shared_status_message_without_legacy_timing_notifier(self):
+        publisher = _block(
             REGIME,
-            "def _market_regime_notify_direction_change(",
-            "\ndef _market_regime_publish_status(",
+            "def _market_regime_publish_status(",
+            "\\ndef _market_regime_try_buy(",
         )
-        self.assertIn("if direction_source == COMMON_PATTERN_ENGINE_ID:", notifier)
-        self.assertIn("return False", notifier)
-        self.assertIn("return False", notifier)
+        self.assertNotIn("def _market_regime_notify_direction_change(", REGIME)
+        self.assertNotIn("_market_regime_notify_direction_change(", publisher)
+        self.assertIn("_market_regime_status_message(", publisher)
+        self.assertIn("sheet_writer(", publisher)
+        self.assertIn("telegram_sender(message, apply_direction_light=False)", publisher)
 
     def test_telegram_and_sheet_allow_single_strategy_plugin_direction_status(self):
         telegram_allow = _top_level_function(
