@@ -86,7 +86,8 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         lock_at = command.index("# Wait for any in-flight order, balance query, and KIS request", close_at)
         self.assertLess(save_at, close_at)
         self.assertLess(close_at, lock_at)
-        self.assertIn('clearer("STR")', command)
+        self.assertNotIn('clearer("STR")', command)
+        self.assertNotIn("_market_regime_usa_clear_strategy_pending", command)
         self.assertNotIn("다른 전략이 ON", command)
 
     def test_usa_tick_routes_only_the_registered_bos_plugin_result(self):
@@ -117,7 +118,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
-        for name in ("forecast_engine.py", "market_regime_runtime.py", "market_regime_sheet_runtime.py", "telegram_notification_runtime.py"):
+        for name in ("forecast_engine.py", "market_regime_runtime.py", "telegram_notification_runtime.py", "strategy_plugin.py", "trading_strategy.py"):
             self.assertIn(f'VERSION = "{version}"', (ROOT / name).read_text(encoding="utf-8"))
 
     def test_trade_command_audit_accepts_only_auto(self):
