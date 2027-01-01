@@ -957,6 +957,25 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "direction_engine": strategy_id,
         "ema_role": "DIAGNOSTIC_ONLY",
         "ema_direction": ema_direction,
+        "ema_candidate_direction": str(
+            ema_diagnostics.get("trend_candidate_direction") or "WAIT"
+        ).upper().strip(),
+        "ema_bos_direction_agreement": bool(
+            ema_direction in {"BULLISH", "BEARISH"}
+            and bos_direction == ema_direction
+        ),
+        "etf_direction_agreement_is_diagnostic_only": True,
+        "soxx_rapid_risk_alert": bool(
+            market == "USA" and rapid_risk_alert
+        ),
+        "soxx_rapid_direction": (
+            rapid_direction if market == "USA" and rapid_risk_alert else "WAIT"
+        ),
+        "soxx_rapid_reason": (
+            str(rapid_raw.get("reason") or "")
+            if market == "USA" and rapid_risk_alert else ""
+        ),
+        "soxx_rapid_move_pct": _number(rapid_raw.get("move_pct")),
         "ema_is_primary_engine": False,
         "ema_is_supplementary_only": True,
         "ema_can_block_official_direction": False,
