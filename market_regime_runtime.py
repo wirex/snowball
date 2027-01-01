@@ -1671,67 +1671,107 @@ def _market_regime_status_message(
             if mode == "USA" and direction == "WAIT" and direction_light == "🔵"
             else direction
         )
-        if mode == "USA":
+        if mode in {"USA", "KOR"}:
             def _compact_direction(value):
                 normalized = str(value or "WAIT").upper().strip()
                 return normalized if normalized in {"BULLISH", "BEARISH"} else "WAIT"
 
-            ema_status = _compact_direction(trend_direction)
+            ema_status = _compact_direction(
+                strategy_diagnostics.get("ema_direction") or trend_direction
+            )
             bos_status = _compact_direction(
                 strategy_diagnostics.get("bos_confirmation_direction", "WAIT")
             )
             if status == "DATA_WAIT":
-                short_reason = "데이터 확인 대기"
+                short_reason = "완료 3분봉 BOS 데이터 확인 대기"
             elif bos_status not in {"BULLISH", "BEARISH"}:
                 short_reason = "BOS 구조 돌파 신호 대기"
             elif bos_status != direction:
                 short_reason = "공식 방향과 BOS 진단 불일치 — 확인 대기"
             else:
                 short_reason = f"BOS 단독 공식 방향={direction} (EMA 참고={ema_status})"
+
+            algorithm = (
+                "KOR_BOS_3M_ONLY_V1" if mode == "KOR"
+                else "USA_BOS_3M_ONLY_V1"
+            )
+            symbol = str(common.get("symbol") or ("069500" if mode == "KOR" else "SOXL"))
             lines = [
-                f"{direction_light} [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: {direction_label}",
+                f"{direction_light} [{mode}] [DIRECTION] [{algorithm}] 공식 방향: {direction_label}",
                 f"EMA = {ema_status}",
                 f"BOS = {bos_status}",
                 (
-                    f"매매 = {target} | SOXL {price:,.2f} | "
+                    f"매매 = {target} | {symbol} {price:,.2f} | "
                     f"{now_kst:%H:%M} KST"
                     if price is not None
                     else f"매매 = {target} | 가격 대기 | {now_kst:%H:%M} KST"
                 ),
                 f"사유 = {short_reason}",
             ]
-            # Add the detailed ETF-universe inventory to the official USA DIRECTION payload.
-            # The DIRECTION header already contains the target mapping, so omit the
-            # diagnostic helper's duplicate header and final mapping footer.
-            etf_universe_message = _market_regime_etf_universe_log_message(
-                "USA", result, now_kst=now_kst,
-            )
-            etf_universe_lines = etf_universe_message.splitlines()
-            # Keep only price, previous-close change, and this ETF's own
-            # immediately preceding completed three-minute price change in Telegram.
-            # Scores, weights, freshness, and age remain in file diagnostics.
-            def _compact_usa_etf_telegram_row(line):
-                if not line.lstrip().startswith("- "):
-                    return line
-                score_index = line.find("점수=")
-                if score_index >= 0:
-                    score_separator = line.rfind(" | ", 0, score_index)
-                    if score_separator >= 0:
-                        return line[:score_separator]
-                return line
 
-            etf_universe_detail = [
-                _compact_usa_etf_telegram_row(line)
-                for line in etf_universe_lines[1:-1]
-            ]
-            if etf_universe_detail:
-                lines.extend(["", "📊 [ETF UNIVERSE 상세]"])
-                lines.extend(etf_universe_detail)
-
-            if rapid_risk_alert_active:
-                lines.append(
-                    f"⚠️ SOXX 급변 위험 = {rapid.get('direction') or 'WAIT'}"
+            if mode == "USA":
+                # ETF Universe remains a diagnostic inventory only.
+                etf_universe_message = _market_regime_etf_universe_log_message(
+                    "USA", result, now_kst=now_kst,
                 )
+                etf_universe_lines = etf_universe_message.splitlines()
+
+                def _compact_usa_etf_telegram_row(line):
+                    if not line.lstrip().startswith("- "):
+                        return line
+                    score_index = line.find("점수=")
+                    if score_index >= 0:
+                        score_separator = line.rfind(" | ", 0, score_index)
+                        if score_separator >= 0:
+                            return line[:score_separator]
+                    return line
+
+                etf_universe_detail = [
+                    _compact_usa_etf_telegram_row(line)
+                    for line in etf_universe_lines[1:-1]
+                ]
+                if etf_universe_detail:
+                    lines.extend(["", "📊 [ETF UNIVERSE 상세]"])
+                    lines.extend(etf_universe_detail)
+                if rapid_risk_alert_active:
+                    lines.append(
+                        f"⚠️ SOXX 급변 위험 = {rapid.get('direction') or 'WAIT'}"
+                    )
+            else:
+                cycle_count = int(
+                    _safe_float(
+                        strategy_diagnostics.get("daily_direction_change_count"), 0
+                    ) or 0
+                )
+                if trade_cycle_event:
+                    cycle_label = {
+                        1: "장초반 정규 매매 1/3",
+                        2: "11:30 정규 매매 2/3",
+                        3: "14:30 정규 매매 3/3",
+                    }.get(trade_cycle_slot, "정규 매매 사이클")
+                    event_line = (
+                        f"• 매매 사이클: {cycle_label} | {candidate} "
+                        "— 기존 보유 매도 → KIS 잔고 0주 확인 → 재매수"
+                    )
+                elif event:
+                    event_line = (
+                        f"• 공식 방향 갱신: {candidate} — 현재 매매 시간대가 아니므로 주문 없음"
+                    )
+                else:
+                    event_line = (
+                        "• 매매 사이클 대기 | "
+                        f"오늘 사용={cycle_count}/3 | "
+                        f"상태={strategy_diagnostics.get('coordinator_status') or 'WAIT'}"
+                    )
+                lines.extend([
+                    "• 공식 방향 기준: KODEX 200(069500) 완료 3분봉 BOS 단독으로 BULLISH/BEARISH/WAIT를 결정합니다.",
+                    "• EMA12/EMA26은 기존 계산을 유지하며 참고 진단으로만 표시합니다. EMA가 BOS 방향을 차단하거나 변경하지 않습니다.",
+                    "• ETF 유니버스와 기타 시장 지표는 참고 정보이며 공식 방향에 반영하지 않습니다.",
+                    f"• 정규 매매 횟수: 장초반·11:30·14:30 각 1회 | 사용={cycle_count}/3",
+                    event_line,
+                    "• 방향 반전 시에도 기존 보유 매도 → KIS 잔고 0주 확인 → 반대 ETF 매수 순서를 유지합니다.",
+                    "• AUTO·계좌 대조·미체결 주문·세션·손실 제한 등 기존 주문 보호 조건은 그대로 적용합니다.",
+                ])
         else:
             lines = [
                 f"{direction_light} [{mode}] [DIRECTION] [{result.get('direction_algorithm') or COMMON_PATTERN_ENGINE_ID}] 공식 방향: {direction_label}",
