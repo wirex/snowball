@@ -11,7 +11,7 @@ POSITION_STATE = (ROOT / "usa_position_state.py").read_text(encoding="utf-8")
 
 
 class USAReversalSellThenBuyTests(unittest.TestCase):
-    def test_reverse_target_is_latched_from_the_confirmed_ema_bos_signal(self):
+    def test_reverse_target_is_latched_from_the_confirmed_bos_signal(self):
         start = RUNTIME.index("def _market_regime_apply_direction(")
         end = RUNTIME.index("\ndef _market_regime_common_pattern_snapshot(", start)
         apply = RUNTIME[start:end]
@@ -24,7 +24,7 @@ class USAReversalSellThenBuyTests(unittest.TestCase):
         end = RUNTIME.index("\ndef _market_regime_common_pattern_snapshot(", start)
         apply = RUNTIME[start:end]
         switch = apply.index("# A confirmed USA reversal is a two-leg switch")
-        switch_end = apply.index("    # A persistent BOS-only direction", switch)
+        switch_end = apply.index("    # A persistent BOS direction is status context", switch)
         branch = apply[switch:switch_end]
         self.assertLess(branch.index("_decision_engine_process_exit("), branch.index("_market_regime_try_buy("))
         self.assertIn('position_state.get("state") != CASH_WAIT', branch)
@@ -33,7 +33,7 @@ class USAReversalSellThenBuyTests(unittest.TestCase):
 
     def test_pending_target_survives_unverified_flat_and_cash_wait(self):
         start = RUNTIME.index("# A confirmed USA reversal is a two-leg switch")
-        switch_end = RUNTIME.index("    # A persistent BOS-only direction", start)
+        switch_end = RUNTIME.index("    # A persistent BOS direction is status context", start)
         branch = RUNTIME[start:switch_end]
         wait_block_start = branch.index('if position_state.get("state") != CASH_WAIT:')
         wait_block_end = branch.index("if not scoreable_status:", wait_block_start)
@@ -49,7 +49,7 @@ class USAReversalSellThenBuyTests(unittest.TestCase):
 
     def test_pending_reversal_reuses_confirmed_direction_but_requires_a_later_source_sample(self):
         start = RUNTIME.index("# A confirmed USA reversal is a two-leg switch")
-        switch_end = RUNTIME.index("    # A persistent BOS-only direction", start)
+        switch_end = RUNTIME.index("    # A persistent BOS direction is status context", start)
         branch = RUNTIME[start:switch_end]
         self.assertIn("confirmed_reversal_after_exit=True", branch)
         self.assertIn("source_key", branch)
