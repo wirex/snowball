@@ -1,10 +1,11 @@
-"""USA completed 3m BOS-only direction; EMA12/EMA26 and ETF remain diagnostic-only."""
+"""KOR/USA completed 3m BOS-only direction; EMA12/EMA26 and ETF remain diagnostic-only."""
 from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "1.01.01"
+VERSION = "1.01.02"
 STRATEGY_ID = "USA_BOS_3M_ONLY_V1"
+KOR_STRATEGY_ID = "KOR_BOS_3M_ONLY_V1"
 
 # Completed SOXL 3m BOS alone determines direction; EMA12/EMA26 remains unchanged as diagnostic only.
 TREND_TIMEFRAME_MINUTES = 3
@@ -597,23 +598,136 @@ def _box_breakout_snapshot(
 
 
 
+def _kor_scheduled_cycle(
+    state, direction, *, latest_3m_timestamp, now_ts,
+    session_date, regular_session, opening_minute, closing_minute,
+):
+    """Emit at most one normal KOR trade cycle in each configured daily slot."""
+    from datetime import datetime, timedelta, timezone
+
+    next_state = dict(state or {})
+    date_key = str(session_date or "")
+    saved_date = str(next_state.get("direction_change_window_key") or "")
+    if date_key and saved_date != date_key:
+        next_state.update({
+            "direction_change_window_key": date_key,
+            "direction_change_count": 0,
+            "direction_change_slots_used": [],
+            "exception_flip_used": False,
+        })
+
+    used = sorted({
+        int(value) for value in next_state.get("direction_change_slots_used", [])
+        if str(value).isdigit() and int(value) in {1, 2, 3}
+    })
+    slot = None
+    if bool(regular_session) and now_ts and float(now_ts) > 0:
+        local_now = datetime.fromtimestamp(
+            float(now_ts), timezone(timedelta(hours=9))
+        )
+        minute = local_now.hour * 60 + local_now.minute
+        try:
+            opening = max(0, min(23 * 60 + 59, int(opening_minute)))
+        except (TypeError, ValueError, OverflowError):
+            opening = 9 * 60
+        try:
+            closing = max(0, min(23 * 60 + 59, int(closing_minute)))
+        except (TypeError, ValueError, OverflowError):
+            closing = 15 * 60 + 20
+        if opening <= minute < closing:
+            if minute < min(11 * 60 + 30, closing):
+                slot = 1
+            elif max(opening, 11 * 60 + 30) <= minute < min(14 * 60 + 30, closing):
+                slot = 2
+            elif max(opening, 14 * 60 + 30) <= minute < closing:
+                slot = 3
+
+    previous_direction = str(
+        next_state.get("last_accepted_direction") or "WAIT"
+    ).upper().strip()
+    if previous_direction not in {"BULLISH", "BEARISH"}:
+        previous_direction = "WAIT"
+
+    event = False
+    trade_cycle_event = False
+    trade_cycle_slot = None
+    trade_cycle_kind = ""
+    candidate_key = (
+        f"{KOR_STRATEGY_ID}:{direction}:{int(latest_3m_timestamp)}"
+        if latest_3m_timestamp else ""
+    )
+
+    if direction in {"BULLISH", "BEARISH"}:
+        direction_changed = direction != previous_direction
+        if direction_changed:
+            next_state.update({
+                "last_accepted_direction": direction,
+                "last_signal_timestamp": float(latest_3m_timestamp or now_ts or 0.0),
+                "last_candidate_key": candidate_key,
+                "last_signal_pattern": KOR_STRATEGY_ID,
+            })
+            event = True
+
+        if slot is not None and slot not in used:
+            used.append(slot)
+            used = sorted(set(used))
+            event = True
+            trade_cycle_event = True
+            trade_cycle_slot = slot
+            trade_cycle_kind = "NORMAL_SLOT"
+            next_state.update({
+                "last_signal_timestamp": float(latest_3m_timestamp or now_ts or 0.0),
+                "last_candidate_key": candidate_key,
+                "last_signal_pattern": KOR_STRATEGY_ID,
+            })
+
+    next_state.update({
+        "direction_change_count": len(used),
+        "direction_change_slots_used": used,
+        "kor_pending_direction": "",
+        "kor_pending_count": 0,
+        "kor_pending_timestamp": 0.0,
+    })
+    if direction in {"BULLISH", "BEARISH"} and event and not trade_cycle_event:
+        coordinator_status = "DIRECTION_CONFIRMED_NO_TRADE_SLOT"
+    elif trade_cycle_event:
+        coordinator_status = "SCHEDULED_TRADE_CYCLE"
+    elif direction in {"BULLISH", "BEARISH"}:
+        coordinator_status = "SAME_DIRECTION_HOLD"
+    else:
+        coordinator_status = "NO_BOS_DIRECTION"
+
+    return {
+        "state": next_state,
+        "previous_direction": previous_direction,
+        "event": event,
+        "trade_cycle_event": trade_cycle_event,
+        "trade_cycle_kind": trade_cycle_kind,
+        "trade_cycle_slot": trade_cycle_slot,
+        "daily_direction_change_count": len(used),
+        "exception_flip_used": bool(next_state.get("exception_flip_used")),
+        "coordinator_status": coordinator_status,
+    }
+
+
 def evaluate_strategy(market, bars_1m, bars_5m, context):
-    """Use completed 3m BOS alone for official direction; EMA and ETF are diagnostic only."""
+    """Use completed 3m BOS alone for KOR/USA official direction."""
     market = str(market or "").upper().strip()
     context = context if isinstance(context, dict) else {}
-    state = dict(context.get("state") or {})
-    if market != "USA":
+    if market not in {"KOR", "USA"}:
         return {
             "status": "WAIT",
             "direction": "WAIT",
             "candidate_direction": "WAIT",
-            "reason": f"{STRATEGY_ID}는 USA/SOXL 전용",
-            "selected_pattern": STRATEGY_ID,
+            "reason": "지원하지 않는 시장",
+            "selected_pattern": "BOS_ONLY_UNSUPPORTED_MARKET",
             "entry_allowed": False,
             "signal_event": False,
-            "state": state,
+            "state": dict(context.get("state") or {}),
         }
 
+    strategy_id = KOR_STRATEGY_ID if market == "KOR" else STRATEGY_ID
+    symbol = "069500" if market == "KOR" else "SOXL"
     now_ts = _number(context.get("now_ts")) or 0.0
     one_minute_bars = _completed_1m_bars(bars_1m, now_ts)
     bars_3m = _completed_3m_bars(one_minute_bars, now_ts)
@@ -625,20 +739,19 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     if ema_direction not in {"BULLISH", "BEARISH", "WAIT"}:
         ema_direction = "WAIT"
 
-    # SOXX rapid movement is risk-only. ETF Universe is read for diagnostics but
-    # does not gate or override the BOS-only official direction.
-    etf_reference = _etf_reference_snapshot(
-        context.get("usa_etf_confirmation")
+    etf_context = (
+        context.get("kor_etf_confirmation")
+        if market == "KOR" else context.get("usa_etf_confirmation")
     )
+    etf_reference = _etf_reference_snapshot(etf_context)
     etf_direction = str(etf_reference.get("direction") or "WAIT").upper().strip()
     bos_reference = _bos_snapshot(bars_3m)
     bos_direction = str(bos_reference.get("direction") or "WAIT").upper().strip()
-    ema_ready = bool(ema_snapshot.get("ready"))
-    direction = "WAIT"
-    direction_agreement = bool(
-        ema_direction in {"BULLISH", "BEARISH"} and etf_direction == ema_direction
+
+    rapid_raw = (
+        context.get("kor_rapid_move")
+        if market == "KOR" else context.get("usa_soxx_rapid_risk_alert")
     )
-    rapid_raw = context.get("usa_soxx_rapid_risk_alert")
     rapid_raw = rapid_raw if isinstance(rapid_raw, dict) else {}
     rapid_direction = str(rapid_raw.get("direction") or "WAIT").upper().strip()
     rapid_timestamp = _number(rapid_raw.get("timestamp"))
@@ -646,35 +759,44 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
     rapid_age = _number(rapid_raw.get("age_sec"))
     if rapid_age is None and rapid_timestamp is not None and now_ts > 0:
         rapid_age = max(0.0, now_ts - (rapid_timestamp + 60.0))
-    rapid_symbol = str(rapid_raw.get("symbol") or "").upper().strip()
+    rapid_symbol = str(
+        rapid_raw.get("symbol") or ("069500" if market == "KOR" else "SOXX")
+    ).upper().strip()
     rapid_category = str(rapid_raw.get("category") or "").upper().strip()
-    soxx_rapid_risk_alert = bool(
-        rapid_raw.get("ready")
-        and rapid_raw.get("confirmed")
-        and rapid_symbol == "SOXX"
+    rapid_risk_alert = bool(
+        rapid_raw.get("ready", rapid_raw.get("entry_confirmed", False))
+        and rapid_raw.get("confirmed", rapid_raw.get("entry_confirmed", False))
         and rapid_direction in {"BULLISH", "BEARISH"}
         and rapid_category in {"RAPID_UP", "RAPID_DOWN"}
         and rapid_timestamp is not None
         and rapid_timestamp > 0
-        and rapid_source_key == str(int(rapid_timestamp))
         and rapid_age is not None
         and 0.0 <= rapid_age <= 180.0
-        and (now_ts <= 0 or rapid_timestamp + 60.0 <= now_ts + 1.0)
     )
-    ema_reason = str(ema_snapshot.get("reason") or "EMA 진단 데이터 대기")
-    # BOS is the sole official signal. EMA remains calculated exactly as before
-    # and is retained only as a diagnostic; it cannot delay, block, or override BOS.
+    if market == "USA":
+        rapid_risk_alert = bool(
+            rapid_risk_alert
+            and rapid_symbol == "SOXX"
+            and rapid_source_key == str(int(rapid_timestamp))
+            and (now_ts <= 0 or rapid_timestamp + 60.0 <= now_ts + 1.0)
+        )
+    else:
+        # KOR rapid movement may be observed, but never changes the BOS direction.
+        rapid_risk_alert = bool(rapid_risk_alert and rapid_symbol in {"069500", "KODEX200"})
+
     latest_bos_bar = bars_3m[-1] if bars_3m else {}
     bos_received_at = _number(latest_bos_bar.get("_fetched_at"))
     if bos_received_at is not None and now_ts > 0:
         bos_data_age = max(0.0, now_ts - bos_received_at)
     elif latest_bos_bar:
         bos_data_age = max(
-            0.0, now_ts - (float(latest_bos_bar.get("timestamp") or 0.0) + 180.0)
+            0.0,
+            now_ts - (float(latest_bos_bar.get("timestamp") or 0.0) + 180.0),
         ) if now_ts > 0 else 0.0
     else:
         bos_data_age = None
 
+    direction = "WAIT"
     if not bars_3m:
         status = "DATA_WAIT"
         reason = "완료 3분봉 BOS 데이터 대기"
@@ -689,35 +811,82 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         status = "READY"
         reason = (
             f"BOS 단독 공식 방향={direction} | {bos_reference.get('reason')} "
-            f"| EMA 참고(판정 미반영)={ema_direction} ({ema_reason}) "
+            f"| EMA 참고(판정 미반영)={ema_direction} "
+            f"({ema_snapshot.get('reason') or 'EMA 진단 데이터 대기'}) "
             f"| ETF 참고(판정 미반영)={etf_direction} ({etf_reference.get('reason')})"
         )
 
-    # Preserve the last accepted direction across ordinary EMA and SOXX rapid
-    # events. Previous engines' latches are retired on the first upgrade tick.
-    if str(state.get("last_signal_pattern") or "") != STRATEGY_ID:
+    state = dict(context.get("state") or {})
+    if str(state.get("last_signal_pattern") or "") != strategy_id:
+        # Discard the prior market-specific direction latch; no legacy EMA,
+        # Vertex, or common-pattern direction is promoted into BOS-only mode.
         state.pop("last_accepted_direction", None)
         state.pop("last_signal_timestamp", None)
         state.pop("last_candidate_key", None)
         state.pop("last_signal_pattern", None)
-    previous_direction = str(
-        state.get("last_accepted_direction") or "WAIT"
-    ).upper()
-    if previous_direction not in {"BULLISH", "BEARISH"}:
-        previous_direction = "WAIT"
-    event = bool(
-        direction in {"BULLISH", "BEARISH"}
-        and direction != previous_direction
-        and status == "READY"
-    )
-    if event:
-        state["last_accepted_direction"] = direction
-        state["last_signal_timestamp"] = float(
-            bars_3m[-1]["timestamp"] if bars_3m
-            else one_minute_bars[-1]["timestamp"] if one_minute_bars
-            else now_ts
+        if market == "KOR":
+            state.pop("direction_change_window_key", None)
+            state.pop("direction_change_slots_used", None)
+            state.pop("direction_change_count", None)
+
+    direction_changed = False
+    trade_cycle_event = False
+    trade_cycle_kind = ""
+    trade_cycle_slot = None
+    coordinator_status = "WAIT"
+    daily_direction_change_count = 0
+    exception_flip_used = False
+    if market == "KOR":
+        try:
+            opening_minute = int(context.get("kor_entry_start_minutes", 9 * 60))
+        except (TypeError, ValueError, OverflowError):
+            opening_minute = 9 * 60
+        try:
+            closing_minute = int(context.get("kor_entry_end_minutes", 15 * 60 + 20))
+        except (TypeError, ValueError, OverflowError):
+            closing_minute = 15 * 60 + 20
+        session_date = str(context.get("session_date") or "")
+        cycle = _kor_scheduled_cycle(
+            state, direction,
+            latest_3m_timestamp=(float(bars_3m[-1]["timestamp"]) if bars_3m else 0.0),
+            now_ts=now_ts,
+            session_date=session_date,
+            regular_session=bool(context.get("regular_session")),
+            opening_minute=opening_minute,
+            closing_minute=closing_minute,
         )
-        state["last_signal_pattern"] = STRATEGY_ID
+        state = cycle["state"]
+        previous_direction = cycle["previous_direction"]
+        signal_event = bool(cycle["event"])
+        trade_cycle_event = bool(cycle["trade_cycle_event"])
+        trade_cycle_kind = str(cycle["trade_cycle_kind"] or "")
+        trade_cycle_slot = cycle["trade_cycle_slot"]
+        daily_direction_change_count = int(cycle["daily_direction_change_count"])
+        exception_flip_used = bool(cycle["exception_flip_used"])
+        coordinator_status = str(cycle["coordinator_status"])
+        direction_changed = direction in {"BULLISH", "BEARISH"} and direction != previous_direction
+    else:
+        previous_direction = str(state.get("last_accepted_direction") or "WAIT").upper()
+        if previous_direction not in {"BULLISH", "BEARISH"}:
+            previous_direction = "WAIT"
+        signal_event = bool(
+            direction in {"BULLISH", "BEARISH"}
+            and direction != previous_direction
+            and status == "READY"
+        )
+        if signal_event:
+            state["last_accepted_direction"] = direction
+            state["last_signal_timestamp"] = float(
+                bars_3m[-1]["timestamp"] if bars_3m
+                else one_minute_bars[-1]["timestamp"] if one_minute_bars
+                else now_ts
+            )
+            state["last_signal_pattern"] = strategy_id
+        coordinator_status = (
+            "DIRECTION_CONFIRMED" if signal_event
+            else "SAME_DIRECTION_HOLD" if direction in {"BULLISH", "BEARISH"}
+            else "WAIT"
+        )
 
     primary_box = _box_breakout_snapshot(
         bars_3m,
@@ -735,41 +904,28 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         label="1분봉(비교관찰)",
         max_bar_age_seconds=180.0,
     )
-
-    latest_1m_ts = (
-        float(one_minute_bars[-1]["timestamp"]) if one_minute_bars else 0.0
-    )
+    latest_1m_ts = float(one_minute_bars[-1]["timestamp"]) if one_minute_bars else 0.0
     latest_3m_ts = float(bars_3m[-1]["timestamp"]) if bars_3m else 0.0
     current_price = (
         float(bars_3m[-1]["close"]) if bars_3m
         else float(one_minute_bars[-1]["close"]) if one_minute_bars else None
     )
     data_timestamp = latest_3m_ts or latest_1m_ts
-    selected_pattern = STRATEGY_ID
     source_key = (
-        f"USA:{STRATEGY_ID}:3m:{int(data_timestamp)}:{direction}"
-        if data_timestamp > 0 else f"USA:{STRATEGY_ID}:DATA_WAIT"
+        f"{market}:{strategy_id}:3m:{int(data_timestamp)}:{direction}"
+        if data_timestamp > 0 else f"{market}:{strategy_id}:DATA_WAIT"
     )
 
     ema_diagnostics = dict(ema_snapshot.get("diagnostics") or {})
     diagnostics = dict(ema_diagnostics)
     diagnostics.update({
-        "official_direction_basis": selected_pattern,
+        "official_direction_basis": strategy_id,
         "official_direction": direction,
-        "direction_engine": selected_pattern,
+        "direction_engine": strategy_id,
         "ema_role": "DIAGNOSTIC_ONLY",
         "ema_direction": ema_direction,
         "ema_is_primary_engine": False,
         "ema_is_supplementary_only": True,
-        "soxx_rapid_risk_alert": soxx_rapid_risk_alert,
-        "soxx_rapid_direction": rapid_direction if soxx_rapid_risk_alert else "WAIT",
-        "soxx_rapid_category": rapid_category if soxx_rapid_risk_alert else "NORMAL",
-        "soxx_rapid_reason": str(rapid_raw.get("reason") or "") if soxx_rapid_risk_alert else "",
-        "soxx_rapid_timestamp": rapid_timestamp if soxx_rapid_risk_alert else None,
-        "soxx_rapid_move_pct": _number(rapid_raw.get("move_pct")) if soxx_rapid_risk_alert else None,
-        "soxx_rapid_horizon_minutes": rapid_raw.get("horizon_minutes") if soxx_rapid_risk_alert else None,
-        "soxx_rapid_threshold_pct": _number(rapid_raw.get("threshold_pct")) if soxx_rapid_risk_alert else None,
-        "soxx_rapid_age_sec": rapid_age if soxx_rapid_risk_alert else None,
         "ema_can_block_official_direction": False,
         "ema_can_override_official_direction": False,
         "ema_confirmation_status": "DIAGNOSTIC_ONLY",
@@ -783,30 +939,14 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "bos_confirmation_reason": bos_reference.get("reason"),
         "bos_lookback_bars": BOS_LOOKBACK_BARS,
         "bos_max_age_bars": BOS_MAX_AGE_BARS,
-        "ema_bos_direction_agreement": bool(
-            direction in {"BULLISH", "BEARISH"}
-            and ema_direction == bos_direction == direction
-        ),
-        "ema_etf_bos_reference_alignment": bool(
-            ema_direction == etf_direction == bos_direction
-            and ema_direction in {"BULLISH", "BEARISH"}
-        ),
-        "ema_candidate_direction": str(
-            ema_diagnostics.get("trend_candidate_direction") or ema_direction
-        ),
-        "ema_confirmed_direction": ema_direction,
-        "ema_candidate_confirmation_passed_bars": ema_diagnostics.get(
-            "trend_confirmation_passed_bars", 0
-        ),
-        "ema_candidate_confirmation_required_bars": ema_diagnostics.get(
-            "trend_confirmation_required_bars", TREND_CONFIRMATION_BARS
-        ),
         "etf_confirmation_direction": etf_direction,
-        "ema_etf_direction_agreement": direction_agreement,
         "etf_confirmation_bypassed": True,
         "etf_reference_only": True,
         "etf_reference_used_for_direction": False,
-        "etf_direction_agreement_is_diagnostic_only": True,
+        "etf_can_block_official_direction": False,
+        "etf_can_override_official_direction": False,
+        "etf_confirmation_filter_enabled": False,
+        "etf_role": "REFERENCE_ONLY",
         "etf_reference_status": etf_reference["status"],
         "etf_reference_direction": etf_reference["direction"],
         "etf_reference_score_direction": etf_reference["score_direction"],
@@ -815,13 +955,19 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "etf_reference_confidence": etf_reference["confidence"],
         "etf_reference_score_delta": etf_reference["delta"],
         "etf_reference_reason": etf_reference["reason"],
-        "etf_is_primary_engine": False,
-        "etf_can_block_official_direction": False,
-        "etf_can_override_official_direction": False,
-        "etf_confirmation_filter_enabled": False,
-        "etf_role": "REFERENCE_ONLY",
+        "rapid_risk_alert": rapid_risk_alert,
+        "rapid_direction": rapid_direction if rapid_risk_alert else "WAIT",
+        "rapid_category": rapid_category if rapid_risk_alert else "NORMAL",
+        "rapid_reason": str(rapid_raw.get("reason") or "") if rapid_risk_alert else "",
         "last_confirmed_direction": previous_direction,
-        "trend_signal_event": event,
+        "signal_event": signal_event,
+        "direction_changed": direction_changed,
+        "trade_cycle_event": trade_cycle_event,
+        "trade_cycle_kind": trade_cycle_kind,
+        "trade_cycle_slot": trade_cycle_slot,
+        "daily_direction_change_count": daily_direction_change_count,
+        "exception_flip_used": exception_flip_used,
+        "coordinator_status": coordinator_status,
         "box_primary": primary_box,
         "box_shadow_1m20": shadow_box,
         "box_primary_is_observation_only": True,
@@ -834,19 +980,24 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "direction": direction,
         "candidate_direction": direction,
         "previous_direction": previous_direction,
-        "signal_event": event,
-        "entry_allowed": event,
-        "trade_cycle_event": False,
-        "selected_pattern": selected_pattern,
-        "symbol": "SOXL",
+        "signal_event": signal_event,
+        "entry_allowed": bool(
+            signal_event and (
+                trade_cycle_event if market == "KOR" else True
+            )
+        ),
+        "trade_cycle_event": trade_cycle_event,
+        "trade_cycle_kind": trade_cycle_kind,
+        "trade_cycle_slot": trade_cycle_slot,
+        "selected_pattern": strategy_id,
+        "symbol": symbol,
         "reason": reason,
-        "rapid_move": dict(rapid_raw) if soxx_rapid_risk_alert else {},
+        "rapid_move": dict(rapid_raw) if rapid_risk_alert else {},
         "source_key": source_key,
         "state": state,
-        # EMA trend has no ETF-style weighted score or consensus percentage.
         "score": None,
         "confidence": 0.0,
-        "confidence_basis": "EMA12_EMA26_ALIGNMENT_NOT_A_WEIGHTED_SCORE",
+        "confidence_basis": "BOS_ONLY_EMA_AND_ETF_DIAGNOSTIC_ONLY",
         "current_price": current_price,
         "latest_1m_timestamp": latest_1m_ts,
         "latest_3m_timestamp": latest_3m_ts,
