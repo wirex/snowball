@@ -93,7 +93,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         tick = _block(
             RUNTIME,
             "def _market_regime_usa_tick(",
-            "\\ndef usa_market_regime_thread(",
+            "\ndef usa_market_regime_thread(",
         )
         self.assertIn("_market_regime_common_pattern_snapshot(", tick)
         self.assertIn("_market_regime_common_pattern_direction_fields(", tick)
@@ -105,7 +105,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
     def test_order_adapter_keeps_shared_entry_gates_separate_from_bos_analysis(self):
         strategy = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
         apply_start = RUNTIME.index("def _market_regime_apply_direction(")
-        apply_end = RUNTIME.index("\\ndef _market_regime_kor_result(", apply_start)
+        apply_end = RUNTIME.index("\ndef _market_regime_kor_result(", apply_start)
         adapter = RUNTIME[apply_start:apply_end]
 
         self.assertIn('"official_direction_confirmation": "BOS_ONLY"', strategy)
