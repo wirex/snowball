@@ -43,7 +43,7 @@ class BOSOfficialDirectionTests(unittest.TestCase):
 
     def test_both_market_runtime_paths_use_the_same_plugin_adapter(self):
         adapter_start = REGIME.index("def _market_regime_common_pattern_snapshot(")
-        adapter_end = REGIME.index("\ndef _market_regime_kor_vertex_detection_snapshot(", adapter_start)
+        adapter_end = REGIME.index("\ndef _market_regime_common_pattern_direction_fields(", adapter_start)
         adapter = REGIME[adapter_start:adapter_end]
 
         kor_start = REGIME.index("def _market_regime_kor_result(")
