@@ -171,6 +171,11 @@ def evaluate_strategy_plugin(
         "signal_event": event,
         "entry_allowed": bool(event and raw.get("entry_allowed", False)),
         "trade_cycle_event": bool(event and raw.get("trade_cycle_event", False)),
+        "trade_cycle_kind": str(raw.get("trade_cycle_kind") or "")[:32],
+        "trade_cycle_slot": (
+            int(raw.get("trade_cycle_slot"))
+            if raw.get("trade_cycle_slot") in (1, 2, 3) else None
+        ),
         "selected_pattern": str(raw.get("selected_pattern") or ENGINE_ID)[:80],
         "symbol": str(raw.get("symbol") or base.get("symbol") or "")[:16],
         "rapid_move": (
