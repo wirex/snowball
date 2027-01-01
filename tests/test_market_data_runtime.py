@@ -755,10 +755,11 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertIn('"_diagnostic_only": True', runtime)
         self.assertIn("not bool(soxl_snapshot.get(\"_diagnostic_only\"))", runtime)
         self.assertIn("latest_completed_1m_timestamp", runtime)
-        self.assertIn("SOXL 데이터: 완료 1분봉", regime)
         self.assertNotIn("VERTEX_DETECTION_V3", regime)
         self.assertIn("soxl_completed_1m_count", regime)
         self.assertNotIn("soxl_completed_15m_count", regime)
+        self.assertIn("_market_regime_common_pattern_snapshot(", regime)
+        self.assertNotIn("VERTEX_DETECTION_V3", regime)
         self.assertIn("SOXL 데이터: 완료 1분봉", regime)
 
     def test_kis_day_parser_prefers_korean_time_fields_and_preserves_both_clocks(self):
