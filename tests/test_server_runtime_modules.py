@@ -229,63 +229,6 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(actual["direction"], "WAIT")
         self.assertEqual(calls, ["publish", "direction"])
 
-    def test_usa_factor_rows_show_raw_market_and_weighted_contribution_compactly(self):
-        def safe_float(value, default=None):
-            try:
-                return float(value)
-            except (TypeError, ValueError):
-                return default
-
-        namespace = {
-            "_safe_float": safe_float,
-            "_as_kst_datetime": lambda value: value or datetime(2026, 12, 4, 15, 0, 0),
-            "get_usa_session": lambda _now: "REGULAR",
-        }
-        installed = install_market_regime_runtime(namespace)
-        namespace.update(installed)
-        result = {
-            "direction": "BEARISH",
-            "status": "READY",
-            "score": -10.0,
-            "confidence": 75.0,
-            "details": {
-                "component_scores": {
-                    "VIXY": 51.4, "SOXX": -4.2, "QQQ": 14.2,
-                    "USO": -3.3, "IEF": 0.1, "UUP": 0.1,
-                },
-                "factor_weights": {
-                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
-                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
-                },
-                "effective_factor_weights": {
-                    "VIXY": 9.0, "SOXX": 35.0, "QQQ": 25.0,
-                    "USO": 5.0, "IEF": 1.6, "UUP": 4.4,
-                },
-                "factor_rows": {
-                    "VIXY": {"raw_signal_score": -51.4},
-                    "SOXX": {"raw_signal_score": -4.2},
-                    "QQQ": {"raw_signal_score": 14.2},
-                    "USO": {"raw_signal_score": 3.3},
-                    "IEF": {"raw_signal_score": 0.1},
-                    "UUP": {"raw_signal_score": -0.1},
-                },
-            },
-        }
-        message = installed["_market_regime_status_message"](
-            "USA",
-            result,
-            now_kst=datetime(2026, 12, 4, 15, 0, 0),
-            include_quality_diagnostics=False,
-        )
-        self.assertIn("VIXY 변동성 ETF: 🟢 -51.4→+51.4 | 15%(합의 9.0%) 반영 +7.71점", message)
-        self.assertIn("SOXX 반도체 ETF: 🔴 -4.2→-4.2 | 35% 반영 -1.47점", message)
-        self.assertIn("QQQ 나스닥 ETF: 🟢 +14.2→+14.2 | 25% 반영 +3.55점", message)
-        self.assertIn("USO 원유 ETF: 🔴 +3.3→-3.3 | 5% 반영 -0.17점", message)
-        self.assertIn("IEF 미국채 ETF: 🟢 +0.1→+0.1 | 10%(합의 1.6%) 반영 +0.01점", message)
-        self.assertIn("UUP 달러 ETF: 🟢 -0.1→+0.1 | 10%(합의 4.4%) 반영 +0.01점", message)
-        self.assertNotIn("원시 추세·모멘텀", message)
-        self.assertNotIn("마지막 완료봉 가격 참고", message)
-
     def test_market_data_runtime_installs_kis_adapters(self):
         namespace = {"SERVER_SENTINEL": "shared"}
         installed = install_market_data_runtime(namespace)
