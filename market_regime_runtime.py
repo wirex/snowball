@@ -820,7 +820,7 @@ def _market_regime_status_message(
         else:
             target = "SOXL BUY" if direction == "BULLISH" else "SOXS BUY"
         price = _safe_float(common.get("current_price"), None)
-        price_interval = "3분봉" if mode == "USA" else "1분봉"
+        price_interval = "3분봉"
         price_line = (
             f"• 기준 종목: {common.get('symbol')} | 최신 완료 {price_interval} 종가={price:,.2f}"
             if price is not None
