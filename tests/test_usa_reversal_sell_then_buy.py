@@ -42,7 +42,7 @@ class USAReversalSellThenBuyTests(unittest.TestCase):
         self.assertNotIn('market_state["pending_flip_direction"] = ""', unverified)
 
         reconciler_start = RUNTIME.index("def _market_regime_usa_reconcile_position_state(")
-        reconciler_end = RUNTIME.index("\ndef _market_regime_usa_direction_priority(", reconciler_start)
+        reconciler_end = RUNTIME.index("\ndef _market_regime_usa_tick(", reconciler_start)
         reconciler = RUNTIME[reconciler_start:reconciler_end]
         self.assertIn("preserve_confirmed_flip", reconciler)
         self.assertIn("확정 반전 목표=", reconciler)
@@ -66,7 +66,7 @@ class USAReversalSellThenBuyTests(unittest.TestCase):
 
     def test_ordinary_exit_without_confirmed_reversal_still_does_not_auto_switch(self):
         start = RUNTIME.index("def _market_regime_usa_reconcile_position_state(")
-        end = RUNTIME.index("\ndef _market_regime_usa_direction_priority(", start)
+        end = RUNTIME.index("\ndef _market_regime_usa_tick(", start)
         reconciler = RUNTIME[start:end]
         self.assertIn("if not preserve_confirmed_flip:", reconciler)
         self.assertIn("일반 청산 후 새 독립 진입 신호 대기", reconciler)
