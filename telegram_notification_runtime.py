@@ -1360,7 +1360,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
             or is_order_status_row or is_buy_attempt_row
         )
     ):
-        # Order/fill history must use the latest cached Decision Engine result
+        # Order/fill history must use the latest cached market direction result
         # for the traded market, not LIVE_CONFIG's currently selected market.
         _market_direction_result = DECISION_ENGINE.last_result(_sheet_event_market_code)
         _market_direction = str(
@@ -1382,7 +1382,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 "market result unavailable; recorded NEUTRAL"
             )
 
-    # 12.02.22: Store the shared KOR/USA Decision Engine under DIRECTION_ALGORITHM.
+    # Store the active market-specific BOS strategy identity under DIRECTION_ALGORITHM.
     # Persist the official BOS identity for direction/trade rows.
     # Execution, session and system events retain their own non-strategy labels.
     def _sheet_direction_algorithm_for_message(message):
