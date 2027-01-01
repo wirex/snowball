@@ -73,6 +73,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
             "direction": direction,
             "final_trade_signal": direction if pattern_valid else "WAIT",
             "direction_source": source,
+            "direction_algorithm": "USA_BOS_3M_ONLY_V1",
             "pattern_valid": pattern_valid,
             "pattern_state": "DOWN" if direction == "BEARISH" else "UP" if direction == "BULLISH" else "WAIT",
             "pattern_detect_v1": {
