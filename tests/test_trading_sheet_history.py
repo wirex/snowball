@@ -27,21 +27,21 @@ class TestTradeSignalOnlyTradingSheet(unittest.TestCase):
         cls.telegram_commands = (
             ROOT / "telegram_commands_runtime.py"
         ).read_text(encoding="utf-8")
-        cls.official_status = _load_helper(
+        cls.official_status = staticmethod(_load_helper(
             cls.notification, "_is_telegram_official_direction_status"
-        )
-        cls.official_sheet = _load_helper(
+        ))
+        cls.official_sheet = staticmethod(_load_helper(
             cls.notification, "_is_official_direction_sheet_row"
-        )
-        cls.trade_row = _load_helper(
+        ))
+        cls.trade_row = staticmethod(_load_helper(
             cls.notification, "_is_trade_signal_sheet_row"
-        )
-        cls.command_row = _load_helper(
+        ))
+        cls.command_row = staticmethod(_load_helper(
             cls.notification, "_is_telegram_trade_command_sheet_row"
-        )
-        cls.version_row = _load_helper(
+        ))
+        cls.version_row = staticmethod(_load_helper(
             cls.notification, "_is_system_version_sheet_row"
-        )
+        ))
 
         start = cls.notification.index("def log_to_sheet_col(")
         end = cls.notification.find("\ndef ", start + 1)
