@@ -105,7 +105,7 @@ USA_TIMING_MIN_SCORE = 10.0
 USA_TIMING_CONFIRM_BARS = 2
 
 # Set once when this runtime module is imported by a new server process.
-# Legacy USA VERTEX compatibility only; active USA STR state has its own process watermark.
+# Runtime process-start watermark is retained only for BOS fresh-bar bootstrap.
 
 
 def _market_regime_mode_selected(mode):
@@ -2410,7 +2410,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                         f"| 사유={str(result.get('reason') or '전략 모듈 대기')[:240]}\n"
                         + str(diagnostic_message or "")
                     )
-                    live_config["_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
+                    live_config["_USA_BOS_REFERENCE_DIAGNOSTIC_BUCKET"] = diagnostic_bucket
                 except Exception as exc:
                     event_logger = globals().get("log_event_keepalive")
                     if callable(event_logger):
@@ -4372,7 +4372,7 @@ def _market_regime_common_pattern_snapshot(
             "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
         )
         if str(previous.get("last_signal_pattern") or "") != expected_strategy_id:
-            # Historical EMA/ETF/Vertex/common-pattern latches are not BOS-only state.
+            # Historical EMA/ETF and retired strategy latches are not BOS-only state.
             previous = {}
         # Preserve the accepted direction/spacing controller, but never restore
         # old pivot bars or historical pattern snapshots across process restarts.
@@ -4734,7 +4734,7 @@ def _market_regime_kor_result(now_kst, market):
         }
 
     # The shared pattern engine now owns official KOR direction. KODEX 200
-    # remains the primary input; old Vertex/STR observers are no longer signal sources.
+    # remains the primary input; retired strategy observers are no longer signal sources.
     # Prefer the cumulative KODEX 200 SQLite feed over the short in-memory
     # domestic snapshot. The latter can lag even while the symbol DB already
     # contains the latest completed minute; never silently evaluate that stale
@@ -5793,7 +5793,6 @@ def _market_regime_usa_reconcile_position_state(now_kst=None, source_key=""):
     )
     if became_cash:
         market_state["last_trade_direction"] = ""
-        market_state["last_vertex_entry_direction"] = ""
         pending_target = str(
             market_state.get("pending_flip_direction") or ""
         ).upper().strip()
