@@ -912,9 +912,6 @@ def handle_telegram_command(text, chat_id):
             # OFF applies in-memory even if writing the snapshot fails.
             LIVE_CONFIG["AUTO_ENABLED"] = False
             auto_on = False
-            clearer = globals().get("_market_regime_usa_clear_strategy_pending")
-            if current_enabled and callable(clearer):
-                clearer("STR")
             # Wait for any in-flight order, balance query, and KIS request to
             # finish. Once this block completes, no /trading/ API can be sent.
             with ORDER_TRANSACTION_LOCK:
