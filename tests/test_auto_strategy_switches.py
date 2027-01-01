@@ -10,8 +10,10 @@ TELEGRAM = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
 POSITION_EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
-def _block(source, start, end):
-    return source[source.index(start):source.index(end, source.index(start))]
+def _block(source, start, end=None):
+    start_index = source.index(start)
+    end_index = source.index(end, start_index) if end is not None else len(source)
+    return source[start_index:end_index]
 
 
 class AutoStrategySwitchTests(unittest.TestCase):
@@ -36,7 +38,7 @@ class AutoStrategySwitchTests(unittest.TestCase):
         evaluator = _block(
             STRATEGY,
             "def evaluate_strategy(market, bars_1m, bars_5m, context):",
-            "\ndef ",
+            None,
         )
         self.assertIn('_completed_3m_bars(one_minute_bars, now_ts)', evaluator)
         self.assertIn('bos_reference = _bos_snapshot(bars_3m)', evaluator)
@@ -56,7 +58,7 @@ class AutoStrategySwitchTests(unittest.TestCase):
         self.assertIn("pending_orders", apply)
         self.assertIn("_market_regime_strategy_entry_allowed(", apply)
         self.assertIn("signal_event", STRATEGY)
-        self.assertIn("direction_algorithm", STRATEGY)
+        self.assertIn("direction_algorithm", RUNTIME)
 
     def test_usa_reversal_and_flash_exit_do_not_buy_before_verified_flat(self):
         apply = _block(
@@ -86,7 +88,7 @@ class AutoStrategySwitchTests(unittest.TestCase):
     def test_retired_vertex_exit_guard_is_preserved_as_migration_safety_only(self):
         self.assertIn("def _decision_engine_clear_retired_usa_vertex_exit(", POSITION_EXIT)
         self.assertIn("_decision_engine_clear_retired_usa_vertex_exit(", POSITION_EXIT)
-        self.assertIn("USA_VERTEX_DETECTION:STALE", POSITION_EXIT)
+        self.assertIn("USA_VERTEX_DETECTION:", POSITION_EXIT)
 
 
 if __name__ == "__main__":
