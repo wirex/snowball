@@ -1027,7 +1027,11 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "selected_pattern": strategy_id,
         "symbol": symbol,
         "reason": reason,
-        "rapid_move": dict(rapid_raw) if rapid_risk_alert else {},
+        "rapid_move": (
+            dict(rapid_raw)
+            if market == "KOR" and isinstance(rapid_raw, dict)
+            else dict(rapid_raw) if rapid_risk_alert else {}
+        ),
         "source_key": source_key,
         "state": state,
         "score": None,
