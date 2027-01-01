@@ -1744,11 +1744,14 @@ def _market_regime_status_message(
                     ) or 0
                 )
                 if trade_cycle_event:
-                    cycle_label = {
-                        1: "장초반 정규 매매 1/3",
-                        2: "11:30 정규 매매 2/3",
-                        3: "14:30 정규 매매 3/3",
-                    }.get(trade_cycle_slot, "정규 매매 사이클")
+                    if trade_cycle_kind == "RAPID_EXTRA":
+                        cycle_label = "급등락 추가 매매 1회"
+                    else:
+                        cycle_label = {
+                            1: "장초반 정규 매매 1/3",
+                            2: "11:30 정규 매매 2/3",
+                            3: "14:30 정규 매매 3/3",
+                        }.get(trade_cycle_slot, "정규 매매 사이클")
                     event_line = (
                         f"• 매매 사이클: {cycle_label} | {candidate} "
                         "— 기존 보유 매도 → KIS 잔고 0주 확인 → 재매수"
