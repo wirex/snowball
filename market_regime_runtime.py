@@ -1,7 +1,8 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "1.01.02"
+VERSION = "1.01.03"
+# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
 # 1.01.01: Export pending-flip cancellation into the rebound runtime namespace; clarify BOS-only diagnostics.
 # 12.31.05: Persist the canonical USA BOS strategy identity and reject legacy restart latches.
 # 12.31.04: Remove all remaining EMA/ETF-primary fallback wording; keep every USA direction/status path BOS-only.

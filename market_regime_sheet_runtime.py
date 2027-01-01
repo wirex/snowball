@@ -7,7 +7,8 @@ from threading import Lock, Thread
 from server_runtime_binding import bind_server_function
 from telegram_direction_light import format_direction_labels
 
-VERSION = "1.01.02"
+VERSION = "1.01.03"
+# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
 
 REGIME_SHEET_HEADERS = ("MARKET_REGIME", "REGIME_STRATEGY")
 REGIME_SHEET_TOTAL_COLUMNS = 15  # Keep the existing A:O worksheet layout.

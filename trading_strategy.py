@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "1.01.02"
+VERSION = "1.01.03"
+# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
 STRATEGY_ID = "USA_BOS_3M_ONLY_V1"
 KOR_STRATEGY_ID = "KOR_BOS_3M_ONLY_V1"
 

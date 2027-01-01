@@ -5,6 +5,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 RETIRED_MODULES = (
+    # Detached scorers/strategies removed after production direction became BOS-only.
+    "common_pattern_engine.py",
+    "decision_engine.py",
+    "kor_str_engine.py",
+    "kor_str_probability_engine.py",
+    "str_probability_engine.py",
     "accumulation_engine.py",
     "bos_direction_state.py",
     "ema_cross_alert.py",
