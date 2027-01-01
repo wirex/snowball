@@ -343,7 +343,7 @@ def _is_telegram_official_direction_status(message):
 
 
 def _is_official_direction_sheet_row(message):
-    """Recognize official KOR/USA direction rows for TRADING publication."""
+    """Recognize only official KOR/USA BOS direction rows for TRADING publication."""
     text = str(message or "")
     return bool(
         re.search(
@@ -353,11 +353,7 @@ def _is_official_direction_sheet_row(message):
             text,
             flags=re.IGNORECASE,
         )
-        or re.search(
-            r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
-            text,
-            flags=re.IGNORECASE,
-        )
+
     )
 
 
@@ -1053,7 +1049,7 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    return title_is_standard
+    return title_is_standard and has_strategy_id
 
 def _is_trade_signal_sheet_row(message):
     """Accept only confirmed KOR legacy or USA SOXL-labeled strategy trade-event titles."""
