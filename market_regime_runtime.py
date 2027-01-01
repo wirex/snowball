@@ -3559,8 +3559,15 @@ def _market_regime_startup_direction_notice(mode, result=None, now_kst=None):
     except Exception as exc:
         log_event_keepalive(f"STARTUP_DIRECTION_STATE_READ_ERROR_{mode}", f"⚠️ [{mode}] 마지막 공식 방향 상태 읽기 실패 | {type(exc).__name__}: {str(exc)[:120]}", interval_sec=120)
 
+    local_hhmm = now_kst.strftime("%H:%M")
     session = get_usa_session(now_kst) if mode == "USA" else (
-        "REGULAR" if now_kst.weekday() < 5 and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30) else "CLOSED"
+        "REGULAR"
+        if (
+            now_kst.weekday() < 5
+            and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+            and "09:00" <= local_hhmm < "15:30"
+        )
+        else "CLOSED"
     )
     direction = saved_direction if saved_direction in {"BULLISH", "BEARISH"} else "WAIT"
     saved_source_display = (
