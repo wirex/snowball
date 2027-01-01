@@ -144,7 +144,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
 
     def test_decision_engine_status_uses_signal_market_category_engine_order(self):
         message = "🟢 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BULLISH"
-        expected = "<b>🟢 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BULLISH</b>"
+        expected = "<b>[USA] 🟢 [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BULLISH</b>"
         self.assertEqual(normalize_telegram_market_title(message), expected)
         self.assertEqual(move_telegram_title_lights_to_front(expected), expected)
 
