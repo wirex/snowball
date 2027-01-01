@@ -3311,8 +3311,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
     held_direction = _market_regime_position_direction(position)
-    if not isinstance(position, dict):
-
     direction = str(result.get("direction") or "WAIT").upper().strip()
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
