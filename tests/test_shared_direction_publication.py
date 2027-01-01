@@ -94,7 +94,7 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         publisher = _block(
             REGIME,
             "def _market_regime_publish_status(",
-            "\\ndef _market_regime_try_buy(",
+            "\ndef _market_regime_try_buy(",
         )
         self.assertNotIn("def _market_regime_notify_direction_change(", REGIME)
         self.assertNotIn("_market_regime_notify_direction_change(", publisher)
