@@ -12,7 +12,7 @@ class USAFactorTrendLightTests(unittest.TestCase):
         namespace = {}
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
-        cls.build_reference_message = installed["_market_regime_etf_universe_log_message"]
+        cls.build_reference_message = staticmethod(installed["_market_regime_etf_universe_log_message"])
 
     def _message(self):
         return self.build_reference_message(
