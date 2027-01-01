@@ -312,6 +312,8 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         )
 
     def test_kor_legacy_vertex_direction_is_not_restored_as_bos(self):
+        self.namespace["_market_regime_mode_selected"] = lambda mode: mode in {"KOR", "USA"}
+        self.namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"].add("KOR")
         self.state["markets"]["KOR"] = {
             "last_confirmed_direction": "BEARISH",
             "last_confirmed_direction_source": "VERTEX_DETECTION_V3",
