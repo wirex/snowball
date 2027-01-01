@@ -1638,14 +1638,23 @@ def _market_regime_status_message(
             + "| 공식 방향 판정에는 반영하지 않음"
         )
         rapid = common.get("rapid_move") if isinstance(common.get("rapid_move"), dict) else {}
-        rapid_line = (
-            f"⚠️ [SOXX RAPID RISK] {rapid.get('direction') or 'WAIT'} "
-            f"| {rapid.get('reason') or strategy_diagnostics.get('soxx_rapid_reason') or 'SOXX 급변 기준 미도달'} "
-            "| 위험 관찰 전용 — BOS 공식 방향은 변경하지 않음"
-            if rapid_risk_alert_active else
-            f"• SOXX 급변 위험 감시: {rapid.get('direction') or 'WAIT'} "
-            f"| {rapid.get('reason') or '±1.00%/1m, ±1.25%/2m, ±1.50%/3m 미도달'}"
-        )
+        if mode == "KOR":
+            rapid_status = str(rapid.get("status") or "WAIT").upper()
+            rapid_direction = str(rapid.get("direction") or "WAIT").upper()
+            rapid_line = (
+                f"• KOR 급등락 추가 감시: {rapid_direction} | 상태={rapid_status} "
+                f"| {rapid.get('reason') or '급등락 후속 확정 신호 대기'} "
+                "| 방향 변경은 완료 3분봉 BOS만 결정하며, 추가 매매는 BOS와 같은 방향일 때만 허용"
+            )
+        else:
+            rapid_line = (
+                f"⚠️ [SOXX RAPID RISK] {rapid.get('direction') or 'WAIT'} "
+                f"| {rapid.get('reason') or strategy_diagnostics.get('soxx_rapid_reason') or 'SOXX 급변 기준 미도달'} "
+                "| 위험 관찰 전용 — BOS 공식 방향은 변경하지 않음"
+                if rapid_risk_alert_active else
+                f"• SOXX 급변 위험 감시: {rapid.get('direction') or 'WAIT'} "
+                f"| {rapid.get('reason') or '±1.00%/1m, ±1.25%/2m, ±1.50%/3m 미도달'}"
+            )
         if mode == "KOR" and trade_cycle_event:
             if trade_cycle_kind == "RAPID_EXTRA":
                 cycle_label = "급등락 추가 매매 1회"
