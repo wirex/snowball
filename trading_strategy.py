@@ -957,6 +957,11 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "direction_engine": strategy_id,
         "ema_role": "DIAGNOSTIC_ONLY",
         "ema_direction": ema_direction,
+        "ema_confirmed_direction": ema_direction,
+        "ema_etf_direction_agreement": bool(
+            ema_direction in {"BULLISH", "BEARISH"}
+            and ema_direction == etf_direction
+        ),
         "ema_candidate_direction": str(
             ema_diagnostics.get("trend_candidate_direction") or "WAIT"
         ).upper().strip(),
