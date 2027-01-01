@@ -1080,7 +1080,7 @@ def _is_trade_signal_sheet_row(message):
         )
     )
     # Only actual KOR/USA BUY/SELL order-event titles enter trade history.
-    return is_standard_trade_event)
+    return is_standard_trade_event
 
 def _is_telegram_trade_command_sheet_row(message):
     """Accept explicit Telegram trading commands for the TRADING audit history."""
