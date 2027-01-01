@@ -1,7 +1,7 @@
 """KOR/USA market-regime state, strategy inputs, and routing runtime."""
 from __future__ import annotations
 
-VERSION = "1.01.01"
+VERSION = "1.01.02"
 # 1.01.01: Export pending-flip cancellation into the rebound runtime namespace; clarify BOS-only diagnostics.
 # 12.31.05: Persist the canonical USA BOS strategy identity and reject legacy restart latches.
 # 12.31.04: Remove all remaining EMA/ETF-primary fallback wording; keep every USA direction/status path BOS-only.
@@ -601,7 +601,7 @@ def _market_regime_state_save():
             return False
 
 def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
-    """Persist the single canonical common-pattern direction for KOR and USA."""
+    """Persist the market-specific BOS-only direction identity for KOR and USA."""
     mode = str(mode or "").upper().strip()
     if mode not in {"KOR", "USA"}:
         return False
@@ -609,12 +609,17 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
     direction_source = str(result.get("direction_source") or "").upper().strip()
+    direction_algorithm = str(result.get("direction_algorithm") or "").upper().strip()
+    expected_algorithm = (
+        "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
+    )
     status = str(result.get("status") or "").upper().strip()
     direction = str(
         result.get("final_trade_signal") or result.get("direction") or "WAIT"
     ).upper().strip()
     valid_confirmation = (
         direction_source == COMMON_PATTERN_ENGINE_ID
+        and direction_algorithm == expected_algorithm
         and status == "READY"
         and direction in {"BULLISH", "BEARISH"}
     )
@@ -641,6 +646,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         "last_confirmed_confidence": confidence,
         "last_confirmed_at": now_kst.isoformat(timespec="seconds"),
         "last_confirmed_direction_source": direction_source,
+        "last_confirmed_direction_algorithm": direction_algorithm,
         "last_confirmed_source_key": str(
             result.get("data_key") or result.get("bar_key") or ""
         ),
@@ -655,6 +661,7 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
         # Display memory survives clean restarts but is never consumed by order routing.
         "restart_display_direction": direction,
         "restart_display_direction_source": direction_source,
+        "restart_display_direction_algorithm": direction_algorithm,
         "restart_display_status": status,
         "restart_display_score": score,
         "restart_display_confidence": confidence,
@@ -670,13 +677,8 @@ def _market_regime_record_confirmed_direction(mode, result, now_kst=None):
     plugin_state["last_signal_timestamp"] = _safe_float(
         result.get("latest_1m_timestamp"), now_kst.timestamp()
     )
-    # Persist the canonical official USA strategy identity, not a diagnostic
-    # or legacy pattern label supplied by an older result envelope.
-    plugin_state["last_signal_pattern"] = (
-        "USA_BOS_3M_ONLY_V1"
-        if mode == "USA"
-        else str(result.get("selected_pattern") or "STRATEGY_PLUGIN_V1")
-    )
+    # Persist the market-specific official BOS identity, not a diagnostic label.
+    plugin_state["last_signal_pattern"] = expected_algorithm
     market["strategy_plugin_state"] = plugin_state
 
     result["usa_direction_confirmed"] = mode == "USA"
@@ -808,22 +810,38 @@ def _market_regime_market_state(mode, session_date):
             )
         previous_direction = str(market.get("last_confirmed_direction") or "").upper().strip()
         previous_direction_source = str(market.get("last_confirmed_direction_source") or "").upper().strip()
-        official_direction_source = "VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1"
+        official_direction_source = COMMON_PATTERN_ENGINE_ID
+        expected_direction_algorithm = (
+            "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
+        )
+        saved_plugin_state = market.get("strategy_plugin_state")
+        saved_plugin_state = saved_plugin_state if isinstance(saved_plugin_state, dict) else {}
+        previous_direction_algorithm = str(
+            market.get("last_confirmed_direction_algorithm")
+            or saved_plugin_state.get("last_signal_pattern")
+            or ""
+        ).upper().strip()
         restart_display_direction = str(market.get("restart_display_direction") or "").upper().strip()
         restart_display_source = str(market.get("restart_display_direction_source") or "").upper().strip()
-        if not (previous_direction in {"BULLISH", "BEARISH"} and previous_direction_source == official_direction_source):
-            if restart_display_direction in {"BULLISH", "BEARISH"} and restart_display_source == official_direction_source:
+        restart_display_algorithm = str(
+            market.get("restart_display_direction_algorithm")
+            or saved_plugin_state.get("last_signal_pattern")
+            or ""
+        ).upper().strip()
+        previous_direction_valid = (
+            previous_direction in {"BULLISH", "BEARISH"}
+            and previous_direction_source == official_direction_source
+            and previous_direction_algorithm == expected_direction_algorithm
+        )
+        restart_direction_valid = (
+            restart_display_direction in {"BULLISH", "BEARISH"}
+            and restart_display_source == official_direction_source
+            and restart_display_algorithm == expected_direction_algorithm
+        )
+        if not previous_direction_valid:
+            if restart_direction_valid:
                 previous_direction = restart_display_direction
                 previous_direction_source = official_direction_source
-            elif mode == "KOR" and bool(market.get("kor_vertex_v3_migration_complete")):
-                # Old KOR V3 state: keep its last label, never its historical pivot bars.
-                legacy_direction = str(market.get("last_direction") or market.get("last_result_direction") or market.get("last_notified_direction") or "").upper().strip()
-                if legacy_direction in {"BULLISH", "BEARISH"}:
-                    previous_direction = legacy_direction
-                    previous_direction_source = official_direction_source
-                else:
-                    previous_direction = ""
-                    previous_direction_source = ""
             else:
                 previous_direction = ""
                 previous_direction_source = ""
@@ -859,9 +877,11 @@ def _market_regime_market_state(mode, session_date):
                 "last_confirmed_at": str(
                     market.get("last_confirmed_at") or ""
                 ),
-                "last_confirmed_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1")),
+                "last_confirmed_direction_source": str(previous_direction_source or COMMON_PATTERN_ENGINE_ID),
+                "last_confirmed_direction_algorithm": expected_direction_algorithm,
                 "restart_display_direction": previous_direction,
-                "restart_display_direction_source": str(previous_direction_source or ("VERTEX_DETECTION_V3" if mode == "KOR" else "PATTERN_DETECT_V1")),
+                "restart_display_direction_source": str(previous_direction_source or COMMON_PATTERN_ENGINE_ID),
+                "restart_display_direction_algorithm": expected_direction_algorithm,
                 "restart_display_status": str(market.get("last_confirmed_status") or market.get("restart_display_status") or "RESTORED"),
                 "restart_display_score": _safe_float(market.get("last_confirmed_score"), _safe_float(market.get("restart_display_score"), None)),
                 "restart_display_confidence": _safe_float(market.get("last_confirmed_confidence"), _safe_float(market.get("restart_display_confidence"), None)),
@@ -5467,17 +5487,25 @@ def _market_regime_initial_entry_confirmation(
 def _market_regime_strategy_entry_allowed(
     mode, direction, status, direction_algorithm, plugin_entry_allowed,
     initial_confirmation_passed=False, fresh_entry_required=False,
+    confirmed_pending_kor_cycle=False,
 ):
-    """Allow a persistent BOS-only USA direction only after fresh initial-entry confirmation."""
+    """Allow only a current BOS direction or a pending KOR cycle after verified exit."""
     if bool(plugin_entry_allowed):
         return True
+    market = str(mode or "").upper().strip()
+    algorithm = str(direction_algorithm or "").upper().strip()
+    expected_algorithm = (
+        "KOR_BOS_3M_ONLY_V1" if market == "KOR" else "USA_BOS_3M_ONLY_V1"
+    )
     return bool(
-        str(mode or "").upper().strip() == "USA"
+        market in {"KOR", "USA"}
+        and algorithm == expected_algorithm
         and str(direction or "").upper().strip() in {"BULLISH", "BEARISH"}
         and str(status or "").upper().strip() == "READY"
-        and str(direction_algorithm or "").upper().strip()
-            == "USA_BOS_3M_ONLY_V1"
-        and bool(initial_confirmation_passed)
+        and (
+            bool(initial_confirmation_passed) if market == "USA"
+            else bool(confirmed_pending_kor_cycle)
+        )
         and not bool(fresh_entry_required)
     )
 
@@ -5614,7 +5642,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     )
 
     def _strategy_entry_gate(
-        confirmed_initial_usa=False, confirmed_reversal_after_exit=False
+        confirmed_initial_usa=False,
+        confirmed_reversal_after_exit=False,
+        confirmed_pending_kor_cycle=False,
     ):
         gate_requires_fresh_entry = bool(
             fresh_entry_required and not confirmed_reversal_after_exit
@@ -5627,6 +5657,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             strategy_entry_allowed,
             initial_confirmation_passed=confirmed_initial_usa,
             fresh_entry_required=gate_requires_fresh_entry,
+            confirmed_pending_kor_cycle=confirmed_pending_kor_cycle,
         ):
             return False
         log_event_keepalive(
@@ -5663,8 +5694,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         result.get("direction_algorithm") or ""
     ).upper().strip()
     bos_only_event = bool(
-        mode == "USA"
-        and direction_algorithm == "USA_BOS_3M_ONLY_V1"
+        (
+            (mode == "USA" and direction_algorithm == "USA_BOS_3M_ONLY_V1")
+            or (mode == "KOR" and direction_algorithm == "KOR_BOS_3M_ONLY_V1")
+        )
         and result.get("signal_event")
     )
     event_driven_direction = bool(
@@ -5672,6 +5705,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         or direction_algorithm in {
             COMMON_PATTERN_ENGINE_ID,
             "USA_BOS_3M_ONLY_V1",
+            "KOR_BOS_3M_ONLY_V1",
         }
     )
     # Accepted completed 3m BOS direction is an immediate event; SOXX rapid-risk
@@ -6012,7 +6046,13 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             str(market_state.get("kor_pending_cycle_reason") or "").strip()
             if kor_cycle_pending else ""
         ) or str(market_state.get("pending_flip_reason") or result.get("reason") or "종합 시장점수 반전")
-        if _strategy_entry_gate():
+        if _strategy_entry_gate(
+            confirmed_pending_kor_cycle=bool(
+                mode == "KOR"
+                and direction_algorithm == "KOR_BOS_3M_ONLY_V1"
+                and kor_cycle_pending
+            )
+        ):
             return False
         return _market_regime_try_buy(
             mode, pending_flip, reason, now_kst, market_state, signal_key
@@ -6542,12 +6582,11 @@ def _market_regime_common_pattern_snapshot(
     else:
         previous = market_state.get("strategy_plugin_state")
         previous = previous if isinstance(previous, dict) else {}
-        if (
-            mode == "USA"
-            and str(previous.get("last_signal_pattern") or "")
-            != "USA_BOS_3M_ONLY_V1"
-        ):
-            # Historical EMA/ETF-primary direction latch is not valid BOS-only state.
+        expected_strategy_id = (
+            "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
+        )
+        if str(previous.get("last_signal_pattern") or "") != expected_strategy_id:
+            # Historical EMA/ETF/Vertex/common-pattern latches are not BOS-only state.
             previous = {}
         # Preserve the accepted direction/spacing controller, but never restore
         # old pivot bars or historical pattern snapshots across process restarts.
@@ -6616,9 +6655,17 @@ def _market_regime_common_pattern_snapshot(
     # it belongs to this official strategy and this market/session state.
     saved_direction = str(market_state.get("last_confirmed_direction") or "").upper().strip()
     saved_source = str(market_state.get("last_confirmed_direction_source") or "").upper().strip()
+    expected_strategy_id = (
+        "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
+    )
+    saved_algorithm = str(
+        market_state.get("last_confirmed_direction_algorithm")
+        or prior_state.get("last_signal_pattern")
+        or ""
+    ).upper().strip()
     if (
         saved_source == COMMON_PATTERN_ENGINE_ID
-        and (mode != "USA" or prior_state.get("last_signal_pattern") == "USA_BOS_3M_ONLY_V1")
+        and saved_algorithm == expected_strategy_id
         and saved_direction in {"BULLISH", "BEARISH"}
         and prior_state.get("last_accepted_direction") not in {"BULLISH", "BEARISH"}
     ):
@@ -7321,6 +7368,9 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         else "WAIT"
     )
     selected_pattern = str(evaluation.get("selected_pattern") or "NO_TRADE")
+    expected_algorithm = (
+        "KOR_BOS_3M_ONLY_V1" if mode == "KOR" else "USA_BOS_3M_ONLY_V1"
+    )
     reason = str(evaluation.get("reason") or "공통 패턴 방향 확인 대기")
     try:
         latest_ts = float(evaluation.get("latest_1m_timestamp") or 0.0)
@@ -7332,7 +7382,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
     if previous_direction not in {"BULLISH", "BEARISH"}:
         previous_direction = "WAIT"
     vertex = {
-        "algorithm": COMMON_PATTERN_ENGINE_ID,
+        "algorithm": expected_algorithm,
         "direction": direction,
         "candidate_direction": candidate,
         "direction_changed": event and previous_direction != direction,
@@ -7353,7 +7403,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "trade_cycle_slot": evaluation.get("trade_cycle_slot"),
     }
     market_direction_payload = {
-        "algorithm": COMMON_PATTERN_ENGINE_ID,
+        "algorithm": expected_algorithm,
         "market": mode,
         "symbol": "069500" if mode == "KOR" else "SOXL",
         "market_direction": direction,
@@ -7371,7 +7421,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
     legacy_source = COMMON_PATTERN_ENGINE_ID
     return {
         "direction_source": legacy_source,
-        "direction_algorithm": COMMON_PATTERN_ENGINE_ID,
+        "direction_algorithm": expected_algorithm,
         "common_pattern_engine": evaluation,
         "vertex_detection": market_direction_payload,
         "pattern_detect_v1": evaluation if mode == "USA" else None,
@@ -7423,6 +7473,12 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "duplicate_bar": False,
         "signal_authority": "OFFICIAL",
         "reason": reason,
+        "current_price": evaluation.get("current_price"),
+        "latest_3m_timestamp": evaluation.get("latest_3m_timestamp"),
+        "diagnostics": (
+            dict(evaluation.get("diagnostics"))
+            if isinstance(evaluation.get("diagnostics"), dict) else {}
+        ),
     }
 
 
