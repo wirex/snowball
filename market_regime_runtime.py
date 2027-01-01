@@ -117,13 +117,15 @@ def _market_regime_usa_etf_quote_age(row, now_ts):
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 USA_ETF_DISPLAY_ORDER = ("SOXX", "VIXY", "QQQ", "USO", "IEF", "UUP")
-# USA official direction is completed 3m BOS only; EMA and ETF are diagnostic/reference-only.
+# Both markets use completed 3m BOS as the only official direction authority.
+# EMA12/EMA26 and ETF-universe values remain diagnostic/reference-only for both markets.
 KOR_US_CONTEXT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 KOR_US_CONTEXT_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
-# KOR and USA official directions use COMMON_PATTERN_ENGINE_V1 on completed 1m bars.
-# KOR profile input: KODEX 200 (069500); USA profile input: SOXL plus derived/completed 5m context.
-# SOXX rapid movement is risk-only; the independent USA flash guard handles entry protection.
+# The strategy plug-in aggregates contiguous completed 1m candles into completed 3m BOS bars.
+# KOR source instrument: KODEX 200 (069500); USA source instrument: SOXL.
+# KOR rapid move can authorize one extra same-BOS-direction trade cycle; it cannot change direction.
+# SOXX rapid movement remains USA risk-only; the independent USA flash guard handles entry protection.
 USA_TIMING_CORE_KEYS = ("SOXX",)
 USA_TIMING_PRIMARY_KEYS = ("SOXX",)
 USA_TIMING_SUPPORT_MAX_STALE_BUCKETS = 0
