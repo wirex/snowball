@@ -2246,7 +2246,7 @@ def _market_regime_score_diagnostic_log_message(mode, result):
     if (
         mode != "USA"
         or str(result.get("direction_source") or "").upper().strip()
-        not in {COMMON_PATTERN_ENGINE_ID, "PATTERN_DETECT_V1", "USA_RAPID_FIRST_CONSENSUS_V1"}
+        != COMMON_PATTERN_ENGINE_ID
     ):
         return ""
 
@@ -2395,7 +2395,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             diagnostic_bucket = now_kst.replace(
                 minute=(now_kst.minute // 3) * 3, second=0, microsecond=0
             ).strftime("%Y%m%d%H%M")
-            previous_bucket = str(live_config.get("_USA_ABCD_REFERENCE_DIAGNOSTIC_BUCKET") or "")
+            previous_bucket = str(live_config.get("_USA_BOS_REFERENCE_DIAGNOSTIC_BUCKET") or "")
             if diagnostic_bucket != previous_bucket:
                 try:
                     diagnostic_message = status_builder(
@@ -2415,18 +2415,17 @@ def _market_regime_publish_status(mode, result, now_kst=None):
                     event_logger = globals().get("log_event_keepalive")
                     if callable(event_logger):
                         event_logger(
-                            "USA_ABCD_REFERENCE_LOG_ERROR",
+                            "USA_BOS_REFERENCE_LOG_ERROR",
                             "USA 참고 진단 파일 기록 실패: %s: %s" % (
                                 type(exc).__name__, str(exc)[:120]
                             ),
                             interval_sec=300,
                         )
 
-        abcd = result.get("market_regime_abcd") if isinstance(result.get("market_regime_abcd"), dict) else {}
         session = get_usa_session(now_kst)
-        wait_reason = str(result.get("reason") or "USA Vertex 방향 대기")
+        wait_reason = str(result.get("reason") or "USA BOS 방향 대기")
         status_key = (
-            str(result.get("data_key") or result.get("bar_key") or abcd.get("source_key") or "").strip()
+            str(result.get("data_key") or result.get("bar_key") or "").strip()
             or f"WAIT:{session}:{wait_reason.split('(')[0]}"
         )
         state = _market_regime_state_load()
@@ -2438,14 +2437,9 @@ def _market_regime_publish_status(mode, result, now_kst=None):
             state["notifications"] = notifications
         previous = notifications.get("USA")
         previous = previous if isinstance(previous, dict) else {}
-        prior_status_key = (
-            previous.get("usa_score_status_key")
-            or previous.get("usa_vertex_status_key")
-            or ""
-        )
-        if str(prior_status_key) == status_key:
+        if str(previous.get("usa_bos_status_key") or "") == status_key:
             return False
-        previous["usa_score_status_key"] = status_key
+        previous["usa_bos_status_key"] = status_key
         notifications["USA"] = previous
         _market_regime_state_save()
     elif result.get("evaluated") is False or bool(result.get("duplicate_bar")):
