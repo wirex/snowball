@@ -459,8 +459,6 @@ def _market_regime_market_state(mode, session_date):
             "last_trade_direction": "",
             "candidate_direction": "",
             "candidate_count": 0,
-            "neutral_reference_score": None,
-            "neutral_score_exit_triggered": False,
             "pending_initial_direction": "",
             "pending_flip_direction": "",
             "pending_flip_reason": "",
@@ -3168,103 +3166,6 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     return False
 
 
-def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
-    """Count one already-deduplicated READY sample toward a USA neutral exit."""
-    if not isinstance(market_state, dict):
-        return False
-    try:
-        required = max(1, int(required_samples))
-    except (TypeError, ValueError, OverflowError):
-        required = 2
-    candidate = str(market_state.get("candidate_direction") or "").upper().strip()
-    if candidate == "NEUTRAL":
-        count = int(market_state.get("candidate_count") or 0) + 1
-    else:
-        count = 1
-    count = min(required, count)
-    market_state["candidate_direction"] = "NEUTRAL"
-    market_state["candidate_count"] = count
-    return count >= required
-
-
-def _market_regime_clear_usa_neutral_score_state(market_state):
-    """Clear the rolling neutral-score comparison after a non-neutral/invalid sample."""
-    if not isinstance(market_state, dict):
-        return
-    market_state["neutral_reference_score"] = None
-    market_state["neutral_score_exit_triggered"] = False
-
-
-def _market_regime_usa_neutral_score_exit_confirmation(
-    market_state, held_direction, score
-):
-    """Exit a USA ETF only when successive NEUTRAL scores weaken its held direction.
-
-    BULLISH holdings exit on a lower score; BEARISH holdings exit on a higher
-    score. Equal or improving scores update the reference and keep the position.
-    Once deterioration is confirmed, keep returning True until the caller clears
-    the state after direction recovery or a non-scoreable sample.
-    """
-    if not isinstance(market_state, dict):
-        return False
-    held = str(held_direction or "").upper().strip()
-    if held not in ("BULLISH", "BEARISH"):
-        return False
-    try:
-        current_score = float(score)
-    except (TypeError, ValueError, OverflowError):
-        market_state["neutral_reference_score"] = None
-        market_state["neutral_score_exit_triggered"] = False
-        market_state["candidate_direction"] = ""
-        market_state["candidate_count"] = 0
-        return False
-    if current_score != current_score or abs(current_score) == float("inf"):
-        market_state["neutral_reference_score"] = None
-        market_state["neutral_score_exit_triggered"] = False
-        market_state["candidate_direction"] = ""
-        market_state["candidate_count"] = 0
-        return False
-
-    candidate = str(market_state.get("candidate_direction") or "").upper().strip()
-    previous_raw = market_state.get("neutral_reference_score")
-    try:
-        previous_score = float(previous_raw)
-        previous_valid = (
-            previous_score == previous_score
-            and abs(previous_score) != float("inf")
-        )
-    except (TypeError, ValueError, OverflowError):
-        previous_score = None
-        previous_valid = False
-
-    try:
-        prior_count = max(0, int(market_state.get("candidate_count") or 0))
-    except (TypeError, ValueError, OverflowError):
-        prior_count = 0
-
-    already_triggered = bool(market_state.get("neutral_score_exit_triggered"))
-    if already_triggered:
-        should_exit = True
-        count = prior_count + 1 if candidate == "NEUTRAL" else 1
-    elif candidate == "NEUTRAL" and previous_valid:
-        count = prior_count + 1
-        if held == "BULLISH":
-            should_exit = current_score < previous_score
-        else:
-            should_exit = current_score > previous_score
-    else:
-        count = 1
-        should_exit = False
-
-    market_state["candidate_direction"] = "NEUTRAL"
-    market_state["candidate_count"] = count
-    # Roll the baseline on every sample; after a trigger, the sticky flag remains
-    # set so the caller can retry an exit that was blocked by /auto or session gates.
-    market_state["neutral_reference_score"] = current_score
-    market_state["neutral_score_exit_triggered"] = bool(should_exit)
-    return bool(should_exit)
-
-
 def _market_regime_initial_entry_confirmation(
     market_state, direction, required_samples=2
 ):
@@ -3355,7 +3256,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     if not source_key:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        _market_regime_clear_usa_neutral_score_state(market_state)
         market_state["last_direction"] = "WAIT"
         market_state["last_result_direction"] = "WAIT"
         _market_regime_state_save()
@@ -3412,9 +3312,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         return False
     held_direction = _market_regime_position_direction(position)
     if not isinstance(position, dict):
-        # A completed exit must not leave the previous holding's neutral-score
-        # trigger active for a later, unrelated entry.
-        _market_regime_clear_usa_neutral_score_state(market_state)
 
     direction = str(result.get("direction") or "WAIT").upper().strip()
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
@@ -3532,7 +3429,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             in {"NORMAL_SLOT", "RAPID_EXTRA"}
     )
 
-    # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
+    # Discard legacy CASH requests; only a BOS direction may authorize a reversal.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if pending_flip == "CASH":
         market_state["pending_flip_direction"] = ""
@@ -3630,33 +3527,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 "| 최신 공식 방향 READY 표본 대기",
                 interval_sec=60,
             )
-            _market_regime_state_save()
-            return False
-
-        if direction == "NEUTRAL":
-            neutral_confirmed = _market_regime_usa_neutral_confirmation(
-                market_state, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
-            )
-            if neutral_confirmed:
-                market_state["pending_flip_direction"] = ""
-                market_state["pending_flip_reason"] = ""
-                market_state["pending_flip_signal_key"] = ""
-                market_state["pending_flip_source_key"] = ""
-                market_state["pending_flip_source_timestamp"] = 0.0
-                market_state["pending_flip_confirmed"] = False
-                market_state["candidate_direction"] = ""
-                market_state["candidate_count"] = 0
-                log_event_keepalive(
-                    "USA_REVERSAL_CANCEL_NEUTRAL",
-                    "🟡 [USA SWITCH] 청산 후 공식 방향 NEUTRAL 2회 확인 — 반대 ETF 신규매수 취소",
-                    interval_sec=60,
-                )
-            else:
-                log_event_keepalive(
-                    "USA_REVERSAL_WAIT_NEUTRAL",
-                    "⏸️ [USA SWITCH] 청산 후 공식 방향 NEUTRAL 1/2회 — 목표 ETF 매수 대기",
-                    interval_sec=60,
-                )
             _market_regime_state_save()
             return False
 
@@ -3768,31 +3638,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
-        if direction == "NEUTRAL":
-            # Preserve the pending reversal through one temporary neutral sample,
-            # but cancel the new-side entry after two distinct neutral samples.
-            neutral_confirmed = _market_regime_usa_neutral_confirmation(
-                market_state, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
-            )
-            if neutral_confirmed:
-                market_state["pending_flip_direction"] = ""
-                market_state["pending_flip_reason"] = ""
-                market_state["candidate_direction"] = ""
-                market_state["candidate_count"] = 0
-                log_event_keepalive(
-                    f"MARKET_REGIME_FLIP_CANCEL_NEUTRAL_{mode}",
-                    f"🟡 [{mode}] 뉴트럴 2회 연속 확인 — 반대 ETF 신규 진입 취소, 현금 대기",
-                    interval_sec=60,
-                )
-            else:
-                log_event_keepalive(
-                    f"MARKET_REGIME_FLIP_WAIT_NEUTRAL_{mode}",
-                    f"⏸️ [{mode}] 뉴트럴 1/{MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 — "
-                    "반대 ETF 진입은 잠시 대기",
-                    interval_sec=60,
-                )
-            _market_regime_state_save()
-            return False
         if direction != pending_flip:
             market_state["pending_flip_direction"] = ""
             market_state["pending_flip_reason"] = ""
@@ -3856,7 +3701,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     if not scoreable_status:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        _market_regime_clear_usa_neutral_score_state(market_state)
         _market_regime_state_save()
         return False
 
@@ -3899,70 +3743,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 # The held trend has resumed; discard any unfinished neutral-score comparison.
                 market_state["candidate_direction"] = ""
                 market_state["candidate_count"] = 0
-                _market_regime_clear_usa_neutral_score_state(market_state)
                 _market_regime_state_save()
                 return False
-
-            if direction == "NEUTRAL":
-                previous_neutral_score = market_state.get("neutral_reference_score")
-                current_neutral_score = result.get("score")
-                neutral_exit_confirmed = _market_regime_usa_neutral_score_exit_confirmation(
-                    market_state, held_direction, current_neutral_score
-                )
-                count = int(market_state.get("candidate_count") or 1)
-                ticker = str(position.get("ticker") or "").upper().strip()
-
-                try:
-                    current_display = f"{float(current_neutral_score):+.2f}"
-                except (TypeError, ValueError, OverflowError):
-                    current_display = "N/A"
-                if previous_neutral_score is None:
-                    score_comparison = f"첫 NEUTRAL 점수 {current_display} 저장"
-                else:
-                    try:
-                        score_comparison = (
-                            f"점수 {float(previous_neutral_score):+.2f} → {current_display}"
-                        )
-                    except (TypeError, ValueError, OverflowError):
-                        score_comparison = f"현재 점수 {current_display}"
-
-                if not neutral_exit_confirmed:
-                    hold_reason = (
-                        "상승 보유 점수 반등/유지"
-                        if held_direction == "BULLISH"
-                        else "하락 보유 점수 하락/유지"
-                    )
-                    log_event_keepalive(
-                        f"MARKET_REGIME_NEUTRAL_HOLD_{mode}",
-                        f"⏸️ [{mode}] {ticker or 'ETF'} NEUTRAL 점수 확인 {count}회 "
-                        f"| {score_comparison} — {hold_reason}, 기존 포지션 보유",
-                        interval_sec=60,
-                    )
-                    _market_regime_state_save()
-                    return False
-
-                neutral_exit_reason = "MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION"
-                if ticker:
-                    # Notify once, but retry the exit manager on every fresh neutral
-                    # score while the trigger remains sticky and an exit is pending.
-                    if not _market_regime_exit_request_matches(
-                        position, neutral_exit_reason
-                    ):
-                        log_event_keepalive(
-                            f"MARKET_REGIME_NEUTRAL_EXIT_{mode}",
-                            f"🟡 [{mode}] {held_direction} 보유 중 NEUTRAL 점수 악화 확인 "
-                            f"| {score_comparison} — {ticker} 청산 요청 저장",
-                            interval_sec=300,
-                        )
-                    _decision_engine_process_exit(
-                        mode, ticker, neutral_exit_reason, now_kst
-                    )
-                _market_regime_state_save()
-                return False
-
-            # Opposite-direction reversal uses its existing two-sample confirmation;
-            # discard the neutral-score baseline before counting the reversal.
-            _market_regime_clear_usa_neutral_score_state(market_state)
 
             if transition_action != "FLIP":
                 market_state["candidate_direction"] = ""
@@ -3970,8 +3752,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 _market_regime_state_save()
                 return False
 
-            # The Decision Engine's BULLISH/BEARISH classification is the
-            # entry/flip threshold; no separate ±35 strong-trend gate is applied.
+            # The completed opposite BOS is the entry/flip threshold; no score gate is applied.
             target = direction
             candidate = str(market_state.get("candidate_direction") or "")
             if candidate == target:
@@ -6636,9 +6417,6 @@ def install_market_regime_runtime(namespace):
         "_market_regime_usa_soxl_quote_text",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
-        "_market_regime_usa_neutral_confirmation",
-        "_market_regime_clear_usa_neutral_score_state",
-        "_market_regime_usa_neutral_score_exit_confirmation",
         "_market_regime_initial_entry_confirmation", "_market_regime_strategy_entry_allowed", "_market_regime_apply_direction",
         "_market_regime_kor_result",
         "_market_regime_flash_flip_action",
