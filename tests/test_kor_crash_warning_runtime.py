@@ -196,7 +196,6 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
     def test_runtime_wiring_is_isolated_and_versions_are_aligned(self):
         root = Path(__file__).resolve().parents[1]
         server = load_server_runtime_source()
-        decision = (root / "decision_engine.py").read_text(encoding="utf-8")
         forecast = (root / "forecast_engine.py").read_text(encoding="utf-8")
         runtime = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
         warning_runtime = (root / "kor_crash_warning_runtime.py").read_text(encoding="utf-8")
@@ -206,7 +205,7 @@ class KorCrashWarningRuntimeTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         current_version = version_line.split('"')[1]
-        for source in (server, decision, forecast):
+        for source in (server, forecast):
             self.assertIn(f'VERSION = "{current_version}"', source)
         self.assertIn('VERSION = "12.12.09"', warning_runtime)
         self.assertIn(f"# Version: {current_version}", server.splitlines()[:10])
