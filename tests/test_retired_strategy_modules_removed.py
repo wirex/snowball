@@ -9,6 +9,7 @@ RETIRED_MODULES = (
     "decision_engine.py",
     "kor_str_engine.py",
     "kor_str_probability_engine.py",
+    "kor_entry_loss_prevention.py",
     "str_probability_engine.py",
     "adaptive_weight_runtime.py",
     "market_regime_abcd.py",
