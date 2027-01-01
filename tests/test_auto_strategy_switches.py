@@ -75,7 +75,7 @@ class AutoStrategySwitchTests(unittest.TestCase):
         self.assertIn("CASH_WAIT", flash)
         self.assertIn("신규 진입 보류", flash)
         self.assertIn("usa_can_enter_after_exit(", RUNTIME)
-        self.assertIn("_market_regime_usa_reconcile_position_state(", apply)
+        self.assertIn("_market_regime_auto_on_mismatch_exit(", apply)
         self.assertIn("_decision_engine_process_exit(", apply)
 
     def test_auto1_auto2_are_explicitly_rejected_and_not_aliases(self):
