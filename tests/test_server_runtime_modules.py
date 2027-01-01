@@ -152,19 +152,33 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertTrue(namespace[guard_name]("USA", position))
         self.assertFalse(position["exit_requested"])
 
-    def test_market_regime_runtime_installs_both_market_workers(self):
+    def test_market_regime_runtime_installs_both_bos_market_workers(self):
         namespace = {}
         installed = install_market_regime_runtime(namespace)
-        self.assertIn("_market_regime_kor_tick", installed)
-        self.assertIn("_market_regime_usa_tick", installed)
-        self.assertIn("analyze_steady_trend_reversal_v1", installed)
-        self.assertEqual(installed["USA_STEADY_TREND_REVERSAL_V1_ID"], "STEADY_TREND_REVERSAL_V1")
-        self.assertIn("_market_regime_engine_window_active", installed)
-        self.assertIn("_market_regime_engine_window_wait_result", installed)
-        self.assertIn("_market_regime_usa_transition_action", installed)
-        self.assertIn("_market_regime_usa_neutral_confirmation", installed)
-        self.assertIn("_market_regime_apply_direction", installed)
-        self.assertIn("usa_market_regime_thread", installed)
+        for name in (
+            "_market_regime_kor_tick",
+            "_market_regime_usa_tick",
+            "_market_regime_common_pattern_snapshot",
+            "_market_regime_common_pattern_direction_fields",
+            "_market_regime_engine_window_active",
+            "_market_regime_engine_window_wait_result",
+            "_market_regime_usa_transition_action",
+            "_market_regime_apply_direction",
+            "_market_regime_strategy_entry_allowed",
+            "_market_regime_usa_reconcile_position_state",
+            "usa_market_regime_thread",
+        ):
+            with self.subTest(name=name):
+                self.assertIn(name, installed)
+        for retired in (
+            "analyze_steady_trend_reversal_v1",
+            "USA_STEADY_TREND_REVERSAL_V1_ID",
+            "_market_regime_usa_vertex_detection_snapshot",
+            "_market_regime_kor_vertex_detection_snapshot",
+            "_market_regime_abcd_observe",
+        ):
+            with self.subTest(retired=retired):
+                self.assertNotIn(retired, installed)
         self.assertEqual(
             installed["USA_ETF_INPUT_KEYS"],
             ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
@@ -174,10 +188,6 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
         )
         namespace.update(installed)
-        self.assertEqual(
-            namespace["USA_ETF_INPUT_KEYS"],
-            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
-        )
         self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
 
     def test_market_regime_runtime_exports_confirmed_direction_helper(self):
