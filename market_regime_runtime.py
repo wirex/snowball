@@ -19,7 +19,7 @@ VERSION = "1.01.02"
 # 12.22.06: Restore file-only USA ETF reference diagnostics without changing official direction or orders.
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, time as dtime
 from threading import RLock
 from zoneinfo import ZoneInfo
 
