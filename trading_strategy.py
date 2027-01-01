@@ -106,7 +106,7 @@ def _ema_series(values, period):
 
 
 def _trend_snapshot(bars, now_ts):
-    """Describe official direction from the latest completed 3m EMA12/26 state."""
+    """Describe completed 3m EMA12/26 as diagnostics; never determine official direction."""
     count = len(bars)
     if count < TREND_MIN_SIGNAL_BARS:
         return {
@@ -963,6 +963,8 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
         "ema_can_override_official_direction": False,
         "ema_confirmation_status": "DIAGNOSTIC_ONLY",
         "ema_confirmation_bypassed": True,
+        "trend_ema_is_primary_engine": False,
+        "trend_ema_is_supplementary_only": True,
         "official_direction_confirmation": "BOS_ONLY",
         "bos_confirmation_enabled": True,
         "bos_confirmation_direction": bos_direction,
