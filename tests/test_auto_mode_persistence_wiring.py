@@ -1,4 +1,4 @@
-"""Wiring tests for one fail-closed AUTO switch and USA STR+PROB."""
+"""Wiring tests for one fail-closed AUTO switch and BOS-only direction."""
 from pathlib import Path
 from server_runtime_source import load_server_runtime_source
 import unittest
@@ -89,35 +89,31 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn('clearer("STR")', command)
         self.assertNotIn("다른 전략이 ON", command)
 
-    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
-    def test_usa_tick_routes_only_the_canonical_abcd_signal(self):
+    def test_usa_tick_routes_only_the_registered_bos_plugin_result(self):
         tick = _block(
             RUNTIME,
             "def _market_regime_usa_tick(",
-            "\ndef usa_market_regime_thread(",
+            "\\ndef usa_market_regime_thread(",
         )
-        self.assertIn("_market_regime_abcd_direction_result(result)", tick)
-        self.assertIn('result["usa_strategy_signal"] = None', tick)
-        self.assertIn("allow_trade_signals=False", tick)
-        self.assertIn("MARKET_REGIME_ABCD", tick)
-        self.assertIn('session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}', tick)
+        self.assertIn("_market_regime_common_pattern_snapshot(", tick)
+        self.assertIn("_market_regime_common_pattern_direction_fields(", tick)
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
-        self.assertNotIn("_market_regime_apply_usa_strategy_signal(active_strategy_signal", tick)
-        self.assertNotIn("_market_regime_usa_steady_trend_reversal_direction_result(result)", tick)
+        self.assertNotIn("_market_regime_usa_steady_trend_reversal_snapshot(", tick)
+        self.assertNotIn("_market_regime_usa_vertex_detection_snapshot(", tick)
+        self.assertNotIn("_market_regime_abcd_direction_result(", tick)
 
-    def test_trade_adapter_has_one_strategy_switch_and_probability_entry_gate(self):
-        adapter = _block(
-            RUNTIME,
-            "def _market_regime_apply_usa_strategy_signal(",
-            "\ndef _market_regime_apply_usa_vertex_detection(",
-        )
-        self.assertIn('USA_STEADY_TREND_REVERSAL_V1_ID: "AUTO_ENABLED"', adapter)
-        self.assertNotIn("AUTO1_ENABLED", adapter)
-        self.assertNotIn("AUTO2_ENABLED", adapter)
-        self.assertIn("if not strategy_enabled:", adapter)
-        self.assertIn("probability_gate = (", adapter)
-        self.assertIn("if not bool(probability_gate.get(\"allowed\")):", adapter)
-        self.assertLess(adapter.index('if isinstance(position, dict):'), adapter.index("probability_gate = ("))
+    def test_order_adapter_keeps_shared_entry_gates_separate_from_bos_analysis(self):
+        strategy = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
+        apply_start = RUNTIME.index("def _market_regime_apply_direction(")
+        apply_end = RUNTIME.index("\\ndef _market_regime_kor_result(", apply_start)
+        adapter = RUNTIME[apply_start:apply_end]
+
+        self.assertIn('"official_direction_confirmation": "BOS_ONLY"', strategy)
+        self.assertIn("_market_regime_strategy_entry_allowed(", adapter)
+        self.assertIn("_market_regime_auto_on_mismatch_exit(", adapter)
+        self.assertIn("_market_regime_try_buy(", adapter)
+        self.assertIn("is_regular_auto_trade_session", adapter)
+        self.assertIn("AUTO_ENABLED", adapter)
 
     def test_version_declarations_are_aligned(self):
         version_line = next(line for line in SERVER.splitlines() if line.startswith('VERSION = "'))
