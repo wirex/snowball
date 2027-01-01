@@ -115,6 +115,12 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertTrue(
             telegram_allow("🔴 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BEARISH")
         )
+        self.assertTrue(
+            telegram_allow("🟢 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BULLISH")
+        )
+        self.assertTrue(
+            sheet_allow("🔴 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BEARISH")
+        )
         for icon, direction in (("🟢", "BULLISH"), ("🔴", "BEARISH"), ("🟡", "WAIT"), ("🔵", "WAIT")):
             message = (
                 f"{icon} [USA] [DIRECTION] "
@@ -141,9 +147,11 @@ class SharedDirectionPublicationTests(unittest.TestCase):
 
     def test_usa_status_builder_emits_the_engine_marker_required_by_both_destinations(self):
         self.assertIn(
-            "[USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향:",
+            'f"{direction_light} [{mode}] [DIRECTION] [{algorithm}]',
             REGIME,
         )
+        self.assertIn('"USA_BOS_3M_ONLY_V1"', REGIME)
+        self.assertIn('"KOR_BOS_3M_ONLY_V1"', REGIME)
 
     def test_sheet_decision_formatter_is_exported_to_the_rebound_server_namespace(self):
         tree = ast.parse(TELEGRAM)

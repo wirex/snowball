@@ -91,8 +91,9 @@ class RetiredStrategyPruningTests(unittest.TestCase):
             + self.runtime.count(
                 "if _strategy_entry_gate(\n        confirmed_initial_usa=confirmed_initial_usa_entry\n    ):"
             ),
-            4,
+            3,
         )
+        self.assertIn("confirmed_pending_kor_cycle", self.runtime)
         self.assertIn("def execute_order(", self.orders)
         self.assertIn("def execute_buy(", self.orders)
         self.assertIn("def _decision_engine_process_exit(", self.exits)
