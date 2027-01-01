@@ -601,8 +601,9 @@ def _box_breakout_snapshot(
 def _kor_scheduled_cycle(
     state, direction, *, latest_3m_timestamp, now_ts,
     session_date, regular_session, opening_minute, closing_minute,
+    rapid_raw=None,
 ):
-    """Emit at most one normal KOR trade cycle in each configured daily slot."""
+    """Emit the three normal KOR slots plus one BOS-aligned rapid extra cycle."""
     from datetime import datetime, timedelta, timezone
 
     next_state = dict(state or {})
@@ -621,6 +622,7 @@ def _kor_scheduled_cycle(
         if str(value).isdigit() and int(value) in {1, 2, 3}
     })
     slot = None
+    trade_window_active = False
     if bool(regular_session) and now_ts and float(now_ts) > 0:
         local_now = datetime.fromtimestamp(
             float(now_ts), timezone(timedelta(hours=9))
@@ -635,6 +637,7 @@ def _kor_scheduled_cycle(
         except (TypeError, ValueError, OverflowError):
             closing = 15 * 60 + 20
         if opening <= minute < closing:
+            trade_window_active = True
             if minute < min(11 * 60 + 30, closing):
                 slot = 1
             elif max(opening, 11 * 60 + 30) <= minute < min(14 * 60 + 30, closing):
@@ -656,6 +659,24 @@ def _kor_scheduled_cycle(
         f"{KOR_STRATEGY_ID}:{direction}:{int(latest_3m_timestamp)}"
         if latest_3m_timestamp else ""
     )
+    rapid_raw = rapid_raw if isinstance(rapid_raw, dict) else {}
+    rapid_event = rapid_raw.get("event")
+    rapid_event = rapid_event if isinstance(rapid_event, dict) else {}
+    rapid_direction = str(
+        rapid_event.get("direction") or rapid_raw.get("direction") or ""
+    ).upper().strip()
+    rapid_key = str(
+        rapid_event.get("signal_key") or rapid_raw.get("source_key") or ""
+    ).strip()
+    rapid_extra_ready = bool(
+        trade_window_active
+        and direction in {"BULLISH", "BEARISH"}
+        and rapid_direction == direction
+        and rapid_raw.get("entry_confirmed")
+        and rapid_key
+        and rapid_key != str(next_state.get("last_rapid_cycle_key") or "")
+        and not bool(next_state.get("exception_flip_used"))
+    )
 
     if direction in {"BULLISH", "BEARISH"}:
         direction_changed = direction != previous_direction
@@ -668,7 +689,18 @@ def _kor_scheduled_cycle(
             })
             event = True
 
-        if slot is not None and slot not in used:
+        if rapid_extra_ready:
+            event = True
+            trade_cycle_event = True
+            trade_cycle_kind = "RAPID_EXTRA"
+            next_state.update({
+                "exception_flip_used": True,
+                "last_rapid_cycle_key": rapid_key,
+                "last_signal_timestamp": float(latest_3m_timestamp or now_ts or 0.0),
+                "last_candidate_key": candidate_key,
+                "last_signal_pattern": KOR_STRATEGY_ID,
+            })
+        elif slot is not None and slot not in used:
             used.append(slot)
             used = sorted(set(used))
             event = True
@@ -854,6 +886,7 @@ def evaluate_strategy(market, bars_1m, bars_5m, context):
             regular_session=bool(context.get("regular_session")),
             opening_minute=opening_minute,
             closing_minute=closing_minute,
+            rapid_raw=rapid_raw,
         )
         state = cycle["state"]
         previous_direction = cycle["previous_direction"]
