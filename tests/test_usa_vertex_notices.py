@@ -104,8 +104,9 @@ class UsaVertexNoticeTests(unittest.TestCase):
         self.assertIn("STRATEGY_PLUGIN_V1", startup)
         self.assertIn("최종 매매신호: 🟡WAIT", startup)
         self.assertIn("official_source = COMMON_PATTERN_ENGINE_ID", startup)
-        self.assertIn("accepted_sources = {official_source}", startup)
-        self.assertIn('source in accepted_sources', startup)
+        self.assertIn("expected_algorithm = (", startup)
+        self.assertIn("algorithm == expected_algorithm", startup)
+        self.assertNotIn("accepted_sources", startup)
         self.assertNotIn("완료 5분봉 상승 추세", startup)
         self.assertNotIn("새로 확정된 역피봇 고점", startup)
 
