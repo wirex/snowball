@@ -58,6 +58,9 @@ RETIRED_RUNTIME_FUNCTIONS = (
     "_market_regime_apply_usa_strategy_signal",
     "_market_regime_apply_usa_vertex_detection",
     "usa_30m_pattern_filter_thread",
+    "_market_regime_usa_neutral_confirmation",
+    "_market_regime_clear_usa_neutral_score_state",
+    "_market_regime_usa_neutral_score_exit_confirmation",
 )
 
 
