@@ -1,7 +1,8 @@
 """SnowBall runtime extracted from server.py; shared globals preserve existing behavior."""
 from __future__ import annotations
 
-VERSION = "1.01.02"
+VERSION = "1.01.03"
+# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
 # 1.01.02: Accept the KOR BOS-only official direction header in Telegram and TRADING rows.
 # 12.29.02: Accept the blue WAIT marker in the official USA TRADING direction row filter.
 
@@ -334,11 +335,6 @@ def _is_telegram_official_direction_status(message):
         and any(
             marker in first_line
             for marker in (
-                "[DECISION ENGINE]",
-                "[PATTERN DETECTION ENGINE]",
-                "[COMMON_PATTERN_ENGINE_V1]",
-                "[PATTERN_DETECT_V1]",
-                "[STRATEGY_PLUGIN_V1]",
                 "[USA_BOS_3M_ONLY_V1]",
                 "[KOR_BOS_3M_ONLY_V1]",
             )
@@ -347,21 +343,17 @@ def _is_telegram_official_direction_status(message):
 
 
 def _is_official_direction_sheet_row(message):
-    """Recognize official KOR/USA direction rows for TRADING publication."""
+    """Recognize only official KOR/USA BOS direction rows for TRADING publication."""
     text = str(message or "")
     return bool(
         re.search(
             r"(?m)^\s*(?:(?:🟢|🔴|🟡|🔵|⚪|🧭|🚨)\s+)?"
             r"\[(?:KOR|USA)\]\s+\[DIRECTION\]\s+"
-            r"\[(?:DECISION ENGINE|PATTERN DETECTION ENGINE|COMMON_PATTERN_ENGINE_V1|PATTERN_DETECT_V1|STRATEGY_PLUGIN_V1|USA_BOS_3M_ONLY_V1|KOR_BOS_3M_ONLY_V1)\](?:\s|$)",
+            r"\[(?:USA_BOS_3M_ONLY_V1|KOR_BOS_3M_ONLY_V1)\](?:\s|$)",
             text,
             flags=re.IGNORECASE,
         )
-        or re.search(
-            r"(?m)^\s*🧭\s*\[DIRECTION\]\s",
-            text,
-            flags=re.IGNORECASE,
-        )
+
     )
 
 
@@ -1039,26 +1031,6 @@ def sheet_get_records(ws):
         records.append(rec)
     return records
 
-def _is_telegram_usa_vertex_notice(message):
-    """Allow only strict observer-only Vertex Detection V3 notices."""
-    text = str(message or "")
-    title_is_vertex_notice = bool(
-        re.search(
-            r"(?m)^\s*(?:🟢|🔴)\s+\[USA\]\s+"
-            r"\[VERTEX DETECTION\]\s+(?:BULLISH|BEARISH)\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
-    has_strategy_id = bool(
-        re.search(
-            r"(?m)^\s*•\s*알고리즘\s*:\s*VERTEX_DETECTION_V3\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
-    return title_is_vertex_notice and has_strategy_id
-
 def _is_telegram_strategy_trade_signal(message):
     """Accept only confirmed platform trade events, including USA SOXL-labeled signals."""
     text = str(message or "")
@@ -1070,22 +1042,6 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    title_is_usa_vertex = bool(
-        re.search(
-            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
-    title_is_usa_soxl = bool(
-        re.search(
-            r"(?m)^\s*(?:🟢|🔴|🟠|🟡)?\s*\[USA\]\s+"
-            r"\[SOXL SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            text,
-            flags=re.IGNORECASE,
-        )
-    )
     has_strategy_id = bool(
         re.search(
             r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
@@ -1093,7 +1049,7 @@ def _is_telegram_strategy_trade_signal(message):
             flags=re.IGNORECASE,
         )
     )
-    return (title_is_standard or title_is_usa_vertex or title_is_usa_soxl) and has_strategy_id
+    return title_is_standard and has_strategy_id
 
 def _is_trade_signal_sheet_row(message):
     """Accept only confirmed KOR legacy or USA SOXL-labeled strategy trade-event titles."""
@@ -1107,20 +1063,6 @@ def _is_trade_signal_sheet_row(message):
             flags=re.IGNORECASE,
         )
     )
-    is_usa_vertex_trade_event = bool(
-        re.search(
-            r"\[USA\]\s+\[(?:VERTEX DETECTION|STR V1\.1) SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            title_line,
-            flags=re.IGNORECASE,
-        )
-    )
-    is_usa_soxl_trade_event = bool(
-        re.search(
-            r"\[USA\]\s+\[SOXL SIGNAL\]\s+(?:BULLISH|BEARISH)\s*$",
-            title_line,
-            flags=re.IGNORECASE,
-        )
-    )
     has_strategy_id = bool(
         re.search(
             r"(?m)^\s*•\s*알고리즘\s*:\s*[A-Z0-9_.-]{3,80}\s*$",
@@ -1128,9 +1070,8 @@ def _is_trade_signal_sheet_row(message):
             flags=re.IGNORECASE,
         )
     )
-    # Preserve the established KOR/legacy BUY-SELL rule. USA strategy titles
-    # must also carry a strategy ID so generic direction chatter cannot pass.
-    return is_standard_trade_event or ((is_usa_vertex_trade_event or is_usa_soxl_trade_event) and has_strategy_id)
+    # A trade-history row must identify both a real BUY/SELL event and its BOS strategy.
+    return is_standard_trade_event and has_strategy_id
 
 def _is_telegram_trade_command_sheet_row(message):
     """Accept explicit Telegram trading commands for the TRADING audit history."""
@@ -1419,7 +1360,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
             or is_order_status_row or is_buy_attempt_row
         )
     ):
-        # Order/fill history must use the latest cached Decision Engine result
+        # Order/fill history must use the latest cached market direction result
         # for the traded market, not LIVE_CONFIG's currently selected market.
         _market_direction_result = DECISION_ENGINE.last_result(_sheet_event_market_code)
         _market_direction = str(
@@ -1441,12 +1382,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 "market result unavailable; recorded NEUTRAL"
             )
 
-    # 12.02.22: Store the shared KOR/USA Decision Engine under DIRECTION_ALGORITHM.
+    # Store the active market-specific BOS strategy identity under DIRECTION_ALGORITHM.
+    # Persist the official BOS identity for direction/trade rows.
+    # Execution, session and system events retain their own non-strategy labels.
     def _sheet_direction_algorithm_for_message(message):
         text = str(message or "")
-        upper = text.upper()
 
-        # 운영 이벤트는 알고리즘명이 아니라 실제 이벤트 종류로 구분한다.
         operational_match = re.search(
             r"\[(BOOT|SYSTEM|SESSION|MODE)\]",
             text,
@@ -1461,41 +1402,32 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 "MODE": "MODE_CONTROL",
             }.get(operational_tag, "SYSTEM")
 
-        # New CHoCH notices are classified as observation-only WATCH rows.
         if is_choch_observation_row:
-            return "BOS_CHOCH_WATCH_5M"
-
+            return "BOS_CHOCH_WATCH_3M"
         if is_ai_api_error_row:
             return "AI_API"
         if is_quant_fallback_row:
             return "QUANT_FALLBACK"
         if is_telegram_trade_command_row:
             return "TELEGRAM_COMMAND"
-
-        # Verified broker requests, fills, and lifecycle rows always retain
-        # their execution classification, even if their message contains a trade label.
-        if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
+        if (
+            is_order_request_row or is_buy_attempt_row
+            or is_confirmed_fill_row or is_order_status_row
+        ):
             return "ORDER_EXECUTION"
-        if is_buy_signal_row:
-            return "STRATEGY_PLUGIN_V1"
 
-        # Confirmed strategy trade signals carry the active strategy identifier.
         if is_trade_signal_row:
             strategy_match = re.search(
                 r"(?m)^\s*•\s*알고리즘\s*:\s*([A-Z0-9_.-]{3,80})\s*$",
                 text,
                 flags=re.IGNORECASE,
             )
-            if strategy_match:
-                return strategy_match.group(1).upper()
-            return "DECISION_ENGINE"
+            return strategy_match.group(1).upper() if strategy_match else "STRATEGY_PLUGIN_V1"
 
-        # Preserve the actual strategy identity in official direction rows.
-        # Startup snapshots expose the restored strategy in the source line;
-        # live direction messages expose it in the title brackets.
         if (
             is_direction_row or is_market_timing_row
             or is_start_direction_row or is_final_direction_row
+            or is_buy_signal_row
         ):
             source_match = re.search(
                 r"(?mi)^\s*•\s*공식 엔진 출처:\s*([A-Z0-9_.-]{3,80})",
@@ -1514,62 +1446,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                 return title_match.group(1).upper()
             return "STRATEGY_PLUGIN_V1"
 
-        # 비방향 관찰 알림에 명시된 전용 관찰 라벨만 별도로 보존한다.
-        # BOS 표기는 현재 최종 방향 권한 엔진인 30 x 5분봉 구조로 분류한다.
-        entry_match = re.search(
-            r"진입\s*신호\s*엔진\s*:\s*([^\n|]+)",
-            text,
-            flags=re.IGNORECASE,
-        )
-        if entry_match:
-            entry_label = entry_match.group(1).strip().upper()
-            entry_label = re.sub(r"\s*\([^)]*\)\s*$", "", entry_label).strip()
-            if "GAINZ" not in entry_label:
-                if "SOX" in entry_label and "PULLBACK" in entry_label:
-                    return "SOX_TREND_PULLBACK"
-                if "EMA520_EARLY_BULLISH" in entry_label:
-                    return "EMA520_EARLY_BULLISH"
-                # Legacy structure labels are aliases only; the actual final
-                # direction authority is the completed 5-minute EMA20 angle.
-                if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M", "SWING20_STRUCTURE_20", "EMA520_CROSS_1M") or "BOS" in entry_label:
-                    if (
-                        is_trade_signal_row or is_direction_row
-                        or is_start_direction_row or is_final_direction_row
-                        or is_buy_signal_row
-                    ):
-                        return "DECISION_ENGINE"
-                    return "BOS_CHOCH_WATCH_5M"
-                if entry_label in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M", "SESSION_EMA") and (
-                    is_trade_signal_row or is_direction_row
-                    or is_start_direction_row or is_final_direction_row
-                    or is_buy_signal_row
-                ):
-                    return entry_label
-                if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
-                    return entry_label
-
-        # Legacy fallback: all confirmed market-direction events belong to DECISION_ENGINE.
-        if (
-            is_direction_row
-            or is_start_direction_row
-            or is_final_direction_row
-            or is_buy_signal_row
-            or is_trade_signal_row
-            or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*BOS", text, re.IGNORECASE)
-            or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
-        ):
-            return "DECISION_ENGINE"
-
-        if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
-            return "SOX_TREND_PULLBACK"
-        if "EMA520" in upper or "EMA5/EMA20" in upper or "EMA5/EMA10" in upper:
-            return "DECISION_ENGINE"
-        if "MAJOR SWING" in upper or "MAJOR_SWING" in upper:
-            return "MAJOR_SWING_3M"
         if is_confirmed_fill_row:
             return "ORDER_EXECUTION"
-
-        # 분류 근거가 없는 행도 전역 기본 엔진값을 복사하지 않는다.
         return "SYSTEM_EVENT"
 
     sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)
@@ -1595,17 +1473,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
     if is_market_timing_row and _sheet_event_market_code in ("KOR", "USA"):
         sheet_price_market_mode = _sheet_event_market_code
 
-    is_usa_vertex_trade_row = bool(
-        is_trade_signal_row
-        and _sheet_event_market_code == "USA"
-        and "[VERTEX DETECTION SIGNAL]" in log_msg.upper()
-    )
-    if is_usa_vertex_trade_row:
-        # Direction is decided by SOXX Vertex Detection, but the displayed worksheet quote is SOXL
-        # for both BULLISH and BEARISH structure events.
-        sheet_price_market_mode = "USA"
-        sheet_price_ticker = USA_LEV
-    elif (
+    if (
         (_is_direction_price_row or is_market_timing_row)
         and sheet_price_market_mode in ("KOR", "USA")
     ):
@@ -1644,18 +1512,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None, 
                         sheet_event_price_snapshot = quoted_price
                 except (TypeError, ValueError, OverflowError):
                     sheet_event_price_snapshot = None
-    elif is_usa_vertex_trade_row:
-        soxl_quote_match = re.search(
-            r"(?m)^\s*•\s*SOXL 현재가:\s*\$(?P<price>[\d,]+(?:\.[\d]+)?)",
-            log_msg,
-        )
-        if soxl_quote_match:
-            try:
-                quoted_price = float(soxl_quote_match.group("price").replace(",", ""))
-                if quoted_price > 0:
-                    sheet_event_price_snapshot = quoted_price
-            except (TypeError, ValueError, OverflowError):
-                sheet_event_price_snapshot = None
+
 
     try:
         ttl = float(
@@ -1922,7 +1779,6 @@ def install_telegram_notification_runtime(namespace):
         "update_trading_status",
         "get_gspread_client",
         "sheet_get_records",
-        "_is_telegram_usa_vertex_notice",
         "_is_telegram_official_direction_status",
         "_is_official_direction_sheet_row",
         "_is_telegram_strategy_trade_signal",

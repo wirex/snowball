@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from math import isfinite
 
-VERSION = "1.01.02"
+VERSION = "1.01.03"
+# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
 STRATEGY_ID = "USA_BOS_3M_ONLY_V1"
 KOR_STRATEGY_ID = "KOR_BOS_3M_ONLY_V1"
 
@@ -450,7 +451,7 @@ def _bos_snapshot(bars, *, lookback_bars=BOS_LOOKBACK_BARS, max_age_bars=BOS_MAX
     }
 
 
-# Legacy range boxes remain diagnostics only; final direction uses EMA plus ETF-universe agreement.
+# Legacy range-box outputs are observer-only; the official direction is completed 3m BOS.
 BOX_PRIMARY_TIMEFRAME_MINUTES = 3
 BOX_PRIMARY_LOOKBACK_BARS = 10
 BOX_SHADOW_TIMEFRAME_MINUTES = 1

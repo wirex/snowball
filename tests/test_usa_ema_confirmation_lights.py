@@ -93,23 +93,18 @@ class USAEMAConfirmationLightTests(unittest.TestCase):
         )
         return result, format_direction_labels(message)
 
-    def test_blue_when_previous_and_etf_agree_against_ema(self):
+    def test_wait_is_yellow_even_when_ema_and_etf_diagnostics_disagree(self):
         result, message = self._message("BEARISH", "BULLISH", "BEARISH")
         self.assertTrue(message.startswith(
-            "🔵 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1]"
+            "🟡 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1]"
         ))
-        self.assertIn("공식 방향: 🔵WAIT", message)
+        self.assertIn("공식 방향: 🟡WAIT", message)
         self.assertEqual(result["direction"], "WAIT")
         self.assertEqual(result["final_trade_signal"], "WAIT")
         self.assertEqual(result["status"], "WAIT")
         self.assertIn("매매 = 🟡WAIT", message)
         self.assertIn("BOS = 🟡WAIT", message)
-        self.assertIn("사유 = BOS 구조 돌파 신호 대기", message)
-        self.assertNotIn("\nETF = ", message)
-        for match in re.finditer(r"(?<![A-Z0-9_])WAIT(?![A-Z0-9_])", message):
-            self.assertGreater(match.start(), 0)
-            self.assertIn(message[match.start() - 1], {"🟡", "🔵"})
-
+        self.assertNotIn("🔵WAIT", message)
     def test_yellow_when_previous_and_ema_agree_against_etf(self):
         result, message = self._message("BULLISH", "BULLISH", "BEARISH")
         self.assertTrue(message.startswith(

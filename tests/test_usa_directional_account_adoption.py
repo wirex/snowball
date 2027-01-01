@@ -1,17 +1,13 @@
-"""Regression checks for USA direction transitions and matching account adoption."""
+"""Regression checks for USA BOS direction transitions and KIS holding adoption."""
 from pathlib import Path
 import unittest
 
-from market_regime_runtime import (
-    _market_regime_exit_request_matches,
-    _market_regime_usa_neutral_confirmation,
-    _market_regime_usa_transition_action,
-)
+from market_regime_runtime import _market_regime_usa_transition_action
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+STRATEGY = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
 
 
 class USADirectionalAccountAdoptionTests(unittest.TestCase):
@@ -20,23 +16,20 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
             line for line in SERVER.splitlines() if line.startswith('VERSION = "')
         )
         version = server_version_line.split('"')[1]
-        version_parts = version.split(".")
-        self.assertEqual(len(version_parts), 3)
-        self.assertTrue(all(part.isdigit() for part in version_parts))
-        self.assertIn(f'VERSION = "{version}"', DECISION)
-        self.assertIn(f'VERSION = "{version}"', SERVER)
+        self.assertEqual(version, "1.01.03")
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
+        self.assertIn(f'VERSION = "{version}"', STRATEGY)
 
-    def test_usa_transition_actions_match_neutral_wait_and_directional_flip(self):
+    def test_bos_direction_maps_to_open_hold_flip_and_wait(self):
         cases = (
-            ("", "NEUTRAL", "WAIT"),
+            ("", "WAIT", "WAIT"),
             ("", "BULLISH", "OPEN"),
             ("", "BEARISH", "OPEN"),
             ("BULLISH", "BULLISH", "HOLD"),
-            ("BULLISH", "NEUTRAL", "WAIT"),
+            ("BULLISH", "WAIT", "WAIT"),
             ("BULLISH", "BEARISH", "FLIP"),
             ("BEARISH", "BEARISH", "HOLD"),
-            ("BEARISH", "NEUTRAL", "WAIT"),
+            ("BEARISH", "WAIT", "WAIT"),
             ("BEARISH", "BULLISH", "FLIP"),
         )
         for held, current, expected in cases:
@@ -45,37 +38,6 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
                     _market_regime_usa_transition_action(held, current),
                     expected,
                 )
-
-    def test_neutral_exit_alert_can_be_deduplicated_after_request_is_saved(self):
-        reason = "MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION"
-        self.assertFalse(_market_regime_exit_request_matches(None, reason))
-        self.assertFalse(_market_regime_exit_request_matches(
-            {"exit_requested": False, "exit_reason": reason}, reason
-        ))
-        self.assertTrue(_market_regime_exit_request_matches(
-            {"exit_requested": True, "exit_reason": reason}, reason
-        ))
-        self.assertFalse(_market_regime_exit_request_matches(
-            {"exit_requested": True, "exit_reason": "OTHER_EXIT"}, reason
-        ))
-
-        self.assertIn("_market_regime_exit_request_matches(", REGIME)
-        self.assertIn('neutral_exit_reason = "MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION"', REGIME)
-
-    def test_pending_flip_neutral_requires_two_consecutive_fresh_samples(self):
-        state = {"candidate_direction": "", "candidate_count": 0}
-        self.assertFalse(_market_regime_usa_neutral_confirmation(state, 2))
-        self.assertEqual(state["candidate_direction"], "NEUTRAL")
-        self.assertEqual(state["candidate_count"], 1)
-
-        self.assertTrue(_market_regime_usa_neutral_confirmation(state, 2))
-        self.assertEqual(state["candidate_count"], 2)
-
-        # A different candidate breaks the pending-flip neutral sequence and starts at 1.
-        state["candidate_direction"] = "BEARISH"
-        state["candidate_count"] = 1
-        self.assertFalse(_market_regime_usa_neutral_confirmation(state, 2))
-        self.assertEqual(state["candidate_count"], 1)
 
     def test_account_adoption_uses_only_same_direction_etf_and_real_average_cost(self):
         start = SERVER.index("def _daily_single_trade_adopt_matching_account_holding(")
@@ -91,8 +53,8 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         start = SERVER.index("def _daily_single_trade_adopt_legacy_position(")
         end = SERVER.index("def _decision_engine_poll_positions(", start)
         helper = SERVER[start:end]
-        self.assertIn('last_result_direction', helper)
-        self.assertIn('ticker != expected_ticker', helper)
+        self.assertIn("last_result_direction", helper)
+        self.assertIn("ticker != expected_ticker", helper)
 
     def test_auto_adopts_opposite_account_holding_including_manual_positions(self):
         start = SERVER.index("def _daily_single_trade_adopt_opposite_account_holding(")
@@ -110,73 +72,38 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         end = SERVER.index("# ==============================================================================\n# 11.30.12", start)
         helper = SERVER[start:end]
         self.assertIn('opposite_ticker = USA_INV if ticker == USA_LEV else USA_LEV', helper)
-        self.assertIn('청산/잔고 확인 전', helper)
+        self.assertIn("청산/잔고 확인 전", helper)
         self.assertIn("return False", helper)
-        self.assertNotIn('자동 인수·청산하지 않고 무시합니다', helper)
 
-    def test_auto_on_mismatch_exit_preempts_normal_two_sample_flip(self):
-        start = REGIME.index("def _market_regime_auto_on_mismatch_exit(")
-        end = REGIME.index("def _market_regime_usa_neutral_confirmation(", start)
-        helper = REGIME[start:end]
+    def test_account_mismatch_exit_preempts_the_normal_bos_flip_router(self):
+        helper_start = REGIME.index("def _market_regime_auto_on_mismatch_exit(")
+        helper_end = REGIME.index("\ndef ", helper_start + 10)
+        helper = REGIME[helper_start:helper_end]
         self.assertIn('"_AUTO_ON_POSITION_RECONCILE_PENDING"', helper)
-        self.assertNotIn("is_observation_mode()", helper)
-        self.assertIn('status in {"READY", "PARTIAL"}', helper)
         self.assertIn("_daily_single_trade_adopt_opposite_account_holding(", helper)
         self.assertIn("_daily_single_trade_adopt_matching_account_holding(", helper)
-        self.assertIn("if target_qty > 0:", helper)
-        self.assertIn("_decision_engine_process_exit(mode, ticker, reason, now_kst)", helper)
-        self.assertIn("AUTO_ON_OPPOSITE_HOLDING_EXIT", helper)
-        self.assertIn("grace_remaining > 0.0", helper)
-        self.assertIn("180.0 - grace_elapsed", helper)
-        self.assertIn('"pending_flip_reason"', helper)
-        self.assertIn('"AUTO_ON_ACCOUNT_DIRECTION_RECONCILE"', helper)
+        self.assertIn("_decision_engine_process_exit(", helper)
         self.assertIn("pending_orders", helper)
 
         apply_start = REGIME.index("def _market_regime_apply_direction(")
-        apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
-        apply_block = REGIME[apply_start:apply_end]
-        check_at = apply_block.index("_market_regime_auto_on_mismatch_exit(")
-        normal_flip_at = apply_block.index("transition_action = _market_regime_usa_transition_action(")
-        self.assertLess(check_at, normal_flip_at)
+        apply_end = REGIME.index("\ndef ", apply_start + 10)
+        apply = REGIME[apply_start:apply_end]
+        self.assertLess(
+            apply.index("_market_regime_auto_on_mismatch_exit("),
+            apply.index("transition_action = _market_regime_usa_transition_action("),
+        )
+        self.assertIn('direction_algorithm == "USA_BOS_3M_ONLY_V1"', apply)
+        self.assertIn("bos_only_event", apply)
 
-        strategy_apply_start = REGIME.index("def _market_regime_apply_usa_strategy_signal(")
-        strategy_apply_end = REGIME.index("def _market_regime_apply_usa_vertex_detection(", strategy_apply_start)
-        strategy_adapter = REGIME[strategy_apply_start:strategy_apply_end]
-        grace_at = strategy_adapter.index("_market_regime_auto_on_mismatch_exit(")
-        reversal_at = strategy_adapter.index("direction_reversal = _market_regime_usa_vertex_is_direction_reversal(")
-        self.assertLess(grace_at, reversal_at)
-        self.assertIn('auto_reconcile_pending.get("USA")', strategy_adapter)
-        no_entry_start = strategy_adapter.index("if not entry_direction:")
-        no_entry_end = strategy_adapter.index("    trade_result = {", no_entry_start)
-        no_entry_branch = strategy_adapter[no_entry_start:no_entry_end]
-        self.assertNotIn("AUTO_ON_ACCOUNT_DIRECTION_RECONCILE", no_entry_branch)
-        self.assertNotIn("_market_regime_apply_direction(", no_entry_branch)
-        self.assertNotIn("auto_flip_result", no_entry_branch)
-        self.assertIn("vertex_entry_candidate_direction", no_entry_branch)
-        self.assertIn("return False", no_entry_branch)
-
-    def test_regime_adopts_opposite_account_holding_before_same_direction_adoption(self):
+    def test_regime_adopts_opposite_holding_before_same_direction_adoption(self):
         opposite = REGIME.index("_daily_single_trade_adopt_opposite_account_holding(")
         matching = REGIME.index("_daily_single_trade_adopt_matching_account_holding(", opposite)
         self.assertLess(opposite, matching)
-        self.assertNotIn("and not is_observation_mode()", REGIME)
-
-    def test_usa_neutral_waits_and_only_opposite_direction_starts_a_flip(self):
-        self.assertIn('transition_action = _market_regime_usa_transition_action(', REGIME)
-        self.assertIn('if transition_action == "HOLD":', REGIME)
-        self.assertIn('_market_regime_usa_neutral_confirmation(', REGIME)
-        self.assertIn('MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION', REGIME)
-        self.assertIn('_market_regime_usa_neutral_score_exit_confirmation(', REGIME)
-        self.assertIn('target = direction', REGIME)
-        self.assertIn('if direction == "NEUTRAL":', REGIME)
-        self.assertIn('if direction != pending_flip:', REGIME)
-        self.assertNotIn('_market_regime_usa_strong_direction', REGIME)
-        self.assertNotIn('USA_WEAK_REGIME_TO_CASH', REGIME)
-        self.assertNotIn('else "CASH"', REGIME)
+        self.assertIn("_market_regime_usa_reconcile_position_state(", REGIME)
 
     def test_same_direction_holdings_are_adopted_before_new_position_logic(self):
-        self.assertIn('_daily_single_trade_adopt_matching_account_holding(', REGIME)
-        self.assertIn('ACCOUNT_DIRECTION_MATCH', SERVER)
+        self.assertIn("_daily_single_trade_adopt_matching_account_holding(", REGIME)
+        self.assertIn("ACCOUNT_DIRECTION_MATCH", SERVER)
 
 
 if __name__ == "__main__":

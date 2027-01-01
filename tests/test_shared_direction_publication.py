@@ -42,8 +42,9 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertEqual(action("NEUTRAL"), "WAIT")
 
     def test_status_builder_prints_action_for_both_official_directions(self):
-        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(final_signal, mode)}"', REGIME)
-        self.assertIn('f"• 매매 결정: {_market_regime_direction_action(direction, mode)}"', REGIME)
+        self.assertIn('f"매매 = {target} | {symbol} {price:,.2f} | "', REGIME)
+        self.assertIn('"SOXL BUY" if direction == "BULLISH" else "SOXS BUY"', REGIME)
+        self.assertIn('"KODEX 레버리지 BUY" if direction == "BULLISH" else "KODEX 인버스 BUY"', REGIME)
 
     def test_publisher_fans_out_the_same_message_object_to_sheet_and_telegram(self):
         publisher = _block(
@@ -89,15 +90,17 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("or usa_direction_heartbeat", publisher)
         self.assertIn("last_write_timestamps[mode] = now_write_ts", publisher)
 
-    def test_official_direction_does_not_emit_a_separate_timing_message(self):
-        notifier = _block(
+    def test_official_direction_uses_one_shared_status_message_without_legacy_timing_notifier(self):
+        publisher = _block(
             REGIME,
-            "def _market_regime_notify_direction_change(",
-            "\ndef _market_regime_publish_status(",
+            "def _market_regime_publish_status(",
+            "\ndef _market_regime_try_buy(",
         )
-        self.assertIn("if direction_source == COMMON_PATTERN_ENGINE_ID:", notifier)
-        self.assertIn("return False", notifier)
-        self.assertIn("return False", notifier)
+        self.assertNotIn("def _market_regime_notify_direction_change(", REGIME)
+        self.assertNotIn("_market_regime_notify_direction_change(", publisher)
+        self.assertIn("_market_regime_status_message(", publisher)
+        self.assertIn("sheet_writer(", publisher)
+        self.assertIn("telegram_sender(message, apply_direction_light=False)", publisher)
 
     def test_telegram_and_sheet_allow_single_strategy_plugin_direction_status(self):
         telegram_allow = _top_level_function(
@@ -107,13 +110,13 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             TELEGRAM, "_is_official_direction_sheet_row", {"re": re}
         )
         message = (
-            "🟢 [KOR] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BULLISH\n"
+            "🟢 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BULLISH\n"
             "• 매매 결정: KODEX 레버리지 BUY"
         )
         self.assertTrue(telegram_allow(message))
         self.assertTrue(sheet_allow(message))
         self.assertTrue(
-            telegram_allow("🔴 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BEARISH")
+            telegram_allow("🔴 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BEARISH")
         )
         self.assertTrue(
             telegram_allow("🟢 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BULLISH")
@@ -172,15 +175,17 @@ class SharedDirectionPublicationTests(unittest.TestCase):
         self.assertIn("_sheet_direction_decision_value", exported)
 
 
-    def test_sheet_direction_algorithm_uses_one_shared_plugin_identifier(self):
+    def test_sheet_direction_algorithm_uses_market_specific_bos_identifier(self):
         classifier = _block(
             TELEGRAM,
             "    def _sheet_direction_algorithm_for_message(message):",
             "    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)",
         )
-        self.assertIn("if is_buy_signal_row:", classifier)
+        self.assertIn("or is_buy_signal_row", classifier)
         self.assertIn("is_direction_row or is_market_timing_row", classifier)
-        self.assertIn('return "STRATEGY_PLUGIN_V1"', classifier)
+        self.assertIn("return title_match.group(1).upper()", classifier)
+        self.assertIn("return strategy_match.group(1).upper()", classifier)
+        self.assertNotIn("DECISION_ENGINE", classifier)
         self.assertNotIn('return "PATTERN_DETECT_V1"', classifier)
         self.assertNotIn('return "COMMON_PATTERN_ENGINE_V1"', classifier)
         self.assertNotIn('return "VERTEX_DETECTION_V3"', classifier)

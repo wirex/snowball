@@ -134,7 +134,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertEqual(decide("NEUTRAL", True), "WAIT")
         self.assertEqual(decide("BULLISH", False), "")
 
-    def test_trade_sheet_rows_use_the_strategy_id_from_the_common_event(self):
+    def test_trade_sheet_rows_use_the_strategy_id_from_the_bos_event(self):
         outer = self.functions["log_to_sheet_col"]
         helper = next(
             node for node in ast.walk(outer)
@@ -163,11 +163,11 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         exec(compile(module, "<sheet-strategy-label>", "exec"), namespace)
         message = "\n".join((
             "🟢 [USA] [매매] BUY SOXL",
-            "• 알고리즘: VERTEX_DETECTION_V3",
+            "• 알고리즘: USA_BOS_3M_ONLY_V1",
             "• 매수 방향: BULLISH",
         ))
         label = namespace["_sheet_direction_algorithm_for_message"](message)
-        self.assertEqual(label, "VERTEX_DETECTION_V3")
+        self.assertEqual(label, "USA_BOS_3M_ONLY_V1")
 
         # Broker lifecycle rows keep ORDER_EXECUTION even if text also carries
         # a strategy-style trade heading.
@@ -214,12 +214,16 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertNotIn("def _calculate_session_ema_direction(", self.source)
         self.assertIn("evaluate_strategy_plugin as evaluate_common_pattern", self.runtime)
         self.assertIn("evaluated = evaluate_common_pattern(", self.runtime)
-        self.assertIn("def _market_regime_notify_direction_change(", self.runtime)
+        self.assertNotIn("def _market_regime_notify_direction_change(", self.runtime)
+        self.assertIn("def _market_regime_publish_status(", self.runtime)
 
-    def test_completed_five_minute_quality_is_visible_in_diagnostics(self):
-        self.assertIn("추세 품질 진단", self.runtime)
-        self.assertIn("trend_bars", self.runtime)
-        self.assertIn("trend_required_bars", self.runtime)
+    def test_completed_three_minute_bos_progress_is_visible_in_diagnostics(self):
+        strategy = (ROOT / "trading_strategy.py").read_text(encoding="utf-8")
+        self.assertIn("BOS_LOOKBACK_BARS = 10", strategy)
+        self.assertIn("BOS_MAX_AGE_BARS = 10", strategy)
+        self.assertIn("latest_3m_timestamp", strategy)
+        self.assertIn("completed_3m_bars", self.runtime)
+        self.assertIn("BOS =", self.runtime)
 
     def test_last_target_is_saved_and_restored(self):
         save_source = ast.get_source_segment(self.engine_state_source, self.engine_state_functions["save_engine_state"])

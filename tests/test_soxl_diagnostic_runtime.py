@@ -115,7 +115,7 @@ class SoxlDiagnosticRuntimeTests(unittest.TestCase):
 
     def test_usa_timing_diagnostics_use_bos_only_labels(self):
         self.assertNotIn("ETF_PRIMARY_ENGINE", REGIME_RUNTIME)
-        self.assertIn('"NOT_USED_BY_BOS_ONLY_ENGINE"', REGIME_RUNTIME)
+        self.assertIn("timing_3m_detail=", REGIME_RUNTIME)
         self.assertIn("or 'BOS_ONLY'", REGIME_RUNTIME)
         self.assertIn("ema_diagnostic=3m", REGIME_RUNTIME)
 

@@ -5,8 +5,9 @@ Completed 3-minute BOS is the sole official direction authority for both markets
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 1.01.02
-VERSION = "1.01.02"
+# Version: 1.01.03
+VERSION = "1.01.03"
+# 1.01.03: Remove disconnected legacy score and strategy modules; preserve BOS direction and execution safeguards.
 # 1.01.02: Unify KOR and USA official direction on completed 3-minute BOS; EMA/ETF stay diagnostic-only.
 # 1.01.01: Export the USA pending-flip helper and align BOS-only timing diagnostics.
 # 12.31.05: Canonicalize USA BOS-only direction state across process restarts.
@@ -335,8 +336,6 @@ from auto_mode_state_runtime import save_auto_mode_state
 # 11.30.17: Automatic direction and reversal are owned exclusively by the shared Decision Engine.
 # Trend scoring uses completed source bars; no BOS, Stochastic, or legacy EMA strategy is loaded.
 MARKET_REGIME_TRADING_ENABLED = True
-# USA adaptive-weight Gemini remains disabled; SOXX news sentiment is a separate read-only observer.
-USA_ADAPTIVE_WEIGHTS_ENABLED = False
 SEMICONDUCTOR_NEWS_GEMINI_ENABLED = True
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
@@ -736,12 +735,6 @@ LIVE_CONFIG = {
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
-    "KOR_VERTEX_REVERSAL_PERCENT": 0.18,
-    "KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT": 0.15,
-    "KOR_VERTEX_BULLISH_ENABLED": True,
-    "KOR_VERTEX_BEARISH_ENABLED": True,
-    "USA_VERTEX_BULLISH_ENABLED": True,
-    "USA_VERTEX_BEARISH_ENABLED": True,
     "HARD_STOP_PERCENT": 1.50,          # 국장 하드스탑 (%)
     "HARD_STOP_PERCENT_USA": 3.00,      # 미장 비상 하드스탑 (%)
     "MAX_DAILY_TRADES": 6,
@@ -1923,47 +1916,6 @@ def sync_sheet_settings():
                     f"⚠️ [SETTING] PROFIT_PCT 값 오류({row.get('PROFIT_PCT')!r}) — 0.1~100 범위의 양수가 필요",
                     interval_sec=300,
                 )
-
-        # 12.15.01: USA VERTEX_DETECTION_V3 uses the same KOR reversal/direction thresholds.
-        # Legacy USA worksheet keys remain accepted for backward compatibility.
-        _vertex_numeric_settings = (
-            ("KOR_VERTEX_REVERSAL_PERCENT", 0.18),
-            ("KOR_VERTEX_MIN_DIRECTION_CHANGE_PERCENT", 0.15),
-        )
-        for _vertex_key, _vertex_default in _vertex_numeric_settings:
-            _raw_vertex_value = row.get(_vertex_key)
-            if _raw_vertex_value is None or not str(_raw_vertex_value).strip():
-                continue
-            _vertex_value = parse_num(_raw_vertex_value, float("nan"))
-            if math.isfinite(_vertex_value) and 0.05 <= _vertex_value <= 5.0:
-                if float(LIVE_CONFIG.get(_vertex_key, _vertex_default)) != float(_vertex_value):
-                    LIVE_CONFIG[_vertex_key] = float(_vertex_value)
-                    updated_keys.append(f"{_vertex_key}={_vertex_value:g}%")
-            else:
-                log_event_keepalive(
-                    f"SETTING_INVALID_{_vertex_key}",
-                    f"⚠️ [SETTING] {_vertex_key} 값 오류({_raw_vertex_value!r}) — 0.05~5.0 범위 필요, 마지막 정상값 유지",
-                    interval_sec=300,
-                )
-
-
-        # Each market's two VERTEX V3.1 side engines can be independently disabled.
-        for _vertex_engine_key in (
-            "KOR_VERTEX_BULLISH_ENABLED",
-            "KOR_VERTEX_BEARISH_ENABLED",
-            "USA_VERTEX_BULLISH_ENABLED",
-            "USA_VERTEX_BEARISH_ENABLED",
-        ):
-            if _vertex_engine_key in row:
-                _raw_engine_enabled = row.get(_vertex_engine_key)
-                if _raw_engine_enabled is not None and str(_raw_engine_enabled).strip():
-                    _engine_enabled = parse_bool(
-                        _raw_engine_enabled,
-                        default=bool(LIVE_CONFIG.get(_vertex_engine_key, True)),
-                    )
-                    if bool(LIVE_CONFIG.get(_vertex_engine_key, True)) != _engine_enabled:
-                        LIVE_CONFIG[_vertex_engine_key] = _engine_enabled
-                        updated_keys.append(f"{_vertex_engine_key}={_engine_enabled}")
 
         # HARD_STOP_PERCENT (국장)
         if "HARD_STOP_PERCENT" in row:
@@ -6103,10 +6055,6 @@ from kor_crash_warning_runtime import install_kor_crash_warning_runtime as _inst
 globals().update(_install_kor_crash_warning_runtime(globals()))
 from market_regime_runtime import install_market_regime_runtime as _install_market_regime_runtime
 globals().update(_install_market_regime_runtime(globals()))
-from market_regime_sheet_runtime import install_market_regime_sheet_runtime as _install_market_regime_sheet_runtime
-globals().update(_install_market_regime_sheet_runtime(globals()))
-from adaptive_weight_runtime import install_adaptive_weight_runtime as _install_adaptive_weight_runtime
-globals().update(_install_adaptive_weight_runtime(globals()))
 from semiconductor_news_runtime import install_semiconductor_news_runtime as _install_semiconductor_news_runtime
 globals().update(_install_semiconductor_news_runtime(globals()))
 from position_exit_runtime import install_position_exit_runtime as _install_position_exit_runtime
@@ -6334,7 +6282,6 @@ if __name__ == "__main__":
         name="SoxxAiScheduled",
         daemon=True,
     )
-    # Legacy pattern-observer thread intentionally not started in plug-in-only mode.
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_tele.start()

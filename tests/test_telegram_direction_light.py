@@ -143,15 +143,18 @@ class TelegramDirectionLightTests(unittest.TestCase):
         self.assertEqual(normalize_telegram_market_title(message), expected)
 
     def test_decision_engine_status_uses_signal_market_category_engine_order(self):
-        message = "🟢 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +19.95/100"
-        expected = "<b>🟢 [USA] [DIRECTION] [DECISION ENGINE] 총점 +19.95/100</b>"
+        message = "🟢 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BULLISH"
+        expected = "<b>[USA] 🟢 [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BULLISH</b>"
         self.assertEqual(normalize_telegram_market_title(message), expected)
-        self.assertEqual(move_telegram_title_lights_to_front(expected), expected)
+        self.assertEqual(
+            move_telegram_title_lights_to_front(expected),
+            "<b>🟢 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BULLISH</b>",
+        )
 
     def test_decision_engine_runtime_authors_market_before_category(self):
         runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         self.assertIn(
-            'f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE]',
+            'f"{direction_light} [{mode}] [DIRECTION] [{algorithm}]',
             runtime,
         )
 

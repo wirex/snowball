@@ -390,7 +390,7 @@ class UsaScoreDirectionPersistenceTests(unittest.TestCase):
         }
         market_state = self.installed["_market_regime_market_state"]
         rolled = market_state("USA", "20261210")
-        self.assertEqual(rolled["last_vertex_entry_direction"], "")
+        self.assertNotIn("last_vertex_entry_direction", rolled)
         self.assertNotIn("usa_vertex_coordinator_state", rolled)
         self.assertNotIn("last_vertex_entry_alert_direction", rolled)
 
