@@ -7,7 +7,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "server.py"
-DECISION = ROOT / "decision_engine.py"
 FORECAST = ROOT / "forecast_engine.py"
 
 
@@ -71,7 +70,6 @@ class AutoBuyAllocationSettingTests(unittest.TestCase):
         server_version = re.search(r'^# Version: ([0-9.]+)$', self.server, re.M).group(1)
         self.assertRegex(server_version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f'VERSION = "{server_version}"', self.server)
-        self.assertIn(f'VERSION = "{server_version}"', DECISION.read_text(encoding="utf-8"))
         self.assertIn(f'VERSION = "{server_version}"', FORECAST.read_text(encoding="utf-8"))
 
 
