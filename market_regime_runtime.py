@@ -5551,7 +5551,7 @@ def _market_regime_strategy_entry_allowed(
 
 
 def _market_regime_apply_direction(mode, result, now_kst=None):
-    """Apply the canonical direction; USA uses completed 3m BOS-only and KOR keeps its own engine."""
+    """Apply the canonical completed 3m BOS-only direction for both markets."""
 
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
@@ -5717,7 +5717,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     ):
         _market_regime_state_save()
         return False
-    # USA official direction is BOS-only; EMA/ETF are diagnostic and cannot gate or reverse it.
+    # Both markets use BOS-only official direction; EMA/ETF are diagnostic and cannot gate or reverse it.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if (
         scoreable_status
@@ -6261,7 +6261,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-        # KOR V3-confirmed pivot/rapid events bypass the retired score-based two-sample delay.
+        # KOR BOS-confirmed direction and scheduled cycles bypass the retired score-based delay.
         if direction not in ("BULLISH", "BEARISH"):
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
@@ -6742,6 +6742,7 @@ def _market_regime_common_pattern_snapshot(
         and prior_state.get("last_accepted_direction") not in {"BULLISH", "BEARISH"}
     ):
         prior_state["last_accepted_direction"] = saved_direction
+        prior_state["last_signal_pattern"] = expected_strategy_id
         market_state["strategy_plugin_state"] = dict(prior_state)
     kor_windows = {}
     if mode == "KOR":
@@ -7501,7 +7502,7 @@ def _market_regime_common_pattern_direction_fields(mode, evaluation):
         "pattern_state": common_status,
         "pattern_valid": direction in {"BULLISH", "BEARISH"},
         "score_model": {
-            "direction_engine": COMMON_PATTERN_ENGINE_ID,
+            "direction_engine": expected_algorithm,
             "pattern_detectors": [
                 {
                     "pattern_id": item.get("pattern_id"),
