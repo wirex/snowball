@@ -110,13 +110,13 @@ class SharedDirectionPublicationTests(unittest.TestCase):
             TELEGRAM, "_is_official_direction_sheet_row", {"re": re}
         )
         message = (
-            "🟢 [KOR] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BULLISH\n"
+            "🟢 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BULLISH\n"
             "• 매매 결정: KODEX 레버리지 BUY"
         )
         self.assertTrue(telegram_allow(message))
         self.assertTrue(sheet_allow(message))
         self.assertTrue(
-            telegram_allow("🔴 [USA] [DIRECTION] [STRATEGY_PLUGIN_V1] 공식 방향: BEARISH")
+            telegram_allow("🔴 [USA] [DIRECTION] [USA_BOS_3M_ONLY_V1] 공식 방향: BEARISH")
         )
         self.assertTrue(
             telegram_allow("🟢 [KOR] [DIRECTION] [KOR_BOS_3M_ONLY_V1] 공식 방향: BULLISH")
