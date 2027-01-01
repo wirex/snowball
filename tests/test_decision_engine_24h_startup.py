@@ -207,7 +207,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         armed = {mode for mode in ("KOR", "USA") if is_selected(mode)}
         self.assertEqual(armed, {"USA"})
 
-    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
+    @unittest.skip("Superseded by the completed 3-minute BOS-only official direction; current BOS coverage is in test_usa_market_context_wording.py and test_market_regime_runtime_exports.py.")
     def test_startup_direction_notice_never_writes_to_trading_sheet(self):
         sent_messages = []
         now_kst = datetime(2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9)))
@@ -230,7 +230,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("현재 방향: BULLISH", sent_messages[0])
         self.assertNotIn("현재 방향: BEARISH", sent_messages[0])
 
-    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
+    @unittest.skip("Superseded by the completed 3-minute BOS-only official direction; current BOS coverage is in test_usa_market_context_wording.py and test_market_regime_runtime_exports.py.")
     def test_startup_wait_notice_consumes_pending_and_never_replays_as_late_startup(self):
         sent_messages = []
         now_kst = datetime(2026, 12, 9, 14, 40, tzinfo=timezone(timedelta(hours=9)))
@@ -343,7 +343,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_market_regime_apply_direction("USA", result', tick)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
 
-    @unittest.skip("Retired USA minute-score path; PIVOT_BREAKOUT_V1 has dedicated 3-minute strategy tests.")
+    @unittest.skip("Retired minute-score path; completed 3-minute BOS is the sole official direction.")
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
         worker_start = REGIME.index("def usa_market_regime_thread():")
         worker_end = REGIME.index("def install_market_regime_runtime(", worker_start)
@@ -473,51 +473,25 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("_market_regime_initial_entry_confirmation(", apply_direction)
         self.assertIn("MARKET_REGIME_INITIAL_CONFIRM_", apply_direction)
 
-    def test_usa_neutral_exit_uses_direction_aware_score_deterioration(self):
+    def test_usa_wait_holds_existing_position_until_opposite_bos(self):
         installed = install_market_regime_runtime({})
-        confirm = installed["_market_regime_usa_neutral_score_exit_confirmation"]
+        transition = installed["_market_regime_usa_transition_action"]
 
-        bullish = {}
-        # The trading algorithm must continue counting NEUTRAL -> NEUTRAL
-        # on distinct completed bars, even though Telegram stays silent.
-        self.assertFalse(confirm(bullish, "BULLISH", 5.0))
-        self.assertEqual(bullish["candidate_count"], 1)
-        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # NEUTRAL -> NEUTRAL; rebound keeps holding
-        self.assertEqual(bullish["candidate_count"], 2)
-        self.assertEqual(bullish["neutral_reference_score"], 8.0)
-        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # same state/score; keep holding
-        self.assertEqual(bullish["candidate_count"], 3)
-        self.assertTrue(confirm(bullish, "BULLISH", 7.0))   # same state, score deteriorates: exit
-        self.assertEqual(bullish["candidate_count"], 4)
-        self.assertTrue(confirm(bullish, "BULLISH", 6.0))   # sticky until exit completes
-
-        bearish = {}
-        self.assertFalse(confirm(bearish, "BEARISH", -5.0))
-        self.assertFalse(confirm(bearish, "BEARISH", -8.0))  # more bearish: keep holding
-        self.assertEqual(bearish["neutral_reference_score"], -8.0)
-        self.assertFalse(confirm(bearish, "BEARISH", -8.0))  # unchanged: keep holding
-        self.assertTrue(confirm(bearish, "BEARISH", -7.0))   # rising score: exit
-        self.assertTrue(confirm(bearish, "BEARISH", -6.0))   # sticky until exit completes
-
-        # Missing/non-finite scores reset the comparison instead of causing an exit.
-        self.assertFalse(confirm(bearish, "BEARISH", None))
-        self.assertIsNone(bearish["neutral_reference_score"])
-        self.assertFalse(bearish["neutral_score_exit_triggered"])
-
-        # Recovery to the held direction clears the rolling neutral comparison.
-        clear = installed["_market_regime_clear_usa_neutral_score_state"]
-        clear(bullish)
-        self.assertIsNone(bullish["neutral_reference_score"])
-        self.assertFalse(bullish["neutral_score_exit_triggered"])
+        self.assertEqual(transition("BULLISH", "WAIT"), "WAIT")
+        self.assertEqual(transition("BEARISH", "WAIT"), "WAIT")
+        self.assertEqual(transition("BULLISH", "BULLISH"), "HOLD")
+        self.assertEqual(transition("BEARISH", "BEARISH"), "HOLD")
+        self.assertEqual(transition("BULLISH", "BEARISH"), "FLIP")
+        self.assertEqual(transition("BEARISH", "BULLISH"), "FLIP")
 
         apply_start = REGIME.index("def _market_regime_apply_direction(")
         apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
         apply_direction = REGIME[apply_start:apply_end]
-        self.assertIn("_market_regime_usa_neutral_score_exit_confirmation(", apply_direction)
-        self.assertIn("MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION", apply_direction)
-        self.assertIn("if not isinstance(position, dict):", apply_direction)
-        self.assertIn("_market_regime_clear_usa_neutral_score_state(market_state)", apply_direction)
 
+        self.assertNotIn("neutral_reference_score", apply_direction)
+        self.assertNotIn("MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION", apply_direction)
+        self.assertIn("transition_action != \"FLIP\"", apply_direction)
+        self.assertNotIn("_market_regime_usa_neutral_score_exit_confirmation", apply_direction)
     def test_position_exit_monitor_remains_independent_of_scoring_windows(self):
         start = SERVER.index("def decision_engine_exit_monitor_thread():")
         end = SERVER.index("def ", start + 10)
@@ -577,7 +551,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("*order_window_lines", notice)
         self.assertIn("start_lines.extend(order_window_lines)", notice)
 
-    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
+    @unittest.skip("Superseded by the completed 3-minute BOS-only official direction; current BOS coverage is in test_usa_market_context_wording.py and test_market_regime_runtime_exports.py.")
     def test_market_timing_notifier_suppresses_neutral_score_changes(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
         end = REGIME.index("def _market_regime_startup_direction_notice(", start)
@@ -606,7 +580,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매수 체결시각:", TRADES)
         self.assertIn("• 매도 체결시각:", TRADES)
 
-    @unittest.skip('Superseded USA ETF-score direction contract. Since 12.23.18, completed SOXL 3m EMA12/EMA26 is the official USA direction; current regression coverage is in test_trading_strategy_trend_only.py, test_trading_strategy_box_breakout.py, test_usa_strategy_integration.py and test_market_regime_confirmed_direction_persistence.py.')
+    @unittest.skip("Superseded by the completed 3-minute BOS-only official direction; current BOS coverage is in test_usa_market_context_wording.py and test_market_regime_runtime_exports.py.")
     def test_detailed_usa_status_logs_distinct_bars_without_score_telegram(self):
         publish_start = REGIME.index("def _market_regime_publish_status(")
         publish_end = REGIME.index("def _market_regime_try_buy(", publish_start)
